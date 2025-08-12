@@ -54,7 +54,7 @@ void JSphCfgRun::Reset(){
   CellDomFixed=false;
   TBoundary=-1;
   SlipMode=-1;
-  NoPenetration=false;
+  MdbcNoPen=false;
   DomainMode=0;
   DomainFixedMin=DomainFixedMax=TDouble3(0);
   TStep=STEP_None;
@@ -160,9 +160,6 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -mdbc_noslip[:nopen]    Modified Dynamic Boundary Condition mDBC (no-slip mode)\n");
   printf("    -mdbc_freeslip[:nopen]  Modified Dynamic Boundary Condition mDBC (free-slip mode)\n");
 /////////|---------1---------2---------3---------4---------5---------6---------7--------X8
-  printf("\n");
-  printf("    -initnorpla:<inlinecfg>  Initialize definition for <boundnormal_plane>\n");
-  printf("    -initnorpart:<inlinecfg> Initialize definition for <boundnormal_parts>\n");
   printf("\n");
   printf("    -symplectic      Symplectic algorithm as time step algorithm\n");
   printf("    -verlet[:steps]  Verlet algorithm as time step algorithm and number of\n");
@@ -370,12 +367,12 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       else if(txword=="MDBC_NOSLIP"){
         TBoundary=int(BC_MDBC);
         SlipMode=int(SLIP_NoSlip);
-       if(txoptfull!="")NoPenetration=OptIsEnabled(txoptfull);
+       if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="MDBC_FREESLIP"){
         TBoundary=int(BC_MDBC);
         SlipMode=int(SLIP_FreeSlip);
-        if(txoptfull!="")NoPenetration=OptIsEnabled(txoptfull);
+        if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="SYMPLECTIC")TStep=STEP_Symplectic;
       else if(txword=="VERLET"){

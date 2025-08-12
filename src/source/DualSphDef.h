@@ -38,10 +38,11 @@
 // Developing features to disable by compilation directives.
 //------------------------------------------------------------
 
-//------------------------------------------------------------
-
-
+//-Enable/Disable compilation of formulations.
+//#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 //#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
+// #define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclan. //<vs_divclean>
+
 
 //#define DISABLE_TIMERS     ///<Compiles without timers. | Compilado sin timers.
 //#define DISABLE_BSMODES    ///<compiles without advanced BlockSize modes.
@@ -118,7 +119,6 @@
 #define AVAILABLE_FLEXSTRUC true //<vs_flexstruc>
 #define MAX_NUM_MKCLAMP 8 ///<Maximum number of mkclamps for each flexible structure. <vs_flexstruc>
 
-// #define AVAILABLE_DIVCLEAN  //<vs_divclean>
 //#define CODE_SIZE4  //-Enables or disables the use of unsigned type (32 bits) for code (allows valid 65530 MKs). | Activa o desactiva el uso de unsigned (32 bits) para code (permite 65530 MKs validos).
 #ifdef CODE_SIZE4
   #define CODE_MKRANGEMAX 65530        //-Maximum valid MK value. | Valor maximo de MK valido.
@@ -462,10 +462,11 @@ typedef enum{
  ,SLIP_FreeSlip=3  ///<mDBC2 slip mode: Free slip (in development).
 }TpSlipMode;
 
+///???
 typedef enum{
   MDBC2_None=0    ///<mDBC original
- ,MDBC2_Std=1     ///mDBC2 
- ,MDBC2_NoPen=2   ///mDBC2 No Penetration.
+ ,MDBC2_Std=1     ///<mDBC2 
+ ,MDBC2_NoPen=2   ///<mDBC2 No Penetration.
 }TpMdbc2Mode;
 
 #define MDBC2_KEEPVEL  ///<En MdbcBoundCorrection() no modifica velrho para usarlo en interaccion en lugar de velmotion.

@@ -194,13 +194,13 @@ void JSph::InitVars(){
   Visco=0; ViscoBoundFactor=1;
   TBoundary=BC_DBC;
   SlipMode=SLIP_None;
+  TMdbc2=MDBC2_None;               //<vs_m2dbcNP>  
+  MdbcNoPen=false;                 //<vs_m2dbcNP>
   MdbcCorrector=false;
   UseNormals=false;
   UseNormalsFt=false;
   SvNormals=false;
   AbortNoNormals=true;
-  NoPenetration=false;                //<vs_m2dbcNP>
-  TMdbc2=MDBC2_None;                  //<vs_m2dbcNP>  
   UseDEM=false;  //(DEM)
   delete[] DemData; DemData=NULL;  //(DEM)
   UseChrono=false;
@@ -712,8 +712,8 @@ void JSph::LoadConfigParameters(const JXml* cxml){
       default: Run_Exceptioon("Slip mode is not valid.");
     }
     //<vs_m2dbcNP_ini>
-    if(SlipMode>=SLIP_NoSlip) NoPenetration=eparms.GetValueBool("NoPenetration",true,false);   
-    if(SlipMode>=SLIP_NoSlip) TMdbc2=(NoPenetration? MDBC2_NoPen: MDBC2_Std);
+    if(SlipMode>=SLIP_NoSlip)MdbcNoPen=eparms.GetValueBool("NoPenetration",true,false);   
+    if(SlipMode>=SLIP_NoSlip)TMdbc2=(MdbcNoPen? MDBC2_NoPen: MDBC2_Std);
     //<vs_m2dbcNP_end>
   } 
 
@@ -878,30 +878,28 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg){
   if(cfg->TBoundary>=0){
     TBoundary=BC_DBC;
     SlipMode=SLIP_None;
+    TMdbc2=MDBC2_None;
+    MdbcNoPen=false;
     switch(cfg->TBoundary){
       case 1:  TBoundary=BC_DBC;   break;
       case 2:  TBoundary=BC_MDBC;  break;
       default: Run_Exceptioon("Boundary method is not valid.");
     }
-    if(TBoundary==BC_MDBC)switch(cfg->SlipMode){
-      case 1:  SlipMode=SLIP_Vel0;      break;
-      case 2:  SlipMode=SLIP_NoSlip;    break;
-      case 3:  SlipMode=SLIP_FreeSlip;  break;
-      default: Run_Exceptioon("Slip mode for mDBC is not valid.");
+    if(TBoundary==BC_MDBC){
+      switch(cfg->SlipMode){
+        case 1:  SlipMode=SLIP_Vel0;      break;
+        case 2:  SlipMode=SLIP_NoSlip;    break;
+        case 3:  SlipMode=SLIP_FreeSlip;  break;
+        default: Run_Exceptioon("Slip mode for mDBC is not valid.");
+      }
+      if(SlipMode>=SLIP_NoSlip){
+        MdbcNoPen=cfg->MdbcNoPen;
+        TMdbc2=(MdbcNoPen? MDBC2_NoPen: MDBC2_Std);
+      }
     }
   }
- // if(TBoundary==BC_MDBC){
-  //  if(SlipMode!=SLIP_Vel0 && SlipMode!=SLIP_NoSlip && SlipMode != SLIP_FreeSlip)Run_Exceptioon(
-  //    "Only the slip modes velocity=0 and no-slip are allowed with mDBC conditions.");
-  //}
   MdbcCorrector=(SlipMode>=SLIP_NoSlip);
   UseNormals=(TBoundary==BC_MDBC);
-  if(cfg->TBoundary>=0){
-    NoPenetration=false;
-    TMdbc2=MDBC2_None;
-    if(SlipMode>=SLIP_NoSlip)NoPenetration=cfg->NoPenetration;
-    if(SlipMode>=SLIP_NoSlip) TMdbc2=(NoPenetration? MDBC2_NoPen: MDBC2_Std);
-  }
     
   if(cfg->TStep)TStep=cfg->TStep;
   if(cfg->VerletSteps>=0)VerletSteps=cfg->VerletSteps;
@@ -1577,9 +1575,10 @@ void JSph::VisuConfig(){
   if(TBoundary==BC_MDBC){
     Log->Print(fun::VarStr("  SlipMode",GetSlipName(SlipMode)));
     Log->Print(fun::VarStr("  mDBC-Corrector",MdbcCorrector));
-    Log->Print(fun::VarStr("  No Penetration",NoPenetration));
+    Log->Print(fun::VarStr("  mDBC-NoPenetration",MdbcNoPen));
     ConfigInfo=ConfigInfo+"("+GetSlipName(SlipMode);
     if(MdbcCorrector)ConfigInfo=ConfigInfo+" - Corrector";
+    if(MdbcNoPen)ConfigInfo=ConfigInfo+" - NoPen";
     ConfigInfo=ConfigInfo+")";
   }
   //-StepAlgorithm. 

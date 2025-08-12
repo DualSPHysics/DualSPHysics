@@ -84,7 +84,7 @@ public:
 private:
   typedef std::vector<JCaseEParmsItem> VecList;
   typedef std::vector<JCaseEParmsItem>::iterator VecListIt;
-  
+  std::string MainComment;
   VecList List;
   //-Defines simulation domain.
   std::string Posminx,Posminy,Posminz;
@@ -103,6 +103,8 @@ public:
   JCaseEParms();
   ~JCaseEParms();
   void Reset();
+
+  void SetMainComment(const std::string& comment){ MainComment=comment; }
 
   void Add(const std::string& key,const std::string& value
     ,const std::string& active,const std::string& comment

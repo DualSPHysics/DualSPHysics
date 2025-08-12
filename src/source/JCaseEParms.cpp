@@ -48,6 +48,7 @@ JCaseEParms::~JCaseEParms(){
 /// Initialisation of variables.
 //==============================================================================
 void JCaseEParms::Reset(){
+  MainComment="";
   List.clear();
   Posminx=Posminy=Posminz=Posmaxx=Posmaxy=Posmaxz="default";
 }
@@ -481,6 +482,7 @@ void JCaseEParms::ReadXml(const JXml* sxml,TiXmlElement* lis
 /// Writes list in the XML node.
 //==============================================================================
 void JCaseEParms::WriteXml(JXml* sxml,TiXmlElement* lis)const{
+  if(!MainComment.empty())JXml::AddAttribute(lis,"comment",MainComment);
   for(unsigned c=0;c<List.size();c++){
     JCaseEParmsItem ite=List[c];
     TiXmlElement item("parameter");

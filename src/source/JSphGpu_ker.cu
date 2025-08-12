@@ -1075,107 +1075,112 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   }
 }
 
-// #define FAST_COMPILATION
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
   ,TpMdbc2Mode mdbc2,bool shiftadv,bool aleform,bool ncpress>
-  void Interaction_Forces_gt5(const StInterParmsg& t)
+  void Interaction_Forces_dclean(const StInterParmsg& t)
 {
+  switch(t.divclean){
   #ifdef AVAILABLE_DIVCLEAN
-  if(t.divclean) Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,true>(t);
-  else           Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t);
-  #else 
-  Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t);
+    case true:  Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,true >(t);  break;
   #endif
+    case false: Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t);  break;
+    default: throw "DIVCLEAN option not included in the compilation...";
+  }
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2>
-  void Interaction_Forces_gt4(const StInterParmsg& t)
+  void Interaction_Forces_shiftadv(const StInterParmsg& t)
 {
-  if(t.shiftadv){
-    if(t.aleform){ const bool ale=true;
-      if(t.ncpress)Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true > (t);
-      else         Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false> (t);
-    }
-    else{          const bool ale=false;
-      if(t.ncpress)Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true > (t);
-      else         Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false> (t);
-    }    
-  } //<vs_advshift_end>
-  else             Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,false,false,false> (t);
+  switch(t.shiftadv){
+#ifndef FAST_CUCOMPILE
+    case true:{  
+      if(t.aleform){ const bool ale=true;
+        if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true >(t);
+        else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false>(t);
+      }
+      else{          const bool ale=false;
+        if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true >(t);
+        else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false>(t);
+      }    
+    }break;
+#endif
+    case false:      Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,false,false,false>(t);  break;
+    default: throw "SHIFTADV option not included in the compilation...";
+  }
 }
-
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift>
-  void Interaction_Forces_gt3(const StInterParmsg& t)
+  void Interaction_Forces_mdbc(const StInterParmsg& t)
 {
-  if(t.mdbc2==MDBC2_None) Interaction_Forces_gt4<tker,ftmode,tvisco,tdensity,shift,MDBC2_None>   (t); //<vs_m2dbcNp>
-  if(t.mdbc2==MDBC2_Std)  Interaction_Forces_gt4<tker,ftmode,tvisco,tdensity,shift,MDBC2_Std>    (t); //<vs_m2dbcNp>
-  if(t.mdbc2==MDBC2_NoPen)Interaction_Forces_gt4<tker,ftmode,tvisco,tdensity,shift,MDBC2_NoPen>  (t); //<vs_m2dbcNp>
+  switch(t.mdbc2){
+    case MDBC2_None:  Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,MDBC2_None >(t);  break;
+    case MDBC2_Std:   Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,MDBC2_Std  >(t);  break;
+    case MDBC2_NoPen: Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,MDBC2_NoPen>(t);  break;
+    default: throw "MDBC option not included in the compilation...";
+  }
+}
+//==============================================================================
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity>
+  void Interaction_Forces_shift(const StInterParmsg& t)
+{
+  switch(t.shiftmode){
+    case SHIFT_None:     Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,false>(t);  break;
+#ifndef FAST_CUCOMPILE
+    case SHIFT_NoBound:  Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
+    case SHIFT_NoFixed:  Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
+    case SHIFT_Full:     Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
+#endif
+    default: throw "SHIFT option not included in the compilation...";
+  }
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
-  void Interaction_Forces_gt2(const StInterParmsg& t)
+  void Interaction_Forces_ddt(const StInterParmsg& t)
 {
-#ifdef FAST_COMPILATION
-  if(t.shiftmode){              const bool shift=true;
-    if(t.tdensity==DDT_DDT2Full)Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2Full,shift> (t);
-    else throw "Only DDT==DDT_DDT2Full is compiled for FastCompilation...";
-  }
-  else{                         const bool shift=false;
-    if(t.tdensity==DDT_DDT2Full)Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2Full,shift> (t);
-    else throw "Only DDT==DDT_DDT2Full is compiled for FastCompilation...";
-  }
-#else
-  if(t.shiftmode){              const bool shift=true;
-    if(t.tdensity==DDT_None)    Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_None    ,shift> (t);
-    if(t.tdensity==DDT_DDT)     Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT     ,shift> (t);
-    if(t.tdensity==DDT_DDT2)    Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2    ,shift> (t);
-    if(t.tdensity==DDT_DDT2Full)Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2Full,shift> (t);
-  }
-  else{                         const bool shift=false;
-    if(t.tdensity==DDT_None)    Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_None    ,shift> (t);
-    if(t.tdensity==DDT_DDT)     Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT     ,shift> (t);
-    if(t.tdensity==DDT_DDT2)    Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2    ,shift> (t);
-    if(t.tdensity==DDT_DDT2Full)Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2Full,shift> (t);
-  }
+  switch(t.tdensity){
+#ifndef FAST_CUCOMPILE
+    case DDT_None:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_None    >(t); break;
+    case DDT_DDT:       Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT     >(t); break;
 #endif
+    case DDT_DDT2:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2    >(t); break;
+    case DDT_DDT2Full:  Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2Full>(t); break;
+    default: throw "DDT option not included in the compilation...";
+  }
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode> 
-  void Interaction_Forces_gt1(const StInterParmsg& t)
+  void Interaction_Forces_tvisco(const StInterParmsg& t)
 {
-#ifdef FAST_COMPILATION
- if(t.tvisco!=VISCO_Artificial)throw "Extra viscosity options are disabled for FastCompilation...";
- Interaction_Forces_gt2<tker,ftmode,VISCO_Artificial> (t);
-#else
-  if(t.tvisco==VISCO_Artificial)     Interaction_Forces_gt2<tker,ftmode,VISCO_Artificial>(t);
-  else if(t.tvisco==VISCO_Laminar)   Interaction_Forces_gt2<tker,ftmode,VISCO_Laminar>   (t);
-  else if(t.tvisco==VISCO_LaminarSPS)Interaction_Forces_gt2<tker,ftmode,VISCO_LaminarSPS>(t);
+  switch(t.tvisco){
+    case VISCO_Artificial:  Interaction_Forces_ddt<tker,ftmode,VISCO_Artificial>(t);  break;
+    case VISCO_Laminar:     Interaction_Forces_ddt<tker,ftmode,VISCO_Laminar>   (t);  break;
+#ifndef FAST_CUCOMPILE
+    case VISCO_LaminarSPS:  Interaction_Forces_ddt<tker,ftmode,VISCO_LaminarSPS>(t);  break;
 #endif
+    default: throw "VISCO option not included in the compilation...";
+  }
 }
 //==============================================================================
-template<TpKernel tker> void Interaction_Forces_gt0(const StInterParmsg& t){
-#ifdef FAST_COMPILATION
- if(t.ftmode!=FTMODE_None)throw "Extra FtMode options are disabled for FastCompilation...";
- Interaction_Forces_gt1<tker,FTMODE_None> (t);
-#else
-  if(t.ftmode==FTMODE_None)    Interaction_Forces_gt1<tker,FTMODE_None> (t);
-  else if(t.ftmode==FTMODE_Sph)Interaction_Forces_gt1<tker,FTMODE_Sph>  (t);
-  else if(t.ftmode==FTMODE_Ext)Interaction_Forces_gt1<tker,FTMODE_Ext>  (t);
+template<TpKernel tker> void Interaction_Forces_ftmode(const StInterParmsg& t){
+  switch(t.ftmode){
+    case FTMODE_None: Interaction_Forces_tvisco<tker,FTMODE_None>(t);  break;
+    case FTMODE_Sph:  Interaction_Forces_tvisco<tker,FTMODE_Sph> (t);  break;
+    case FTMODE_Ext:  Interaction_Forces_tvisco<tker,FTMODE_Ext> (t);  break;
+#ifndef FAST_CUCOMPILE
 #endif
+    default: throw "FTMODE option not included in the compilation...";
+  }
 }
 //==============================================================================
 void Interaction_Forces(const StInterParmsg& t){
-#ifdef FAST_COMPILATION
-  if(t.tkernel==KERNEL_Wendland)       Interaction_Forces_gt0<KERNEL_Wendland> (t);
-  else throw "Only KERNEL_Wendland is compiled for FastCompilation...";
-#else
-  if(t.tkernel==KERNEL_Wendland)       Interaction_Forces_gt0<KERNEL_Wendland> (t);
- #ifndef DISABLE_KERNELS_EXTRA
-  else if(t.tkernel==KERNEL_Cubic)     Interaction_Forces_gt0<KERNEL_Cubic   > (t);
- #endif
+  switch(t.tkernel){
+    case KERNEL_Wendland:    Interaction_Forces_ftmode<KERNEL_Wendland  >(t);  break;
+#ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_Cubic:       Interaction_Forces_ftmode<KERNEL_Cubic     >(t);  break;
 #endif
+    default: throw "KERNEL option not included in the compilation...";
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -3249,15 +3254,13 @@ template<TpKernel tker> void CalcFlexStrucKerCorr_gt0(const StInterParmsFlexStru
 /// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
 //==============================================================================
 void CalcFlexStrucKerCorr(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.tkernel!=KERNEL_Wendland)throw "Extra kernels are disabled for FastCompilation...";
-  CalcFlexStrucKerCorr_gt0<KERNEL_Wendland> (tfs);
-#else
-  if(tfs.tkernel==KERNEL_Wendland)     CalcFlexStrucKerCorr_gt0<KERNEL_Wendland> (tfs);
+  switch(tfs.tkernel){
+    case KERNEL_Wendland:    CalcFlexStrucKerCorr_gt0<KERNEL_Wendland  >(tfs);  break;
 #ifndef DISABLE_KERNELS_EXTRA
-  else if(tfs.tkernel==KERNEL_Cubic)   CalcFlexStrucKerCorr_gt0<KERNEL_Cubic   > (tfs);
+    case KERNEL_Cubic:       CalcFlexStrucKerCorr_gt0<KERNEL_Cubic     >(tfs);  break;
 #endif
-#endif
+    default: throw "KERNEL option not included in the compilation for FlexStruc...";
+  }
 }
 
 //==============================================================================
@@ -3366,15 +3369,14 @@ __global__ void KerCalcFlexStrucNormals(unsigned n,const unsigned* flexstrucridp
 /// Actualiza la información geométrica de cada partícula de estructura flexible.
 //==============================================================================
 void UpdateFlexStrucGeometry(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.tkernel!=KERNEL_Wendland)throw "Extra kernels are disabled for FastCompilation...";
-  CalcFlexStrucDefGrad_ct0<KERNEL_Wendland> (tfs);
-#else
-  if(tfs.tkernel==KERNEL_Wendland)  CalcFlexStrucDefGrad_ct0<KERNEL_Wendland>(tfs);
+  switch(tfs.tkernel){
+    case KERNEL_Wendland:    CalcFlexStrucDefGrad_ct0<KERNEL_Wendland  >(tfs);  break;
 #ifndef DISABLE_KERNELS_EXTRA
-  else if(tfs.tkernel==KERNEL_Cubic)CalcFlexStrucDefGrad_ct0<KERNEL_Cubic>   (tfs);
+    case KERNEL_Cubic:       CalcFlexStrucDefGrad_ct0<KERNEL_Cubic     >(tfs);  break;
 #endif
-#endif
+    default: throw "KERNEL option not included in the compilation for FlexStruc...";
+  }
+
   if(tfs.vnpfs&&tfs.mdbc2>=MDBC2_Std){
     dim3 sgridb=GetSimpleGridSize(tfs.vnpfs,SPHBSIZE);
     KerCalcFlexStrucNormals <<<sgridb,SPHBSIZE,0,tfs.stm>>>(tfs.vnpfs,tfs.flexstrucridp,tfs.defgrad,tfs.boundnor0,tfs.boundnor);
@@ -3599,14 +3601,9 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void Interaction_Forces
 /// Fuerzas de interacción para las partículas de estructura flexible.
 //==============================================================================
 template<TpKernel tker,TpVisco tvisco> void Interaction_ForcesFlexStruc_gt1(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.mdbc2!=MDBC2_None)throw "Extra mDBC options are disabled for FastCompilation...";
-  Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None>(tfs);
-#else
   if(tfs.mdbc2==MDBC2_None)      Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None> (tfs);
   else if(tfs.mdbc2==MDBC2_Std)  Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_Std>  (tfs);
   else if(tfs.mdbc2==MDBC2_NoPen)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_NoPen>(tfs);
-#endif
 }
 
 //==============================================================================
@@ -3614,14 +3611,9 @@ template<TpKernel tker,TpVisco tvisco> void Interaction_ForcesFlexStruc_gt1(cons
 /// Fuerzas de interacción para las partículas de estructura flexible.
 //==============================================================================
 template<TpKernel tker> void Interaction_ForcesFlexStruc_gt0(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.tvisco!=VISCO_Artificial)throw "Extra viscosity options are disabled for FastCompilation...";
-  Interaction_ForcesFlexStruc_gt1<tker,VISCO_Artificial> (tfs);
-#else
   if(tfs.tvisco==VISCO_Artificial)     Interaction_ForcesFlexStruc_gt1<tker,VISCO_Artificial>(tfs);
   else if(tfs.tvisco==VISCO_Laminar)   Interaction_ForcesFlexStruc_gt1<tker,VISCO_Laminar>   (tfs);
   else if(tfs.tvisco==VISCO_LaminarSPS)Interaction_ForcesFlexStruc_gt1<tker,VISCO_LaminarSPS>(tfs);
-#endif
 }
 
 //==============================================================================
@@ -3629,15 +3621,13 @@ template<TpKernel tker> void Interaction_ForcesFlexStruc_gt0(const StInterParmsF
 /// Fuerzas de interacción para las partículas de estructura flexible.
 //==============================================================================
 void Interaction_ForcesFlexStruc(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.tkernel!=KERNEL_Wendland)throw "Extra kernels are disabled for FastCompilation...";
-  Interaction_ForcesFlexStruc_gt0<KERNEL_Wendland> (tfs);
-#else
-  if(tfs.tkernel==KERNEL_Wendland)  Interaction_ForcesFlexStruc_gt0<KERNEL_Wendland>(tfs);
+  switch(tfs.tkernel){
+    case KERNEL_Wendland:    Interaction_ForcesFlexStruc_gt0<KERNEL_Wendland  >(tfs);  break;
 #ifndef DISABLE_KERNELS_EXTRA
-  else if(tfs.tkernel==KERNEL_Cubic)Interaction_ForcesFlexStruc_gt0<KERNEL_Cubic>   (tfs);
+    case KERNEL_Cubic:       Interaction_ForcesFlexStruc_gt0<KERNEL_Cubic     >(tfs);  break;
 #endif
-#endif
+    default: throw "KERNEL option not included in the compilation for FlexStruc...";
+  }
 }
 
 //==============================================================================
