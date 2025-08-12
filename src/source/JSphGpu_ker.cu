@@ -1080,34 +1080,30 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
   ,TpMdbc2Mode mdbc2,bool shiftadv,bool aleform,bool ncpress>
   void Interaction_Forces_dclean(const StInterParmsg& t)
 {
-  switch(t.divclean){
-  #ifdef AVAILABLE_DIVCLEAN
-    case true:  Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,true >(t);  break;
-  #endif
-    case false: Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t);  break;
-    default: throw "DIVCLEAN option not included in the compilation...";
-  }
+#ifdef AVAILABLE_DIVCLEAN
+  if(t.divclean==true )Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,true >(t);  else 
+#endif
+  if(t.divclean==false)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t);  else 
+  throw "DIVCLEAN option not included in the compilation...";
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2>
   void Interaction_Forces_shiftadv(const StInterParmsg& t)
 {
-  switch(t.shiftadv){
 #ifndef FAST_CUCOMPILE
-    case true:{  
-      if(t.aleform){ const bool ale=true;
-        if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true >(t);
-        else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false>(t);
-      }
-      else{          const bool ale=false;
-        if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true >(t);
-        else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false>(t);
-      }    
-    }break;
+  if(t.shiftadv==true){
+    if(t.aleform){ const bool ale=true;
+      if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true >(t);
+      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false>(t);
+    }
+    else{          const bool ale=false;
+      if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true >(t);
+      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false>(t);
+    }    
+  }else
 #endif
-    case false:      Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,false,false,false>(t);  break;
-    default: throw "SHIFTADV option not included in the compilation...";
-  }
+  if(t.shiftadv==false)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,mdbc2,false,false,false>(t);  else
+  throw "SHIFTADV option not included in the compilation...";
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift>
