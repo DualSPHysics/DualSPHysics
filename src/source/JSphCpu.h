@@ -174,8 +174,7 @@ protected:
   acfloat*    Press_c;      ///<Pressure computed starting from density for interaction (Null). Press[]=fsph::ComputePress(Rho,CSP)
   acfloat*    Delta_c;      ///<Sum of Delta-SPH value when DELTA_DynamicExt (Null).
   acfloat4*   ShiftPosfs_c; ///<Particle displacement and free surface detection for Shifting (Null).
-  acfloat4*   NoPenShift_c; ///<Particle Velocity correction to prevent particle penetrating boundary (Null). // SHABA
-
+  acfloat4*   NoPenShift_c; ///<mDBC velocity correction to prevent penetrating boundary (Null).
 
   //<vs_advshift_ini>
   //-Variable for advanced shifting formulation. 

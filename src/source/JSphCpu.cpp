@@ -109,12 +109,11 @@ void JSphCpu::InitVars(){
   Ar_c=NULL;
   Press_c=NULL;
   Delta_c=NULL;
-  NoPenShift_c=NULL;  //<vs_m2dbc>
+  ShiftPosfs_c=NULL;  //-Shifting.
+  NoPenShift_c=NULL;  //-mDBC2  //<vs_m2dbc>
 
   SpsTauRho2_c=NULL;  //-Laminar+SPS.
   Sps2Strain_c=NULL;  //-Laminar+SPS.
-
-  ShiftPosfs_c=NULL;  //-Shifting.
 
   ShiftVel_c=NULL;    //-ShiftingAdvanced //<vs_advshift>
   FSType_c=NULL;      //-ShiftingAdvanced //<vs_advshift>
@@ -212,12 +211,11 @@ void JSphCpu::FreeCpuMemoryParticles(){
   delete Ar_c;          Ar_c=NULL;
   delete Press_c;       Press_c=NULL;
   delete Delta_c;       Delta_c=NULL;
-  delete NoPenShift_c;  NoPenShift_c=NULL;  //<vs_m2dbcNP>
+  delete ShiftPosfs_c;  ShiftPosfs_c=NULL;  //-Shifting.
+  delete NoPenShift_c;  NoPenShift_c=NULL;  //-mDBC2  //<vs_m2dbcNP>
 
   delete SpsTauRho2_c;  SpsTauRho2_c=NULL;  //-Laminar+SPS.
   delete Sps2Strain_c;  Sps2Strain_c=NULL;  //-Laminar+SPS.
-
-  delete ShiftPosfs_c;  ShiftPosfs_c=NULL;  //-Shifting.
 
   delete ShiftVel_c;    ShiftVel_c=NULL;    //-ShiftingAdvanced //<vs_advshift>
   delete FSType_c;      FSType_c=NULL;      //-ShiftingAdvanced //<vs_advshift>
@@ -274,7 +272,9 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
   Ar_c   =new acfloat ("Arc"   ,Arrays_Cpu,false); //-NO INITIAL MEMORY.
   Press_c=new acfloat ("Pressc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   Delta_c=new acfloat ("Deltac",Arrays_Cpu,false); //-NO INITIAL MEMORY.
-  //-Arrays for No Penetration.
+  //-Arrays for Shifting.
+  ShiftPosfs_c=new acfloat4("ShiftPosfsc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
+  //-Arrays for mDBC No Penetration.
   if(TMdbc2==MDBC2_NoPen){
     NoPenShift_c=new acfloat4("NoPenShiftc",Arrays_Cpu,false); //-NO INITIAL MEMORY.  //<vs_m2dbcNP>
   }
@@ -283,8 +283,6 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
     SpsTauRho2_c=new acsymatrix3f("SpsTauRho2c",Arrays_Cpu,true);
     Sps2Strain_c=new acsymatrix3f("Sps2Strainc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   }
-  //-Arrays for Shifting.
-  ShiftPosfs_c=new acfloat4("ShiftPosfsc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   //-Arrays for Advanced shifting. //<vs_advshift_ini>
   if(ShiftingAdv!=NULL){
     ShiftVel_c  =new acfloat4   ("ShiftVelc" ,Arrays_Cpu,true);
@@ -495,7 +493,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   if(Shifting)ShiftPosfs_c->Reserve();
   if(TVisco==VISCO_LaminarSPS)Sps2Strain_c->Reserve();
   if(TMdbc2==MDBC2_NoPen)NoPenShift_c->Reserve(); //<vs_m2dbcNP>
-    if(ShiftingAdv){ //<vs_advshift_ini>
+  if(ShiftingAdv){ //<vs_advshift_ini>
     FSMinDist_c->Reserve();
     FSNormal_c->Reserve();
   } //<vs_advshift_end>
@@ -515,7 +513,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   Ar_c->Memset(0,Np);                                             //Arc[]=0
   Ace_c->Memset(0,Np);                                            //Acec[]=(0)
   if(AC_CPTR(Delta_c))Delta_c->Memset(0,Np);                      //Deltac[]=0
-  if(AC_CPTR(Sps2Strain_c))Sps2Strain_c->MemsetOffset(Npb,0,npf); //Sps2Strainc[]=(0).
+  if(AC_CPTR(Sps2Strain_c))Sps2Strain_c->MemsetOffset(Npb,0,npf); //Sps2Strainc[]=(0)
   if(AC_CPTR(NoPenShift_c))NoPenShift_c->Memset(0,Np);            //NoPenShiftc[]=(0) //<vs_m2dbcNP>
   
   //-Select particles for shifting.

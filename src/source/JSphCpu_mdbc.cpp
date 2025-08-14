@@ -410,14 +410,14 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
           tangenvel[p1]=Mdbc2TangenVel(bnormalp1,v2);
         }
         else if(SlipMode==SLIP_FreeSlip){//-Free slip: vel = ghost vel
-            // copy velocity from ghost node
-            const tfloat3 v2 = TFloat3(velrhofinal.x, velrhofinal.y, velrhofinal.z);
-            #ifndef MDBC2_KEEPVEL
-                velrho[p1] = TFloat4(v2.x, v2.y, v2.z, rhofinal);
-            #else
-                velrho[p1].w = rhofinal;
-            #endif
-            tangenvel[p1] = Mdbc2TangenVel(bnormalp1, v2);
+          //-Copy velocity from ghost node.
+          const tfloat3 v2=TFloat3(velrhofinal.x,velrhofinal.y,velrhofinal.z);
+          #ifndef MDBC2_KEEPVEL
+             velrho[p1]=TFloat4(v2.x,v2.y,v2.z,rhofinal);
+          #else
+             velrho[p1].w=rhofinal;
+          #endif
+          tangenvel[p1]=Mdbc2TangenVel(bnormalp1,v2);
         }
       }
       else{//-If unsubmerged switch off boundary particle.

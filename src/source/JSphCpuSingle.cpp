@@ -760,7 +760,7 @@ void JSphCpuSingle::MdbcBoundCorrection(TpInterStep interstep){
       Interaction_MdbcCorrection(DivData,Pos_c->cptr(),Code_c->cptr()
         ,Idp_c->cptr(),BoundNor_c->cptr(),Velrho_c->ptr());
     }
-    else{ //if(SlipMode==SLIP_NoSlip){ //<vs_m2dbc_ini>
+    else{ //<vs_m2dbc_ini>
       const unsigned nmode=(UseNormalsFt? Np: Npb);
       BoundMode_c->Reserve();       //-BoundMode_c is freed in PosInteraction_Forces().
       BoundMode_c->Memset(0,nmode); //-BoundMode_c[]=0=BMODE_DBC
@@ -769,7 +769,6 @@ void JSphCpuSingle::MdbcBoundCorrection(TpInterStep interstep){
         ,Idp_c->cptr(),BoundNor_c->cptr(),MotionVel_c->cptr(),MotionAce_c->cptr()
         ,Velrho_c->ptr(),BoundMode_c->ptr(),TangenVel_c->ptr());
     } //<vs_m2dbc_end>
-   // else Run_Exceptioon("Error: SlipMode is invalid.");
     Timersc->TmStop(TMC_CfPreMDBC);
   }
 }
