@@ -492,7 +492,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   if(DDTArray)Delta_c->Reserve();
   if(Shifting)ShiftPosfs_c->Reserve();
   if(TVisco==VISCO_LaminarSPS)Sps2Strain_c->Reserve();
-  if(TMdbc2==MDBC2_NoPen)NoPenShift_c->Reserve(); //<vs_m2dbcNP>
+  if(TMdbc2==MDBC2_NoPen && interstep!=INTERSTEP_SymPredictor)NoPenShift_c->Reserve(); //<vs_m2dbcNP>
   if(ShiftingAdv){ //<vs_advshift_ini>
     FSMinDist_c->Reserve();
     FSNormal_c->Reserve();
@@ -613,15 +613,13 @@ void JSphCpu::PosInteraction_Forces(){
   Delta_c->Free();
   ShiftPosfs_c->Free();
   if(Sps2Strain_c)Sps2Strain_c->Free();
-  if(BoundMode_c)BoundMode_c->Free(); //-Reserved in MdbcBoundCorrection(). //<vs_m2dbc>
-  if(TangenVel_c)TangenVel_c->Free(); //-Reserved in MdbcBoundCorrection(). //<vs_m2dbc>
-  if(NoPenShift_c)NoPenShift_c->Free(); //<vs_m2dbcNP>
-  //<vs_advshift_ini>
-  if(FSNormal_c)FSNormal_c->Free();
-  if(FSMinDist_c)FSMinDist_c->Free();
-  //<vs_advshift_end>
-  if(PsiCleanRhs_c)PsiCleanRhs_c->Free();  //<vs_divclean>
-  if(CsPsiClean_c)CsPsiClean_c->Free() ;   //<vs_divclean>
+  if(BoundMode_c)BoundMode_c->Free();     //-Reserved in MdbcBoundCorrection(). //<vs_m2dbc>
+  if(TangenVel_c)TangenVel_c->Free();     //-Reserved in MdbcBoundCorrection(). //<vs_m2dbc>
+  if(NoPenShift_c)NoPenShift_c->Free();   //<vs_m2dbcNP>
+  if(FSNormal_c)FSNormal_c->Free();       //<vs_advshift>
+  if(FSMinDist_c)FSMinDist_c->Free();     //<vs_advshift>
+  if(PsiCleanRhs_c)PsiCleanRhs_c->Free(); //<vs_divclean>
+  if(CsPsiClean_c)CsPsiClean_c->Free() ;  //<vs_divclean>
 }
 
 //==============================================================================
@@ -712,15 +710,13 @@ float VanAlbadaLimiter(float beta){
 /// Helper function for No penetration algorithm.
 //------------------------------------------------------------------------------
 void ComputeNoPenVel(const float dv,const float norm,const float dr
-  ,float& nopencount,float& nopenshift)
+  ,unsigned& nopencount,float& nopenshift)
 {
-  const float vfc=dv*norm;
-  if(vfc<0.f){//-fluid particle moving towards boundary?
+  if(dv*norm<0.f){//-Fluid particle moving towards boundary?
     const float ratio=max(abs(dr/norm),0.25f);
     const float factor=-4.f*ratio+3.f;
-    nopencount+=1.f; //-boundary particle counter for average
-                //-delta v = sum uij dot (nj cross nj)
-    nopenshift-=factor*dv*norm*norm;
+    nopenshift-=factor*dv*norm*norm; //-delta v = sum uij dot (nj cross nj)
+    nopencount++; //-boundary particle counter for average
   }
 }
 
@@ -736,15 +732,18 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,const tsymatrix3f* tau,tsymatrix3f* two_strain
   ,const tdouble3* pos,const tfloat4* velrho,const typecode* code
   ,const unsigned* idp,const float* press,const tfloat3* dengradcorr
-  ,const byte* boundmode,const tfloat3* tangenvel,const tfloat3* motionvel //<vs_m2dbc>
-  ,const tfloat3* boundnorm //<vs_m2dbcNP> SHABA
+  ,const byte* boundmode,const tfloat3* tangenvel      //<vs_m2dbc>
+  ,const tfloat3* motionvel,const tfloat3* boundnor    //<vs_m2dbcNP>
   ,float& viscdt,float* ar,tfloat3* ace,float* delta
   ,TpShifting shiftmode,tfloat4* shiftposfs
-  ,tfloat4* nopenshift
-  ,unsigned* fstype,tfloat4* shiftvel,tmatrix3d* lcorr                      //<vs_advshift>
-  ,float* fstresh,tfloat3* presssym,tfloat3* pressasym,float* pou           //<vs_advshift>
+  ,tfloat4* nopenshift                                 //<vs_m2dbcNP>
+  ,unsigned* fstype,tfloat4* shiftvel,tmatrix3d* lcorr               //<vs_advshift>
+  ,float* fstresh,tfloat3* presssym,tfloat3* pressasym,float* pou    //<vs_advshift>
   ,const float* psiclean,float* psicleanrhs,float& cspsiclean)const  //<vs_divclean>
 {
+  //-Constants for mDBC No-Penetration correction (mdbc2==MDBC2_NoPen).
+  const float nopendp125p=(1.25f*float(Dp))*(1.25f*float(Dp));
+  const float nopendp175=1.75f*float(Dp);
   //-Initialize viscth to calculate viscdt maximo con OpenMP. | Inicializa viscth para calcular visdt maximo con OpenMP.
   float viscth[OMP_MAXTHREADS*OMP_STRIDE];
   for(int th=0;th<OmpThreads;th++)viscth[th*OMP_STRIDE]=0;
@@ -765,8 +764,10 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     //-Variables for Shifting.
     tfloat4 shiftposfsp1;
     if(shift)shiftposfsp1=shiftposfs[p1];
-    tfloat3 nopenshiftp1 = TFloat3(0); //<vs_m2dbcNP> SHABA
-    tfloat3 nopencount = TFloat3(0); // <vs_m2dbcNP> SHABA
+
+    //-Variables for mDBC No-Penetration correction (mdbc2==MDBC2_NoPen).
+    tfloat3 nopenshiftp1=TFloat3(0);
+    tuint3  nopencountp1=TUint3(0);
 
     //-Obtain data of particle p1 in case of floating objects. | Obtiene datos de particula p1 en caso de existir floatings.
     bool ftp1=false;     //-Indicate if it is floating. | Indica si es floating.
@@ -783,7 +784,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     tfloat3       presssymp1=TFloat3(0);
     tfloat3       pressasymp1=TFloat3(0);
     float         poup1=0;
-
     if(shiftadv && boundp2){
       fstreshp1=fstresh[p1];
       if(ncpress){
@@ -794,7 +794,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       } 
     }     
     if(aleform && !ftp1)shiftvelp1=shiftvel[p1];
-
     //<vs_advshift_end>
 
     float psicleanp1=0;
@@ -947,25 +946,23 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
             shiftposfsp1.w-=massrho*(drx*frx+dry*fry+drz*frz);
           }
 
-          //-No Penetration Correction SHABA
+          //-mDBC No-Penetration correction (mdbc2==MDBC2_NoPen).
           if(boundp2 && mdbc2==MDBC2_NoPen && !ftp2){//<vs_m2dbcNP_ini>
-            const float rrmag = sqrt(rr2);
-            if(rrmag<1.25f*Dp){ //-if fluid particle is less than 1.25dp from a boundary particle
-              const float norm=sqrt(boundnorm[p2].x*boundnorm[p2].x+boundnorm[p2].y*boundnorm[p2].y+boundnorm[p2].z*boundnorm[p2].z);
-              const float normx=boundnorm[p2].x/norm; float normy=boundnorm[p2].y/norm; float normz=boundnorm[p2].z/norm;
-              const float normdist=(normx*drx+normy*dry+normz*drz);
-              if(normdist<0.75f*norm && norm<1.75f*float(Dp)){//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
+            if(rr2<nopendp125p){ //-if fluid particle is less than 1.25dp from a boundary particle
+              const tfloat3 bnor=boundnor[p2];
+              const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
+              const float normx=bnor.x/norm,normy=bnor.y/norm,normz=bnor.z/norm;
+              const float normdist=(normx*drx + normy*dry + normz*drz);
+              if(normdist<0.75f*norm && norm<nopendp175){//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
                 const tfloat3 movvelp2=motionvel[p2];
-                float absx=abs(normx);
-                float absy=abs(normy);
-                float absz=abs(normz);
-                // decompose the normal and apply correction in each direction separately
-                if(drx*normx<0.75f && absx>0.001f*float(Dp)) ComputeNoPenVel(velp1.x-movvelp2.x,normx,drx,
-                  nopencount.x,nopenshiftp1.x);
-                if(dry*normy<0.75f && absy>0.001f*float(Dp)) ComputeNoPenVel(velp1.y-movvelp2.y,normy,dry,
-                  nopencount.y,nopenshiftp1.y);
-                if(drz*normz<0.75f && absz>0.001f*float(Dp)) ComputeNoPenVel(velp1.z-movvelp2.z,normz,drz,
-                  nopencount.z,nopenshiftp1.z);
+                //-Decompose the normal and apply correction in each direction separately.
+                const float dp001=0.001f*float(Dp);
+                if(drx*normx<0.75f && abs(normx)>dp001)
+                  ComputeNoPenVel(velp1.x-movvelp2.x,normx,drx,nopencountp1.x,nopenshiftp1.x);
+                if(dry*normy<0.75f && abs(normy)>dp001)
+                  ComputeNoPenVel(velp1.y-movvelp2.y,normy,dry,nopencountp1.y,nopenshiftp1.y);
+                if(drz*normz<0.75f && abs(normz)>dp001)
+                  ComputeNoPenVel(velp1.z-movvelp2.z,normz,drz,nopencountp1.z,nopenshiftp1.z);
               }
             }
           }//<vs_m2dbcNP_end>
@@ -1076,8 +1073,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     }
     //<vs_advshift_end>
 
-
-
     //-Sum results together. | Almacena resultados.
     if(shift||arp1||acep1.x||acep1.y||acep1.z||visc){
       if(tdensity!=DDT_None){
@@ -1098,27 +1093,18 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       }
       if(shift)shiftposfs[p1]=shiftposfsp1;
     }
-    //-No-Penetration correction SHABA
-    if(mdbc2==MDBC2_NoPen){ //<vs_m2dbcNP_end>
-      if(nopencount.x>0.f || nopencount.y>0.f || nopencount.z>0.f){
+
+    //-mDBC No-Penetration correction (mdbc2==MDBC2_NoPen).
+    if(mdbc2==MDBC2_NoPen){ //<vs_m2dbcNP_ini>
+      if(nopencountp1.x || nopencountp1.y || nopencountp1.z){
         //-Average correction velocity over number of boundary particles
-        if(nopencount.x>0.f){//-if correction required x
-            nopenshift[p1].x=nopenshiftp1.x/nopencount.x;
-            nopenshift[p1].w= 10; //-correction needed? yes
-        }
-        if(nopencount.y>0.f){//-if correction required y
-            nopenshift[p1].y=nopenshiftp1.y/nopencount.y;
-            nopenshift[p1].w=10; //-correction needed? yes
-        }
-        if(nopencount.z>0.f){//-if correction required z
-            nopenshift[p1].z=nopenshiftp1.z/nopencount.z;
-            nopenshift[p1].w=10; //-correction needed? yes
-        }
-      }
-      else{
-        nopenshift[p1].w=0;//-correction needed? no
+        if(nopencountp1.x)nopenshiftp1.x=nopenshiftp1.x/nopencountp1.x;
+        if(nopencountp1.y)nopenshiftp1.y=nopenshiftp1.y/nopencountp1.y;
+        if(nopencountp1.z)nopenshiftp1.z=nopenshiftp1.z/nopencountp1.z;
+        nopenshift[p1]=TFloat4(nopenshiftp1.x,nopenshiftp1.y,nopenshiftp1.z,10);
       }
     }//<vs_m2dbcNP_end>
+
     #ifdef AVAILABLE_DIVCLEAN
     //<vs_divclean_ini>
     if(divclean){
@@ -1404,10 +1390,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity> 
   void JSphCpu::Interaction_Forces_ct5(const stinterparmsc& t,StInterResultc& res)const
 {
-  if(TMdbc2==MDBC2_None){ 
+  const TpMdbc2Mode tmdbc2=
+    (TMdbc2==MDBC2_NoPen && InterStep==INTERSTEP_SymPredictor? MDBC2_Std: TMdbc2); //<vs_m2dbcNP>
+  if(tmdbc2==MDBC2_None){ 
     if(Shifting)Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,true ,MDBC2_None>(t,res);
     else        Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,false,MDBC2_None>(t,res);
-  }else if(TMdbc2==MDBC2_Std){         
+  }else if(tmdbc2==MDBC2_Std){         
     if(Shifting)Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,true ,MDBC2_Std>(t,res);
     else        Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,false,MDBC2_Std>(t,res);
   }else{
@@ -1442,8 +1430,8 @@ template<TpKernel tker>
 }
 //==============================================================================
 void JSphCpu::Interaction_Forces_ct(const stinterparmsc& t,StInterResultc& res)const{
-       if(TKernel==KERNEL_Wendland)  Interaction_Forces_ct2<KERNEL_Wendland>(t,res);
-  else if(TKernel==KERNEL_Cubic)     Interaction_Forces_ct2<KERNEL_Cubic   >(t,res);
+       if(TKernel==KERNEL_Wendland)Interaction_Forces_ct2<KERNEL_Wendland>(t,res);
+  else if(TKernel==KERNEL_Cubic   )Interaction_Forces_ct2<KERNEL_Cubic   >(t,res);
 }
 
 //==============================================================================
@@ -1521,7 +1509,8 @@ void JSphCpu::UpdatePos(tdouble3 rpos,double movx,double movy,double movz
 void JSphCpu::ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
   ,const tfloat4* velrho1,const tfloat4* velrho2,const byte* boundmode
   ,double dt,double dt2,const float* ar,const tfloat3* ace,const tfloat4* shiftposfs 
-  ,tdouble3* pos,unsigned* dcell,typecode* code,tfloat4* velrhonew,const tfloat4* nopenshift)const
+  ,tdouble3* pos,unsigned* dcell,typecode* code,tfloat4* velrhonew
+  ,const tfloat4* nopenshift)const
 {
   const double dt205=0.5*dt*dt;
   const tdouble3 gravity=ToTDouble3(Gravity);
@@ -1550,19 +1539,20 @@ void JSphCpu::ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
         float(double(velrho2[p].y)+acegr.y*dt2),
         float(double(velrho2[p].z)+acegr.z*dt2),
         rhonew);
-      if(TMdbc2==MDBC2_NoPen){//<vs_m2dbcNP_start>
-        if(nopenshift[p].w>5.f){ //-check if correction should be applied or not
+      //-Adding no-penetration correction velocity for mDBC.
+      if(TMdbc2==MDBC2_NoPen){//<vs_m2dbcNP_ini>
+        if(nopenshift[p].w>5.f){ //-Check if correction should be applied or not.
           if(nopenshift[p].x!=0){
-            rvelrhonew.x=velrho1[p].x+nopenshift[p].x;//-Correcting velocity
-            dx=double(rvelrhonew.x)*dt;//-Adding displacement
+            rvelrhonew.x=velrho1[p].x+nopenshift[p].x;//-Correcting velocity.
+            dx=double(rvelrhonew.x)*dt;               //-Adding displacement.
           }
           if(nopenshift[p].y!=0){
-            rvelrhonew.y=velrho1[p].y+nopenshift[p].y;//-Correcting velocity
-            dy=double(rvelrhonew.y)*dt;//-Adding displacement
+            rvelrhonew.y=velrho1[p].y+nopenshift[p].y;//-Correcting velocity.
+            dy=double(rvelrhonew.y)*dt;               //-Adding displacement.
           }
           if(nopenshift[p].z!=0){                                            
-            rvelrhonew.z=velrho1[p].z+nopenshift[p].z;//-Correcting velocity                      
-            dz=double(rvelrhonew.z)*dt;//-Adding displacement
+            rvelrhonew.z=velrho1[p].z+nopenshift[p].z;//-Correcting velocity.                     
+            dz=double(rvelrhonew.z)*dt;               //-Adding displacement.
           }
         }
       }//<vs_m2dbcNP_end>
@@ -1641,7 +1631,6 @@ void JSphCpu::ComputeVerlet(double dt){
   VerletStep++;
   if(VerletStep<VerletSteps){
     const double twodt=dt+dt;
-    
     ComputeVerletVarsFluid(shift,indirvel,Velrho_c->cptr(),VelrhoM1_c->cptr()
       ,boundmode,dt,twodt,Ar_c->cptr(),Ace_c->cptr(),ShiftPosfs_c->cptr()
       ,Pos_c->ptr(),Dcell_c->ptr(),Code_c->ptr(),VelrhoM1_c->ptr(),AC_CPTR(NoPenShift_c));
@@ -1914,20 +1903,20 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
         double dx=(double(velrhoprec[p].x)+double(rvelrhonew.x))*  dt05; 
         double dy=(double(velrhoprec[p].y)+double(rvelrhonew.y))*  dt05; 
         double dz=(double(velrhoprec[p].z)+double(rvelrhonew.z))*  dt05;
-        //-Adding no-penetration correction velocity SHABA
-        if(TMdbc2==MDBC2_NoPen){//<vs_m2dbcNP_start>
-          if(nopenshift[p].w>5.f){ //-check if correction should be applied or not
-            if (nopenshift[p].x!=0){
-              rvelrhonew.x=velrhoprec[p].x+nopenshift[p].x;//-Correcting velocity 
-              dx=double(rvelrhonew.x)*dt;//-Adding displacement
+        //-Adding no-penetration correction velocity for mDBC.
+        if(TMdbc2==MDBC2_NoPen){//<vs_m2dbcNP_ini>
+          if(nopenshift[p].w>5.f){ //-Check if correction should be applied or not.
+            if(nopenshift[p].x!=0){
+              rvelrhonew.x=velrhoprec[p].x+nopenshift[p].x;//-Correcting velocity. 
+              dx=double(rvelrhonew.x)*dt;                  //-Adding displacement.
             }
-            if(nopenshift[p].y!= 0){
-              rvelrhonew.y=velrhoprec[p].y+nopenshift[p].y;//-Correcting velocity 
-              dy=double(rvelrhonew.y)*dt;//-Adding displacement
+            if(nopenshift[p].y!=0){
+              rvelrhonew.y=velrhoprec[p].y+nopenshift[p].y;//-Correcting velocity. 
+              dy=double(rvelrhonew.y)*dt;                  //-Adding displacement.
             }
-            if(nopenshift[p].z!= 0){
-              rvelrhonew.z=velrhoprec[p].z+nopenshift[p].z;//-Correcting velocity 
-              dz=double(rvelrhonew.z)*dt;//-Adding displacement
+            if(nopenshift[p].z!=0){
+              rvelrhonew.z=velrhoprec[p].z+nopenshift[p].z;//-Correcting velocity.
+              dz=double(rvelrhonew.z)*dt;                  //-Adding displacement.
             }
           }
         }//<vs_m2dbcNP_end>
@@ -2879,9 +2868,11 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void JSphCpu::Interacti
 /// Fuerzas de interacción para las partículas de estructura flexible.
 //==============================================================================
 template<TpKernel tker,TpVisco tvisco> void JSphCpu::Interaction_ForcesFlexStruc_ct1(float& flexstrucdtmax)const{
-       if(TMdbc2==MDBC2_None )Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None >(flexstrucdtmax);
-  else if(TMdbc2==MDBC2_Std  )Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_Std  >(flexstrucdtmax);
-  else if(TMdbc2==MDBC2_NoPen)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_NoPen>(flexstrucdtmax);
+  const TpMdbc2Mode tmdbc2=
+    (TMdbc2==MDBC2_NoPen && InterStep==INTERSTEP_SymPredictor? MDBC2_Std: TMdbc2); //<vs_m2dbcNP>
+       if(tmdbc2==MDBC2_None )Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None >(flexstrucdtmax);
+  else if(tmdbc2==MDBC2_Std  )Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_Std  >(flexstrucdtmax);
+  else if(tmdbc2==MDBC2_NoPen)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_NoPen>(flexstrucdtmax);
 }
 
 //==============================================================================

@@ -426,15 +426,13 @@ __device__ double3 KerUpdatePeriodicPos(double3 ps)
 /// Helper function for No penetration algorithm.
 //------------------------------------------------------------------------------
 __device__ void ComputeNoPenVel(const float dv,const float norm,const float dr
-  ,float& nopencount,float& nopenshift)
+  ,byte& nopencount,float& nopenshift)
 {
-  const float vfc=dv*norm;
-  if(vfc<0.f){//-fluid particle moving towards boundary?
+  if(dv*norm<0.f){//-Fluid particle moving towards boundary?
     const float ratio=max(abs(dr/norm),0.25f);
     const float factor=-4.f*ratio+3.f;
-    nopencount+=1.f; //-boundary particle counter for average
-                //-delta v = sum uij dot (nj cross nj)
-    nopenshift-=factor*dv*norm*norm;
+    nopenshift-=factor*dv*norm*norm; //-delta v = sum uij dot (nj cross nj)
+    nopencount++; //-boundary particle counter for average
   }
 }
 
@@ -543,14 +541,16 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   (bool boundp2,unsigned p1,const unsigned& pini,const unsigned& pfin,float visco
   ,const float* ftomassp,const float2* tauff,const float3* dengradcorr
   ,const float4* poscell,const float4* velrho,const typecode* code,const unsigned* idp
-  ,const byte* boundmode,const float3* tangenvel,const float3* motionvel,const float3* boundnorm //<vs_m2dbc>
+  ,const byte* boundmode,const float3* tangenvel       //<vs_m2dbc>
+    ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
   ,float massp2,bool ftp1
   ,const float4& pscellp1,const float4& velrhop1,float pressp1
   ,const float2& taup1_xx_xy,const float2& taup1_xz_yy,const float2& taup1_yz_zz
   ,float2& two_strainp1_xx_xy,float2& two_strainp1_xz_yy,float2& two_strainp1_yz_zz
   ,float3& acep1,float& arp1,float& visc,float& deltap1
-  ,TpShifting shiftmode,float4& shiftposfsp1,float3& nopenshift, float3& nopencount
-  ,float& fs_treshold,unsigned& neigh,float& pou //<vs_advshift>
+  ,TpShifting shiftmode,float4& shiftposfsp1
+  ,float3& nopenshift,uchar3& nopencount             //<vs_m2dbcNP>
+  ,float& fs_treshold,unsigned& neigh,float& pou     //<vs_advshift>
   ,const float4* shiftvel,float3& presssym,float3& pressasym,tmatrix3f& lcorr,const float3 shiftp1 //<vs_advshift>
   ,const float* psiclean,float& psicleanr,const float psicleanp1)     //<vs_divclean>
 {
@@ -683,25 +683,22 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         shiftposfsp1.w-=massrho*dot3;
       }
 
-      //-No-Penetration correction SHABA
+      //-mDBC No-Penetration correction (mdbc2==MDBC2_NoPen).
       if(boundp2 && mdbc2==MDBC2_NoPen && !ftp2){//<vs_m2dbcNP_ini>
-        const float rrmag=sqrt(rr2);
-        if(rrmag<1.25f*CTE.dp){ //-if fluid particle is less than 1.25dp from a boundary particle
-          const float norm=sqrt(boundnorm[p2].x*boundnorm[p2].x+boundnorm[p2].y*boundnorm[p2].y+boundnorm[p2].z*boundnorm[p2].z);
-          const float normx=boundnorm[p2].x/norm; float normy=boundnorm[p2].y/norm; float normz=boundnorm[p2].z/norm;
-          const float normdist=(normx*drx+normy*dry+normz*drz);
-          if(normdist<0.75f*norm && norm<1.75f*float(CTE.dp)) {//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
+        if(rr2<CTE.nopendp125p){ //-if fluid particle is less than 1.25dp from a boundary particle
+          const float3 bnor=boundnor[p2];
+          const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
+          const float normx=bnor.x/norm,normy=bnor.y/norm,normz=bnor.z/norm;
+          const float normdist=(normx*drx + normy*dry + normz*drz);
+          if(normdist<0.75f*norm && norm<CTE.nopendp175){//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
             const float3 movvelp2=motionvel[p2];
-            float absx=abs(normx);
-            float absy=abs(normy);
-            float absz=abs(normz);
-            // decompose the normal and apply correction in each direction separately
-            if(drx*normx<0.75f && absx>0.001f*CTE.dp)cusph::ComputeNoPenVel(velrhop1.x-movvelp2.x,normx,drx,
-                                                              nopencount.x,nopenshift.x);
-            if(dry*normy<0.75f && absy>0.001f*CTE.dp)cusph::ComputeNoPenVel(velrhop1.y-movvelp2.y,normy,dry,
-                                                              nopencount.y,nopenshift.y);
-            if(drz*normz<0.75f && absz>0.001f*CTE.dp)cusph::ComputeNoPenVel(velrhop1.z-movvelp2.z,normz,drz,
-                                                            nopencount.z,nopenshift.z);
+            //-Decompose the normal and apply correction in each direction separately.
+            if(drx*normx<0.75f && abs(normx)>0.001f*CTE.dp)
+              cusph::ComputeNoPenVel(velrhop1.x-movvelp2.x,normx,drx,nopencount.x,nopenshift.x);
+            if(dry*normy<0.75f && abs(normy)>0.001f*CTE.dp)
+              cusph::ComputeNoPenVel(velrhop1.y-movvelp2.y,normy,dry,nopencount.y,nopenshift.y);
+            if(drz*normz<0.75f && abs(normz)>0.001f*CTE.dp)
+              cusph::ComputeNoPenVel(velrhop1.z-movvelp2.z,normz,drz,nopencount.z,nopenshift.z);
           }
         }
       }//<vs_m2dbcNP_end>
@@ -792,9 +789,10 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,const unsigned* dcell,const float* ftomassp,const float2* tauff,float2* two_strain
   ,const float3* dengradcorr,const float4* poscell,const float4* velrho
   ,const typecode* code,const unsigned* idp
-  ,const byte* boundmode,const float3* tangenvel,const float3* motionvel,const float3* boundnormal //<vs_m2dbc>
+  ,const byte* boundmode,const float3* tangenvel     //<vs_m2dbc>
+  ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
   ,float* viscdt,float* ar,float3* ace,float* delta
-  ,TpShifting shiftmode,float4* shiftposfs, float4* nopenshift                                 //<vs_advshift>
+  ,TpShifting shiftmode,float4* shiftposfs,float4* nopenshift
   ,unsigned* fstype,const float4* shiftvel,bool corrector,bool simulate2d //<vs_advshift>
   ,const float* psiclean,float* psicleanrhs,float* cspsiclean,float divcleankp)  //<vs_divclean>
 {
@@ -807,8 +805,10 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     //-Variables for Shifting.
     float4 shiftposfsp1;
     if(shift)shiftposfsp1=shiftposfs[p1];
-    float3 nopenshiftp1 = make_float3(0,0,0); //-no-penetration array
-    float3 nopencountp1 = make_float3(0, 0, 0); //-no-penetration array
+
+    //-Variables for mDBC No-Penetration correction (mdbc2==MDBC2_NoPen).
+    float3 nopenshiftp1=make_float3(0,0,0);
+    uchar3 nopencountp1=make_uchar3(0,0,0);
 
     //-Variables for Advanced Shifting. //<vs_advshift_ini>
     unsigned neigh=0;
@@ -820,19 +820,15 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     tmatrix3f LCorr_inv;  cumath::Tmatrix3fReset(LCorr_inv);
     float3 shiftp1=make_float3(0,0,0);
     if(aleform && !CODE_IsFloating(code[p1]))shiftp1=make_float3(shiftvel[p1].x,shiftvel[p1].y,shiftvel[p1].z);
+    //<vs_advshift_end>
 
     //-Variable for divergence cleaning.
     float psicleanp1;
     float psicleanr=0;
     if(divclean)psicleanp1=psiclean[p1];
 
-    float Nzero=0;
-    if(simulate2d)Nzero=float((3.141592)*CTE.kernelsize2/(CTE.dp*CTE.dp));
-    else          Nzero=float((4.f/3.f)*(3.141592)*CTE.kernelsize2*CTE.kernelsize/(CTE.dp*CTE.dp*CTE.dp));
-    //<vs_advshift_end>
-
     //-Obtains data of particle p1 in case there are floating bodies.
-    bool ftp1;       //-Indicates if it is floating. | Indica si es floating.
+    bool ftp1=false;   //-Indicates if it is floating. | Indica si es floating.
     if(USE_FLOATING){
       const typecode cod=code[p1];
       ftp1=CODE_IsFloating(cod);
@@ -871,7 +867,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       if(pfin){
         KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean>
           (false,p1,pini,pfin,viscof,ftomassp,tauff,dengradcorr,poscell,velrho,code,idp
-          ,boundmode,tangenvel,motionvel,boundnormal //<vs_m2dbc>
+          ,boundmode,tangenvel,motionvel,boundnor //<vs_m2dbc>
           ,CTE.massf,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
           ,deltap1,shiftmode,shiftposfsp1,nopenshiftp1,nopencountp1
@@ -886,7 +882,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       if(pfin){
         KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean>
           (true,p1,pini,pfin,viscob,ftomassp,tauff,NULL,poscell,velrho,code,idp
-          ,boundmode,tangenvel,motionvel,boundnormal //<vs_m2dbc>
+          ,boundmode,tangenvel,motionvel,boundnor //<vs_m2dbc>
           ,CTE.massb,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
           ,deltap1,shiftmode,shiftposfsp1,nopenshiftp1,nopencountp1
@@ -923,6 +919,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     }
 
     if(corrector && shiftadv){
+      float Nzero=0;
+      if(simulate2d)Nzero=float((3.141592)*CTE.kernelsize2/(CTE.dp*CTE.dp));
+      else          Nzero=float((4.f/3.f)*(3.141592)*CTE.kernelsize2*CTE.kernelsize/(CTE.dp*CTE.dp*CTE.dp));
       unsigned fstypep1=0;
       if(simulate2d){
         if(fs_treshold<1.7) fstypep1=2;
@@ -955,25 +954,15 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       }
       if(shift)shiftposfs[p1]=shiftposfsp1;
     }
-    //-No-Penetration correction SHABA
-    if (mdbc2==MDBC2_NoPen){ //<vs_m2dbcNP_end>
-      if(nopencountp1.x>0.f|| nopencountp1.y>0.f|| nopencountp1.z>0.f){
+
+    //-mDBC No-Penetration correction (mdbc2==MDBC2_NoPen).
+    if(mdbc2==MDBC2_NoPen){ //<vs_m2dbcNP_ini>
+      if(nopencountp1.x || nopencountp1.y || nopencountp1.z){
         //-Average correction velocity over number of boundary particles
-        if (nopencountp1.x>0.f){//-if correction required x
-        nopenshift[p1].x=nopenshiftp1.x/ nopencountp1.x;
-        nopenshift[p1].w=10; //-correction needed? yes
-        }
-        if (nopencountp1.y>0.f){//-if correction required y
-            nopenshift[p1].y=nopenshiftp1.y/ nopencountp1.y;
-            nopenshift[p1].w=10; //-correction needed? yes
-        }
-        if (nopencountp1.z>0.f){//-if correction required z
-            nopenshift[p1].z=nopenshiftp1.z/ nopencountp1.z;
-            nopenshift[p1].w=10; //-correction needed? yes
-        }
-      }
-      else{
-        nopenshift[p1].w=0;//-correction needed? no
+        if(nopencountp1.x)nopenshiftp1.x=nopenshiftp1.x/nopencountp1.x;
+        if(nopencountp1.y)nopenshiftp1.y=nopenshiftp1.y/nopencountp1.y;
+        if(nopencountp1.z)nopenshiftp1.z=nopenshiftp1.z/nopencountp1.z;
+        nopenshift[p1]=make_float4(nopenshiftp1.x,nopenshiftp1.y,nopenshiftp1.z,10);
       }
     }//<vs_m2dbcNP_end>
     

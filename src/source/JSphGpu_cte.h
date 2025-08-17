@@ -44,6 +44,8 @@ typedef struct{
   float rhopzero;           ///<Reference density of the fluid [kg/m3].
   float ovrhopzero;         ///<ovrhopzero=1/RhopZero
   float movlimit;
+  float nopendp125p;        ///<Coefficient for No-Penetration mDBC ((1.25*dp)^2).
+  float nopendp175;         ///<Coefficient for No-Penetration mDBC (1.75*dp).
   //-Values on formulation options.
   unsigned tboundary;  
   //-Values for open periodic boundaries.
@@ -84,6 +86,8 @@ inline void SetCtegKsize(StCteInteraction& cte,float kernelh
   cte.dp=dp;
   cte.scell=scell;
   cte.movlimit=movlimit;
+  cte.nopendp125p=(1.25f*dp)*(1.25f*dp);
+  cte.nopendp175=1.75f*dp;
 }
 
 //==============================================================================

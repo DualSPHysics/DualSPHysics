@@ -385,7 +385,8 @@ protected:
   void ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
     ,const tfloat4* velrho1,const tfloat4* velrho2,const byte* boundmode
     ,double dt,double dt2,const float* ar,const tfloat3* ace,const tfloat4* shiftposfs
-    ,tdouble3* pos,unsigned* cell,typecode* code,tfloat4* velrhonew,const tfloat4* nopenshift)const;
+    ,tdouble3* pos,unsigned* cell,typecode* code,tfloat4* velrhonew
+    ,const tfloat4* nopenshift)const;
   void ComputeVelrhoBound(const tfloat4* velrhoold,const byte* boundmode
     ,const float* ar,double armul,tfloat4* velrhonew)const;
   void ComputeVerlet(double dt);

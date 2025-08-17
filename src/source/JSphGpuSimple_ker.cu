@@ -174,19 +174,21 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepVerl
           float(double(rvelrho2.y) + acegry*dt2),
           float(double(rvelrho2.z) + acegrz*dt2),
           rhonew);
-        if(mdbc2==MDBC2_NoPen){//<vs_m2dbcNP_start>
-          if(nopenshift[p].w>5.f){ //-check if correction should be applied or not
-            if(nopenshift[p].x!=0){
-                rvelrhonew.x=rvel1.x+nopenshift[p].x;//-Correcting velocity
-                dx=double(rvelrhonew.x)*dt;//-Adding displacement
+        //-Adding no-penetration correction velocity for mDBC.
+        if(mdbc2==MDBC2_NoPen){//<vs_m2dbcNP_ini>
+          const float4 rnopen=nopenshift[p];
+          if(rnopen.w>5.f){ //-Check if correction should be applied or not.
+            if(rnopen.x!=0){
+              rvelrhonew.x=rvel1.x+rnopen.x;//-Correcting velocity.
+              dx=double(rvelrhonew.x)*dt;   //-Adding displacement.
             }
-            if(nopenshift[p].y!=0){
-                rvelrhonew.y=rvel1.y+nopenshift[p].y;//-Correcting velocity
-                dy=double(rvelrhonew.y)*dt;//-Adding displacement
+            if(rnopen.y!=0){
+              rvelrhonew.y=rvel1.y+rnopen.y;//-Correcting velocity.
+              dy=double(rvelrhonew.y)*dt;   //-Adding displacement.
             }
-            if(nopenshift[p].z!=0){
-                rvelrhonew.z=rvel1.z+nopenshift[p].z;//-Correcting velocity
-                dz=double(rvelrhonew.z)*dt;//-Adding displacement
+            if(rnopen.z!=0){
+              rvelrhonew.z=rvel1.z+rnopen.z;//-Correcting velocity.
+              dz=double(rvelrhonew.z)*dt;   //-Adding displacement.
             }
           }
         }//<vs_m2dbcNP_end>
@@ -394,7 +396,8 @@ void ComputeStepSymplecticPre(bool floating,bool shift,bool inout,TpMdbc2Mode md
 //------------------------------------------------------------------------------
 template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerComputeStepSymplecticCor
   (unsigned n,unsigned npb,TpMdbc2Mode mdbc2,const float4* velrhopre,const byte* boundmode
-  ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel,const float4* nopenshift // SHABA
+  ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel
+  ,const float4* nopenshift
   ,const float4* shiftvel //<vs_advshift>
   ,double dtm,double dt,float rhopzero,float rhopoutmin,float rhopoutmax,float3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
@@ -443,20 +446,21 @@ template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerC
         double dx=(double(rvelrhopre.x)+double(rvelrhonew.x)) * dtm;
         double dy=(double(rvelrhopre.y)+double(rvelrhonew.y)) * dtm;
         double dz=(double(rvelrhopre.z)+double(rvelrhonew.z)) * dtm;
-        //-Adding no-penetration correction velocity SHABA
-        if(mdbc2==MDBC2_NoPen){//<vs_m2dbcNP_start>
-          if(nopenshift[p].w>5.f){ //-check if correction should be applied or not
-            if(nopenshift[p].x!=0){
-                rvelrhonew.x=rvelrhopre.x+nopenshift[p].x;//-Adding displacement
-                dx=double(rvelrhonew.x)*dt;//-Adding displacement
+        //-Adding no-penetration correction velocity for mDBC.
+        if(mdbc2==MDBC2_NoPen){//<vs_m2dbcNP_ini>
+          const float4 rnopen=nopenshift[p];
+          if(rnopen.w>5.f){ //-Check if correction should be applied or not.
+            if(rnopen.x!=0){
+              rvelrhonew.x=rvelrhopre.x+rnopen.x;//-Correcting velocity.
+              dx=double(rvelrhonew.x)*dt;        //-Adding displacement.
             }
-            if(nopenshift[p].y!=0){
-                rvelrhonew.y=rvelrhopre.y+nopenshift[p].y;//-Adding displacement
-                dy=double(rvelrhonew.y)*dt;//-Adding displacement
+            if(rnopen.y!=0){
+              rvelrhonew.y=rvelrhopre.y+rnopen.y;//-Correcting velocity.
+              dy=double(rvelrhonew.y)*dt;        //-Adding displacement.
             }
-            if(nopenshift[p].z!=0){
-                rvelrhonew.z=rvelrhopre.z+nopenshift[p].z;//-Adding displacement
-                dz=double(rvelrhonew.z)*dt;//-Adding displacement
+            if(rnopen.z!=0){
+              rvelrhonew.z=rvelrhopre.z+rnopen.z;//-Correcting velocity.
+              dz=double(rvelrhonew.z)*dt;        //-Adding displacement.
             }
           }
         }//<vs_m2dbcNP_end>

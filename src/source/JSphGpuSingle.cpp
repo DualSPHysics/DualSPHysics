@@ -593,6 +593,8 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   Timersg->TmStart(TMG_CfForces,true);
   const unsigned bsfluid=BlockSizes.forcesfluid;
   const unsigned bsbound=BlockSizes.forcesbound;
+  const TpMdbc2Mode tmdbc2=
+    (TMdbc2==MDBC2_NoPen && InterStep==INTERSTEP_SymPredictor? MDBC2_Std: TMdbc2); //<vs_m2dbcNP>
 
   //<vs_advshift_ini>
   const bool shiftadv=(ShiftingAdv!=NULL);
@@ -604,7 +606,7 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Interaction of Fluid-Fluid/Bound & Bound-Fluid (forces).
   const StInterParmsg parms=StrInterParmsg(Simulate2D
     ,TKernel,FtMode
-    ,TVisco,TDensity,ShiftingMode,TMdbc2 //<vs_m2dbcNP>
+    ,TVisco,TDensity,ShiftingMode,tmdbc2 //<vs_m2dbcNP>
     ,shiftadv,corrector,aleform,ncpress //<vs_advshift>
     ,Visco*ViscoBoundFactor,Visco
     ,bsbound,bsfluid,Np,Npb,NpbOk
@@ -632,7 +634,7 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Interaction flexible structure-flexible structure.
   if(FlexStruc){
     Timersg->TmStart(TMG_SuFlexStruc,false);
-    const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,TMdbc2
+    const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2
       ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
       ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()
       ,AG_CPTR(BoundMode_g),AG_CPTR(TangenVel_g)

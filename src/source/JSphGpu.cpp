@@ -852,7 +852,7 @@ void JSphGpu::PreInteraction_Forces(TpInterStep interstep){
   if(DDTArray)Delta_g->Reserve();
   if(Shifting)ShiftPosfs_g->Reserve();
   if(TVisco==VISCO_LaminarSPS)Sps2Strain_g->Reserve();
-  if(TMdbc2==MDBC2_NoPen)NoPenShift_g->Reserve(); // SHABA
+  if(TMdbc2==MDBC2_NoPen && interstep!=INTERSTEP_SymPredictor)NoPenShift_g->Reserve(); //<vs_m2dbcNP>
   if(ShiftingAdv){ //<vs_advshift_ini>
     FSMinDist_g->Reserve();
     FSNormal_g->Reserve();
@@ -923,13 +923,13 @@ void JSphGpu::PosInteraction_Forces(){
   Delta_g->Free();
   ShiftPosfs_g->Free();
   if(Sps2Strain_g)Sps2Strain_g->Free();
-  if(BoundMode_g)BoundMode_g->Free(); //-Reserved in MdbcBoundCorrection(). //<vs_m2dbc>
-  if(TangenVel_g)TangenVel_g->Free(); //-Reserved in MdbcBoundCorrection(). //<vs_m2dbc>
-  if(NoPenShift_g)NoPenShift_g->Free(); //<vs_m2dbcNP>
-  if(FSMinDist_g)FSMinDist_g->Free(); //<vs_advshift>
-  if(FSNormal_g)FSNormal_g->Free();   //<vs_advshift>
-  if(PsiCleanRhs_g)PsiCleanRhs_g->Free();  //<vs_divclean>
-  if(CsPsiClean_g)CsPsiClean_g->Free() ;   //<vs_divclean>
+  if(BoundMode_g)BoundMode_g->Free();     //-Reserved in MdbcBoundCorrection(). //<vs_m2dbc>
+  if(TangenVel_g)TangenVel_g->Free();     //-Reserved in MdbcBoundCorrection(). //<vs_m2dbc>
+  if(NoPenShift_g)NoPenShift_g->Free();   //<vs_m2dbcNP>
+  if(FSMinDist_g)FSMinDist_g->Free();     //<vs_advshift>
+  if(FSNormal_g)FSNormal_g->Free();       //<vs_advshift>
+  if(PsiCleanRhs_g)PsiCleanRhs_g->Free(); //<vs_divclean>
+  if(CsPsiClean_g)CsPsiClean_g->Free() ;  //<vs_divclean>
 }
 
 //==============================================================================
