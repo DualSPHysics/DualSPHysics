@@ -461,15 +461,15 @@ template<TpKernel tker,bool sim2d,TpSlipMode tslip,bool sp>
           #endif
           tangenvel[p1]=KerMdbc2TangenVel(bnormalp1,v2);
         }
-        else if (tslip==SLIP_FreeSlip) {//-Free slip: vel = ghost vel
-          // copy velocity from ghost node
-          const float3 v2 = make_float3(velrhofinal.x, velrhofinal.y, velrhofinal.z);
+        else if(tslip==SLIP_FreeSlip){//-Free slip: vel = ghost vel
+          //-Copy velocity from ghost node.
+          const float3 v2=make_float3(velrhofinal.x,velrhofinal.y,velrhofinal.z);
           #ifndef MDBC2_KEEPVEL
-            velrho[p1] = make_float4(v2.x, v2.y, v2.z, rhofinal);
+            velrho[p1]=make_float4(v2.x,v2.y,v2.z,rhofinal);
           #else
-            velrho[p1].w = rhofinal;
+            velrho[p1].w=rhofinal;
           #endif
-            tangenvel[p1] = KerMdbc2TangenVel(bnormalp1, v2);
+          tangenvel[p1]=KerMdbc2TangenVel(bnormalp1,v2);
         }
       }
       else{//-If unsubmerged switch off boundary particle.
@@ -521,32 +521,28 @@ template<TpKernel tker> void Interaction_Mdbc2CorrectionT(bool simulate2d
   ,cudaStream_t stm)
 {
   switch(slipmode){
-    case SLIP_NoSlip: { const TpSlipMode tslip = SLIP_NoSlip;
-      if (simulate2d) {
-          const bool sim2d = true;
-          Interaction_Mdbc2CorrectionT2 <tker, sim2d, tslip>(n, nbound, gravity
-              , dvd, mapposmin, posxy, posz, poscell, code, idp, boundnor, motionvel
-              , motionace, velrho, boundmode, tangenvel, stm);
+    case SLIP_NoSlip:{   const TpSlipMode tslip=SLIP_NoSlip;
+      if(simulate2d){    const bool sim2d=true;
+        Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
+          ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
+          ,motionace,velrho,boundmode,tangenvel,stm);
       }
-      else {
-          const bool sim2d = false;
-          Interaction_Mdbc2CorrectionT2 <tker, sim2d, tslip>(n, nbound, gravity
-              , dvd, mapposmin, posxy, posz, poscell, code, idp, boundnor, motionvel
-              , motionace, velrho, boundmode, tangenvel, stm);
+      else{              const bool sim2d=false;
+        Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
+          ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
+          ,motionace,velrho,boundmode,tangenvel,stm);
       }
     }break;
-    case SLIP_FreeSlip: { const TpSlipMode tslip = SLIP_FreeSlip;
-      if (simulate2d) {
-          const bool sim2d = true;
-          Interaction_Mdbc2CorrectionT2 <tker, sim2d, tslip>(n, nbound, gravity
-              , dvd, mapposmin, posxy, posz, poscell, code, idp, boundnor, motionvel
-              , motionace, velrho, boundmode, tangenvel, stm);
+    case SLIP_FreeSlip:{ const TpSlipMode tslip=SLIP_FreeSlip;
+      if(simulate2d){    const bool sim2d=true;
+        Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
+          ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
+          ,motionace,velrho,boundmode,tangenvel,stm);
       }
-      else {
-          const bool sim2d = false;
-          Interaction_Mdbc2CorrectionT2 <tker, sim2d, tslip>(n, nbound, gravity
-              , dvd, mapposmin, posxy, posz, poscell, code, idp, boundnor, motionvel
-              , motionace, velrho, boundmode, tangenvel, stm);
+      else{              const bool sim2d=false;
+        Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
+          ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
+          ,motionace,velrho,boundmode,tangenvel,stm);
       }
     }break;
     default: throw "SlipMode unknown at Interaction_Mdbc2CorrectionT().";
@@ -606,10 +602,10 @@ __global__ void KerCopyMotionVelAce(unsigned n,double dt,const unsigned* ridpmot
 /// Copy motion velocity and compute acceleration of moving particles.
 //==============================================================================
 void CopyMotionVelAce(unsigned nmoving,double dt,const unsigned* ridpmot
-  ,const float4* velrho,float3* motionvel,float3* motionace)
+  ,const float4* velrho,float3* motionvel,float3* motionace,cudaStream_t stm)
 {
   dim3 sgrid=GetSimpleGridSize(nmoving,SPHBSIZE);
-  KerCopyMotionVelAce <<<sgrid,SPHBSIZE>>> (nmoving,dt,ridpmot,velrho
+  KerCopyMotionVelAce <<<sgrid,SPHBSIZE,0,stm>>> (nmoving,dt,ridpmot,velrho
     ,motionvel,motionace);
 }
 //<vs_m2dbc_end>

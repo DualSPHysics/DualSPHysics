@@ -187,8 +187,8 @@ protected:
 
   //-Configuration on limits of calculation area.
   bool   FixedDomMCel; ///<Fixed calculation area.
-  tuint3 DomMCelIni0;  ///<Initial first cell within the Map defining calculation area.
-  tuint3 DomMCelFin0;  ///<Initial last cell within the Map defining calculation area.
+  tuint3 DomMCelIni0;  ///<Initial first cell within the Map defining calculation area according to position and kernel size.
+  tuint3 DomMCelFin0;  ///<Initial last cell within the Map defining calculation area according to position and kernel size.
 
   //-Configuration variables.
   bool SaveVtkPart; //-Creates VTK files for each PART.

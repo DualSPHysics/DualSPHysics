@@ -175,12 +175,11 @@ void JSphGpu::InitVars(){
   Ace_g=NULL;
   Ar_g=NULL;
   Delta_g=NULL;
-  NoPenShift_g = NULL; //<vs_m2dbcNP>
+  NoPenShift_g=NULL;   //-mDBC2  //<vs_m2dbcNP>
+  ShiftPosfs_g=NULL;   //-Shifting
 
-  SpsTauRho2_g=NULL;   //-Laminar+SPS.
-  Sps2Strain_g=NULL;   //-Laminar+SPS.
-
-  ShiftPosfs_g=NULL;   //-Shifting.
+  SpsTauRho2_g=NULL;   //-Laminar+SPS
+  Sps2Strain_g=NULL;   //-Laminar+SPS
 
   ShiftVel_g=NULL;     //-ShiftingAdvanced //<vs_advshift>
   FSType_g=NULL;       //-ShiftingAdvanced //<vs_advshift>
@@ -392,11 +391,10 @@ void JSphGpu::FreeGpuMemoryParticles(){
   delete Ar_g;          Ar_g=NULL;
   delete Delta_g;       Delta_g=NULL;
   delete NoPenShift_g;  NoPenShift_g=NULL;  //-NoPenetration //<vs_m2dbcNP>
+  delete ShiftPosfs_g;  ShiftPosfs_g=NULL;  //-Shifting
 
-  delete SpsTauRho2_g;  SpsTauRho2_g=NULL;  //-Laminar+SPS.
-  delete Sps2Strain_g;  Sps2Strain_g=NULL;  //-Laminar+SPS.
-
-  delete ShiftPosfs_g;  ShiftPosfs_g=NULL;  //-Shifting.
+  delete SpsTauRho2_g;  SpsTauRho2_g=NULL;  //-Laminar+SPS
+  delete Sps2Strain_g;  Sps2Strain_g=NULL;  //-Laminar+SPS
 
   delete ShiftVel_g;    ShiftVel_g=NULL;    //-ShiftingAdvanced //<vs_advshift>
   delete FSType_g;      FSType_g=NULL;      //-ShiftingAdvanced //<vs_advshift>
@@ -459,17 +457,17 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
   Ace_g       =new agfloat3("Aceg"   ,Arrays_Gpu,false); //-NO INITIAL MEMORY.
   Ar_g        =new agfloat ("Arg"    ,Arrays_Gpu,false); //-NO INITIAL MEMORY.
   Delta_g     =new agfloat ("Deltag" ,Arrays_Gpu,false); //-NO INITIAL MEMORY.
-  //-Arrays for No Pentration.
+  //-Arrays for mDBC No Penetration.
   if(TMdbc2==MDBC2_NoPen){
-    NoPenShift_g = new agfloat4("NoPenShiftg", Arrays_Gpu, false); //-NO INITIAL MEMORY.
+    NoPenShift_g=new agfloat4("NoPenShiftg",Arrays_Gpu,false); //-NO INITIAL MEMORY. //<vs_m2dbcNP>
   }
+  //-Arrays for Shifting.
+  ShiftPosfs_g=new agfloat4("ShiftPosfsg",Arrays_Gpu,false); //-NO INITIAL MEMORY.
   //-Arrays for Laminar+SPS.
   if(TVisco==VISCO_LaminarSPS){
     SpsTauRho2_g=new agsymatrix3f("SpsTauRho2g",Arrays_Gpu,true);
     Sps2Strain_g=new agsymatrix3f("Sps2Straing",Arrays_Gpu,false); //-NO INITIAL MEMORY.
   }
-  //-Arrays for Shifting.
-  ShiftPosfs_g=new agfloat4("ShiftPosfsg",Arrays_Gpu,false); //-NO INITIAL MEMORY.
   //-Arrays for Advanced shifting. //<vs_advshift_ini>
   if(ShiftingAdv!=NULL){
     ShiftVel_g    =new agfloat4 ("ShiftVel_g" ,Arrays_Gpu,true); 
@@ -627,17 +625,21 @@ void JSphGpu::ParticlesDataUp(unsigned n,const tfloat3* boundnor){
 /// - code: Recupera datos de Codeg.
 /// - onlynormal: Solo se queda con las normales, elimina las particulas periodicas.
 //==============================================================================
-unsigned JSphGpu::ParticlesDataDown(unsigned n,unsigned pini,bool code
-  ,bool onlynormal,const byte* filterg,unsigned& npfilterdel)
+unsigned JSphGpu::ParticlesDataDown(unsigned n,unsigned pini,bool selcode
+  ,bool onlynormal,tfloat3* bnorc,const byte* filterg,unsigned& npfilterdel)
 {
   unsigned num=n;
+  const bool selnor=(bnorc!=NULL);
   //-Copy data from GPU memory.
   Idp_g   ->CuCopyToHostOffset(pini,Idp_c  ,0,n);
   Posxy_g ->CuCopyToHostOffset(pini,Posxy_c,0,n);
   Posz_g  ->CuCopyToHostOffset(pini,Posz_c,0,n);
   Velrho_g->CuCopyToHostOffset(pini,Velrho_c,0,n);
-  if(code || onlynormal){
+  if(selcode || onlynormal){
     Code_g->CuCopyToHostOffset(pini,Code_c,0,n);
+  }
+  if(selnor){
+    BoundNor_g->CuCopyToHostOffset2(pini,bnorc,0,n);
   }
   //-Creates simple CPU pointers.
   unsigned* idpc   =Idp_c->ptr(); 
@@ -669,6 +671,7 @@ unsigned JSphGpu::ParticlesDataDown(unsigned n,unsigned pini,bool code
         poszc  [p2]=poszc  [p];
         velrhoc[p2]=velrhoc[p];
         codec  [p2]=codec  [p];
+        if(selnor)bnorc[p2]=bnorc[p];
       }
       if(!selected){
         ndel++;
@@ -717,23 +720,22 @@ void JSphGpu::ConfigBlockSizes(bool usezone,bool useperi){
       const StInterParmsg parms=StrInterParmsg(Simulate2D
         ,TKernel,FtMode
         ,TVisco,TDensity,ShiftingMode,TMdbc2 //<vs_m2dbc>
-        ,false,false,false,false //<vs_advshift>
+        ,false,false,false,false             //<vs_advshift>
         ,0,0,0,0,100,0,0
         ,0,0,divdatag,NULL
         ,NULL,NULL,NULL
         ,NULL,NULL,NULL
-        ,NULL,NULL,NULL //<vs_m2dbc>
-        ,NULL //<vs_m2dbc> //SHABA4
+        ,NULL,NULL,NULL,NULL    //<vs_m2dbc>
         ,NULL,NULL,NULL
         ,NULL,NULL,NULL,NULL
-        ,NULL
-        ,NULL
-        ,NULL // SHABA
-        ,NULL,NULL     //<vs_advshift>
+        ,NULL                   //<vs_m2dbc>
+        ,NULL,NULL
+        ,NULL,NULL              //<vs_advshift>
         ,NULL,NULL,NULL,0,false //<vs_divclean>
         ,NULL,&kerinfo);
       cusph::Interaction_Forces(parms);
-      if(UseDEM)cusph::Interaction_ForcesDem(BlockSizes.forcesdem,CaseNfloat,divdatag,NULL,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,&kerinfo);
+      if(UseDEM)cusph::Interaction_ForcesDem(BlockSizes.forcesdem,CaseNfloat
+        ,divdatag,NULL,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,&kerinfo);
     #endif
     //Log->Printf("====> bound -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesbound_rg,kerinfo.forcesbound_bs,kerinfo.forcesbound_bsmax);
     //Log->Printf("====> fluid -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesfluid_rg,kerinfo.forcesfluid_bs,kerinfo.forcesfluid_bsmax);
@@ -826,7 +828,7 @@ void JSphGpu::InitFloatingsGpu(float* ftomasspg,float4* ftodatag
 //==============================================================================
 void JSphGpu::InitRunGpu(){
   unsigned nfilter=0;
-  ParticlesDataDown(Np,0,false,false,NULL,nfilter);
+  ParticlesDataDown(Np,0,false,false,NULL,NULL,nfilter);
   InitRun(Np,Idp_c->cptr(),AuxPos_c->cptr());
   if(CaseNfloat)InitFloatingsGpu(FtoMasspg,FtoDatpg,FtoCenterg,DemDatag);
   if(TStep==STEP_Verlet)VelrhoM1_g->CuCopyFrom(Velrho_g,Np);
@@ -857,7 +859,6 @@ void JSphGpu::PreInteraction_Forces(TpInterStep interstep){
     FSMinDist_g->Reserve();
     FSNormal_g->Reserve();
   } //<vs_advshift_end>
-
   //<vs_divclean_ini>
   if(DivCleaning){
     PsiCleanRhs_g->Reserve(); 
@@ -866,7 +867,7 @@ void JSphGpu::PreInteraction_Forces(TpInterStep interstep){
     CsPsiClean_g->CuMemset(0,Np);
     CsPsiCleanMax=0;
   }  
-  //vs_divclean_end>
+  //<vs_divclean_end>
 
   //-Initialise arrays.
   const unsigned npf=Np-Npb;
@@ -875,7 +876,7 @@ void JSphGpu::PreInteraction_Forces(TpInterStep interstep){
   Ace_g->CuMemset(0,Np);                                            //Aceg[]=(0)
   if(AG_CPTR(Delta_g))Delta_g->CuMemset(0,Np);                      //Deltag[]=0
   if(AG_CPTR(Sps2Strain_g))Sps2Strain_g->CuMemsetOffset(Npb,0,npf); //Sps2Straing[]=(0)
-  if(AG_CPTR(NoPenShift_g))NoPenShift_g->CuMemset(0,Np);            //NoPenShiftg[]=(0) //<vs_m2dbcNP
+  if(AG_CPTR(NoPenShift_g))NoPenShift_g->CuMemset(0,Np);            //NoPenShiftg[]=(0) //<vs_m2dbcNP>
   
   //-Select particles for shifting.
   if(AC_CPTR(ShiftPosfs_g))Shifting->InitGpu(npf,Npb,Posxy_g->cptr()
@@ -900,7 +901,7 @@ void JSphGpu::PreInteraction_Forces(TpInterStep interstep){
     ,CellDiv->GetAuxMem(cusph::ReduMaxFloatSize(Np-pini)));
   VelMax=sqrt(velmax);
 
-  ViscDt_g->CuMemset(0,Np); //ViscDtg[]=0
+  ViscDt_g->CuMemset(0,Np);           //ViscDtg[]=0
   ViscDtMax=0;
   //<vs_flexstruc_ini>
   if(FlexStruc){
@@ -936,7 +937,7 @@ void JSphGpu::PosInteraction_Forces(){
 /// Updates particles according to forces and dt using Verlet.
 /// Actualizacion de particulas segun fuerzas y dt usando Verlet.
 //==============================================================================
-void JSphGpu::ComputeVerlet(double dt){  //pdtedom
+void JSphGpu::ComputeVerlet(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool shift=(ShiftingMode!=SHIFT_None);
   const bool inout=(InOut!=NULL);
@@ -985,7 +986,6 @@ void JSphGpu::ComputeVerlet(double dt){  //pdtedom
 
   //-The new values are calculated in VelrhoM1_g.
   Velrho_g->SwapPtr(VelrhoM1_g); //-Exchanges Velrho_g and VelrhoM1_g.
-
   Timersg->TmStop(TMG_SuComputeStep,true);
 }
 
@@ -1014,7 +1014,8 @@ void JSphGpu::ComputeSymplecticPre(double dt){
   const double dt05=dt*.5;
   const float3* indirvel=(InOut? InOut->GetDirVelg(): NULL);
   const byte* boundmode=AG_CPTR(BoundMode_g); //<vs_m2dbc>
-  cusphs::ComputeStepSymplecticPre(WithFloating,shift,inout,TMdbc2,Np,Npb
+  const bool mdbc2=(TMdbc2>=MDBC2_Std);
+  cusphs::ComputeStepSymplecticPre(WithFloating,shift,inout,mdbc2,Np,Npb
     ,VelrhoPre_g->cptr(),boundmode,Ar_g->cptr(),Ace_g->cptr(),ShiftPosfs_g->cptr()
     ,indirvel,dt05,RhopZero,RhopOutMin,RhopOutMax,Gravity
     ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
@@ -1065,8 +1066,9 @@ void JSphGpu::ComputeSymplecticCorr(double dt){
   const byte*   boundmode=AG_CPTR(BoundMode_g); //<vs_m2dbc>
   const float4* shiftvel=AG_CPTR(ShiftVel_g); //<vs_advshift>
   cusphs::ComputeStepSymplecticCor(WithFloating,shift,shiftadv,inout,TMdbc2,Np,Npb
-    ,VelrhoPre_g->cptr(),boundmode,Ar_g->cptr(),Ace_g->cptr(),ShiftPosfs_g->cptr()
-    ,indirvel,AG_CPTR(NoPenShift_g),shiftvel,dt05,dt,RhopZero,RhopOutMin,RhopOutMax,Gravity // SHABA
+    ,VelrhoPre_g->cptr(),boundmode,Ar_g->cptr(),Ace_g->cptr()
+    ,ShiftPosfs_g->cptr(),indirvel,AG_CPTR(NoPenShift_g),shiftvel
+    ,dt05,dt,RhopZero,RhopOutMin,RhopOutMax,Gravity
     ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
     ,AG_PTR(PsiClean_g),AG_CPTR(PsiCleanPre_g),AG_CPTR(PsiCleanRhs_g),DivCleaning,NULL);  //<vs_divclean>
 
@@ -1102,30 +1104,31 @@ void JSphGpu::ComputeSymplecticCorr(double dt){
 //==============================================================================
 double JSphGpu::DtVariable(bool final){
   //-dt1 depends on force per unit mass.
-  const double acemax=sqrt(double(AceMax));
   const double dt1=(AceMax? (sqrt(double(KernelH)/AceMax)): DBL_MAX); 
   //-dt2 combines the Courant and the viscous time-step controls.
   const double dt2=double(KernelH)/(max(Cs0,VelMax*10.)+double(KernelH)*ViscDtMax);
-  //-dt3 uses the maximum speed of sound across all structure particles.
+  //-dt3 uses the maximum speed of sound across all structure particles.      //<vs_flexstruc>
   const double dt3=(FlexStrucDtMax? double(KernelH)/FlexStrucDtMax: DBL_MAX); //<vs_flexstruc>
   //-dt new value of time step.
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
     //-dt4 uses the maximum local speed of sound across all fluid particles.
     const double dt4=(DivCleaning? double(KernelH)/CsPsiCleanMax: DBL_MAX); //<vs_divclean>
     double dt=CFLnumber*min(dt1,min(dt2,min(dt3,dt4)));
-  #else
+  #else                      //<vs_divclean_end>
   double dt=CFLnumber*min(dt1,min(dt2,dt3));
-  #endif
+  #endif                     //<vs_divclean>
   //-Use dt value defined by FixedDt object.
   if(FixedDt)dt=FixedDt->GetDt(TimeStep,dt);
   //-Check that the dt is valid.
   if(fun::IsNAN(dt) || fun::IsInfinity(dt)){
+    //<vs_flexstruc_ini>
     if(FlexStruc)Run_Exceptioon(fun::PrintStr(
-    "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f, FlexStrucDtMax=%f) is NaN or infinity at nstep=%u."
-    ,dt,AceMax,VelMax,ViscDtMax,FlexStrucDtMax,Nstep));
-    else         Run_Exceptioon(fun::PrintStr(
-    "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f) is NaN or infinity at nstep=%u."
-    ,dt,AceMax,VelMax,ViscDtMax,Nstep));
+      "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f, FlexStrucDtMax=%f) is NaN or infinity at nstep=%u."
+      ,dt,AceMax,VelMax,ViscDtMax,FlexStrucDtMax,Nstep));
+    //<vs_flexstruc_end>
+    Run_Exceptioon(fun::PrintStr(
+      "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f) is NaN or infinity at nstep=%u."
+      ,dt,AceMax,VelMax,ViscDtMax,Nstep));
   }
   //-Correct dt with minimum allowed value.
   if(dt<double(DtMin)){ 
@@ -1267,6 +1270,7 @@ void JSphGpu::SaveVtkNormalsGpu(std::string filename,int numfile,unsigned np,uns
   delete[] nor;
 }
 
+//<vs_advshift_ini>
 //==============================================================================
 /// Saves VTK file with particle data (degug).
 /// Graba fichero VTK con datos de las particulas (degug).
@@ -1294,7 +1298,7 @@ void JSphGpu::DgSaveVtkParticlesGpu(std::string filename,int numfile
   delete[] idph;
   delete[] velrhoh;
   delete[] fsnormalh;
-}
+}//<vs_advshift_end>
 
 //==============================================================================
 /// Saves VTK file with particle data (degug).
@@ -1438,7 +1442,7 @@ void JSphGpu::DgSaveVtkParticlesGpu(std::string filename,int numfile
   //-Allocates memory.
   const unsigned n=pfin-pini;
   unsigned nfilter=0;
-  ParticlesDataDown(n,pini,code,false,NULL,nfilter);
+  ParticlesDataDown(n,pini,code,false,NULL,NULL,nfilter);
   tfloat3* pos=new tfloat3[n];
   for(unsigned p=0;p<n;p++)pos[p]=ToTFloat3(AuxPos_c->cptr()[p]);
   byte* type=new byte[n];
@@ -1624,9 +1628,6 @@ void JSphGpu::DgSaveCsvParticles2(std::string filename,int numfile
   }
   else Run_ExceptioonFile("File could not be opened.",filename);
 }
-
-const unsigned JSphGpu::MaxNStmFloatings;
-
 
 #ifdef _WITHMR //<vs_vrres_ini>
 void JSphGpu::DgSaveVtkParticlesGpuMultiRes(std::string filename,int numfile,unsigned pini,unsigned pfin

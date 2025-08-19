@@ -275,12 +275,12 @@ protected:
   tdouble3 PeriZinc;    ///<Value that is added at the outer limit to modify the position.
 
   //-Variables to restart simulation.
-  std::string PartBeginDir;   ///<Searches directory for starting PART.                   | Directorio donde busca el PART de arranque.
-  unsigned PartBegin;         ///<Indicates the start (0: no resumption).                 | Indica el PART de arranque (0:Sin reanudacion).
-  unsigned PartBeginFirst;    ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
-  double PartBeginTimeStep;   ///<initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
-  ullong PartBeginTotalNp;    ///<Total number of simulated particles.
-  bool RestartChrono;         ///<Allows restart with Chrono active (default=0).
+  std::string PartBeginDir;      ///<Searches directory for starting PART.                   | Directorio donde busca el PART de arranque.
+  unsigned PartBegin;            ///<Indicates the start (0: no resumption).                 | Indica el PART de arranque (0:Sin reanudacion).
+  unsigned PartBeginFirst;       ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
+  double PartBeginTimeStep;      ///<Initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
+  ullong PartBeginTotalNp;       ///<Total number of simulated particles.
+  bool RestartChrono;            ///<Allows restart with Chrono active (default=0).
 
   JDsPartsOut* PartsOut;        ///<Stores excluded particles until they are saved. | Almacena las particulas excluidas hasta su grabacion.
   bool WrnPartsOut;           ///<Active warning according to number of out particles (default=1).
@@ -349,10 +349,10 @@ protected:
 
   JSphFlexStruc* FlexStruc; ///<Object for flexible structures. //<vs_flexstruc>
 
-  std::string SvExtraParts;         ///<Part interval (or list) for saving extra data for restart option (default=empty=disabled)
+  std::string SvExtraParts;      ///<Part interval (or list) for saving extra data for restart option (default=empty=disabled).
   JDsExtraDataSave* SvExtraDataBi4; ///<To store extra data for restart option (SvExtraParts).
 
-  JDsOutputParts* OutputParts;      ///<Object for output particle filter. //<vs_outpaarts>
+  JDsOutputParts* OutputParts;   ///<Object for output particle filter. //<vs_outpaarts>
 
   JDsPips* DsPips;          ///<Object for PIPS calculation.
 
@@ -388,7 +388,7 @@ protected:
 
   tdouble3 DomRealPosMin;  ///<Real lower limit of the simulation according to DomCelIni/Fin (without periodic condition borders) DomRealPosMin=max(DomPosMin,MapRealPosMin) | Limite real inferior de simulacion segun DomCelIni/Fin (sin bordes de condiciones periodicas).
   tdouble3 DomRealPosMax;  ///<Real upper limit of the simulation according to DomCelIni/Fin (without periodic condition borders) DomRealPosMax=min(DomPosMax,MapRealPosMax) | Limite real superior de simulacion segun DomCelIni/Fin (sin bordes de condiciones periodicas).
-  unsigned DomCellCode;    ///<Key for encoding cell position within the Domain. | Clave para la codificacion de la celda de posicion dentro de Domain.
+  TpCellCode DomCellCode;  ///<Key for encoding cell position within the Domain. | Clave para la codificacion de la celda de posicion dentro de Domain.
 
   //-Controls particle number.
   bool NpDynamic;          ///<CaseNp can increase.

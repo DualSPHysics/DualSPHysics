@@ -158,6 +158,18 @@ tuint3* JDebugSphGpu::GetPosCell_Cell(unsigned n,const tfloat4* poscell){
 }
 
 //==============================================================================
+/// Find value in array since first position. 
+/// Returns UINT_MAX when it was not found.
+//==============================================================================
+unsigned JDebugSphGpu::FindValue(unsigned value,unsigned n,const unsigned* v
+  ,unsigned first)
+{
+  unsigned c=first;
+  for(;c<n && v[c]!=value;c++);
+  return(c<n? c: UINT_MAX);
+}
+
+//==============================================================================
 /// Checks list of variables and returns the unknown variable.
 //==============================================================================
 std::string JDebugSphGpu::PrepareVars(const std::string& vlist){

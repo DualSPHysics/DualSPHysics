@@ -359,6 +359,38 @@ void JSpVtkShape::AddQuadWire(const tdouble3& p1,const tdouble3& p2
 }
 
 //==============================================================================
+/// Add 2d quad.
+//==============================================================================
+void JSpVtkShape::AddQuadSize(const tfloat3& p0,const tfloat3& sizexyz,word v)
+{
+  AddQuad(p0,p0+TFloat3(sizexyz.x,0,0),p0+TFloat3(sizexyz.x,0,sizexyz.z)
+    ,p0+TFloat3(0,0,sizexyz.z),v);
+}
+//==============================================================================
+/// Add 2d quad.
+//==============================================================================
+void JSpVtkShape::AddQuadSize(const tdouble3& p0,const tdouble3& sizexyz,word v)
+{
+  AddQuadSize(ToTFloat3(p0),ToTFloat3(sizexyz),v);
+}
+
+//==============================================================================
+/// Add 2d quad.
+//==============================================================================
+void JSpVtkShape::AddQuadSizeWire(const tfloat3& p0,const tfloat3& sizexyz,word v)
+{
+  AddQuadWire(p0,p0+TFloat3(sizexyz.x,0,0),p0+TFloat3(sizexyz.x,0,sizexyz.z)
+    ,p0+TFloat3(0,0,sizexyz.z),v);
+}
+//==============================================================================
+/// Add 2d quad.
+//==============================================================================
+void JSpVtkShape::AddQuadSizeWire(const tdouble3& p0,const tdouble3& sizexyz,word v)
+{
+  AddQuadSizeWire(ToTFloat3(p0),ToTFloat3(sizexyz),v);
+}
+
+//==============================================================================
 /// Add quad with orthogonal vector.
 //==============================================================================
 void JSpVtkShape::AddQuadOrtho(const tfloat3& p1,const tfloat3& v1

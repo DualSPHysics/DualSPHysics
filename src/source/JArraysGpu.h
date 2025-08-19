@@ -400,6 +400,12 @@ public:
       ,size);
   }
   //----------------------------------------------------------------------------
+  void CuCopyToHostOffset2(unsigned src_offset,T2* dst_ptr,unsigned dst_offset
+    ,size_t size)const
+  { 
+    CuCopyToHostOffset(src_offset,(T*)dst_ptr,dst_offset,size);
+  }
+  //----------------------------------------------------------------------------
   //----------------------------------------------------------------------------
   void CuCopyFromHost(const TCPU* src,size_t size){ 
     PCopyFromHost((const JArrayCpu*)src,size);

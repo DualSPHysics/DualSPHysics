@@ -16,7 +16,7 @@
  You should have received a copy of the GNU Lesser General Public License along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>. 
 */
 
-/// \file JSphCpu.cpp \brief Implements the class \ref JSphCpu.
+/// \file JSphCpu_preloop.cpp \brief Implements Preloop code in the class \ref JSphCpu.
 
 #include "JSphCpu.h"
 #include "JCellSearch_inline.h"

@@ -31,7 +31,7 @@ typedef struct{
   tint3 cellzero;
   const unsigned* begincell;
   float scell;
-  unsigned domcellcode;
+  TpCellCode domcellcode;
   tdouble3 domposmin;
 }StDivDataCpu;
 
@@ -48,7 +48,7 @@ inline StDivDataCpu DivDataCpuNull(){
 //==============================================================================
 inline StDivDataCpu MakeDivDataCpu(int scelldiv,const tuint3& ncells
   ,const tuint3& cellmin,const unsigned* begincell,float scell
-  ,unsigned domcellcode,const tdouble3& domposmin)
+  ,TpCellCode domcellcode,const tdouble3& domposmin)
 {
   StDivDataCpu ret;
   ret.scelldiv=scelldiv;

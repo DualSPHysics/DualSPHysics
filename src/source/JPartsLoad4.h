@@ -47,6 +47,8 @@
 #include "JObject.h"
 #include <cstring>
 
+class JLog2;
+
 //##############################################################################
 //# JPartsLoad4
 //##############################################################################
@@ -56,6 +58,7 @@ class JPartsLoad4 : protected JObject
 {
 protected:
   const bool UseOmp;
+  JLog2* Log;
 
   std::string FileLoaded;  ///<Path and filename of loaded file.
   unsigned Npiece;
@@ -82,17 +85,16 @@ protected:
   tdouble3 CasePosMin;
   tdouble3 CasePosMax;
 
+  //-Variables to restart.
   unsigned PartBegin;
   double PartBeginTimeStep;
   ullong PartBeginTotalNp;    ///<Total number of simulated particles.
-
-  //-Variables to restart.
   double SymplecticDtPre;     ///<Previous Dt to use with Symplectic.
   double DemDtForce;          ///<Dt for tangencial acceleration in DEM calculations.
 
   //-Variables for particles.
   unsigned Count;      ///<Total number of particles.
-  unsigned BoundCount; ///<Number of boundary particles.
+  unsigned BoundCount; ///<Number of boundary particles when normals are defined.
   unsigned* Idp;       ///<Identifier of particle [Count].
   tdouble3* Pos;       ///<Position of particle [Count].
   tfloat4*  VelRho;    ///<Velocity + density of particle [Count].
@@ -105,13 +107,16 @@ protected:
   void CalculateCasePos();
 
 public:
-  JPartsLoad4(bool useomp);
+  JPartsLoad4(bool useomp,JLog2* log);
   ~JPartsLoad4();
   void Reset();
 
   void LoadParticles(const std::string& casedir,const std::string& casename,unsigned partbegin,const std::string& casedirbegin);
-  void CheckConfig(ullong casenp,ullong casenfixed,ullong casenmoving,ullong casenfloat,ullong casenfluid,bool simulate2d,double simulate2dposy,TpPeri tperi)const;
-  void CheckConfig(ullong casenp,ullong casenfixed,ullong casenmoving,ullong casenfloat,ullong casenfluid)const;
+  void CheckConfig(ullong casenp,ullong casenfixed,ullong casenmoving
+    ,ullong casenfloat,ullong casenfluid,bool simulate2d,double simulate2dposy
+    ,TpPeri tperi)const;
+  void CheckConfig(ullong casenp,ullong casenfixed,ullong casenmoving
+    ,ullong casenfloat,ullong casenfluid)const;
   void RemoveBoundary();
 
   unsigned GetCount()const{ return(Count); }
@@ -120,15 +125,14 @@ public:
   void GetMapSize(tdouble3& mapmin,tdouble3& mapmax)const;
   void CalculeLimits(double border,double borderperi
     ,bool perix,bool periy,bool periz,tdouble3& mapmin,tdouble3& mapmax);
-  void CalculeLimitsPos(tdouble3 posmin,tdouble3 posmax,double border,double borderperi
-    ,bool perix,bool periy,bool periz,tdouble3& mapmin,tdouble3& mapmax)const;
+  void CalculeLimitsPos(tdouble3 posmin,tdouble3 posmax,double border
+    ,double borderperi,bool perix,bool periy,bool periz,tdouble3& mapmin
+    ,tdouble3& mapmax)const;
 
   std::string GetFileLoaded()const{ return(FileLoaded); }
   bool GetSimulate2D()const{ return(Simulate2D); }
   double GetSimulate2DPosY()const{ return(Simulate2DPosY); }
   bool GetPosSingle()const{ return(PosSingle); }
-  double GetPartBeginTimeStep()const{ return(PartBeginTimeStep); }
-  ullong GetPartBeginTotalNp()const{ return(PartBeginTotalNp); }
 
   double GetCaseH()const{ return(CaseH); }
   ullong GetCaseNfixed() const{ return(CaseNfixed); }
@@ -144,6 +148,8 @@ public:
   tdouble3 GetCasePosMin()const{ return(CasePosMin); }
   tdouble3 GetCasePosMax()const{ return(CasePosMax); }
 
+  double GetPartBeginTimeStep()const{ return(PartBeginTimeStep); }
+  ullong GetPartBeginTotalNp()const{ return(PartBeginTotalNp); }
   double GetSymplecticDtPre()const{ return(SymplecticDtPre); }
   double GetDemDtForce()const{ return(DemDtForce); }
 

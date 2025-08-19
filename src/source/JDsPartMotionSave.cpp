@@ -120,9 +120,12 @@ void JDsPartMotionSave::ConfigMotionRefs(unsigned np,const tdouble3* pos
   ,const unsigned* idp)
 {
   //-Checks configuration.
-  if(MkMovingCount+MkFloatCount!=MkCount || !MkCount)Run_Exceptioon("Number of defined mk blocks is invalid.");
-  if(MkMotionData[0].begin!=CaseNfixed)Run_Exceptioon("Begin of first MK block is invalid.");
-  if(MkFloatCount && MkMotionData[MkMovingCount].begin!=CaseNfixed+CaseNmoving)Run_Exceptioon("Begin of first floating block is invalid.");
+  if(MkMovingCount+MkFloatCount!=MkCount || !MkCount)
+    Run_Exceptioon("Number of defined mk blocks is invalid.");
+  if(MkMotionData[0].begin!=CaseNfixed)
+    Run_Exceptioon("Begin of first MK block is invalid.");
+  if(MkFloatCount && MkMotionData[MkMovingCount].begin!=CaseNfixed+CaseNmoving)
+    Run_Exceptioon("Begin of first floating block is invalid.");
   {
     unsigned nmv=0,nft=0;
     for(unsigned cmk=0;cmk<MkCount;cmk++){

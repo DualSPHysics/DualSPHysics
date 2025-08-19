@@ -42,6 +42,17 @@ JSphMkBlock::JSphMkBlock(TpParticles type,unsigned mktype,unsigned mk,typecode c
 }
 
 //==============================================================================
+/// Constructor for copy.
+//==============================================================================
+JSphMkBlock::JSphMkBlock(const JSphMkBlock* obj)
+  :JSphMkBlock(obj->Type,obj->MkType,obj->Mk,obj->Code,obj->Begin,obj->Count)
+{
+  PosDefined=obj->PosDefined;
+  PosMin=obj->PosMin;
+  PosMax=obj->PosMax;
+}
+
+//==============================================================================
 /// Initialisation of variables.
 //==============================================================================
 void JSphMkBlock::Reset(){
@@ -62,6 +73,14 @@ JSphMk::JSphMk(){
 }
 
 //==============================================================================
+/// Constructor for copy.
+//==============================================================================
+JSphMk::JSphMk(const JSphMk* obj){
+  ClassName="JSphMk";
+  CopyFrom(obj);
+}
+
+//==============================================================================
 /// Destructor.
 //==============================================================================
 JSphMk::~JSphMk(){
@@ -78,6 +97,24 @@ void JSphMk::Reset(){
   MkList.clear();
   MkListSize=MkListFixed=MkListMoving=MkListFloat=MkListBound=MkListFluid=0;
   CodeNewFluid=0;
+}
+
+//==============================================================================
+/// Copy data from other object.
+//==============================================================================
+void JSphMk::CopyFrom(const JSphMk* obj){
+  Reset();
+  MkBoundFirst=obj->MkBoundFirst;
+  MkFluidFirst=obj->MkFluidFirst;
+  const unsigned n=unsigned(obj->MkList.size()); 
+  for(unsigned c=0;c<n;c++)MkList.push_back(new JSphMkBlock(obj->MkList[c]));
+  MkListSize  =obj->MkListSize;
+  MkListFixed =obj->MkListFixed;
+  MkListMoving=obj->MkListMoving;
+  MkListFloat =obj->MkListFloat;
+  MkListBound =obj->MkListBound;
+  MkListFluid =obj->MkListFluid;
+  CodeNewFluid=obj->CodeNewFluid;
 }
 
 //==============================================================================
@@ -230,37 +267,12 @@ typecode JSphMk::CodeSetType(typecode code,TpParticles type,unsigned value)const
   return(code&(~CODE_MASKTYPEVALUE)|tp|v);
 }
 
-////==============================================================================
-///// Calculates domain limits for each Mk value.
-////==============================================================================
-//void JSphMk::ComputeMkDomains(bool bound,const std::vector<unsigned>& mklist
-//  ,unsigned np,const tdouble3* pos,const typecode* code)
-//{
-//  for(unsigned c=0;c<unsigned(mklist.size());c++){
-//    const unsigned cmk=(bound? GetMkBlockByMkBound(mklist[c]): GetMkBlockByMkFluid(mklist[c]));
-//    if(cmk<Size() && !MkList[cmk]->GetPosDefined()){
-//      const typecode rcode=MkList[cmk]->Code;
-//      tdouble3 pmin=TDouble3(DBL_MAX),pmax=TDouble3(-DBL_MAX);
-//      //-Calculates minimum and maximum position. 
-//      for(unsigned p=0;p<np;p++)if(code[p]==rcode){
-//        const tdouble3 ps=pos[p];
-//        if(pmin.x>ps.x)pmin.x=ps.x;
-//        if(pmin.y>ps.y)pmin.y=ps.y;
-//        if(pmin.z>ps.z)pmin.z=ps.z;
-//        if(pmax.x<ps.x)pmax.x=ps.x;
-//        if(pmax.y<ps.y)pmax.y=ps.y;
-//        if(pmax.z<ps.z)pmax.z=ps.z;
-//      }
-//      if(pmin<=pmax)MkList[cmk]->SetPosMinMax(pmin,pmax);
-//      //if(pmin<=pmax)printf("------> mkfluid[%u]:%u pos:%s\n",c,mkfluidlist[c],fun::Double3gRangeStr(pmin,pmax).c_str());
-//    }
-//  }
-//}
-
 //==============================================================================
 /// Calculates domain limits for each Mk value.
 //==============================================================================
-void JSphMk::ComputeMkDomains(unsigned np,const tdouble3* pos,const typecode* code){
+void JSphMk::ComputeMkDomains(unsigned np,const tdouble3* pos
+  ,const typecode* code)
+{
   //-Allocates memory and initializes dommain limits.
   tdouble3* pmin=new tdouble3[MkListSize];
   tdouble3* pmax=new tdouble3[MkListSize];
@@ -279,6 +291,42 @@ void JSphMk::ComputeMkDomains(unsigned np,const tdouble3* pos,const typecode* co
     if(pmax[c].y<ps.y)pmax[c].y=ps.y;
     if(pmax[c].z<ps.z)pmax[c].z=ps.z;
   }
+  //-Configures minimum and maximum position for each MK. 
+  for(unsigned c=0;c<MkListSize;c++)MkList[c]->SetPosMinMax(pmin[c],pmax[c]);
+  //-Frees memory. 
+  delete[] pmin;
+  delete[] pmax;
+}
+
+//==============================================================================
+/// Calculates domain limits for each Mk value (using idp data).
+//==============================================================================
+void JSphMk::ComputeMkDomainsByIdp(unsigned np,const tdouble3* pos
+  ,const unsigned* idp)
+{
+  //-Allocates memory and initializes dommain limits.
+  tdouble3* pmin=new tdouble3[MkListSize];
+  tdouble3* pmax=new tdouble3[MkListSize];
+  for(unsigned c=0;c<MkListSize;c++){
+    pmin[c]=TDouble3(DBL_MAX);
+    pmax[c]=TDouble3(-DBL_MAX);
+  }
+  //-Calculates minimum and maximum position. 
+  bool cmkerror=false;
+  for(unsigned p=0;p<np;p++){
+    const unsigned c=GetMkBlockById(idp[p]);
+    const tdouble3 ps=pos[p];
+    if(c<MkListSize){
+      if(pmin[c].x>ps.x)pmin[c].x=ps.x;
+      if(pmin[c].y>ps.y)pmin[c].y=ps.y;
+      if(pmin[c].z>ps.z)pmin[c].z=ps.z;
+      if(pmax[c].x<ps.x)pmax[c].x=ps.x;
+      if(pmax[c].y<ps.y)pmax[c].y=ps.y;
+      if(pmax[c].z<ps.z)pmax[c].z=ps.z;
+    }
+    else cmkerror=true;
+  }
+  if(cmkerror)Run_Exceptioon("MkBlock unknown from Idp.");
   //-Configures minimum and maximum position for each MK. 
   for(unsigned c=0;c<MkListSize;c++)MkList[c]->SetPosMinMax(pmin[c],pmax[c]);
   //-Frees memory. 

@@ -29,6 +29,7 @@
 #define _JDsDcell_
 
 #include "TypesDef.h"
+#include "JDsDcellDef.h"
 #include <string>
 
 //##############################################################################
@@ -41,10 +42,10 @@ class JDsDcell
 public:
   static unsigned    CalcBitsValue(unsigned v,unsigned minbits=1);
   static tuint3      CalcCellDistribution(const tuint3& ncells,const unsigned maxbits=32);
-  static unsigned    CalcCellCode(const tuint3& ncells);
-  static bool        InvalidCellCode(unsigned dcc,const tuint3& ncells);
-  static std::string DcellCodeStr(unsigned dcc);
-  static void        PrintDcellCodeInfo(unsigned dcc);
+  static TpCellCode  CalcCellCode(const tuint3& ncells);
+  static bool        InvalidCellCode(TpCellCode dcc,const tuint3& ncells);
+  static std::string DcellCodeStr(TpCellCode dcc);
+  static void        PrintDcellCodeInfo(TpCellCode dcc);
 };
 
 #endif

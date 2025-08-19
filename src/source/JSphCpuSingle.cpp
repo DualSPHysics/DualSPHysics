@@ -553,12 +553,11 @@ void JSphCpuSingle::RunCellDivide(bool updateperiodic){
     CellDivSingle->SortArrayPeriParent(PeriParent_c->ptr());
   }
   if(FlexStruc&&FlexStrucRidpc)CellDivSingle->UpdateIndices(CaseNflexstruc,FlexStrucRidpc); //<vs_flexstruc>
-
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
     if(DivCleaning){
       CellDivSingle->SortArray(PsiClean_c->ptr());
     }
-  #endif
+  #endif                     //<vs_divclean_end>
 
   //-Collect divide data. | Recupera datos del divide.
   Np=CellDivSingle->GetNpFinal();
@@ -600,7 +599,7 @@ void JSphCpuSingle::AbortBoundOut(){
   actypecode cod("cod",Arrays_Cpu,true);
   unsigned nfilter=0;
   GetParticlesData(nboundout,Np,false,idp.ptr(),pos.ptr()
-    ,vel.ptr(),rho.ptr(),cod.ptr(),NULL,nfilter);
+    ,vel.ptr(),rho.ptr(),cod.ptr(),NULL,NULL,nfilter);
   //-Shows excluded particles information and aborts execution.
   JSph::AbortBoundOut(Log,nboundout,idp.cptr(),pos.cptr(),vel.cptr()
     ,rho.cptr(),cod.cptr());
@@ -620,7 +619,7 @@ void JSphCpuSingle::SaveFluidOut(){
   actypecode cod("cod",Arrays_Cpu,true);
   unsigned nfilter=0;
   GetParticlesData(npfout,Np,false,idp.ptr(),pos.ptr()
-    ,vel.ptr(),rho.ptr(),cod.ptr(),NULL,nfilter);
+    ,vel.ptr(),rho.ptr(),cod.ptr(),NULL,NULL,nfilter);
   //-Stores new excluded particles until recordering next PART.
   AddParticlesOut(npfout,idp.cptr(),pos.cptr(),vel.cptr()
     ,rho.cptr(),cod.cptr());
@@ -690,15 +689,16 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
   const stinterparmsc parms=StInterparmsc(Np,Npb,NpbOk
     ,DivData,Dcell_c->cptr()
     ,Pos_c->cptr(),Velrho_c->cptr(),Idp_c->cptr(),Code_c->cptr(),Press_c->cptr()
-    ,AC_CPTR(BoundMode_c),AC_CPTR(TangenVel_c),AC_CPTR(MotionVel_c) //<vs_m2dbc>
-    ,AC_CPTR(BoundNor_c),AC_PTR(NoPenShift_c) //<vs_m2dbcNP>
+    ,AC_CPTR(BoundMode_c),AC_CPTR(TangenVel_c)  //<vs_m2dbc>
+    ,AC_CPTR(MotionVel_c),AC_CPTR(BoundNor_c)   //<vs_m2dbcNP>
     ,dengradcorr
     ,Ar_c->ptr(),Ace_c->ptr(),AC_PTR(Delta_c)
+    ,AC_PTR(NoPenShift_c)                       //<vs_m2dbcNP>
     ,ShiftingMode,AC_PTR(ShiftPosfs_c)
     ,AC_PTR(SpsTauRho2_c),AC_PTR(Sps2Strain_c)
-    ,AC_PTR(FSType_c),AC_PTR(ShiftVel_c) //<vs_advshift>
-    ,AC_CPTR(PsiClean_c),AC_PTR(PsiCleanRhs_c)    //<vs_divclean>
-    ,DivCleanKp,DivCleaning                       //<vs_divclean>
+    ,AC_PTR(FSType_c),AC_PTR(ShiftVel_c)        //<vs_advshift>
+    ,AC_CPTR(PsiClean_c),AC_PTR(PsiCleanRhs_c)  //<vs_divclean>
+    ,DivCleanKp,DivCleaning                     //<vs_divclean>
   );
   StInterResultc res;
   res.viscdt=0;
@@ -737,9 +737,9 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Calculates maximum value of ViscDt.
   ViscDtMax=res.viscdt;
 
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
   CsPsiCleanMax=res.cspsiclean;
-  #endif
+  #endif                     //<vs_divclean_end>
   //-Calculates maximum value of Ace (periodic particles are ignored).
   AceMax=ComputeAceMax();
 
@@ -781,8 +781,9 @@ void JSphCpuSingle::MdbcBoundCorrection(TpInterStep interstep){
 double JSphCpuSingle::ComputeAceMax()const{
   const bool check=(PeriActive!=0 || InOut!=NULL);
   const unsigned pini=(CaseNflexstruc? 0: Npb);
-  if(check)return(ComputeAceMaxOmp<true >(Np-pini,Ace_c->cptr()+pini,Code_c->cptr()+pini));
-  else     return(ComputeAceMaxOmp<false>(Np-pini,Ace_c->cptr()+pini,Code_c->cptr()+pini));
+  const unsigned n=Np-pini;
+  if(check)return(ComputeAceMaxOmp<true >(n,Ace_c->cptr()+pini,Code_c->cptr()+pini));
+  else     return(ComputeAceMaxOmp<false>(n,Ace_c->cptr()+pini,Code_c->cptr()+pini));
 }
 
 //==============================================================================
@@ -899,7 +900,7 @@ double JSphCpuSingle::ComputeStep_Sym(){
   //-Predictor
   //-----------
   InterStep=INTERSTEP_SymPredictor;
-  DemDtForce=dt*0.5f;
+  DemDtForce=dt*0.5f;                     //-For DEM interaction.
   MdbcBoundCorrection(InterStep);         //-mDBC correction
   PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
   PreLoopProcedure(InterStep);            //-Pre-calculation for advanced shifting and other formulations. //<vs_advshift>
@@ -914,7 +915,7 @@ double JSphCpuSingle::ComputeStep_Sym(){
   InterStep=INTERSTEP_SymCorrector;
   DemDtForce=dt;                          //-For DEM interaction.
   RunCellDivide(true);                    //-Rearrange particles in cells.
-  if(FlexStruc)UpdateFlexStrucGeometry(); //-Update the geometric information for each flexible structure particle.
+  if(FlexStruc)UpdateFlexStrucGeometry(); //-Update the geometric information for each flexible structure particle. //<vs_flexstruc>
   MdbcBoundCorrection(InterStep);         //-mDBC correction.
   PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
   PreLoopProcedure(InterStep);            //-Pre-calculation for advanced shifting and other formulations. //<vs_advshift>
@@ -1192,7 +1193,7 @@ void JSphCpuSingle::Run(std::string appname,const JSphCfgRun* cfg,JLog2* log){
     if(CaseNmoving)RunMotion(stepdt);
     if(InOut)InOutComputeStep(stepdt);
     else RunCellDivide(true);
-    if(FlexStruc)UpdateFlexStrucGeometry();
+    if(FlexStruc)UpdateFlexStrucGeometry(); //<vs_flexstruc>
     TimeStep+=stepdt;
     LastDt=stepdt;
     Nstep++;
@@ -1263,7 +1264,7 @@ void JSphCpuSingle::SaveData(){
     unsigned npfilterdel=0;
     const unsigned npsel=GetParticlesData(Np,0,PeriActive!=0
       ,svidp.ptr(),svpos.ptr(),svvel.ptr(),svrho.ptr(),NULL
-      ,filter.cptr(),npfilterdel);
+      ,NULL,filter.cptr(),npfilterdel);
     if(npsel+npfilterdel!=npnormal)Run_Exceptioon("The number of particles is invalid.");
     npsave=npsel;
   }

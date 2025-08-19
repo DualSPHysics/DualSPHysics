@@ -66,7 +66,7 @@ void JSphGpuSingle::InOutCheckProximity(unsigned newnp){
   if(Np && newnp){
     //-Obtain particle data from GPU memory.
     unsigned nfilter=0;
-    if(Np!=ParticlesDataDown(Np,0,true,false,NULL,nfilter))
+    if(Np!=ParticlesDataDown(Np,0,true,false,NULL,NULL,nfilter))
       Run_Exceptioon("The number of particles is invalid.");
     //-Check proximity on CPU.
     InOut->InitCheckProximity(Np,newnp,Scell,AuxPos_c->cptr(),Idp_c->cptr()
@@ -127,9 +127,9 @@ void JSphGpuSingle::InOutInit(double timestepini){
   if(SpsTauRho2_g)SpsTauRho2_g->CuMemsetOffset(Np,0,newnp);
   if(BoundNor_g)BoundNor_g->CuMemsetOffset(Np,0,newnp);
   if(FSType_g)FSType_g->CuMemsetOffset(Np,3,newnp); //<vs_advshift>
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
   if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp);
-  #endif
+  #endif                     //<vs_divclean_end>
   if(DBG_INOUT_PARTINIT)DgSaveVtkParticlesGpu("CfgInOut_InletIni.vtk",0,Np,Np+newnp
     ,Posxy_g->cptr(),Posz_g->cptr(),Code_g->cptr(),Idp_g->cptr(),Velrho_g->cptr());
 
@@ -250,9 +250,9 @@ void JSphGpuSingle::InOutComputeStep(double stepdt){
   if(SpsTauRho2_g)SpsTauRho2_g->CuMemsetOffset(Np,0,newnp);
   if(BoundNor_g)BoundNor_g->CuMemsetOffset(Np,0,newnp);
   if(FSType_g)FSType_g->CuMemsetOffset(Np,3,newnp); //<vs_advshift>
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
   if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp);
-  #endif
+  #endif                     //<vs_divclean_end>
 
   //-Updates number of particles.
   if(newnp){

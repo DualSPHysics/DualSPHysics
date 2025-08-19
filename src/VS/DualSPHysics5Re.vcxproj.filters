@@ -508,9 +508,6 @@
     <ClInclude Include="..\source\JSphGpu_cte.h">
       <Filter>Cuda</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JTrianglesMesh.h">
-      <Filter>Common</Filter>
-    </ClInclude>
     <ClInclude Include="..\source\JSphGpu_InOut_iker.h">
       <Filter>Cuda</Filter>
     </ClInclude>
@@ -885,9 +882,6 @@
     <ClCompile Include="..\source\JMotionData.cpp">
       <Filter>Common\JMotion</Filter>
     </ClCompile>
-    <ClCompile Include="..\source\JTrianglesMesh.cpp">
-      <Filter>Common</Filter>
-    </ClCompile>
     <ClCompile Include="..\source\JSphCpu_mdbc.cpp">
       <Filter>Source</Filter>
     </ClCompile>
@@ -938,6 +932,9 @@
     </ClCompile>
     <ClCompile Include="..\source\JSphVResZone.cpp">
       <Filter>Source\VRes</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JSphCpu_flexstruc.cpp">
+      <Filter>Source\FlexStruc</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

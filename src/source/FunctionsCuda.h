@@ -77,9 +77,9 @@ typedef struct StrGpuInfo{
   int pcibus;          ///<PCI Bus ID.
   int pcidevice;       ///<PCI location ID.
   bool rdma;           ///<Device supports P2P and RDMA.
-  static const int sizep2pto=8; ///<Maximum number of GPUs with peer access to/from.
-  int countp2pto;               ///<Number of GPUs with peer access to/from.
-  int p2pto[sizep2pto];         ///<GPU list with peer access to/from.
+  static const int sizep2pto=10; ///<Maximum number of GPUs with peer access to/from.
+  int countp2pto;                ///<Number of GPUs with peer access to/from.
+  int p2pto[sizep2pto];          ///<GPU list with peer access to/from.
 
   StrGpuInfo(){ 
     id=-1;

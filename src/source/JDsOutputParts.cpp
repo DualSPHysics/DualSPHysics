@@ -67,7 +67,7 @@ void JDsOutputPartsOp_Init::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Init::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   cusph::ComputeOutputPartsInit(resmask,SelAll,np,0,sel);
@@ -114,7 +114,7 @@ void JDsOutputPartsOp_GroupFin::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_GroupFin::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const byte resprev=(1<<BitResultPrev);
@@ -331,7 +331,7 @@ void JDsOutputPartsOp_Pos::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Pos::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const double3 pmin=Double3(PosMin);
@@ -431,7 +431,7 @@ void JDsOutputPartsOp_Plane::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Plane::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte* sel)const
+  ,const double* posz,const typecode* code,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const double4 plane=Double4(Plane);
@@ -517,7 +517,7 @@ void JDsOutputPartsOp_Sphere::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Sphere::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const double3 pcen=Double3(Centre);
@@ -624,7 +624,7 @@ void JDsOutputPartsOp_Cylinder::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Cylinder::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const double3 pcen1=Double3(Point1);
@@ -715,7 +715,7 @@ void JDsOutputPartsOp_Type::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Type::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   cusph::ComputeOutputPartsType(resmask,CombineAnd,Inverse,Types,np,0,code,sel);
@@ -828,7 +828,7 @@ void JDsOutputPartsOp_Mk::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Mk::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   cusph::ComputeOutputPartsMk(resmask,CombineAnd,Inverse,MkCode1,MkCode2,np,0,code,sel);
@@ -969,9 +969,6 @@ void JDsOutputParts::SaveVtkConfig(double size)const{
     string filevtk=AppInfo.GetDirOut()+"CfgOutputParts_Scheme.vtk";
     ss.SaveVtk(filevtk,(Count()>1? "num": ""));
     AppInfo.LogPtr()->AddFileInfo(filevtk,"Saves VTK file with OutputParts filters configurations.");
-    ss.SaveVtk(AppInfo.GetDirOut()+"CfgOutputParts_Scheme_dg01.vtk",(Count()>1? "num": ""));
-    ss.SaveVtk(AppInfo.GetDirOut()+"CfgOutputParts_Scheme_dg02.vtk",(Count()>1? "num": ""));
-    ss.SaveVtk(AppInfo.GetDirOut()+"CfgOutputParts_Scheme_dg03.vtk",(Count()>1? "num": ""));
   }
 }
 
@@ -982,7 +979,8 @@ void JDsOutputParts::ComputeFilterCpu(unsigned np,const unsigned* idp
   ,const tdouble3* pos,const typecode* code,byte* sel)const
 {
   memset(sel,0,sizeof(byte)*np);
-  for(unsigned cf=0;cf<Count();cf++)List[cf]->ComputeFilterCpu(np,idp,pos,code,sel);
+  for(unsigned cf=0;cf<Count();cf++)
+    List[cf]->ComputeFilterCpu(np,idp,pos,code,sel);
 }
 
 #ifdef _WITHGPU
@@ -990,10 +988,11 @@ void JDsOutputParts::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputParts::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double*posz,const typecode* code,byte* sel)const
 {
   cudaMemset(sel,0,sizeof(byte)*np);
-  for(unsigned cf=0;cf<Count();cf++)List[cf]->ComputeFilterGpu(np,posxy,posz,code,sel);
+  for(unsigned cf=0;cf<Count();cf++)
+    List[cf]->ComputeFilterGpu(np,posxy,posz,code,sel);
 }
 #endif
 

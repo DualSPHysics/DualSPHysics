@@ -259,7 +259,6 @@ public:
   unsigned FilterList(unsigned n,const unsigned* list);
   unsigned FilterSortList(unsigned n,const unsigned* list);
   void     ReallocMemory();
-
 };
 
 #endif

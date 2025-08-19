@@ -31,7 +31,7 @@
 #include "JSphGpu_cte.h"
 #include "JCellDivDataGpu.h"
 #include <cuda_runtime_api.h>
-#include "JSphVRes.h"       //<vs_vrres
+#include "JSphVRes.h"       //<vs_vrres>
 
 class JLog2;
 
@@ -77,26 +77,26 @@ typedef struct StrInterParmsg{
   unsigned nstep;
   StDivDataGpu divdatag;
   //-Input data arrays.
-  const unsigned*  dcell;
-  const double2*   posxy;
-  const double*    posz;
-  const float4*    poscell;
-  const float4*    velrho;
-  const unsigned*  idp;
-  const typecode*  code;
-  const byte*      boundmode;    //<vs_m2dbc>
-  const float3*    tangenvel;    //<vs_m2dbc>
-  const float3*    motionvel;    //<vs_m2dbc>
-  const float3*    boundnormal;  //<vs_m2dbcNP> 
-  float4* nopenshift;            //<vs_m2dbcNP>  
-  const float*     ftomassp;
+  const unsigned*    dcell;
+  const double2*     posxy;
+  const double*      posz;
+  const float4*      poscell;
+  const float4*      velrho;
+  const unsigned*    idp;
+  const typecode*    code;
+  const byte*        boundmode;    //<vs_m2dbc>
+  const float3*      tangenvel;    //<vs_m2dbc>
+  const float3*      motionvel;    //<vs_m2dbc>
+  const float3*      boundnor;     //<vs_m2dbcNP> 
+  const float*       ftomassp;
   const tsymatrix3f* spstaurho2;
-  const float3*    dengradcorr;
+  const float3*      dengradcorr;
   //-Output data arrays.
-  float*  viscdt;
-  float*  ar;
-  float3* ace;
-  float*  delta;
+  float*        viscdt;
+  float*        ar;
+  float3*       ace;
+  float*        delta;
+  float4*       nopenshift;      //<vs_m2dbcNP>  
   tsymatrix3f*  sps2strain;
   float4*       shiftposfs;
   unsigned*     fstype;          //<vs_advshift>
@@ -119,10 +119,10 @@ typedef struct StrInterParmsg{
     ,TpDensity tdensity
     ,TpShifting shiftmode
     ,TpMdbc2Mode mdbc2      //<vs_m2dbcNP>
-    ,bool shiftadv      //<vs_advshift>
-    ,bool corrector     //<vs_advshift>
-    ,bool aleform       //<vs_advshift>
-    ,bool ncpress       //<vs_advshift>
+    ,bool shiftadv          //<vs_advshift>
+    ,bool corrector         //<vs_advshift>
+    ,bool aleform           //<vs_advshift>
+    ,bool ncpress           //<vs_advshift>
     ,float viscob,float viscof
     ,unsigned bsbound,unsigned bsfluid
     ,unsigned np,unsigned npb,unsigned npbok
@@ -135,7 +135,7 @@ typedef struct StrInterParmsg{
     ,const byte*   boundmode    //<vs_m2dbc>
     ,const float3* tangenvel    //<vs_m2dbc>
     ,const float3* motionvel    //<vs_m2dbc>
-    ,const float3* boundnormal,float4* nopenshift  //<vs_m2dbcNP> 
+    ,const float3* boundnor     //<vs_m2dbcNP> 
     ,const float* ftomassp
     ,const tsymatrix3f* spstaurho2
     ,const float3* dengradcorr
@@ -143,12 +143,16 @@ typedef struct StrInterParmsg{
     ,float* ar
     ,float3* ace
     ,float* delta
+    ,float4* nopenshift         //<vs_m2dbcNP> 
     ,tsymatrix3f* sps2strain
     ,float4* shiftposfs
     ,unsigned* fstype           //<vs_advshift>
     ,const float4* shiftvel     //<vs_advshift>
-    ,const float* psiclean,float* psicleanrhs,float* cspsiclean   //<vs_divclean>
-    ,float divcleankp,bool divclean                               //<vs_divclean>
+    ,const float* psiclean      //<vs_divclean>
+    ,float* psicleanrhs         //<vs_divclean>
+    ,float* cspsiclean          //<vs_divclean>
+    ,float divcleankp           //<vs_divclean>
+    ,bool divclean              //<vs_divclean>
     ,cudaStream_t stm
     ,StKerInfo* kerinfo)
   {
@@ -180,7 +184,7 @@ typedef struct StrInterParmsg{
     this->boundmode=boundmode;    //<vs_m2dbc>
     this->tangenvel=tangenvel;    //<vs_m2dbc>
     this->motionvel=motionvel;    //<vs_m2dbc>
-    this->boundnormal=boundnormal; this->nopenshift=nopenshift; //<vs_m2dbcNP> 
+    this->boundnor=boundnor;      //<vs_m2dbcNP> 
     this->ftomassp=ftomassp;
     this->spstaurho2=spstaurho2;
     this->dengradcorr=dengradcorr;
@@ -189,12 +193,16 @@ typedef struct StrInterParmsg{
     this->ar=ar;
     this->ace=ace;
     this->delta=delta;
+    this->nopenshift=nopenshift;  //<vs_m2dbcNP> 
     this->sps2strain=sps2strain;
     this->shiftposfs=shiftposfs;
-    this->fstype=fstype;      //<vs_advshift>
-    this->shiftvel=shiftvel;  //<vs_advshift>
-    this->psiclean=psiclean;  this->psicleanrhs=psicleanrhs; this->cspsiclean=cspsiclean; //<vs_divclean>
-    this->divcleankp=divcleankp; this->divclean=divclean;     //<vs_divclean>
+    this->fstype=fstype;           //<vs_advshift>
+    this->shiftvel=shiftvel;       //<vs_advshift>
+    this->psiclean=psiclean;       //<vs_divclean>
+    this->psicleanrhs=psicleanrhs; //<vs_divclean>
+    this->cspsiclean=cspsiclean;   //<vs_divclean>
+    this->divcleankp=divcleankp;   //<vs_divclean>
+    this->divclean=divclean;       //<vs_divclean>
     //-Other values and objects.
     this->stm=stm;
     this->kerinfo=kerinfo;
@@ -341,7 +349,7 @@ void MovePiston2d(bool periactive,unsigned np,unsigned idini,double dp,double po
 void FtPartsSumAce(bool periactive,unsigned ftcount
   ,const float4* ftodata,const double3* ftocenter,const unsigned* ridpmot
   ,const double2* posxy,const double* posz,const float3* ace
-  ,float3* ftoacelinang);
+  ,float3* ftoacelinang,cudaStream_t stm=NULL);
 
 void FtPartsUpdate(bool periactive,double dt,bool updatenormals
   ,unsigned np,unsigned fpini,float fradius,tmatrix4d mat
@@ -369,20 +377,22 @@ void PeriodicDuplicateNormals(unsigned n,unsigned pini,const unsigned* listp
 //-Kernels for Damping.
 void ComputeDampingPlane(double dt,double4 plane,float dist,float over
   ,float3 factorxyz,float redumax,unsigned n,unsigned pini
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho);
+  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho
+  ,cudaStream_t stm);
 void ComputeDampingPlaneDom(double dt,double4 plane,float dist,float over,float3 factorxyz
   ,float redumax,double zmin,double zmax,double4 pla0,double4 pla1,double4 pla2,double4 pla3
   ,unsigned n,unsigned pini,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrho);
+  ,float4* velrho,cudaStream_t stm);
 void ComputeDampingBox(unsigned n,unsigned pini,double dt,float3 factorxyz,float redumax
   ,double3 limitmin1,double3 limitmin2,double3 limitmax1,double3 limitmax2
   ,double3 limitover1,double3 limitover2,double3 boxsize1,double3 boxsize2
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho);
+  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho
+  ,cudaStream_t stm);
 void ComputeDampingCylinder(unsigned n,unsigned pini
   ,double dt,double3 point1,double3 point2,double limitmin
   ,float dist,float over,float3 factorxyz,float redumax
   ,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrho);
+  ,float4* velrho,cudaStream_t stm);
 
 //<vs_outpaarts_ini>
 //-Kernels for OutputParts.

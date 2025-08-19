@@ -46,7 +46,7 @@ void Interaction_Mdbc2Correction(TpKernel tkernel,bool simulate2d
   ,cudaStream_t stm=NULL);
 
 void CopyMotionVelAce(unsigned nmoving,double dt,const unsigned* ridpmot
-  ,const float4* velrho,float3* motionvel,float3* motionace);
+  ,const float4* velrho,float3* motionvel,float3* motionace,cudaStream_t stm=NULL);
 //<vs_m2dbc_end>
 
 }

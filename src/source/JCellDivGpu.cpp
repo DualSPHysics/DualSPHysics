@@ -218,8 +218,8 @@ void JCellDivGpu::CheckMemoryNct(unsigned nctmin){
 /// Defines the domain to be used by the simulation.
 /// Define el dominio de simulacion a usar.
 //==============================================================================
-void JCellDivGpu::DefineDomain(unsigned cellcode,tuint3 domcelini,tuint3 domcelfin
-  ,tdouble3 domposmin,tdouble3 domposmax)
+void JCellDivGpu::DefineDomain(TpCellCode cellcode,tuint3 domcelini
+  ,tuint3 domcelfin,tdouble3 domposmin,tdouble3 domposmax)
 {
   DomCellCode=cellcode;
   DomCelIni=domcelini;
@@ -398,7 +398,7 @@ void JCellDivGpu::SortDataArrays(const float3* a,float3* a2){
 /// Reorders data arrays according to SortPart (for float values).
 /// Ordena arrays de datos segun SortPart (para valores float).
 //==============================================================================
-void JCellDivGpu::SortDataArrays(const float* a, float* a2){
+void JCellDivGpu::SortDataArrays(const float* a,float* a2){
   const unsigned pini=(DivideFull? 0: NpbFinal);
   cudiv::SortDataParticles(Nptot,pini,SortPart,a,a2);
 }

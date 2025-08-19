@@ -35,7 +35,9 @@ namespace jcsv{
 //==============================================================================
 /// Constructor.
 //==============================================================================
-JSaveCsv2::JSaveCsv2(std::string fname,bool app,bool csvsepcoma):ExceptionThrown(false),App(app),CsvSepComa(csvsepcoma){
+JSaveCsv2::JSaveCsv2(std::string fname,bool app,bool csvsepcoma)
+  :ExceptionThrown(false),App(app),CsvSepComa(csvsepcoma)
+{
   ClassName="JSaveCsv2";
   Pf=NULL;
   Reset();

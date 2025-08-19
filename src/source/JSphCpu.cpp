@@ -109,11 +109,11 @@ void JSphCpu::InitVars(){
   Ar_c=NULL;
   Press_c=NULL;
   Delta_c=NULL;
-  ShiftPosfs_c=NULL;  //-Shifting.
-  NoPenShift_c=NULL;  //-mDBC2  //<vs_m2dbc>
+  NoPenShift_c=NULL;  //-mDBC2  //<vs_m2dbcNP>
+  ShiftPosfs_c=NULL;  //-Shifting
 
-  SpsTauRho2_c=NULL;  //-Laminar+SPS.
-  Sps2Strain_c=NULL;  //-Laminar+SPS.
+  SpsTauRho2_c=NULL;  //-Laminar+SPS
+  Sps2Strain_c=NULL;  //-Laminar+SPS
 
   ShiftVel_c=NULL;    //-ShiftingAdvanced //<vs_advshift>
   FSType_c=NULL;      //-ShiftingAdvanced //<vs_advshift>
@@ -132,7 +132,6 @@ void JSphCpu::InitVars(){
   BoundNor0c=NULL;
   FlexStrucDtMax=0;
   //<vs_flexstruc_end>
-
 
   PsiClean_c=NULL;       //<vs_divclean>
   PsiCleanPre_c=NULL;    //<vs_divclean>
@@ -211,11 +210,11 @@ void JSphCpu::FreeCpuMemoryParticles(){
   delete Ar_c;          Ar_c=NULL;
   delete Press_c;       Press_c=NULL;
   delete Delta_c;       Delta_c=NULL;
-  delete ShiftPosfs_c;  ShiftPosfs_c=NULL;  //-Shifting.
   delete NoPenShift_c;  NoPenShift_c=NULL;  //-mDBC2  //<vs_m2dbcNP>
+  delete ShiftPosfs_c;  ShiftPosfs_c=NULL;  //-Shifting
 
-  delete SpsTauRho2_c;  SpsTauRho2_c=NULL;  //-Laminar+SPS.
-  delete Sps2Strain_c;  Sps2Strain_c=NULL;  //-Laminar+SPS.
+  delete SpsTauRho2_c;  SpsTauRho2_c=NULL;  //-Laminar+SPS
+  delete Sps2Strain_c;  Sps2Strain_c=NULL;  //-Laminar+SPS
 
   delete ShiftVel_c;    ShiftVel_c=NULL;    //-ShiftingAdvanced //<vs_advshift>
   delete FSType_c;      FSType_c=NULL;      //-ShiftingAdvanced //<vs_advshift>
@@ -272,12 +271,12 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
   Ar_c   =new acfloat ("Arc"   ,Arrays_Cpu,false); //-NO INITIAL MEMORY.
   Press_c=new acfloat ("Pressc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   Delta_c=new acfloat ("Deltac",Arrays_Cpu,false); //-NO INITIAL MEMORY.
-  //-Arrays for Shifting.
-  ShiftPosfs_c=new acfloat4("ShiftPosfsc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   //-Arrays for mDBC No Penetration.
   if(TMdbc2==MDBC2_NoPen){
-    NoPenShift_c=new acfloat4("NoPenShiftc",Arrays_Cpu,false); //-NO INITIAL MEMORY.  //<vs_m2dbcNP>
+    NoPenShift_c=new acfloat4("NoPenShiftc",Arrays_Cpu,false); //-NO INITIAL MEMORY. //<vs_m2dbcNP>
   }
+  //-Arrays for Shifting.
+  ShiftPosfs_c=new acfloat4("ShiftPosfsc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   //-Arrays for Laminar+SPS.
   if(TVisco==VISCO_LaminarSPS){
     SpsTauRho2_c=new acsymatrix3f("SpsTauRho2c",Arrays_Cpu,true);
@@ -363,7 +362,7 @@ void JSphCpu::PrintAllocMemory(llong mcpu)const{
 //==============================================================================
 unsigned JSphCpu::GetParticlesData(unsigned n,unsigned pini,bool onlynormal
   ,unsigned* idp,tdouble3* pos,tfloat3* vel,float* rho,typecode* code
-  ,const byte* filter,unsigned& npfilterdel)
+  ,tfloat3* bnor,const byte* filter,unsigned& npfilterdel)
 {
   unsigned num=n;
   //-Copy selected values.
@@ -385,6 +384,7 @@ unsigned JSphCpu::GetParticlesData(unsigned n,unsigned pini,bool onlynormal
     }
     if(rho)for(unsigned p=0;p<n;p++)rho[p]=velrhoc[p+pini].w;
   }
+  if(bnor)BoundNor_c->CopyToOffset(pini,bnor,0,n);
 
   //-Eliminate non-normal particles (periodic&  others).
   const bool usefilter=(filter!=NULL);
@@ -409,6 +409,7 @@ unsigned JSphCpu::GetParticlesData(unsigned n,unsigned pini,bool onlynormal
         vel  [p2]=vel[p];
         rho  [p2]=rho[p];
         code2[p2]=code2[p];
+        if(bnor)bnor[p2]=bnor[p];
       }
       if(!selected){
         ndel++;
@@ -498,7 +499,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
     FSNormal_c->Reserve();
   } //<vs_advshift_end>
 
-   //<vs_divclean_ini>
+  //<vs_divclean_ini>
   if(DivCleaning){
     PsiCleanRhs_c->Reserve(); 
     CsPsiClean_c->Reserve();
@@ -506,7 +507,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
     CsPsiClean_c->Memset(0,Np);
     CsPsiCleanMax=0;
   }  
-  //vs_divclean_end>
+  //<vs_divclean_end>
 
   //-Initialise arrays.
   const unsigned npf=Np-Npb;
@@ -707,7 +708,7 @@ float VanAlbadaLimiter(float beta){
 }
 
 //------------------------------------------------------------------------------
-/// Helper function for No penetration algorithm.
+/// Helper function for No penetration algorithm. //<vs_m2dbcNP>
 //------------------------------------------------------------------------------
 void ComputeNoPenVel(const float dv,const float norm,const float dr
   ,unsigned& nopencount,float& nopenshift)
@@ -735,8 +736,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,const byte* boundmode,const tfloat3* tangenvel      //<vs_m2dbc>
   ,const tfloat3* motionvel,const tfloat3* boundnor    //<vs_m2dbcNP>
   ,float& viscdt,float* ar,tfloat3* ace,float* delta
-  ,TpShifting shiftmode,tfloat4* shiftposfs
   ,tfloat4* nopenshift                                 //<vs_m2dbcNP>
+  ,TpShifting shiftmode,tfloat4* shiftposfs
   ,unsigned* fstype,tfloat4* shiftvel,tmatrix3d* lcorr               //<vs_advshift>
   ,float* fstresh,tfloat3* presssym,tfloat3* pressasym,float* pou    //<vs_advshift>
   ,const float* psiclean,float* psicleanrhs,float& cspsiclean)const  //<vs_divclean>
@@ -747,10 +748,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   //-Initialize viscth to calculate viscdt maximo con OpenMP. | Inicializa viscth para calcular visdt maximo con OpenMP.
   float viscth[OMP_MAXTHREADS*OMP_STRIDE];
   for(int th=0;th<OmpThreads;th++)viscth[th*OMP_STRIDE]=0;
+  //<vs_divclean_ini>
   #ifdef AVAILABLE_DIVCLEAN
     float cspsicleanth[OMP_MAXTHREADS*OMP_STRIDE];
     for(int th=0;th<OmpThreads;th++)cspsicleanth[th*OMP_STRIDE]=0;
   #endif
+  //<vs_divclean_end>
   //-Initialise execution with OpenMP. | Inicia ejecucion con OpenMP.
   const int pfin=int(pinit+n);
   #ifdef OMP_USE
@@ -796,12 +799,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     if(aleform && !ftp1)shiftvelp1=shiftvel[p1];
     //<vs_advshift_end>
 
+    //<vs_divclean_ini>
     float psicleanp1=0;
     float psicleanr=0;
     float cspsi=0;
     #ifdef AVAILABLE_DIVCLEAN
     if(divclean)psicleanp1=psiclean[p1];
     #endif
+    //<vs_divclean_end>
 
     //-Obtain data of particle p1.
     const tdouble3 posp1=pos[p1];
@@ -882,7 +887,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           #endif
           if(compute)arp1+=massp2*(dvx*frx+dvy*fry+dvz*frz)*(rhop1/velrhop2.w);
 
-           #ifdef AVAILABLE_DIVCLEAN
+          //<vs_divclean_ini>
+          #ifdef AVAILABLE_DIVCLEAN
             if(divclean && compute){
               float psicleanp2=psiclean[p2];
               if(boundp2)psicleanp2=psicleanp1;
@@ -891,6 +897,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
               psicleanr+=(float)Cs0*(float)Cs0*(massp2)*(dvx*frx+dvy*fry+dvz*frz)*(velrhop2.w);
             }
           #endif
+          //<vs_divclean_end>
 
           if(aleform && compute){ //<vs_advshift_ini>
             tfloat4 shiftvelp2=TFloat4(0);
@@ -1105,8 +1112,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       }
     }//<vs_m2dbcNP_end>
 
-    #ifdef AVAILABLE_DIVCLEAN
     //<vs_divclean_ini>
+    #ifdef AVAILABLE_DIVCLEAN
     if(divclean){
       float cs1=DivCleanKp*sqrt(fabs(pressp1/rhop1));
       cspsi=cs1;
@@ -1114,14 +1121,16 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       if(cspsi>cspsicleanth[th*OMP_STRIDE])cspsicleanth[th*OMP_STRIDE]=cspsi;
       psicleanrhs[p1]+=psicleanr-psiclean[p1]*max(cs1,float(Cs0))/KernelH;
     }
-    //<vs_divclean_end>
     #endif
+    //<vs_divclean_end>
   }
   //-Keep max value in viscdt. | Guarda en viscdt el valor maximo.
   for(int th=0;th<OmpThreads;th++)if(viscdt<viscth[th*OMP_STRIDE])viscdt=viscth[th*OMP_STRIDE];
+  //<vs_divclean_ini>
   #ifdef AVAILABLE_DIVCLEAN
   for(int th=0;th<OmpThreads;th++)if(cspsiclean<cspsicleanth[th*OMP_STRIDE])cspsiclean=cspsicleanth[th*OMP_STRIDE];
   #endif
+  //<vs_divclean_end>
 }
 
 //==============================================================================
@@ -1302,35 +1311,39 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   void JSphCpu::Interaction_ForcesCpuT(const stinterparmsc& t,StInterResultc& res)const
 {
   float viscdt=res.viscdt;
+  //<vs_divclean_ini>
   float cspsiclean;
   #ifdef AVAILABLE_DIVCLEAN
     cspsiclean=res.cspsiclean;
   #endif
+  //<vs_divclean_end>
   if(t.npf){
-    acfloat     fstresh   ("-",Arrays_Cpu, shiftadv);
+    acfloat     fstresh   ("-",Arrays_Cpu, shiftadv);  //<vs_advshift_ini>
     acmatrix3d  lcorr     ("-",Arrays_Cpu,  ncpress);
     acfloat3    presssym  ("-",Arrays_Cpu,  ncpress);
     acfloat3    pressasym ("-",Arrays_Cpu,  ncpress);
-    acfloat     pou       ("-",Arrays_Cpu,  ncpress);
+    acfloat     pou       ("-",Arrays_Cpu,  ncpress);  //<vs_advshift_end>
     //-Interaction Fluid-Fluid.
     InteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean> 
       (t.npf,t.npb,false,Visco,t.divdata,t.dcell,t.spstaurho2,t.sps2strain
       ,t.pos,t.velrho,t.code,t.idp,t.press,t.dengradcorr
-      ,t.boundmode,t.tangenvel,t.motionvel,t.boundnormal //<vs_m2dbc>
-      ,viscdt,t.ar,t.ace,t.delta,t.shiftmode,t.shiftposfs,t.nopenshift
-      ,t.fstype,t.shiftvel,lcorr.ptr(),fstresh.ptr()  //<vs_advshift>
-      ,presssym.ptr(),pressasym.ptr(),pou.ptr()       //<vs_advshift>
-      ,t.psiclean,t.psicleanrhs,cspsiclean);     //<vs_diclean>
+      ,t.boundmode,t.tangenvel,t.motionvel,t.boundnor  //<vs_m2dbc>
+      ,viscdt,t.ar,t.ace,t.delta,t.nopenshift
+      ,t.shiftmode,t.shiftposfs
+      ,t.fstype,t.shiftvel,lcorr.ptr(),fstresh.ptr()   //<vs_advshift>
+      ,presssym.ptr(),pressasym.ptr(),pou.ptr()        //<vs_advshift>
+      ,t.psiclean,t.psicleanrhs,cspsiclean);           //<vs_divclean>
     //-Interaction Fluid-Bound.
     const float viscb=Visco*ViscoBoundFactor;
     InteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean>
       (t.npf,t.npb,true ,viscb,t.divdata,t.dcell,t.spstaurho2,t.sps2strain
       ,t.pos,t.velrho,t.code,t.idp,t.press,NULL
-      ,t.boundmode,t.tangenvel,t.motionvel,t.boundnormal //<vs_m2dbc>
-      ,viscdt,t.ar,t.ace,t.delta,t.shiftmode,t.shiftposfs,t.nopenshift
-      ,t.fstype,t.shiftvel,lcorr.ptr(),fstresh.ptr()  //<vs_advshift>
-      ,presssym.ptr(),pressasym.ptr(),pou.ptr()       //<vs_advshift>
-      ,t.psiclean,t.psicleanrhs,cspsiclean);     //<vs_diclean>
+      ,t.boundmode,t.tangenvel,t.motionvel,t.boundnor  //<vs_m2dbc>
+      ,viscdt,t.ar,t.ace,t.delta,t.nopenshift
+      ,t.shiftmode,t.shiftposfs
+      ,t.fstype,t.shiftvel,lcorr.ptr(),fstresh.ptr()   //<vs_advshift>
+      ,presssym.ptr(),pressasym.ptr(),pou.ptr()        //<vs_advshift>
+      ,t.psiclean,t.psicleanrhs,cspsiclean);           //<vs_divclean>
 
     //-Interaction of DEM Floating-Bound & Floating-Floating. //(DEM)
     if(UseDEM)InteractionForcesDEM(CaseNfloat,t.divdata,t.dcell
@@ -1342,7 +1355,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     
     //-Identify probably free-surface particles for advanced shifting.  //<vs_advshift>
     if(shiftadv && InterStep==INTERSTEP_SymCorrector)                   //<vs_advshift>
-      ComputeFsType(t.npf,t.npb,Simulate2D,fstresh.cptr(),t.fstype);         //<vs_advshift>
+      ComputeFsType(t.npf,t.npb,Simulate2D,fstresh.cptr(),t.fstype);    //<vs_advshift>
   }
   if(t.npbok){
     //-Interaction Bound-Fluid.
@@ -1350,9 +1363,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       ,t.pos,t.velrho,t.code,t.idp,viscdt,t.ar);
   }
   res.viscdt=viscdt;
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
   if(DivCleaning)res.cspsiclean=cspsiclean;
-  #endif
+  #endif                     //<vs_divclean_end>
 }
 
 //==============================================================================
@@ -1360,12 +1373,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
 ,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
   void JSphCpu::Interaction_Forces_ct7(const stinterparmsc& t,StInterResultc& res)const
 {
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
   if(DivCleaning)Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,true>(t,res);
   else           Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t,res);
-  #else
+  #else                      //<vs_divclean_end>
     Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t,res);
-  #endif
+  #endif                     //<vs_divclean>
 }
 
 //==============================================================================
@@ -1430,8 +1443,8 @@ template<TpKernel tker>
 }
 //==============================================================================
 void JSphCpu::Interaction_Forces_ct(const stinterparmsc& t,StInterResultc& res)const{
-       if(TKernel==KERNEL_Wendland)Interaction_Forces_ct2<KERNEL_Wendland>(t,res);
-  else if(TKernel==KERNEL_Cubic   )Interaction_Forces_ct2<KERNEL_Cubic   >(t,res);
+       if(TKernel==KERNEL_Wendland)  Interaction_Forces_ct2<KERNEL_Wendland>(t,res);
+  else if(TKernel==KERNEL_Cubic)     Interaction_Forces_ct2<KERNEL_Cubic   >(t,res);
 }
 
 //==============================================================================
@@ -1508,9 +1521,9 @@ void JSphCpu::UpdatePos(tdouble3 rpos,double movx,double movy,double movz
 //==============================================================================
 void JSphCpu::ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
   ,const tfloat4* velrho1,const tfloat4* velrho2,const byte* boundmode
-  ,double dt,double dt2,const float* ar,const tfloat3* ace,const tfloat4* shiftposfs 
-  ,tdouble3* pos,unsigned* dcell,typecode* code,tfloat4* velrhonew
-  ,const tfloat4* nopenshift)const
+  ,double dt,double dt2,const float* ar,const tfloat3* ace
+  ,const tfloat4* shiftposfs,const tfloat4* nopenshift
+  ,tdouble3* pos,unsigned* dcell,typecode* code,tfloat4* velrhonew)const
 {
   const double dt205=0.5*dt*dt;
   const tdouble3 gravity=ToTDouble3(Gravity);
@@ -1518,16 +1531,16 @@ void JSphCpu::ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
   #ifdef OMP_USE
     #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTESTEP)
   #endif
-  for (int p=pini;p<pfin;p++){
+  for(int p=pini;p<pfin;p++){
     //-Calculate density. | Calcula densidad.
     const float rhonew=float(double(velrho2[p].w)+dt2*ar[p]);
-    if (!WithFloating || CODE_IsFluid(code[p])){//-Fluid Particles.
+    if(!WithFloating || CODE_IsFluid(code[p])){//-Fluid Particles.
       const tdouble3 acegr=ToTDouble3(ace[p])+gravity; //-Adds gravity.
       //-Calculate displacement. | Calcula desplazamiento.
-      double dx=double(velrho1[p].x)*dt+acegr.x*dt205;
-      double dy=double(velrho1[p].y)*dt+acegr.y*dt205;
-      double dz=double(velrho1[p].z)*dt+acegr.z*dt205;
-      if (shift){
+      double dx=double(velrho1[p].x)*dt + acegr.x*dt205;
+      double dy=double(velrho1[p].y)*dt + acegr.y*dt205;
+      double dz=double(velrho1[p].z)*dt + acegr.z*dt205;
+      if(shift){
         dx+=double(shiftposfs[p].x);
         dy+=double(shiftposfs[p].y);
         dz+=double(shiftposfs[p].z);
@@ -1535,9 +1548,9 @@ void JSphCpu::ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
       bool outrho=(rhonew<RhopOutMin || rhonew>RhopOutMax);
       //-Calculate velocity & density. | Calcula velocidad y densidad.
       tfloat4 rvelrhonew=TFloat4(
-        float(double(velrho2[p].x)+acegr.x*dt2),
-        float(double(velrho2[p].y)+acegr.y*dt2),
-        float(double(velrho2[p].z)+acegr.z*dt2),
+        float(double(velrho2[p].x) + acegr.x*dt2),
+        float(double(velrho2[p].y) + acegr.y*dt2),
+        float(double(velrho2[p].z) + acegr.z*dt2),
         rhonew);
       //-Adding no-penetration correction velocity for mDBC.
       if(TMdbc2==MDBC2_NoPen){//<vs_m2dbcNP_ini>
@@ -1557,17 +1570,17 @@ void JSphCpu::ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
         }
       }//<vs_m2dbcNP_end>
       //-Restore data of inout particles.
-      if (InOut && CODE_IsFluidInout(code[p])) {
+      if(InOut && CODE_IsFluidInout(code[p])){
         outrho=false;
         rvelrhonew=velrho2[p];
         const tfloat3 vd=indirvel[CODE_GetIzoneFluidInout(code[p])];
-        if (vd.x!=FLT_MAX) {
-          const float v=velrho1[p].x*vd.x+velrho1[p].y*vd.y+velrho1[p].z*vd.z;
+        if(vd.x!=FLT_MAX){
+          const float v=velrho1[p].x*vd.x + velrho1[p].y*vd.y + velrho1[p].z*vd.z;
           dx=double(v*vd.x)*dt;
           dy=double(v*vd.y)*dt;
           dz=double(v*vd.z)*dt;
         }
-        else {
+        else{
           dx=double(velrho1[p].x)*dt;
           dy=double(velrho1[p].y)*dt;
           dz=double(velrho1[p].z)*dt;
@@ -1575,12 +1588,12 @@ void JSphCpu::ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
       }
       //-Update particle data.
       UpdatePos(pos[p],dx,dy,dz,outrho,p,pos,dcell,code);
-      velrhonew[p] = rvelrhonew;
+      velrhonew[p]=rvelrhonew;
     }
-    else {//-Floating Particles.
+    else{//-Floating Particles.
       velrhonew[p]=velrho1[p];
-      if (!boundmode || boundmode[p] < BMODE_MDBC2) //<vs_m2dbc>
-        velrhonew[p].w=(rhonew<RhopZero ? RhopZero:rhonew); //-Avoid fluid particles being absorved by floating ones. | Evita q las floating absorvan a las fluidas.
+      if(!boundmode || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
+        velrhonew[p].w=(rhonew<RhopZero? RhopZero: rhonew); //-Avoid fluid particles being absorved by floating ones. | Evita q las floating absorvan a las fluidas.
     }
   }
 }
@@ -1596,7 +1609,7 @@ void JSphCpu::ComputeVelrhoBound(const tfloat4* velrhoold,const byte* boundmode
   ,const float* ar,double armul,tfloat4* velrhonew)const
 {
   const int npb=int(Npb);
-  if(TMdbc2>MDBC2_None){ //<vs_m2dbc_ini>
+  if(TMdbc2>=MDBC2_Std){ //<vs_m2dbc_ini>
     #ifdef OMP_USE
       #pragma omp parallel for schedule (static) if(npb>OMP_LIMIT_COMPUTESTEP)
     #endif
@@ -1632,15 +1645,17 @@ void JSphCpu::ComputeVerlet(double dt){
   if(VerletStep<VerletSteps){
     const double twodt=dt+dt;
     ComputeVerletVarsFluid(shift,indirvel,Velrho_c->cptr(),VelrhoM1_c->cptr()
-      ,boundmode,dt,twodt,Ar_c->cptr(),Ace_c->cptr(),ShiftPosfs_c->cptr()
-      ,Pos_c->ptr(),Dcell_c->ptr(),Code_c->ptr(),VelrhoM1_c->ptr(),AC_CPTR(NoPenShift_c));
+      ,boundmode,dt,twodt,Ar_c->cptr(),Ace_c->cptr()
+      ,ShiftPosfs_c->cptr(),AC_CPTR(NoPenShift_c)
+      ,Pos_c->ptr(),Dcell_c->ptr(),Code_c->ptr(),VelrhoM1_c->ptr());
     ComputeVelrhoBound(VelrhoM1_c->cptr(),boundmode,Ar_c->cptr()
       ,twodt,VelrhoM1_c->ptr());
   }
   else{
     ComputeVerletVarsFluid(shift,indirvel,Velrho_c->cptr(),Velrho_c->cptr()
-      ,boundmode,dt,dt,Ar_c->cptr(),Ace_c->cptr(),ShiftPosfs_c->cptr()
-      ,Pos_c->ptr(),Dcell_c->ptr(),Code_c->ptr(),VelrhoM1_c->ptr(),AC_CPTR(NoPenShift_c));
+      ,boundmode,dt,dt,Ar_c->cptr(),Ace_c->cptr()
+      ,ShiftPosfs_c->cptr(),AC_CPTR(NoPenShift_c)
+      ,Pos_c->ptr(),Dcell_c->ptr(),Code_c->ptr(),VelrhoM1_c->ptr());
     ComputeVelrhoBound(Velrho_c->cptr(),boundmode,Ar_c->cptr()
       ,dt,VelrhoM1_c->ptr());
     VerletStep=0;
@@ -1673,6 +1688,7 @@ void JSphCpu::ComputeVerlet(double dt){
 //==============================================================================
 void JSphCpu::ComputeSymplecticPre(double dt){
   Timersc->TmStart(TMC_SuComputeStep);
+  const bool mdbc2=(TMdbc2>=MDBC2_Std); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
   const double dt05=dt*.5;
   const int np=int(Np);
@@ -1684,11 +1700,10 @@ void JSphCpu::ComputeSymplecticPre(double dt){
   //-Move current data to PRE variables for calculating the new data.
   PosPre_c->SwapPtr(Pos_c);       //- PosPre_c[]    <= Pos_c[]
   VelrhoPre_c->SwapPtr(Velrho_c); //- VelrhoPre_c[] <= Velrho_c[]
-
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
   if(DivCleaning)PsiCleanPre_c->Reserve();
   if(DivCleaning)PsiCleanPre_c->SwapPtr(PsiClean_c);
-  #endif
+  #endif                    //<vs_divclean_end>
 
   //-Calculate new density for boundary and copy velocity.
   {
@@ -1701,7 +1716,7 @@ void JSphCpu::ComputeSymplecticPre(double dt){
     #endif
     for(int p=0;p<npb;p++){
       tfloat4 vr=velrhoprec[p];
-      if(TMdbc2==MDBC2_None || boundmode[p]<BMODE_MDBC2){ //-For DBC or mDBC1 //<vs_m2dbc>
+      if(!mdbc2 || boundmode[p]<BMODE_MDBC2){ //-For DBC or mDBC1 //<vs_m2dbc>
         vr.w=float(double(vr.w)+dt05*arc[p]);
         vr.w=(vr.w<RhopZero? RhopZero: vr.w); //-To prevent absorption of fluid particles by boundaries. | Evita que las boundary absorvan a las fluidas.
       }
@@ -1722,11 +1737,11 @@ void JSphCpu::ComputeSymplecticPre(double dt){
     tdouble3*       movc=mov_c.ptr();
     tfloat4*        velrhoc=Velrho_c->ptr();
     const byte*     boundmode=AC_CPTR(BoundMode_c); //<vs_m2dbc>
-    #ifdef AVAILABLE_DIVCLEAN
-      float*          psicleanc=AC_PTR(PsiClean_c);         //<vs_divclean>
-      const float*    psicleanprec=AC_CPTR(PsiCleanPre_c);  //<vs_divclean>
-      const float*    psicleanrhsc=AC_CPTR(PsiCleanRhs_c);  //<vs_divclean>
-    #endif
+    #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
+      float*          psicleanc=AC_PTR(PsiClean_c);
+      const float*    psicleanprec=AC_CPTR(PsiCleanPre_c);
+      const float*    psicleanrhsc=AC_CPTR(PsiCleanRhs_c);
+    #endif                    //<vs_divclean_end>
     #ifdef OMP_USE
       #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTESTEP)
     #endif
@@ -1752,12 +1767,12 @@ void JSphCpu::ComputeSymplecticPre(double dt){
           float(double(velrhoprec[p].z) + (double(acec[p].z)+Gravity.z)*  dt05),
           rhonew);
 
-        if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrhoprec[p]; //-Restore data of vres buffer particles. //<vs_vrres
+        if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrhoprec[p]; //-Restore data of vres buffer particles. //<vs_vrres>
 
-        #ifdef AVAILABLE_DIVCLEAN
+        #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
         float rpsicleannew=0;
         if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*dt05;
-        #endif
+        #endif                    //<vs_divclean_end>
         //-Restore data of inout particles.
         if(InOut && CODE_IsFluidInout(rcode)){
           outrho=false;
@@ -1774,14 +1789,13 @@ void JSphCpu::ComputeSymplecticPre(double dt){
         movc[p]=TDouble3(dx,dy,dz);
         velrhoc[p]=rvelrhonew;
         if(outrho && CODE_IsNormal(rcode))codec2[p]=CODE_SetOutRho(rcode); //-Only brands as excluded normal particles (not periodic). | Solo marca como excluidas las normales (no periodicas).
-        
-        #ifdef AVAILABLE_DIVCLEAN
+        #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
           if(DivCleaning)psicleanc[p]=rpsicleannew;
-        #endif
+        #endif                    //<vs_divclean_end>
       }
       else{//-Floating Particles.
         velrhoc[p]=velrhoprec[p];
-        if(TMdbc2==MDBC2_None || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
+        if(!mdbc2 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
           velrhoc[p].w=(rhonew<RhopZero? RhopZero: rhonew); //-Avoid fluid particles being absorbed by floating ones. | Evita q las floating absorvan a las fluidas.
       }
     }
@@ -1836,6 +1850,7 @@ void JSphCpu::ComputeSymplecticPre(double dt){
 //==============================================================================
 void JSphCpu::ComputeSymplecticCorr(double dt){
   Timersc->TmStart(TMC_SuComputeStep);
+  const bool mdbc2=(TMdbc2>=MDBC2_Std); //<vs_m2dbc>
   const bool shift=(Shifting!=NULL);
   const bool shiftadv=(ShiftingAdv!=NULL); //<vs_advshift>
   const double dt05=dt*.5;
@@ -1853,7 +1868,7 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
       #pragma omp parallel for schedule (static) if(npb>OMP_LIMIT_COMPUTESTEP)
     #endif
     for(int p=0;p<npb;p++){
-      if(TMdbc2==MDBC2_None || boundmode[p]<BMODE_MDBC2){ //<vs_m2dbc>
+      if(!mdbc2 || boundmode[p]<BMODE_MDBC2){ //<vs_m2dbc>
         const double epsilon_rdot=(-double(arc[p])/double(velrhoc[p].w))*dt;
         const float rhonew=float(double(velrhoprec[p].w)*  (2.-epsilon_rdot)/(2.+epsilon_rdot));
         velrhoc[p]=TFloat4(0,0,0,(rhonew<RhopZero? RhopZero: rhonew));//-Avoid fluid particles being absorbed by boundary ones. | Evita q las boundary absorvan a las fluidas.
@@ -1871,17 +1886,17 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
     const tfloat3*  acec=Ace_c->cptr();
     const tfloat4*  velrhoprec=VelrhoPre_c->cptr();
     const tfloat4*  shiftposfc=ShiftPosfs_c->cptr();
-    const tfloat4*  shiftvel=AC_CPTR(ShiftVel_c); //<vs_advshift>
+    const tfloat4*  shiftvel=AC_CPTR(ShiftVel_c);     //<vs_advshift>
     typecode*       codec2=Code_c->ptr();
     tdouble3*       movc=mov_c.ptr();
     tfloat4*        velrhoc=Velrho_c->ptr();
-    const byte*     boundmode=AC_CPTR(BoundMode_c); //<vs_m2dbc>
-    const tfloat4*  nopenshift=AC_CPTR(NoPenShift_c); //<vs_m2dbcNP> SHABA 
-    #ifdef AVAILABLE_DIVCLEAN
-      float*          psicleanc=AC_PTR(PsiClean_c);         //<vs_divclean>
-      const float*    psicleanprec=AC_CPTR(PsiCleanPre_c);  //<vs_divclean>
-      const float*    psicleanrhsc=AC_CPTR(PsiCleanRhs_c);  //<vs_divclean>
-    #endif
+    const byte*     boundmode=AC_CPTR(BoundMode_c);   //<vs_m2dbc>
+    const tfloat4*  nopenshift=AC_CPTR(NoPenShift_c); //<vs_m2dbcNP>
+    #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+      float*        psicleanc=AC_PTR(PsiClean_c);
+      const float*  psicleanprec=AC_CPTR(PsiCleanPre_c);
+      const float*  psicleanrhsc=AC_CPTR(PsiCleanRhs_c);
+    #endif                     //<vs_divclean_end>
     #ifdef OMP_USE
       #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTESTEP)
     #endif
@@ -1896,9 +1911,8 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
           float(double(velrhoprec[p].y) + (double(acec[p].y)+Gravity.y)*  dt), 
           float(double(velrhoprec[p].z) + (double(acec[p].z)+Gravity.z)*  dt),
           rhonew);
-        
-          if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrhoprec[p]; //-Restore data of vres buffer particles. //<vs_vrres
-
+        //-Restore data of vres buffer particles.               //<vs_vrres>
+        if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrhoprec[p]; //<vs_vrres>
         //-Calculate displacement. | Calcula desplazamiento.
         double dx=(double(velrhoprec[p].x)+double(rvelrhonew.x))*  dt05; 
         double dy=(double(velrhoprec[p].y)+double(rvelrhonew.y))*  dt05; 
@@ -1930,12 +1944,10 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
           dy+=double(shiftvel[p].y)*dt;
           dz+=double(shiftvel[p].z)*dt;
         } //<vs_advshift_end>
-
-        #ifdef AVAILABLE_DIVCLEAN
+        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
         float rpsicleannew=0;
         if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*dt05;
-        #endif
-
+        #endif                     //<vs_divclean_end>
         bool outrho=(rhonew<RhopOutMin || rhonew>RhopOutMax);
         //-Restore data of inout particles.
         if(InOut && CODE_IsFluidInout(rcode)){
@@ -1958,14 +1970,13 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
         movc[p]=TDouble3(dx,dy,dz);
         if(outrho && CODE_IsNormal(rcode))codec2[p]=CODE_SetOutRho(rcode); //-Only brands as excluded normal particles (not periodic). | Solo marca como excluidas las normales (no periodicas).
         velrhoc[p]=rvelrhonew;
-
-        #ifdef AVAILABLE_DIVCLEAN
+        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
           if(DivCleaning)psicleanc[p]=rpsicleannew;
-        #endif
+        #endif                     //<vs_divclean_end>
       }
       else{//-Floating Particles.
         velrhoc[p]=velrhoprec[p];
-        if(TMdbc2==MDBC2_None || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
+        if(!mdbc2 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
           velrhoc[p].w=(rhonew<RhopZero? RhopZero: rhonew); //-Avoid fluid particles being absorbed by floating ones. | Evita q las floating absorvan a las fluidas.
       }
     }
@@ -1993,7 +2004,6 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
       }
     }
   }
-
   //<vs_flexstruc_ini>
   //-Computes new position and velocity for flexible structures.
   if(CaseNflexstruc){
@@ -2009,9 +2019,9 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
   //-Free memory assigned to PRE variables in ComputeSymplecticPre().
   PosPre_c->Free();
   VelrhoPre_c->Free();
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
     if(DivCleaning)PsiCleanPre_c->Free();
-  #endif
+  #endif                     //<vs_divclean_end>
   Timersc->TmStop(TMC_SuComputeStep);
 }
 
@@ -2024,26 +2034,28 @@ double JSphCpu::DtVariable(bool final){
   const double dt1=(AceMax? (sqrt(double(KernelH)/AceMax)): DBL_MAX); 
   //-dt2 combines the Courant and the viscous time-step controls.
   const double dt2=double(KernelH)/(max(Cs0,VelMax*10.)+double(KernelH)*ViscDtMax);
-  //-dt3 uses the maximum speed of sound across all structure particles.
+  //-dt3 uses the maximum speed of sound across all structure particles.      //<vs_flexstruc>
   const double dt3=(FlexStrucDtMax? double(KernelH)/FlexStrucDtMax: DBL_MAX); //<vs_flexstruc>
   //-dt new value of time step.
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
   //-dt3 uses the maximum local speed of sound across all fluid particles.
     const double dt4=(DivCleaning? double(KernelH)/CsPsiCleanMax: DBL_MAX); //<vs_divclean>
     double dt=CFLnumber*min(dt1,min(dt2,min(dt3,dt4)));
-  #else
+  #else                      //<vs_divclean_end>
   double dt=CFLnumber*min(dt1,min(dt2,dt3));
-  #endif
+  #endif                     //<vs_divclean>
   //-Use dt value defined by FixedDt object.
   if(FixedDt)dt=FixedDt->GetDt(TimeStep,dt);
   //-Check that the dt is valid.
   if(fun::IsNAN(dt) || fun::IsInfinity(dt)){
+    //<vs_flexstruc_ini>
     if(FlexStruc)Run_Exceptioon(fun::PrintStr(
-    "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f, FlexStrucDtMax=%f) is NaN or infinity at nstep=%u."
-    ,dt,AceMax,VelMax,ViscDtMax,FlexStrucDtMax,Nstep));
-    else         Run_Exceptioon(fun::PrintStr(
-    "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f) is NaN or infinity at nstep=%u."
-    ,dt,AceMax,VelMax,ViscDtMax,Nstep));
+      "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f, FlexStrucDtMax=%f) is NaN or infinity at nstep=%u."
+      ,dt,AceMax,VelMax,ViscDtMax,FlexStrucDtMax,Nstep));
+    //<vs_flexstruc_end>
+    Run_Exceptioon(fun::PrintStr(
+      "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f) is NaN or infinity at nstep=%u."
+      ,dt,AceMax,VelMax,ViscDtMax,Nstep));
   }
   //-Correct dt with minimum allowed value.
   if(dt<double(DtMin)){
@@ -2302,734 +2314,3 @@ void JSphCpu::RunDamping(double dt){
     ,codeptr,Velrho_c->ptr());
 }
 
-//<vs_flexstruc_ini>
-//==============================================================================
-/// Finds the clamp particles and updates the code.
-/// Encuentra las partículas de abrazadera y actualiza el código.
-//==============================================================================
-void JSphCpu::SetFlexStrucClampCodes(unsigned np,const tdouble3* pos
-  ,const StFlexStrucData* flexstrucdata,typecode* code)const
-{
-  //-Starts execution using OpenMP.
-  const int n=int(np);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<n;p++){
-    const int p1=p;      //-Number of particle.
-    const typecode codep1=code[p1];
-
-    //-If potentially a clamp particle.
-    if((CODE_IsFixed(codep1)||CODE_IsMoving(codep1))&&!CODE_IsFlexStrucAny(codep1)){
-
-      //-Loads particle p1 data.
-      const tdouble3 posp1=pos[p1];
-
-      //-Loop through other boundary particles.
-      for(int p2=0;p2<n;p2++){
-        const typecode codep2=code[p2];
-        if(CODE_IsFlexStrucFlex(codep2)){
-          const unsigned nc=flexstrucdata[CODE_GetIbodyFlexStruc(codep2)].nc;
-          const typecode* clampcode=flexstrucdata[CODE_GetIbodyFlexStruc(codep2)].clampcode;
-          if(std::find(clampcode,clampcode+nc,codep1)!=clampcode+nc){
-            const tdouble3 posp2=pos[p2];
-            const float drx=float(posp1.x-posp2.x);
-            const float dry=float(posp1.y-posp2.y);
-            const float drz=float(posp1.z-posp2.z);
-            const float rr2=drx*drx+dry*dry+drz*drz;
-            if(rr2<=KernelSize2 && rr2>=ALMOSTZERO){
-              code[p1]=CODE_ToFlexStrucClamp(codep1,CODE_GetIbodyFlexStruc(codep2));
-              break;
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-//==============================================================================
-/// Counts the number of flexible structure particles (includes clamps).
-/// Cuenta el número de partículas de estructura flexible (incluye abrazaderas).
-//==============================================================================
-unsigned JSphCpu::CountFlexStrucParts(unsigned npb,const typecode* code)const{
-  return(unsigned( count_if(code,code+npb,[](const typecode c){return CODE_IsFlexStrucAny(c);}) ));
-}
-
-//==============================================================================
-/// Calculates indices to the main arrays for the flexible structure particles.
-/// Calcula los índices de las matrices principales para las partículas de estructura flexible.
-//==============================================================================
-void JSphCpu::CalcFlexStrucRidp(unsigned npb,const typecode* code,unsigned* flexstrucridp)const{
-  vector<unsigned> idx(npb);
-  iota(idx.begin(),idx.end(),0);
-  copy_if(idx.begin(),idx.end(),flexstrucridp,[code](unsigned i){return CODE_IsFlexStrucAny(code[i]);});
-}
-
-//==============================================================================
-/// Gathers values from a main array into the smaller flexible structure array.
-/// Reúne valores de una matriz principal en la matriz de estructura flexible más pequeña.
-//==============================================================================
-void JSphCpu::GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp,const tdouble3* fullarray,tdouble3* flexstrucarray)const{
-  //-Starts execution using OpenMP.
-  const int n=int(npfs);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<n;p++)flexstrucarray[p]=fullarray[flexstrucridp[p]];
-}
-
-//==============================================================================
-/// Gathers values from a main array into the smaller flexible structure array.
-/// Reúne valores de una matriz principal en la matriz de estructura flexible más pequeña.
-//==============================================================================
-void JSphCpu::GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp,const tfloat3* fullarray,tfloat3* flexstrucarray)const{
-  //-Starts execution using OpenMP.
-  const int n=int(npfs);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<n;p++)flexstrucarray[p]=fullarray[flexstrucridp[p]];
-}
-
-//==============================================================================
-/// Counts the total number of flexible structure pairs (neighbours).
-/// Cuenta el número total de pares de estructuras flexibles (vecinos).
-//==============================================================================
-unsigned JSphCpu::CountFlexStrucPairs(unsigned np,const tdouble3* pos0,unsigned* numpairs)const{
-  //-Starts execution using OpenMP.
-  const int n=int(np);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<n;p++){
-    const int pfs1=p;      //-Number of particle.
-    unsigned numpairsp1=0;
-
-    //-Loads particle p1 data.
-    const tdouble3 pos0p1=pos0[pfs1];
-
-    //-Loop through other flexible structure particles.
-    for(int pfs2=0;pfs2<n;pfs2++){
-      const tdouble3 pos0p2=pos0[pfs2];
-      const float drx0=float(pos0p1.x-pos0p2.x);
-      const float dry0=float(pos0p1.y-pos0p2.y);
-      const float drz0=float(pos0p1.z-pos0p2.z);
-      const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-      if(rr20<=KernelSize2&&rr20>=ALMOSTZERO)numpairsp1++;
-    }
-    numpairs[pfs1]=numpairsp1;
-  }
-  return accumulate(numpairs,numpairs+n,0);
-}
-
-//==============================================================================
-/// Sets the indices for each flexible structure pair.
-/// Establece los índices para cada par de estructuras flexibles.
-//==============================================================================
-void JSphCpu::SetFlexStrucPairs(unsigned np,const tdouble3* pos0,unsigned** pairidx)const{
-  //-Starts execution using OpenMP.
-  const int n=int(np);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<n;p++){
-    const int pfs1=p;      //-Number of particle.
-    unsigned idx=0;
-
-    //-Loads particle p1 data.
-    const tdouble3 pos0p1=pos0[pfs1];
-
-    //-Loop through other flexible structure particles.
-    for(int pfs2=0;pfs2<n;pfs2++){
-      const tdouble3 pos0p2=pos0[pfs2];
-      const float drx0=float(pos0p1.x-pos0p2.x);
-      const float dry0=float(pos0p1.y-pos0p2.y);
-      const float drz0=float(pos0p1.z-pos0p2.z);
-      const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-      if(rr20<=KernelSize2&&rr20>=ALMOSTZERO)pairidx[pfs1][idx++]=pfs2;
-    }
-  }
-}
-
-//==============================================================================
-/// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucKerCorr(unsigned np,const typecode* code,const StFlexStrucData* flexstrucdata
-        ,const unsigned* flexstrucridp,const tdouble3* pos0,const unsigned* numpairs,const unsigned* const* pairidx
-        ,tmatrix3f* kercorr)const
-{
-  //-Starts execution using OpenMP.
-  const int n=int(np);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<n;p++){
-    const unsigned pfs1=p;      //-Number of particle.
-
-    //-Get number of pairs for this particle.
-    const unsigned numpairsp1=numpairs[pfs1];
-
-    //-If this particle has pairs.
-    if(numpairsp1){
-      tmatrix3f kercorrp1={0};
-
-      //-Obtains basic data of particle p1.
-      const float vol0p1=flexstrucdata[CODE_GetIbodyFlexStruc(code[flexstrucridp[pfs1]])].vol0;
-      const tdouble3 pos0p1=pos0[pfs1];
-
-      //-Calculate kernel correction matrix.
-      for(unsigned pair=0;pair<numpairsp1;pair++){
-        const unsigned pfs2=pairidx[pfs1][pair];
-        const tdouble3 pos0p2=pos0[pfs2];
-        const float drx0=float(pos0p1.x-pos0p2.x);
-        const float dry0=float(pos0p1.y-pos0p2.y);
-        const float drz0=float(pos0p1.z-pos0p2.z);
-        const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-        //-Computes kernel.
-        const float fac0=fsph::GetKernel_Fac<tker>(CSP,rr20);
-        const float frx0=fac0*drx0,fry0=fac0*dry0,frz0=fac0*drz0; //-Gradients.
-        kercorrp1.a11-=vol0p1*drx0*frx0; kercorrp1.a12-=vol0p1*drx0*fry0; kercorrp1.a13-=vol0p1*drx0*frz0;
-        kercorrp1.a21-=vol0p1*dry0*frx0; kercorrp1.a22-=vol0p1*dry0*fry0; kercorrp1.a23-=vol0p1*dry0*frz0;
-        kercorrp1.a31-=vol0p1*drz0*frx0; kercorrp1.a32-=vol0p1*drz0*fry0; kercorrp1.a33-=vol0p1*drz0*frz0;
-      }
-      if(simulate2d){
-        kercorrp1.a12=kercorrp1.a21=kercorrp1.a23=kercorrp1.a32=0.0;
-        kercorrp1.a22=1.0;
-      }
-      kercorr[pfs1]=fmath::InverseMatrix3x3(kercorrp1);
-    }
-  }
-}
-
-//==============================================================================
-/// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucKerCorrT()const{
-  if(CaseNflexstruc){
-    CalcFlexStrucKerCorr<tker,simulate2d>
-      (CaseNflexstruc,Code_c->cptr(),FlexStrucDatac,FlexStrucRidpc,Pos0c,NumPairsc,PairIdxc,KerCorrc);
-  }
-}
-
-//==============================================================================
-/// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker> void JSphCpu::CalcFlexStrucKerCorr_ct0()const{
-  if(Simulate2D)CalcFlexStrucKerCorrT<tker,true> ();
-  else          CalcFlexStrucKerCorrT<tker,false>();
-}
-
-//==============================================================================
-/// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
-//==============================================================================
-void JSphCpu::CalcFlexStrucKerCorr()const{
-  if(TKernel==KERNEL_Wendland)  CalcFlexStrucKerCorr_ct0<KERNEL_Wendland>();
-  else if(TKernel==KERNEL_Cubic)CalcFlexStrucKerCorr_ct0<KERNEL_Cubic>   ();
-}
-
-//==============================================================================
-/// Calculates the deformation gradient matrix for each flexible structure particle.
-/// Calcula la matriz de gradiente de deformación para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucDefGrad(unsigned np,const tdouble3* pos,const typecode* code
-    ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
-    ,const tdouble3* pos0,const unsigned* numpairs,const unsigned* const* pairidx,const tmatrix3f* kercorr
-    ,tmatrix3f* defgrad)const
-{
-  //-Starts execution using OpenMP.
-  const int n=int(np);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (guided)
-  #endif
-  for(int p=0;p<n;p++){
-    const int pfs1=p;      //-Number of particle.
-
-    //-Get number of pairs for this particle.
-    const unsigned numpairsp1=numpairs[pfs1];
-
-    //-If this particle has pairs.
-    if(numpairsp1){
-      tmatrix3f defgradp1={0};
-
-      //-Obtains basic data of particle p1.
-      const unsigned p1=flexstrucridp[pfs1];
-      const float vol0p1=flexstrucdata[CODE_GetIbodyFlexStruc(code[p1])].vol0;
-      const tdouble3 posp1=pos[p1];
-      const tdouble3 pos0p1=pos0[pfs1];
-      const tmatrix3f kercorrp1=kercorr[pfs1];
-
-      //-Calculate deformation gradient.
-      for(unsigned pair=0;pair<numpairsp1;pair++){
-        const unsigned pfs2=pairidx[pfs1][pair];
-        const unsigned p2=flexstrucridp[pfs2];
-        const tdouble3 posp2=pos[p2];
-        const tdouble3 pos0p2=pos0[pfs2];
-        const float drx=float(posp1.x-posp2.x);
-        const float dry=float(posp1.y-posp2.y);
-        const float drz=float(posp1.z-posp2.z);
-        const float drx0=float(pos0p1.x-pos0p2.x);
-        const float dry0=float(pos0p1.y-pos0p2.y);
-        const float drz0=float(pos0p1.z-pos0p2.z);
-        const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-        const float fac0=fsph::GetKernel_Fac<tker>(CSP,rr20);
-        const float frx0=fac0*drx0,fry0=fac0*dry0,frz0=fac0*drz0; //-Gradients.
-        defgradp1.a11-=vol0p1*drx*frx0; defgradp1.a12-=vol0p1*drx*fry0; defgradp1.a13-=vol0p1*drx*frz0;
-        defgradp1.a21-=vol0p1*dry*frx0; defgradp1.a22-=vol0p1*dry*fry0; defgradp1.a23-=vol0p1*dry*frz0;
-        defgradp1.a31-=vol0p1*drz*frx0; defgradp1.a32-=vol0p1*drz*fry0; defgradp1.a33-=vol0p1*drz*frz0;
-      }
-      if(simulate2d){
-        defgradp1.a12=defgradp1.a21=defgradp1.a23=defgradp1.a32=0.0;
-        defgradp1.a22=1.0;
-      }
-      defgrad[pfs1]=fmath::MulMatrix3x3(defgradp1,kercorrp1);
-    }
-  }
-}
-
-//==============================================================================
-/// Calculates the deformation gradient matrix for each flexible structure particle.
-/// Calcula la matriz de gradiente de deformación para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucDefGradT()const{
-  if(CaseNflexstruc){
-    CalcFlexStrucDefGrad<tker,simulate2d>
-      (CaseNflexstruc,Pos_c->cptr(),Code_c->cptr(),FlexStrucDatac,FlexStrucRidpc,Pos0c,NumPairsc,PairIdxc,KerCorrc,DefGradc);
-  }
-}
-
-//==============================================================================
-/// Calculates the deformation gradient matrix for each flexible structure particle.
-/// Calcula la matriz de gradiente de deformación para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker> void JSphCpu::CalcFlexStrucDefGrad_ct0()const{
-  if(Simulate2D)CalcFlexStrucDefGradT<tker,true> ();
-  else          CalcFlexStrucDefGradT<tker,false>();
-}
-
-//==============================================================================
-/// Calculates the surface normal for each flexible structure particle.
-/// Calcula la superficie normal para cada partícula de estructura flexible.
-//==============================================================================
-void JSphCpu::CalcFlexStrucNormals()const
-{
-  const int nflex=int(CaseNflexstruc);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<nflex;p++){
-    const tfloat3 boundnor0=BoundNor0c[p];
-    if(boundnor0.x!=0 || boundnor0.y!=0 || boundnor0.z!=0){
-      const tmatrix3f rot=fmath::InverseMatrix3x3(fmath::TrasMatrix3x3(DefGradc[p]));
-      tfloat3 boundnornew;
-      boundnornew.x=rot.a11*boundnor0.x+rot.a12*boundnor0.y+rot.a13*boundnor0.z;
-      boundnornew.y=rot.a21*boundnor0.x+rot.a22*boundnor0.y+rot.a23*boundnor0.z;
-      boundnornew.z=rot.a31*boundnor0.x+rot.a32*boundnor0.y+rot.a33*boundnor0.z;
-      const float mag0=sqrt(boundnor0.x*boundnor0.x+boundnor0.y*boundnor0.y+boundnor0.z*boundnor0.z);
-      const float magnew=sqrt(boundnornew.x*boundnornew.x+boundnornew.y*boundnornew.y+boundnornew.z*boundnornew.z);
-      boundnornew.x*=mag0/magnew; boundnornew.y*=mag0/magnew; boundnornew.z*=mag0/magnew;
-      BoundNor_c->ptr()[FlexStrucRidpc[p]]=boundnornew;
-    }
-  }
-}
-
-//==============================================================================
-/// Updates the geometric information for each flexible structure particle.
-/// Actualiza la información geométrica de cada partícula de estructura flexible.
-//==============================================================================
-void JSphCpu::UpdateFlexStrucGeometry()const{
-  if(TKernel==KERNEL_Wendland)  CalcFlexStrucDefGrad_ct0<KERNEL_Wendland>();
-  else if(TKernel==KERNEL_Cubic)CalcFlexStrucDefGrad_ct0<KERNEL_Cubic>   ();
-  if(CaseNflexstruc&&TMdbc2>=MDBC2_Std)CalcFlexStrucNormals();
-}
-
-//==============================================================================
-/// Calculates the PK1 stress matrix for each flexible structure particle.
-/// Calcula la matriz de tensión PK1 para cada partícula de estructura flexible.
-//==============================================================================
-inline tmatrix3f JSphCpu::CalcFlexStrucPK1Stress(const tmatrix3f& defgrad,const tmatrix6f& cmat)const{
-  //-Calculate Green-Lagrange strain from deformation gradient.
-  tmatrix3f gl=fmath::MulMatrix3x3(fmath::TrasMatrix3x3(defgrad),defgrad);
-  gl.a11-=1.0f; gl.a22-=1.0f; gl.a33-=1.0f;
-  gl.a11*=0.5f; gl.a12*=0.5f; gl.a13*=0.5f;
-  gl.a21*=0.5f; gl.a22*=0.5f; gl.a23*=0.5f;
-  gl.a31*=0.5f; gl.a32*=0.5f; gl.a33*=0.5f;
-  //-Convert to Voigt notation.
-  const float gl_1=gl.a11;
-  const float gl_2=gl.a22;
-  const float gl_3=gl.a33;
-  const float gl_4=gl.a23+gl.a32;
-  const float gl_5=gl.a31+gl.a13;
-  const float gl_6=gl.a12+gl.a21;
-  //-Multiply with stiffness tensor to get PK2 stress in Voigt form.
-  const float pk2_1=cmat.a11*gl_1+cmat.a12*gl_2+cmat.a13*gl_3+cmat.a14*gl_4+cmat.a15*gl_5+cmat.a16*gl_6;
-  const float pk2_2=cmat.a21*gl_1+cmat.a22*gl_2+cmat.a23*gl_3+cmat.a24*gl_4+cmat.a25*gl_5+cmat.a26*gl_6;
-  const float pk2_3=cmat.a31*gl_1+cmat.a32*gl_2+cmat.a33*gl_3+cmat.a34*gl_4+cmat.a35*gl_5+cmat.a36*gl_6;
-  const float pk2_4=cmat.a41*gl_1+cmat.a42*gl_2+cmat.a43*gl_3+cmat.a44*gl_4+cmat.a45*gl_5+cmat.a46*gl_6;
-  const float pk2_5=cmat.a51*gl_1+cmat.a52*gl_2+cmat.a53*gl_3+cmat.a54*gl_4+cmat.a55*gl_5+cmat.a56*gl_6;
-  const float pk2_6=cmat.a61*gl_1+cmat.a62*gl_2+cmat.a63*gl_3+cmat.a64*gl_4+cmat.a65*gl_5+cmat.a66*gl_6;
-  //-Convert PK2 stress back to normal notation.
-  const tmatrix3f pk2={pk2_1,pk2_6,pk2_5,pk2_6,pk2_2,pk2_4,pk2_5,pk2_4,pk2_3};
-  //-Convert PK2 to PK1 and return.
-  return fmath::MulMatrix3x3(defgrad,pk2);
-}
-
-//==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
-//==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void JSphCpu::InteractionForcesFlexStruc(unsigned np,float visco
-    ,StDivDataCpu divdata,const unsigned* dcell
-    ,const tdouble3* pos,const tfloat4* velrhop,const float* press,const typecode* code
-    ,const byte* boundmode,const tfloat3* tangenvel
-    ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
-    ,const tdouble3* pos0,const unsigned* numpairs,const unsigned* const* pairidx,const tmatrix3f* kercorr,const tmatrix3f* defgrad
-    ,float& flexstrucdt,tfloat3* ace)const{
-  //-Initialise flexstructh to calculate max flexstrucdt.
-  float flexstructh[OMP_MAXTHREADS*OMP_STRIDE];
-  for(int th=0;th<OmpThreads;th++)flexstructh[th*OMP_STRIDE]=0;
-  //-Starts execution using OpenMP.
-  const int n=int(np);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (guided)
-  #endif
-  for(int p=0;p<n;p++){
-    const int pfs1=p;      //-Number of particle.
-    const unsigned p1=flexstrucridp[pfs1];
-
-    //-Get codep1.
-    const typecode codep1=code[p1];
-    if(CODE_IsFlexStrucFlex(codep1)){
-      tfloat3 acep1=TFloat3(0);
-
-      //-Obtains basic data of particle p1.
-      const tdouble3 posp1=pos[p1];
-      tfloat4 velrhop1=velrhop[p1];
-      const float pressp1=press[p1];
-      const tdouble3 pos0p1=pos0[pfs1];
-      const tmatrix3f kercorrp1=kercorr[pfs1];
-      const tmatrix3f defgradp1=defgrad[pfs1];
-
-      //-Obtains flexible structure data.
-      const float vol0p1=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].vol0;
-      const float rho0p1=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].rho0;
-      const float youngmod=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].youngmod;
-      const float poissratio=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].poissratio;
-      const float hgfactor=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].hgfactor;
-      const tmatrix6f cmat=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].cmat;
-      const tmatrix3f pk1p1=CalcFlexStrucPK1Stress(defgradp1,cmat);
-      const tmatrix3f pk1kercorrp1=fmath::MulMatrix3x3(pk1p1,kercorrp1);
-
-      //-Get current mass of flexible structure particle.
-      const float mass0p1=vol0p1*rho0p1;
-      const float rhop1=rho0p1/fmath::Determinant3x3(defgradp1);
-
-      //-Calculate structural speed of sound.
-      const float csp1=float( sqrt(youngmod*(1.0-poissratio)/(rhop1*(1.0+poissratio)*(1.0-2.0*poissratio))) );
-
-      //-Modify values if using mDBC.
-      float massp2=MassFluid;
-      if(mdbc2>=MDBC2_Std){
-        if(boundmode[p1]==BMODE_MDBC2OFF)massp2=0;
-        const tfloat3 tangentvelp1=tangenvel[p1];
-        velrhop1.x=tangentvelp1.x;
-        velrhop1.y=tangentvelp1.y;
-        velrhop1.z=tangentvelp1.z;
-      }
-
-      //-Obtains neighborhood search limits.
-      const StNgSearch ngs=nsearch::Init(dcell[p1],false,divdata);
-
-      //-Flexible structure-Fluid interaction.
-      for(int z=ngs.zini;z<ngs.zfin;z++){
-        for(int y=ngs.yini;y<ngs.yfin;y++){
-          const tuint2 pif=nsearch::ParticleRange(y,z,ngs,divdata);
-          for(unsigned p2=pif.x;p2<pif.y;p2++){
-            if(CODE_IsFluid(code[p2])){
-              const tdouble3 posp2=pos[p2];
-              const float drx=float(posp1.x-posp2.x);
-              const float dry=float(posp1.y-posp2.y);
-              const float drz=float(posp1.z-posp2.z);
-              const float rr2=drx*drx+dry*dry+drz*drz;
-              if(rr2<=KernelSize2&&rr2>=ALMOSTZERO){
-                //-Computes kernel.
-                const float fac=fsph::GetKernel_Fac<tker>(CSP,rr2);
-                const float frx=fac*drx,fry=fac*dry,frz=fac*drz; //-Gradients.
-                //-Obtains velocity of particle p2 and compute difference.
-                const tfloat4 velrhop2=velrhop[p2];
-                const float dvx=velrhop1.x-velrhop2.x,dvy=velrhop1.y-velrhop2.y,dvz=velrhop1.z-velrhop2.z;
-                //-Pressure derivative (Momentum equation).
-                const float pressp2=press[p2];
-                const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w)+(tker==KERNEL_Cubic?fsph::GetKernelCubic_Tensil(CSP,rr2,velrhop1.w,pressp1,velrhop2.w,pressp2):0);
-                const float p_vpm=-prs*massp2*(MassFluid/mass0p1);
-                acep1.x+=p_vpm*frx; acep1.y+=p_vpm*fry; acep1.z+=p_vpm*frz;
-                //-Artificial viscosity.
-                if(tvisco==VISCO_Artificial){
-                  const float dot=drx*dvx+dry*dvy+drz*dvz;
-                  if(dot<0){
-                    const float dot_rr2=dot/(rr2+Eta2);
-                    const float amubar=KernelH*dot_rr2;
-                    const float robar=(velrhop1.w+velrhop2.w)*0.5f;
-                    const float pi_visc=(float)(-visco*Cs0*amubar/robar)*massp2*(MassFluid/mass0p1);
-                    acep1.x-=pi_visc*frx; acep1.y-=pi_visc*fry; acep1.z-=pi_visc*frz;
-                  }
-                }
-                  //-Laminar viscosity.
-                else{
-                  const float robar2=(velrhop1.w+velrhop2.w);
-                  const float temp=4.f*visco/((rr2+Eta2)*robar2);
-                  const float vtemp=massp2*temp*(drx*frx+dry*fry+drz*frz)*(MassFluid/mass0p1);
-                  acep1.x+=vtemp*dvx; acep1.y+=vtemp*dvy; acep1.z+=vtemp*dvz;
-                }
-              }
-            }
-          }
-        }
-      }
-
-      //-Loop through pairs and calculate forces.
-      for(unsigned pair=0;pair<numpairs[pfs1];pair++){
-        const unsigned pfs2=pairidx[pfs1][pair];
-        const tdouble3 pos0p2=pos0[pfs2];
-        const float drx0=float(pos0p1.x-pos0p2.x);
-        const float dry0=float(pos0p1.y-pos0p2.y);
-        const float drz0=float(pos0p1.z-pos0p2.z);
-        const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-        const float fac0=fsph::GetKernel_Fac<tker>(CSP,rr20);
-        const float frx0=fac0*drx0,fry0=fac0*dry0,frz0=fac0*drz0; //-Gradients.
-        //-Acceleration due to structure.
-        const tmatrix3f defgradp2=defgrad[pfs2];
-        const tmatrix3f pk1p2=CalcFlexStrucPK1Stress(defgradp2,cmat);
-        const tmatrix3f kercorrp2=kercorr[pfs2];
-        const tmatrix3f pk1kercorrp2=fmath::MulMatrix3x3(pk1p2,kercorrp2);
-        tmatrix3f pk1kercorrp1p2;
-        pk1kercorrp1p2.a11=pk1kercorrp1.a11+pk1kercorrp2.a11; pk1kercorrp1p2.a12=pk1kercorrp1.a12+pk1kercorrp2.a12; pk1kercorrp1p2.a13=pk1kercorrp1.a13+pk1kercorrp2.a13;
-        pk1kercorrp1p2.a21=pk1kercorrp1.a21+pk1kercorrp2.a21; pk1kercorrp1p2.a22=pk1kercorrp1.a22+pk1kercorrp2.a22; pk1kercorrp1p2.a23=pk1kercorrp1.a23+pk1kercorrp2.a23;
-        pk1kercorrp1p2.a31=pk1kercorrp1.a31+pk1kercorrp2.a31; pk1kercorrp1p2.a32=pk1kercorrp1.a32+pk1kercorrp2.a32; pk1kercorrp1p2.a33=pk1kercorrp1.a33+pk1kercorrp2.a33;
-        tfloat3 pk1kercorrdw;
-        pk1kercorrdw.x=pk1kercorrp1p2.a11*frx0+pk1kercorrp1p2.a12*fry0+pk1kercorrp1p2.a13*frz0;
-        pk1kercorrdw.y=pk1kercorrp1p2.a21*frx0+pk1kercorrp1p2.a22*fry0+pk1kercorrp1p2.a23*frz0;
-        pk1kercorrdw.z=pk1kercorrp1p2.a31*frx0+pk1kercorrp1p2.a32*fry0+pk1kercorrp1p2.a33*frz0;
-        acep1.x+=pk1kercorrdw.x*vol0p1/rho0p1; acep1.y+=pk1kercorrdw.y*vol0p1/rho0p1; acep1.z+=pk1kercorrdw.z*vol0p1/rho0p1;
-        //-Hourglass correction.
-        if(hgfactor){
-          const unsigned p2=flexstrucridp[pfs2];
-          const tdouble3 posp2=pos[p2];
-          const float drx=float(posp1.x-posp2.x);
-          const float dry=float(posp1.y-posp2.y);
-          const float drz=float(posp1.z-posp2.z);
-          const float rr2=drx*drx+dry*dry+drz*drz;
-          const float wab=fsph::GetKernel_Wab<tker>(CSP,rr2);
-          const float xijbarx=defgradp1.a11*drx0+defgradp1.a12*dry0+defgradp1.a13*drz0;
-          const float xijbary=defgradp1.a21*drx0+defgradp1.a22*dry0+defgradp1.a23*drz0;
-          const float xijbarz=defgradp1.a31*drx0+defgradp1.a32*dry0+defgradp1.a33*drz0;
-          const float xjibarx=-(defgradp2.a11*drx0+defgradp2.a12*dry0+defgradp2.a13*drz0);
-          const float xjibary=-(defgradp2.a21*drx0+defgradp2.a22*dry0+defgradp2.a23*drz0);
-          const float xjibarz=-(defgradp2.a31*drx0+defgradp2.a32*dry0+defgradp2.a33*drz0);
-          const tfloat3 epsij=TFloat3(drx-xijbarx,dry-xijbary,drz-xijbarz);
-          const tfloat3 epsji=TFloat3(-drx-xjibarx,-dry-xjibary,-drz-xjibarz);
-          const float rr=sqrt(rr2);
-          const float deltaij=(epsij.x*drx+epsij.y*dry+epsij.z*drz)/rr;
-          const float deltaji=-(epsji.x*drx+epsji.y*dry+epsji.z*drz)/rr;
-          const float mulfac=(hgfactor*vol0p1*vol0p1*wab*youngmod/(rr20*rr*mass0p1)*0.5f*(deltaij+deltaji));
-          acep1.x-=mulfac*drx; acep1.y-=mulfac*dry; acep1.z-=mulfac*drz;
-        }
-      }
-
-      //-Store results.
-      if(acep1.x||acep1.y||acep1.z||csp1){
-        ace[p1]=ace[p1]+acep1;
-        const int th=omp_get_thread_num();
-        if(csp1>flexstructh[th*OMP_STRIDE])flexstructh[th*OMP_STRIDE]=csp1;
-      }
-    }
-  }
-  //-Keep max value in flexstrucdt.
-  for(int th=0;th<OmpThreads;th++)if(flexstrucdt<flexstructh[th*OMP_STRIDE])flexstrucdt=flexstructh[th*OMP_STRIDE];
-}
-
-//==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
-//==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void JSphCpu::Interaction_ForcesFlexStrucT(float& flexstrucdtmax)const{
-  if(CaseNflexstruc){
-    InteractionForcesFlexStruc<tker,tvisco,mdbc2>
-      (CaseNflexstruc,Visco*ViscoBoundFactor,DivData,Dcell_c->cptr(),Pos_c->cptr(),Velrho_c->cptr(),Press_c->cptr(),Code_c->cptr(),AC_CPTR(BoundMode_c),AC_CPTR(TangenVel_c),FlexStrucDatac,FlexStrucRidpc,Pos0c,NumPairsc,PairIdxc,KerCorrc,DefGradc,flexstrucdtmax,Ace_c->ptr());
-  }
-}
-
-//==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
-//==============================================================================
-template<TpKernel tker,TpVisco tvisco> void JSphCpu::Interaction_ForcesFlexStruc_ct1(float& flexstrucdtmax)const{
-  const TpMdbc2Mode tmdbc2=
-    (TMdbc2==MDBC2_NoPen && InterStep==INTERSTEP_SymPredictor? MDBC2_Std: TMdbc2); //<vs_m2dbcNP>
-       if(tmdbc2==MDBC2_None )Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None >(flexstrucdtmax);
-  else if(tmdbc2==MDBC2_Std  )Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_Std  >(flexstrucdtmax);
-  else if(tmdbc2==MDBC2_NoPen)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_NoPen>(flexstrucdtmax);
-}
-
-//==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
-//==============================================================================
-template<TpKernel tker> void JSphCpu::Interaction_ForcesFlexStruc_ct0(float& flexstrucdtmax)const{
-       if(TVisco==VISCO_Artificial)Interaction_ForcesFlexStruc_ct1<tker,VISCO_Artificial>(flexstrucdtmax);
-  else if(TVisco==VISCO_Laminar   )Interaction_ForcesFlexStruc_ct1<tker,VISCO_Laminar   >(flexstrucdtmax);
-  else if(TVisco==VISCO_LaminarSPS)Interaction_ForcesFlexStruc_ct1<tker,VISCO_LaminarSPS>(flexstrucdtmax);
-}
-
-//==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
-//==============================================================================
-void JSphCpu::Interaction_ForcesFlexStruc(float& flexstrucdtmax)const{
-  if(TKernel==KERNEL_Wendland)  Interaction_ForcesFlexStruc_ct0<KERNEL_Wendland>(flexstrucdtmax);
-  else if(TKernel==KERNEL_Cubic)Interaction_ForcesFlexStruc_ct0<KERNEL_Cubic>   (flexstrucdtmax);
-}
-
-//==============================================================================
-/// Copy motion velocity of flexible structure particles.
-/// Copie la velocidad de movimiento de partículas de estructura flexible.
-//==============================================================================
-void JSphCpu::CopyMotionVelFlexStruc(tfloat4* velrhop)const
-{
-  const int nflex=int(CaseNflexstruc);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<nflex;p++){
-    const unsigned p1=FlexStrucRidpc[p]; //-Number of particle.
-    if(CODE_IsFlexStrucFlex(Code_c->cptr()[p1])){
-      const tfloat3 mvel=MotionVel_c->cptr()[p1];
-      velrhop[p1]=TFloat4(mvel.x,mvel.y,mvel.z,velrhop[p1].w);
-    }
-  }
-}
-
-//==============================================================================
-/// Checks if any issues with FlexStruc particle update.
-/// Comprueba si hay algún problema con la actualización de partículas FlexStruc.
-//==============================================================================
-bool JSphCpu::FlexStrucStepIsValid(unsigned npb,const typecode* code)const{
-  return !any_of(code,code+npb,[] (const typecode& code) { return CODE_IsFlexStrucAny(code) && !CODE_IsNotOut(code); });
-}
-
-//==============================================================================
-/// Updates position and velocity using semi-implicit Euler scheme (used with Verlet scheme).
-/// Actualiza la posición y la velocidad usando el esquema de Euler semiimplícito (usado con el esquema de Verlet).
-//==============================================================================
-void JSphCpu::ComputeSemiImplicitEulerFlexStruc(double dt,tdouble3* pos,unsigned* dcell,typecode* code)const
-{
-  const tdouble3 gravity=ToTDouble3(Gravity);
-  const int nflex=int(CaseNflexstruc);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<nflex;p++){
-    const unsigned p1=FlexStrucRidpc[p]; //-Number of particle.
-    if(CODE_IsFlexStrucFlex(code[p1])){
-      const tfloat4 rvelrhop=Velrho_c->cptr()[p1];
-      const tfloat3 race=Ace_c->cptr()[p1];
-      const double acegrx=double(race.x)+gravity.x;
-      const double acegry=double(race.y)+gravity.y;
-      const double acegrz=double(race.z)+gravity.z;
-      const tfloat4 rvelrhopnew=TFloat4(
-          float(double(rvelrhop.x) + acegrx*dt),
-          float(double(rvelrhop.y) + acegry*dt),
-          float(double(rvelrhop.z) + acegrz*dt),
-          VelrhoM1_c->cptr()[p1].w);
-      //-Calculate displacement. | Calcula desplazamiento.
-      const double dx=double(rvelrhopnew.x)*dt;
-      const double dy=double(rvelrhopnew.y)*dt;
-      const double dz=double(rvelrhopnew.z)*dt;
-      bool outrhop=(rvelrhopnew.w<RhopOutMin || rvelrhopnew.w>RhopOutMax);
-      //-Update particle data.
-      UpdatePos(pos[p1],dx,dy,dz,outrhop,p1,pos,dcell,code);
-      VelrhoM1_c->ptr()[p1]=rvelrhopnew;
-    }
-  }
-}
-
-//==============================================================================
-/// Updates position and velocity using symplectic predictor scheme.
-/// Actualiza la posición y la velocidad utilizando un esquema predictor simpléctico.
-//==============================================================================
-void JSphCpu::ComputeSymplecticPreFlexStruc(double dtm,tdouble3* pos,unsigned* dcell,typecode* code)const
-{
-  const tdouble3 gravity=ToTDouble3(Gravity);
-  const int nflex=int(CaseNflexstruc);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<nflex;p++){
-    const unsigned p1=FlexStrucRidpc[p]; //-Number of particle.
-    if(CODE_IsFlexStrucFlex(code[p1])){
-      const tfloat4 rvelrhoppre=VelrhoPre_c->cptr()[p1];
-      const tfloat3 race=Ace_c->cptr()[p1];
-      //-Calculate displacement. | Calcula desplazamiento.
-      double dx=double(rvelrhoppre.x)*dtm;
-      double dy=double(rvelrhoppre.y)*dtm;
-      double dz=double(rvelrhoppre.z)*dtm;
-      //-Calculate velocity & density. | Calcula velocidad y densidad.
-      const tfloat4 rvelrhopnew=TFloat4(
-          float(double(rvelrhoppre.x) + (double(race.x)+gravity.x) * dtm),
-          float(double(rvelrhoppre.y) + (double(race.y)+gravity.y) * dtm),
-          float(double(rvelrhoppre.z) + (double(race.z)+gravity.z) * dtm),
-          Velrho_c->cptr()[p1].w);
-      bool outrhop=(rvelrhopnew.w<RhopOutMin || rvelrhopnew.w>RhopOutMax);
-      if(outrhop && CODE_IsNormal(code[p1]))code[p1]=CODE_SetOutRho(code[p1]); //-Only brands as excluded normal particles (not periodic). | Solo marca como excluidas las normales (no periodicas).
-      //-Update particle data.
-      Velrho_c->ptr()[p1]=rvelrhopnew;
-      outrhop=CODE_IsOutRho(code[p1]);
-      const bool flexstruc=CODE_IsFlexStrucFlex(code[p1]);
-      const bool normal=(outrhop || CODE_IsNormal(code[p1]));
-      if(normal && flexstruc)UpdatePos(PosPre_c->cptr()[p1],dx,dy,dz,outrhop,p1,pos,dcell,code);
-    }
-  }
-}
-
-//==============================================================================
-/// Updates position and velocity using symplectic corrector scheme.
-/// Actualiza la posición y la velocidad utilizando un esquema corrector simpléctico.
-//==============================================================================
-void JSphCpu::ComputeSymplecticCorrFlexStruc(double dtm,double dt,tdouble3* pos,unsigned* dcell,typecode* code)const
-{
-  const tdouble3 gravity=ToTDouble3(Gravity);
-  const int nflex=int(CaseNflexstruc);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
-  #endif
-  for(int p=0;p<nflex;p++){
-    const unsigned p1=FlexStrucRidpc[p]; //-Number of particle.
-    if(CODE_IsFlexStrucFlex(code[p1])){
-      const tfloat4 rvelrhoppre=VelrhoPre_c->cptr()[p1];
-      const tfloat3 race=Ace_c->cptr()[p1];
-      //-Calculate velocity. | Calcula velocidad.
-      const tfloat4 rvelrhopnew=TFloat4(
-          float(double(rvelrhoppre.x) + (double(race.x)+gravity.x) * dt),
-          float(double(rvelrhoppre.y) + (double(race.y)+gravity.y) * dt),
-          float(double(rvelrhoppre.z) + (double(race.z)+gravity.z) * dt),
-          Velrho_c->cptr()[p1].w);
-      //-Calculate displacement. | Calcula desplazamiento.
-      double dx=(double(rvelrhoppre.x)+double(rvelrhopnew.x)) * dtm;
-      double dy=(double(rvelrhoppre.y)+double(rvelrhopnew.y)) * dtm;
-      double dz=(double(rvelrhoppre.z)+double(rvelrhopnew.z)) * dtm;
-      bool outrhop=(rvelrhopnew.w<RhopOutMin || rvelrhopnew.w>RhopOutMax);
-      if(outrhop && CODE_IsNormal(code[p1]))code[p1]=CODE_SetOutRho(code[p1]); //-Only brands as excluded normal particles (not periodic). | Solo marca como excluidas las normales (no periodicas).
-      //-Update particle data.
-      Velrho_c->ptr()[p1]=rvelrhopnew;
-      outrhop=CODE_IsOutRho(code[p1]);
-      const bool flexstruc=CODE_IsFlexStrucFlex(code[p1]);
-      const bool normal=(outrhop || CODE_IsNormal(code[p1]));
-      if(normal && flexstruc)UpdatePos(PosPre_c->cptr()[p1],dx,dy,dz,outrhop,p1,pos,dcell,code);
-    }
-  }
-}
-//<vs_flexstruc_end>

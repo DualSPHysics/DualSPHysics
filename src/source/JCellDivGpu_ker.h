@@ -48,7 +48,7 @@ inline unsigned LimitsPosSize(unsigned ndata){
 }
 
 
-void LimitsCell(unsigned np,unsigned pini,unsigned cellcode,const unsigned* dcell
+void LimitsCell(unsigned np,unsigned pini,TpCellCode cellcode,const unsigned* dcell
   ,const typecode* code,unsigned* aux,tuint3& celmin,tuint3& celmax);
 void CalcBeginEndCell(bool full,unsigned np,unsigned npb,unsigned sizebegcell
   ,unsigned cellfluid,const unsigned* cellpart,int2* begcell);

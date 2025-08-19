@@ -54,12 +54,12 @@ typedef struct{
   double yperincx,yperincy,yperincz;
   double zperincx,zperincy,zperincz;
   //-Values for map definition.
-  double maprealposminx,maprealposminy,maprealposminz;
-  double maprealsizex,maprealsizey,maprealsizez;
+  double maprealposminx,maprealposminy,maprealposminz;    ///<Real lower limit of global simulation domain (without the periodic condition borders).
+  double maprealsizex,maprealsizey,maprealsizez;          ///<Real size of global simulation domain (without the periodic condition borders).
   //-Values depending on the assigned domain (can change).
   unsigned axis;
   unsigned cellcode;
-  double domposminx,domposminy,domposminz;
+  double domposminx,domposminy,domposminz;  ///<Lower position limit of div-domain of the simulation.
   //-Ctes. for Cubic Spline kernel.
   float cubic_a1,cubic_a2,cubic_aa,cubic_a24,cubic_c1,cubic_d1,cubic_c2,cubic_odwdeltap;
 }StCteInteraction; 
@@ -128,7 +128,7 @@ inline void SetCtegMap(StCteInteraction& cte,const tdouble3& maprealposmin
 /// Set values depending on the assigned domain (can change).
 //==============================================================================
 inline void SetCtegDomain(StCteInteraction& cte,TpMgDivMode axis
-  ,unsigned cellcode,const tdouble3& dompmin)
+  ,TpCellCode cellcode,const tdouble3& dompmin)
 {
   cte.axis=unsigned(axis);
   cte.cellcode=cellcode;

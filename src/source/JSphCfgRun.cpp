@@ -241,13 +241,14 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -svsteps:<0/1>  Saves a PART for each step (activates nortimes)\n");
   printf("    -nortimes:<0/1> Removes execution dependent values from bi4 files\n");
   printf("\n");
-
+  //<vs_vrres_ini>
   printf("  Variable resolution options:\n");
   printf("    -vres                     Execution with variable resolution algorithm\n");
   printf("    -vres_fast:<0/1>          Precision of variable resolution interpolation (0=double, 1=single)\n");
   printf("    -vres_order:<uint>        Maximum order vres interpolation (0=0th, 1:1st, 2:2nd)\n");
   printf("    -vres_threshold:<float>   Threshold for vres interpolation\n");
   printf("\n");
+  //<vs_vrres_end>
 
   printf("  Examples:\n");
   printf("    DualSPHysics case out_case -sv:binx,csv \n");
@@ -367,7 +368,7 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       else if(txword=="MDBC_NOSLIP"){
         TBoundary=int(BC_MDBC);
         SlipMode=int(SLIP_NoSlip);
-       if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
+        if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="MDBC_FREESLIP"){
         TBoundary=int(BC_MDBC);
@@ -420,7 +421,7 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       } //<vs_ddramp_end>
       else if(txword=="SHIFTING"){
         const string tx=fun::StrUpper(txopt1);
-        if(tx=="NONE")Shifting=0;
+             if(tx=="NONE"   )Shifting=0;
         else if(tx=="NOBOUND")Shifting=1;
         else if(tx=="NOFIXED")Shifting=2;
         else if(tx=="FULL"   )Shifting=3;

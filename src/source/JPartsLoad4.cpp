@@ -22,6 +22,7 @@
 #include "Functions.h"
 #include "JPartDataBi4.h"
 #include "JRadixSort.h"
+#include "JLog2.h"
 #include <climits>
 #include <cfloat>
 
@@ -33,7 +34,7 @@ using namespace std;
 //==============================================================================
 /// Constructor.
 //==============================================================================
-JPartsLoad4::JPartsLoad4(bool useomp):UseOmp(useomp){
+JPartsLoad4::JPartsLoad4(bool useomp,JLog2* log):UseOmp(useomp),Log(log){
   ClassName="JPartsLoad4";
   Idp=NULL;
   Pos=NULL;

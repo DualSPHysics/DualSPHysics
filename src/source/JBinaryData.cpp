@@ -1698,7 +1698,7 @@ void JBinaryData::LoadFile(const std::string& file,const std::string& filecode
     bool file_si64=false;
     const size_t fsize=CheckFileHead(file,&pf,filecode,file_si64);
     //-Carga datos.
-    if(memory){//-Carga datos desde memoria. Write data from memory.
+    if(memory){//-Carga datos desde memoria. Loads data from memory.
       const size_t sbuf=fsize-sizeof(StHeadFmtBin);
       //printf("LoadFile> sbuf:%u\n",sbuf);
       try{
@@ -1712,7 +1712,7 @@ void JBinaryData::LoadFile(const std::string& file,const std::string& filecode
         Run_ExceptioonFile("Cannot allocate the requested memory.",file);
       }
     }
-    else{//-Carga datos directamente. Save data directly.
+    else{//-Carga datos directamente. Loads data directly.
       const size_t sbuf=1024;
       byte buf[sbuf];
       ReadItem(file_si64,&pf,sbuf,buf,false,true);
@@ -1990,7 +1990,7 @@ size_t JBinaryData::GetArrayIndex64(const std::string& name)const{
 /// Devuelve array con el nombre indicado o NULL si no existe.
 /// Returns array with the specified name or NULL if does not exist.
 //==============================================================================
-JBinaryDataArray* JBinaryData::GetArray(const std::string& name){
+JBinaryDataArray* JBinaryData::GetArray(const std::string& name)const{
   JBinaryDataArray* ret=NULL;
   for(size_t c=0;c<Arrays.size() && !ret;c++)if(Arrays[c]->GetName()==name)ret=Arrays[c];
   return(ret);
@@ -2000,7 +2000,7 @@ JBinaryDataArray* JBinaryData::GetArray(const std::string& name){
 /// Devuelve array segun el indice indicado o NULL si no existe.
 /// Returns array according to the specified index or NULL if not present.
 //==============================================================================
-JBinaryDataArray* JBinaryData::GetArray(size_t index){
+JBinaryDataArray* JBinaryData::GetArray(size_t index)const{
   return(index>=GetArraysCount()? NULL: Arrays[index]);
 }
 
@@ -2009,7 +2009,7 @@ JBinaryDataArray* JBinaryData::GetArray(size_t index){
 /// Checks and returns the requested array.
 //==============================================================================
 JBinaryDataArray* JBinaryData::GetArrayType(const std::string& name
-  ,JBinaryDataDef::TpData type,std::string filerror)
+  ,JBinaryDataDef::TpData type,std::string filerror)const
 {
   JBinaryDataArray* ar=GetArray(name);
   if(!ar)Run_ExceptioonFile(string("The array ")+name+" is missing.",filerror);
@@ -2022,7 +2022,7 @@ JBinaryDataArray* JBinaryData::GetArrayType(const std::string& name
 /// Checks and returns the requested array.
 //==============================================================================
 JBinaryDataArray* JBinaryData::GetArrayTpSize(const std::string& name
-  ,JBinaryDataDef::TpData type,size_t count,std::string filerror)
+  ,JBinaryDataDef::TpData type,size_t count,std::string filerror)const
 {
   JBinaryDataArray* ar=GetArray(name);
   if(!ar)Run_ExceptioonFile(string("The array ")+name+" is missing.",filerror);
@@ -2053,6 +2053,18 @@ JBinaryDataArray* JBinaryData::CreateArray(const std::string& name
   JBinaryDataArray* ar=CreateArray(name,type);
   ar->SetData(count,data,externalpointer);
   return(ar);
+}
+
+//==============================================================================
+/// Crea array y devuelve puntero a datos del array.
+/// Creates array and returns pointer to data array.
+//==============================================================================
+byte* JBinaryData::CreateArrayByte(const std::string& name,size_t count
+  ,bool clear)
+{
+  JBinaryDataArray* ar=CreateArray(name,JBinaryDataDef::DatUchar);
+  ar->AllocMemoryCount(count,clear);
+  return((byte*)ar->GetPointer());
 }
 
 //==============================================================================
@@ -2286,6 +2298,56 @@ void JBinaryData::CopyArrayData(const std::string& name,size_t size
   ,tdouble3* ptr)
 {
   CheckCopyArrayData(name,size,JBinaryDataDef::DatDouble3)->GetDataCopy(size,ptr);
+}
+
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const byte* JBinaryData::GetArrayDataPtrByte(const std::string& name)const{
+  return((const byte*)GetArrayType(name,JBinaryDataDef::DatUchar)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const word* JBinaryData::GetArrayDataPtrUshort(const std::string& name)const{
+  return((const word*)GetArrayType(name,JBinaryDataDef::DatUshort)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const unsigned* JBinaryData::GetArrayDataPtrUint(const std::string& name)const{
+  return((const unsigned*)GetArrayType(name,JBinaryDataDef::DatUint)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const float* JBinaryData::GetArrayDataPtrFloat(const std::string& name)const{
+  return((const float*)GetArrayType(name,JBinaryDataDef::DatFloat)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const double* JBinaryData::GetArrayDataPtrDouble(const std::string& name)const{
+  return((const double*)GetArrayType(name,JBinaryDataDef::DatDouble)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const tfloat3* JBinaryData::GetArrayDataPtrFloat3(const std::string& name)const{
+  return((const tfloat3*)GetArrayType(name,JBinaryDataDef::DatFloat3)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const tdouble3* JBinaryData::GetArrayDataPtrDouble3(const std::string& name)const{
+  return((const tdouble3*)GetArrayType(name,JBinaryDataDef::DatDouble3)->GetDataPointer());
 }
 
 //==============================================================================

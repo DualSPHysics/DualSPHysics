@@ -236,7 +236,8 @@ void JDsDampingOp_Plane::ComputeDampingCpu(double dt,unsigned n,unsigned pini
 /// Applies Damping to particles within the domain configuration on GPU.
 //==============================================================================
 void JDsDampingOp_Plane::ComputeDampingGpu(double dt,unsigned n,unsigned pini
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrhop)const
+  ,const double2* posxy,const double* posz,const typecode* code,float4* velrhop
+  ,cudaStream_t stm)const
 {
   const float dist=Dist;
   const float over=OverLimit;
@@ -244,7 +245,7 @@ void JDsDampingOp_Plane::ComputeDampingGpu(double dt,unsigned n,unsigned pini
   const float redumax=ReduMax;
   const double4 plane=Double4(Plane);
   if(!UseDomain){
-    cusph::ComputeDampingPlane(dt,plane,dist,over,factorxyz,redumax,n,pini,posxy,posz,code,velrhop);
+    cusph::ComputeDampingPlane(dt,plane,dist,over,factorxyz,redumax,n,pini,posxy,posz,code,velrhop,stm);
   }
   else{
     const double zmin=DomzMin;
@@ -254,7 +255,7 @@ void JDsDampingOp_Plane::ComputeDampingGpu(double dt,unsigned n,unsigned pini
     const double4 pla2=Double4(DomPla2);
     const double4 pla3=Double4(DomPla3);
     cusph::ComputeDampingPlaneDom(dt,plane,dist,over,factorxyz,redumax,zmin,zmax
-      ,pla0,pla1,pla2,pla3,n,pini,posxy,posz,code,velrhop);
+      ,pla0,pla1,pla2,pla3,n,pini,posxy,posz,code,velrhop,stm);
   }
 }
 #endif
@@ -496,12 +497,12 @@ void JDsDampingOp_Box::ComputeDampingCpu(double dt,unsigned n,unsigned pini
 //==============================================================================
 void JDsDampingOp_Box::ComputeDampingGpu(double dt,unsigned n,unsigned pini
   ,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrhop)const
+  ,float4* velrhop,cudaStream_t stm)const
 {
   cusph::ComputeDampingBox(n,pini,dt,Float3(Factorxyz),ReduMax
     ,Double3(LimitMin1),Double3(LimitMin2),Double3(LimitMax1),Double3(LimitMax2)
     ,Double3(LimitOver1),Double3(LimitOver2),Double3(BoxSize1),Double3(BoxSize2)
-    ,posxy,posz,code,velrhop);
+    ,posxy,posz,code,velrhop,stm);
 }
 #endif
 
@@ -612,11 +613,11 @@ void JDsDampingOp_Cylinder::ComputeDampingCpu(double dt,unsigned n,unsigned pini
 //==============================================================================
 void JDsDampingOp_Cylinder::ComputeDampingGpu(double dt,unsigned n,unsigned pini
   ,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrhop)const
+  ,float4* velrhop,cudaStream_t stm)const
 {
   const float dist=float(LimitMax-LimitMin);
   cusph::ComputeDampingCylinder(n,pini,dt,Double3(Point1),Double3(Point2),LimitMin
-    ,dist,OverLimit,Float3(Factorxyz),ReduMax,posxy,posz,code,velrhop);
+    ,dist,OverLimit,Float3(Factorxyz),ReduMax,posxy,posz,code,velrhop,stm);
 }
 #endif
 
@@ -724,10 +725,10 @@ void JDsDamping::ComputeDampingCpu(double timestep,double dt,unsigned n
 //==============================================================================
 void JDsDamping::ComputeDampingGpu(double timestep,double dt,unsigned n
   ,unsigned pini,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrhop)const
+  ,float4* velrhop,cudaStream_t stm)const
 {
   for(unsigned c=0;c<Count();c++){
-    List[c]->ComputeDampingGpu(dt,n,pini,posxy,posz,code,velrhop);
+    List[c]->ComputeDampingGpu(dt,n,pini,posxy,posz,code,velrhop,stm);
   }
 }
 #endif

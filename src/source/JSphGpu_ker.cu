@@ -423,7 +423,7 @@ __device__ double3 KerUpdatePeriodicPos(double3 ps)
 }
 
 //------------------------------------------------------------------------------
-/// Helper function for No penetration algorithm.
+/// Helper function for No penetration algorithm. //<vs_m2dbcNP>
 //------------------------------------------------------------------------------
 __device__ void ComputeNoPenVel(const float dv,const float norm,const float dr
   ,byte& nopencount,float& nopenshift)
@@ -541,18 +541,19 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   (bool boundp2,unsigned p1,const unsigned& pini,const unsigned& pfin,float visco
   ,const float* ftomassp,const float2* tauff,const float3* dengradcorr
   ,const float4* poscell,const float4* velrho,const typecode* code,const unsigned* idp
-  ,const byte* boundmode,const float3* tangenvel       //<vs_m2dbc>
-    ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
+  ,const byte* boundmode,const float3* tangenvel     //<vs_m2dbc>
+  ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
   ,float massp2,bool ftp1
   ,const float4& pscellp1,const float4& velrhop1,float pressp1
   ,const float2& taup1_xx_xy,const float2& taup1_xz_yy,const float2& taup1_yz_zz
   ,float2& two_strainp1_xx_xy,float2& two_strainp1_xz_yy,float2& two_strainp1_yz_zz
   ,float3& acep1,float& arp1,float& visc,float& deltap1
-  ,TpShifting shiftmode,float4& shiftposfsp1
   ,float3& nopenshift,uchar3& nopencount             //<vs_m2dbcNP>
-  ,float& fs_treshold,unsigned& neigh,float& pou     //<vs_advshift>
-  ,const float4* shiftvel,float3& presssym,float3& pressasym,tmatrix3f& lcorr,const float3 shiftp1 //<vs_advshift>
-  ,const float* psiclean,float& psicleanr,const float psicleanp1)     //<vs_divclean>
+  ,TpShifting shiftmode,float4& shiftposfsp1
+  ,float& fs_treshold,unsigned& neigh,float& pou                  //<vs_advshift>
+  ,const float4* shiftvel,float3& presssym,float3& pressasym      //<vs_advshift>
+  ,tmatrix3f& lcorr,const float3 shiftp1                          //<vs_advshift>
+  ,const float* psiclean,float& psicleanr,const float psicleanp1) //<vs_divclean>
 {
   for(int p2=pini;p2<pfin;p2++){
     const float4 pscellp2=poscell[p2];
@@ -620,7 +621,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       #endif
       if(compute)arp1+=(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)*(velrhop1.w/velrhop2.w);
 
-      #ifdef AVAILABLE_DIVCLEAN
+      #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
       if(divclean && compute){
         float psicleanp2=psiclean[p2];
         if(boundp2)psicleanp2=psicleanp1;
@@ -629,7 +630,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         psicleanr+=CTE.cs0*CTE.cs0*(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
       }
       #endif
-
+      //<vs_divclean_end>
       if(aleform && compute){ //<vs_advshift_ini>
         float4 shiftp2=make_float4(0.f,0.f,0.f,0.f);
         if(!boundp2 && !ftp2 && !ftp1)shiftp2=shiftvel[p2];      
@@ -652,7 +653,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         arp1+=massrhop*(dvx1*frx+dvy1*fry+dvz1*frz);
         // //-Density derivative (Continuity equation).
         arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*velrhop1.w;
-      } //<vs_advshift_end>
+      }
+      //<vs_advshift_end>
 
       const float cbar=CTE.cs0;
       const float dot3=(tdensity!=DDT_None || shift? drx*frx+dry*fry+drz*frz: 0);
@@ -792,9 +794,10 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,const byte* boundmode,const float3* tangenvel     //<vs_m2dbc>
   ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
   ,float* viscdt,float* ar,float3* ace,float* delta
-  ,TpShifting shiftmode,float4* shiftposfs,float4* nopenshift
-  ,unsigned* fstype,const float4* shiftvel,bool corrector,bool simulate2d //<vs_advshift>
-  ,const float* psiclean,float* psicleanrhs,float* cspsiclean,float divcleankp)  //<vs_divclean>
+  ,float4* nopenshift                                //<vs_m2dbcNP>
+  ,TpShifting shiftmode,float4* shiftposfs
+  ,unsigned* fstype,const float4* shiftvel,bool corrector,bool simulate2d       //<vs_advshift>
+  ,const float* psiclean,float* psicleanrhs,float* cspsiclean,float divcleankp) //<vs_divclean>
 {
   const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
   if(p<n){
@@ -822,10 +825,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     if(aleform && !CODE_IsFloating(code[p1]))shiftp1=make_float3(shiftvel[p1].x,shiftvel[p1].y,shiftvel[p1].z);
     //<vs_advshift_end>
 
-    //-Variable for divergence cleaning.
+    //-Variable for divergence cleaning. //<vs_divclean_ini>
     float psicleanp1;
     float psicleanr=0;
     if(divclean)psicleanp1=psiclean[p1];
+    //<vs_divclean_end>
 
     //-Obtains data of particle p1 in case there are floating bodies.
     bool ftp1=false;   //-Indicates if it is floating. | Indica si es floating.
@@ -870,7 +874,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           ,boundmode,tangenvel,motionvel,boundnor //<vs_m2dbc>
           ,CTE.massf,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
-          ,deltap1,shiftmode,shiftposfsp1,nopenshiftp1,nopencountp1
+          ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
           ,fs_treshold,neigh,pou,shiftvel,presssym,pressasym,LCorr,shiftp1 //<vs_advshift>
           ,psiclean,psicleanr,psicleanp1); //<vs_divclean>
       }
@@ -885,7 +889,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           ,boundmode,tangenvel,motionvel,boundnor //<vs_m2dbc>
           ,CTE.massb,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
-          ,deltap1,shiftmode,shiftposfsp1,nopenshiftp1,nopencountp1
+          ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
           ,fs_treshold,neigh,pou,shiftvel,presssym,pressasym,LCorr,shiftp1 //<vs_advshift>
           ,psiclean,psicleanr,psicleanp1);   //<vs_divclean>
       }
@@ -965,16 +969,13 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         nopenshift[p1]=make_float4(nopenshiftp1.x,nopenshiftp1.y,nopenshiftp1.z,10);
       }
     }//<vs_m2dbcNP_end>
-    
-    #ifdef AVAILABLE_DIVCLEAN
-    //<vs_divclean_ini>
+    #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
     if(divclean){
       float cs1=divcleankp*sqrt(fabs(pressp1/velrhop1.w));
       cspsiclean[p1]=cs1;
       psicleanrhs[p1]+=psicleanr-psiclean[p1]*max(cs1,CTE.cs0)/CTE.kernelh;
     }
-    //<vs_divclean_end>
-    #endif
+    #endif                     //<vs_divclean_end>
   }
 }
 
@@ -992,9 +993,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       ,const int2*,unsigned,const unsigned*,const float*,const float2*
       ,float2*,const float3*,const float4*,const float4*,const typecode*
       ,const unsigned*
-      ,const byte*,const float3*,const float3*,const float3* //<vs_m2dbc>
-      ,float*,float*,float3*,float*,TpShifting,float4*,float4*
-      ,unsigned*,const float4*,bool,bool    //<vs_advshift>
+      ,const byte*,const float3*          //<vs_m2dbc>
+      ,const float3*,const float3*        //<vs_m2dbcNP>
+      ,float*,float*,float3*,float*
+      ,float4*                            //<vs_m2dbcNP>
+      ,TpShifting,float4*
+      ,unsigned*,const float4*,bool,bool  //<vs_advshift>
       ,const float*,float*,float*,float); //<vs_divclean>
     fun_ptr ptr=&KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean>;
     int qblocksize=0,mingridsize=0;
@@ -1048,10 +1052,10 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean> <<<sgridf,t.bsfluid,0,t.stm>>> 
       (t.fluidnum,t.fluidini,t.viscob,t.viscof,dvd.scelldiv,dvd.nc,dvd.cellzero,dvd.beginendcell,dvd.cellfluid,t.dcell
       ,t.ftomassp,(const float2*)t.spstaurho2,(float2*)t.sps2strain,t.dengradcorr,t.poscell,t.velrho,t.code,t.idp
-      ,t.boundmode,t.tangenvel,t.motionvel,t.boundnormal //<vs_m2dbc>
-      ,t.viscdt,t.ar,t.ace,t.delta,t.shiftmode,t.shiftposfs,t.nopenshift
-      ,t.fstype,t.shiftvel,t.corrector,t.simulate2d  //<vs_advshift>
-      ,t.psiclean,t.psicleanrhs,t.cspsiclean,t.divcleankp);        //<vs_divclean>
+      ,t.boundmode,t.tangenvel,t.motionvel,t.boundnor       //<vs_m2dbc>
+      ,t.viscdt,t.ar,t.ace,t.delta,t.nopenshift,t.shiftmode,t.shiftposfs
+      ,t.fstype,t.shiftvel,t.corrector,t.simulate2d         //<vs_advshift>
+      ,t.psiclean,t.psicleanrhs,t.cspsiclean,t.divcleankp); //<vs_divclean>
   }
   //-Interaction Boundary-Fluid.
   if(t.boundnum){
@@ -1100,8 +1104,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
 {
   switch(t.mdbc2){
     case MDBC2_None:  Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,MDBC2_None >(t);  break;
-    case MDBC2_Std:   Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,MDBC2_Std  >(t);  break;
-    case MDBC2_NoPen: Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,MDBC2_NoPen>(t);  break;
+    case MDBC2_Std:   Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,MDBC2_Std  >(t);  break; //<vs_m2dbc>
+    case MDBC2_NoPen: Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,MDBC2_NoPen>(t);  break; //<vs_m2dbcNP>
     default: throw "MDBC option not included in the compilation...";
   }
 }
@@ -1323,7 +1327,9 @@ void Interaction_ForcesDemT_KerInfo(StKerInfo* kerinfo)
 {
 #if CUDART_VERSION >= 6050
   {
-    typedef void (*fun_ptr)(unsigned,int,int4,int3,const int2*,unsigned,const unsigned*,const unsigned*,const float4*,const float*,float,const float4*,const float4*,const typecode*,const unsigned*,float*,float3*);
+    typedef void (*fun_ptr)(unsigned,int,int4,int3,const int2*,unsigned
+      ,const unsigned*,const unsigned*,const float4*,const float*,float
+      ,const float4*,const float4*,const typecode*,const unsigned*,float*,float3*);
     fun_ptr ptr=&KerInteractionForcesDem;
     int qblocksize=0,mingridsize=0;
     cudaOccupancyMaxPotentialBlockSize(&mingridsize,&qblocksize,(void*)ptr,0,0);
@@ -2000,14 +2006,14 @@ template<bool periactive> __global__ void KerFtPartsSumAce( //ftodatp={pini-Case
 void FtPartsSumAce(bool periactive,unsigned ftcount
   ,const float4* ftodatp,const double3* ftocenter,const unsigned* ridpmot
   ,const double2* posxy,const double* posz,const float3* ace
-  ,float3* ftoacelinang)
+  ,float3* ftoacelinang,cudaStream_t stm)
 {
   if(ftcount){
     const unsigned bsize=256;
     const unsigned smem=sizeof(float)*(3+3)*bsize;
     dim3 sgrid=GetSimpleGridSize(ftcount*bsize,bsize);
-    if(periactive)KerFtPartsSumAce<true>  <<<sgrid,bsize,smem>>> (ftodatp,ftocenter,ridpmot,posxy,posz,ace,ftoacelinang);
-    else          KerFtPartsSumAce<false> <<<sgrid,bsize,smem>>> (ftodatp,ftocenter,ridpmot,posxy,posz,ace,ftoacelinang);
+    if(periactive)KerFtPartsSumAce<true>  <<<sgrid,bsize,smem,stm>>> (ftodatp,ftocenter,ridpmot,posxy,posz,ace,ftoacelinang);
+    else          KerFtPartsSumAce<false> <<<sgrid,bsize,smem,stm>>> (ftodatp,ftocenter,ridpmot,posxy,posz,ace,ftoacelinang);
   }
 }
 
@@ -2469,11 +2475,12 @@ __global__ void KerComputeDampingPlane(unsigned n,unsigned pini
 //==============================================================================
 void ComputeDampingPlane(double dt,double4 plane,float dist,float over
   ,float3 factorxyz,float redumax,unsigned n,unsigned pini
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho)
+  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho
+  ,cudaStream_t stm)
 {
   if(n){
     dim3 sgridf=GetSimpleGridSize(n,SPHBSIZE);
-    KerComputeDampingPlane <<<sgridf,SPHBSIZE>>> (n,pini,dt,plane,dist,over
+    KerComputeDampingPlane <<<sgridf,SPHBSIZE,0,stm>>> (n,pini,dt,plane,dist,over
       ,factorxyz,redumax,posxy,posz,code,velrho);
   }
 }
@@ -2525,11 +2532,11 @@ void ComputeDampingPlaneDom(double dt,double4 plane,float dist,float over
   ,float3 factorxyz,float redumax
   ,double zmin,double zmax,double4 pla0,double4 pla1,double4 pla2,double4 pla3
   ,unsigned n,unsigned pini,const double2* posxy,const double* posz
-  ,const typecode* code,float4* velrho)
+  ,const typecode* code,float4* velrho,cudaStream_t stm)
 {
   if(n){
     dim3 sgridf=GetSimpleGridSize(n,SPHBSIZE);
-    KerComputeDampingPlaneDom <<<sgridf,SPHBSIZE>>> (n,pini,dt,plane,dist,over,factorxyz
+    KerComputeDampingPlaneDom <<<sgridf,SPHBSIZE,0,stm>>> (n,pini,dt,plane,dist,over,factorxyz
       ,redumax,zmin,zmax,pla0,pla1,pla2,pla3,posxy,posz,code,velrho);
   }
 }
@@ -2591,11 +2598,12 @@ __global__ void KerComputeDampingBox(unsigned n,unsigned pini
 void ComputeDampingBox(unsigned n,unsigned pini,double dt,float3 factorxyz,float redumax
   ,double3 limitmin1,double3 limitmin2,double3 limitmax1,double3 limitmax2
   ,double3 limitover1,double3 limitover2,double3 boxsize1,double3 boxsize2
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho)
+  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho
+  ,cudaStream_t stm)
 {
   if(n){
     dim3 sgridf=GetSimpleGridSize(n,SPHBSIZE);
-    KerComputeDampingBox <<<sgridf,SPHBSIZE>>> (n,pini,dt,factorxyz,redumax
+    KerComputeDampingBox <<<sgridf,SPHBSIZE,0,stm>>> (n,pini,dt,factorxyz,redumax
       ,limitmin1,limitmin2,limitmax1,limitmax2,limitover1,limitover2,boxsize1,boxsize2
       ,posxy,posz,code,velrho);
   }
@@ -2651,12 +2659,12 @@ void ComputeDampingCylinder(unsigned n,unsigned pini
   ,double dt,double3 point1,double3 point2,double limitmin
   ,float dist,float over,float3 factorxyz,float redumax
   ,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrho)
+  ,float4* velrho,cudaStream_t stm)
 {
   if(n){
     const bool isvertical=(point1.x==point2.x && point1.y==point2.y);
     dim3 sgridf=GetSimpleGridSize(n,SPHBSIZE);
-    KerComputeDampingCylinder <<<sgridf,SPHBSIZE>>> (n,pini,dt
+    KerComputeDampingCylinder <<<sgridf,SPHBSIZE,0,stm>>> (n,pini,dt
       ,isvertical,point1,point2,limitmin,dist,over,factorxyz,redumax
       ,posxy,posz,code,velrho);
   }

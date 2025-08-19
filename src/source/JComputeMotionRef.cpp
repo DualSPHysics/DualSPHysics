@@ -165,14 +165,14 @@ void JComputeMotionRef::ComputeRefPoints(unsigned casenfixed,unsigned casenmovin
     for(unsigned clim=0;clim<8;clim++){
       tdouble3 pm;
       switch(clim){
-      case 0: pm=TDouble3(posmin.x,posmin.y,posmin.z); break;
-      case 1: pm=TDouble3(posmax.x,posmin.y,posmin.z); break;
-      case 2: pm=TDouble3(posmax.x,posmax.y,posmin.z); break;
-      case 3: pm=TDouble3(posmin.x,posmax.y,posmin.z); break;
-      case 4: pm=TDouble3(posmin.x,posmin.y,posmax.z); break;
-      case 5: pm=TDouble3(posmax.x,posmin.y,posmax.z); break;
-      case 6: pm=TDouble3(posmax.x,posmax.y,posmax.z); break;
-      case 7: pm=TDouble3(posmin.x,posmax.y,posmax.z); break;
+        case 0: pm=TDouble3(posmin.x,posmin.y,posmin.z); break;
+        case 1: pm=TDouble3(posmax.x,posmin.y,posmin.z); break;
+        case 2: pm=TDouble3(posmax.x,posmax.y,posmin.z); break;
+        case 3: pm=TDouble3(posmin.x,posmax.y,posmin.z); break;
+        case 4: pm=TDouble3(posmin.x,posmin.y,posmax.z); break;
+        case 5: pm=TDouble3(posmax.x,posmin.y,posmax.z); break;
+        case 6: pm=TDouble3(posmax.x,posmax.y,posmax.z); break;
+        case 7: pm=TDouble3(posmin.x,posmax.y,posmax.z); break;
       }
       unsigned id=pini;
       tdouble3 pslim;

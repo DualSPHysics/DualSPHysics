@@ -265,7 +265,7 @@ void ComputeStepVerlet(bool floating,bool shift,bool inout,TpMdbc2Mode mdbc2
 /// Calcula los nuevos valores de Pos, Vel y Rhop (usando para Symplectic-Predictor).
 //------------------------------------------------------------------------------
 template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymplecticPre
-  (unsigned n,unsigned npb,TpMdbc2Mode mdbc2,const float4* velrhopre,const byte* boundmode
+  (unsigned n,unsigned npb,bool mdbc2,const float4* velrhopre,const byte* boundmode
   ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel
   ,double dtm,float rhopzero,float rhopoutmin,float rhopoutmax,float3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
@@ -275,7 +275,7 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
   if(p<n){
     if(p<npb){ //-Particles: Fixed & Moving.
       float4 vr=velrhopre[p];
-      if(mdbc2==MDBC2_None || boundmode[p]<BMODE_MDBC2){ //-For DBC or mDBC1 //<vs_m2dbc>
+      if(!mdbc2 || boundmode[p]<BMODE_MDBC2){ //-For DBC or mDBC1 //<vs_m2dbc>
         vr.w=float(double(vr.w)+dtm*ar[p]);
         vr.w=(vr.w<rhopzero? rhopzero: vr.w); //-To prevent absorption of fluid particles by boundaries. | Evita que las boundary absorvan a las fluidas.
       }
@@ -287,16 +287,14 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
       const float4 rvelrhopre=velrhopre[p];
       float4 rvelrhonew=rvelrhopre;
       rvelrhonew.w=float(double(rvelrhopre.w)+dtm*ar[p]);
-
-      #ifdef AVAILABLE_DIVCLEAN
+      #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
       float rpsicleannew;
       float rpsicleanpre;
       if(divclean){
-        rpsicleanpre=psicleanpre[p];        //<vs_divclean>
-        rpsicleannew=rpsicleanpre;          //<vs_divclean> 
+        rpsicleanpre=psicleanpre[p];
+        rpsicleannew=rpsicleanpre;
       }
-      #endif
-      
+      #endif                     //<vs_divclean_end>
       if(!floating || CODE_IsFluid(rcode)){ //-Particles: Fluid.
         //-Calculate displacement. | Calcula desplazamiento.
         double dx=double(rvelrhopre.x)*dtm;
@@ -314,12 +312,11 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
         rvelrhonew.x=float(double(rvelrhopre.x) + (double(race.x)+gravity.x) * dtm);
         rvelrhonew.y=float(double(rvelrhopre.y) + (double(race.y)+gravity.y) * dtm);
         rvelrhonew.z=float(double(rvelrhopre.z) + (double(race.z)+gravity.z) * dtm);
-
-        if(CODE_IsFluidBuffer(rcode)) rvelrhonew=rvelrhopre; //-Restore data of vres buffer particles. //<vs_vrres
-
-        #ifdef AVAILABLE_DIVCLEAN
+        //-Restore data of vres buffer particles.            //<vs_vrres>
+        if(CODE_IsFluidBuffer(rcode)) rvelrhonew=rvelrhopre; //<vs_vrres>
+        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
         if(divclean)rpsicleannew=rpsicleanpre+psicleanrhs[p]*dtm;
-        #endif
+        #endif                     //<vs_divclean_end>
 
         //-Restore data of inout particles.
         if(inout && CODE_IsFluidInout(rcode)){
@@ -341,15 +338,15 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
         }
       }
       else{ //-Particles: Floating.
-        if(mdbc2==MDBC2_None || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
+        if(!mdbc2 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
           rvelrhonew.w=(rvelrhonew.w<rhopzero? rhopzero: rvelrhonew.w); //-To prevent absorption of fluid particles by boundaries. | Evita q las floating absorvan a las fluidas.
       }
       //-Stores new velocity and density.
       velrho[p]=rvelrhonew;
-      #ifdef AVAILABLE_DIVCLEAN
+      #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
       //-Update divergence cleaning scalar.
       if(divclean)psiclean[p]=rpsicleannew;
-      #endif
+      #endif                     //<vs_divclean_end>
     }
   }
 }
@@ -357,12 +354,13 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
 /// Updates particles using Symplectic-Predictor.
 /// Actualizacion de particulas usando Symplectic-Predictor.
 //==============================================================================   
-void ComputeStepSymplecticPre(bool floating,bool shift,bool inout,TpMdbc2Mode mdbc2
+void ComputeStepSymplecticPre(bool floating,bool shift,bool inout,bool mdbc2
   ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmode
   ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel
   ,double dtm,float rhopzero,float rhopoutmin,float rhopoutmax,tfloat3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
-  ,float* psiclean,const float* psicleanpre,const float* psicleanrhs,bool divclean,cudaStream_t stm)  //<vs_divclean>
+  ,float* psiclean,const float* psicleanpre,const float* psicleanrhs,bool divclean  //<vs_divclean>
+  ,cudaStream_t stm)
 {
   if(np){
     dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
@@ -421,27 +419,25 @@ template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerC
       const float4 rvelrhopre=velrhopre[p];
       float4 rvelrhonew=rvelrhopre;
       rvelrhonew.w=float(double(rvelrhopre.w) * (2.-epsilon_rdot)/(2.+epsilon_rdot));
-      #ifdef AVAILABLE_DIVCLEAN
+      #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
       float rpsicleannew;
       float rpsicleanpre;
       if(divclean){
-        rpsicleanpre=psicleanpre[p];        //<vs_divclean>
-        rpsicleannew=rpsicleanpre;          //<vs_divclean> 
+        rpsicleanpre=psicleanpre[p];
+        rpsicleannew=rpsicleanpre;
       }
-      #endif
+      #endif                     //<vs_divclean_end>
       if(!floating || CODE_IsFluid(rcode)){//-Particles: Fluid.
         //-Calculate velocity. | Calcula velocidad.
         const float3 race=ace[p];
         rvelrhonew.x=float(double(rvelrhopre.x) + (double(race.x)+gravity.x) * dt);
         rvelrhonew.y=float(double(rvelrhopre.y) + (double(race.y)+gravity.y) * dt);
         rvelrhonew.z=float(double(rvelrhopre.z) + (double(race.z)+gravity.z) * dt);
-
-        if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrho[p];   //-Restore data of vres buffer particles. //<vs_vrres
-        
-        #ifdef AVAILABLE_DIVCLEAN
+        //-Restore data of vres buffer particles.           //<vs_vrres>
+        if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrho[p]; //<vs_vrres>
+        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
         if(divclean)rpsicleannew=rpsicleanpre+psicleanrhs[p]*dt;
-        #endif
-        
+        #endif                     //<vs_divclean_end>
         //-Calculate displacement. | Calcula desplazamiento.
         double dx=(double(rvelrhopre.x)+double(rvelrhonew.x)) * dtm;
         double dy=(double(rvelrhopre.y)+double(rvelrhonew.y)) * dtm;
@@ -508,10 +504,10 @@ template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerC
       }
       //-Stores new velocity and density.
       velrho[p]=rvelrhonew;
-      #ifdef AVAILABLE_DIVCLEAN
+      #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
       //-Update divergence cleaning scalar.
       if(divclean)psiclean[p]=rpsicleannew;
-      #endif
+      #endif                     //<vs_divclean_end>
     }
   }
 }
@@ -522,10 +518,13 @@ template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerC
 void ComputeStepSymplecticCor(bool floating,bool shift,bool shiftadv,bool inout,TpMdbc2Mode mdbc2
   ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmode
   ,const float* ar,const float3* ace,const float4* shiftposfs
-  ,const float3* indirvel,const float4* nopenshift,const float4* shiftvel,double dtm,double dt
-  ,float rhopzero,float rhopoutmin,float rhopoutmax,tfloat3 gravity
+  ,const float3* indirvel,const float4* nopenshift
+  ,const float4* shiftvel
+  ,double dtm,double dt,float rhopzero
+  ,float rhopoutmin,float rhopoutmax,tfloat3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
-  ,float* psiclean,const float* psicleanpre,const float* psicleanrhs,bool divclean,cudaStream_t stm)  //<vs_divclean>
+  ,float* psiclean,const float* psicleanpre,const float* psicleanrhs,bool divclean  //<vs_divclean>
+  ,cudaStream_t stm)
 {
   if(np){
     dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);

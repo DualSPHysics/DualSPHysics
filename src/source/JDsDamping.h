@@ -108,7 +108,7 @@ public:
 #ifdef _WITHGPU
   virtual void ComputeDampingGpu(double dt,unsigned n,unsigned pini
     ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const=0;
+    ,float4* velrhop,cudaStream_t stm)const=0;
 #endif
 };
 
@@ -155,7 +155,7 @@ public:
 #ifdef _WITHGPU
   void ComputeDampingGpu(double dt,unsigned n,unsigned pini
     ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const;
+    ,float4* velrhop,cudaStream_t stm=NULL)const;
 #endif
 };  
 
@@ -217,7 +217,7 @@ public:
 #ifdef _WITHGPU
   void ComputeDampingGpu(double dt,unsigned n,unsigned pini
     ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const;
+    ,float4* velrhop,cudaStream_t stm=NULL)const;
 #endif
 };  
 
@@ -251,7 +251,7 @@ public:
 #ifdef _WITHGPU
   void ComputeDampingGpu(double dt,unsigned n,unsigned pini
     ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const;
+    ,float4* velrhop,cudaStream_t stm=NULL)const;
 #endif
 };  
 
@@ -287,7 +287,7 @@ public:
 #ifdef _WITHGPU
   void ComputeDampingGpu(double timestep,double dt,unsigned n,unsigned pini
     ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const;
+    ,float4* velrhop,cudaStream_t stm=NULL)const;
 #endif
 };
 

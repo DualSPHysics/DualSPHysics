@@ -181,8 +181,8 @@ protected:
   agfloat3* Ace_g;        ///<Sum of interaction acceleration (Null).
   agfloat*  Ar_g;         ///<Sum of density variation (Null). 
   agfloat*  Delta_g;      ///<Sum of Delta-SPH value when DELTA_DynamicExt (Null).
+  agfloat4* NoPenShift_g; ///<mDBC velocity correction to prevent penetrating boundary (Null). //<vs_m2dbcNP>
   agfloat4* ShiftPosfs_g; ///<Particle displacement and free surface detection for Shifting (Null).
-  agfloat4* NoPenShift_g; ///<Particle velocity correction to prevent particle penetrating boundary (Null). //<vs_m2dbcNP>
 
   //<vs_advshift_ini>
   //-Variable for advanced shifting formulation.
@@ -233,8 +233,9 @@ protected:
   void GetConstantData(StCteInteraction& ctes)const;
   void ConstantDataUp();
   void ParticlesDataUp(unsigned n,const tfloat3* boundnor);
-  unsigned ParticlesDataDown(unsigned n,unsigned pini,bool code
-    ,bool onlynormal,const byte* filterg,unsigned& npfilterdel);
+  unsigned ParticlesDataDown(unsigned n,unsigned pini,bool selcode
+    ,bool onlynormal,tfloat3* bnorc,const byte* filterg
+    ,unsigned& npfilterdel);
   
   int SelecDevice(int gpuid);
   void ConfigBlockSizes(bool usezone,bool useperi);
@@ -270,9 +271,11 @@ public:
 //-Functions for debug.
 //----------------------
 public:
+//<vs_advshift_ini>
   void DgSaveVtkParticlesGpu(std::string filename,int numfile,unsigned pini,unsigned pfin
     ,const double2* posxyg,const double* poszg,const typecode* codeg,const unsigned* idpg
     ,const float4* velrhog,const float3* fsnormal)const;
+//<vs_advshift_end>
   void DgSaveVtkParticlesGpu(std::string filename,int numfile,unsigned pini,unsigned pfin
     ,const double2* posxyg,const double* poszg,const typecode* codeg,const unsigned* idpg
     ,const float4* velrhog)const;

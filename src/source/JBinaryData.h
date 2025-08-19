@@ -55,6 +55,7 @@
 //:#   comprueba lecturas y escrituras principales. (21-06-2023) 
 //:# - Nuevos metodos CreateArrayTYPE() para facilitar un uso eficiente. (23-07-2023)
 //:# - Nuevos metodos GetArrayType() y GetArrayTpSize() para obtener arrays comprobados. (28-07-2023)
+//:# - Nuevos metodos GetArrayDataPtrXXX(). (08-05-2025)
 //:#############################################################################
 
 /// \file JBinaryData.h \brief Declares the class \ref JBinaryData.
@@ -380,13 +381,14 @@ class JBinaryData : protected JObject
   size_t GetArraysCount()const{ return(Arrays.size()); }
   size_t GetVisibleArraysCount()const;
   size_t GetArrayIndex64(const std::string& name)const;
-  JBinaryDataArray* GetArray(const std::string& name);
-  JBinaryDataArray* GetArray(size_t index);
-  JBinaryDataArray* GetArrayType(const std::string& name,JBinaryDataDef::TpData type,std::string filerror="");
-  JBinaryDataArray* GetArrayTpSize(const std::string& name,JBinaryDataDef::TpData type,size_t count,std::string filerror="");
+  JBinaryDataArray* GetArray(const std::string& name)const;
+  JBinaryDataArray* GetArray(size_t index)const;
+  JBinaryDataArray* GetArrayType(const std::string& name,JBinaryDataDef::TpData type,std::string filerror="")const;
+  JBinaryDataArray* GetArrayTpSize(const std::string& name,JBinaryDataDef::TpData type,size_t count,std::string filerror="")const;
   JBinaryDataArray* CreateArray(const std::string& name,JBinaryDataDef::TpData type);
   JBinaryDataArray* CreateArray(const std::string& name,JBinaryDataDef::TpData type,size_t count,const void* data,bool externalpointer);
 
+  byte*     CreateArrayByte   (const std::string& name,size_t count,bool clear);
   word*     CreateArrayUshort (const std::string& name,size_t count,bool clear);
   unsigned* CreateArrayUint   (const std::string& name,size_t count,bool clear);
   float*    CreateArrayFloat  (const std::string& name,size_t count,bool clear);
@@ -411,6 +413,14 @@ class JBinaryData : protected JObject
   void CopyArrayData(const std::string& name,size_t size,tuint3*   ptr);
   void CopyArrayData(const std::string& name,size_t size,tfloat3*  ptr);
   void CopyArrayData(const std::string& name,size_t size,tdouble3* ptr);
+
+  const byte*     GetArrayDataPtrByte   (const std::string& name)const;
+  const word*     GetArrayDataPtrUshort (const std::string& name)const;
+  const unsigned* GetArrayDataPtrUint   (const std::string& name)const;
+  const float*    GetArrayDataPtrFloat  (const std::string& name)const;
+  const double*   GetArrayDataPtrDouble (const std::string& name)const;
+  const tfloat3*  GetArrayDataPtrFloat3 (const std::string& name)const;
+  const tdouble3* GetArrayDataPtrDouble3(const std::string& name)const;
 
   //-Gestion de values. Management of values.
   size_t GetValuesCount()const{ return(Values.size()); }

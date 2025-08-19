@@ -782,7 +782,6 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClInclude Include="..\source\JTimerCuda.h">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
     </ClInclude>
-    <ClInclude Include="..\source\JTrianglesMesh.h" />
     <ClInclude Include="..\source\JViscosityDef.h" />
     <ClInclude Include="..\source\JVResDataLimits.h" />
     <ClInclude Include="..\source\JWaveGen.h" />
@@ -914,6 +913,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClCompile Include="..\source\JSaveCsv2.cpp" />
     <ClCompile Include="..\source\JDsSaveDt.cpp" />
     <ClCompile Include="..\source\JSphCpuSingle_VRes.cpp" />
+    <ClCompile Include="..\source\JSphCpu_flexstruc.cpp" />
     <ClCompile Include="..\source\JSphCpu_mdbc.cpp" />
     <ClCompile Include="..\source\JSphCpu_preloop.cpp" />
     <ClCompile Include="..\source\JSphCpu_VRes.cpp" />
@@ -968,7 +968,6 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="..\source\JTrianglesMesh.cpp" />
     <ClCompile Include="..\source\JVResDataLimits.cpp" />
     <ClCompile Include="..\source\JWaveSpectrumGpu.cpp" />
     <ClCompile Include="..\source\JXml.cpp" />

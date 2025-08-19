@@ -60,6 +60,7 @@ public:
 
   JSphMkBlock(TpParticles type,unsigned mktype,unsigned mk,typecode code
     ,unsigned begin,unsigned count);
+  JSphMkBlock(const JSphMkBlock* obj);
   void Reset();
 
   bool GetPosDefined()const{ return(PosDefined); }
@@ -93,8 +94,12 @@ private:
 
   typecode CodeNewFluid;     ///<Code for new fluid particles created during the simulation.
 
+private:
+  void CopyFrom(const JSphMk* obj);
+
 public:
   JSphMk();
+  JSphMk(const JSphMk* obj);
   ~JSphMk();
   void Reset();
   void Config(const JCaseParts* parts);
@@ -141,8 +146,8 @@ public:
 
   typecode CodeSetType(typecode code,TpParticles type,unsigned value)const;
 
-  //void ComputeMkDomains(bool bound,const std::vector<unsigned>& mklist,unsigned np,const tdouble3* pos,const typecode* code);
   void ComputeMkDomains(unsigned np,const tdouble3* pos,const typecode* code);
+  void ComputeMkDomainsByIdp(unsigned np,const tdouble3* pos,const unsigned* idp);
 
   void ConfigPartDataHead(JPartDataHead* parthead)const;
 };

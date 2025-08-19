@@ -43,7 +43,7 @@ void CheckCudaErroorFun(const char* const file,int const line
 /// Returns information about selected GPU (code from deviceQuery example).
 //==============================================================================
 inline bool IsGPUCapableP2P(const cudaDeviceProp* pProp){
-#ifdef _WIN32
+#ifdef WIN32
     return(pProp->major>=2 && pProp->tccDriver? true: false);
 #else
     return(pProp->major >= 2);

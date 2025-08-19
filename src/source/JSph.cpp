@@ -600,7 +600,7 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   if(AppInfo.GetCreateDirs()){
     fun::MkdirPath(DirOut);
     if(DirOut!=DirDataOut)fun::MkdirPath(DirDataOut);
-    if(SvData&SDAT_Vtk || SvNormals)fun::MkdirPath(DirVtkOut);
+    if(SvData&SDAT_Vtk || SvNormals || SvDomainVtk)fun::MkdirPath(DirVtkOut);
   }
 
   if(PartBegin){
@@ -704,7 +704,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
     default: Run_Exceptioon("Boundary Condition method is not valid.");
   }
   if(TBoundary==BC_MDBC){
-    UseNormals=true;    
+    UseNormals=true;
     switch(eparms.GetValueInt("SlipMode",true,1)){
       case 1:  SlipMode=SLIP_Vel0;      break;
       case 2:  SlipMode=SLIP_NoSlip;    break;
@@ -751,7 +751,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
       case 4:  shiftmode=SHIFT_FS;       break; //<vs_advshift>
       default: Run_ExceptioonFile("Shifting mode in <execution><parameters> is not valid.",FileXml);
     }
-    if(shiftmode<=SHIFT_Full){
+    if(shiftmode!=SHIFT_None && shiftmode<=SHIFT_Full){
       const float shiftcoef=eparms.GetValueFloat("ShiftCoef",true,-2);
       const float shifttfs=eparms.GetValueFloat("ShiftTFS",true,0);
       Shifting=new JSphShifting(Simulate2D,Dp,KernelH);
@@ -777,7 +777,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
       if(DivCleaning && TStep==STEP_Verlet)Run_Exceptioon("Divergence cleaning is not available with Verlet time integrator.");
     #endif
   }
-  //<vs_divclean_ini>
+  //<vs_divclean_end>
 
   WrnPartsOut=(eparms.GetValueInt("WrnPartsOut",true,1)!=0);
   FtPause=eparms.GetValueFloat("FtPause",true,0);
@@ -941,10 +941,10 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg){
       case 1:  shiftmode=SHIFT_NoBound;  break;
       case 2:  shiftmode=SHIFT_NoFixed;  break;
       case 3:  shiftmode=SHIFT_Full;     break;
-      case 4:  shiftmode=SHIFT_FS;       break;
+      case 4:  shiftmode=SHIFT_FS;       break; //<vs_advshift>
       default: Run_Exceptioon("Shifting mode is not valid.");
     }
-    if(shiftmode<=shiftmode){
+    if(shiftmode<=SHIFT_Full){
       delete ShiftingAdv; ShiftingAdv=NULL; //<vs_advshift>
       if(!Shifting)Shifting=new JSphShifting(Simulate2D,Dp,KernelH);
       Shifting->ConfigBasic(shiftmode);
@@ -1491,9 +1491,6 @@ void JSph::ConfigConstants1(bool simulate2d){
   }
   //-Wendland constants are always computed since this kernel is used in some parts where other kernels are not defined (e.g. Gauge code does not support Cubic Spline).
   if(TKernel!=KERNEL_Wendland)KWend=fsph::GetKernelWendland_Ctes  (simulate2d,h);
-#ifdef DISABLE_KERNELS_EXTRA
-  if(TKernel!=KERNEL_Wendland)Run_Exceptioon("Only Wendland kernel was compiled in this binary distribution.");
-#endif
   //-Computes other constants.
   Cs0=sqrt(double(Gamma)*double(CteB)/double(RhopZero));
   Eta2=float((h*0.1)*(h*0.1));
@@ -1620,14 +1617,14 @@ void JSph::VisuConfig(){
   }
   if(TDensity==DDT_DDT2Full && KernelH/Dp>1.5)Log->PrintWarning(
     "It is advised that selected DDT: \'Fourtakas et al 2019 (full)\' is used with several boundary layers of particles when h/dp>1.5 (2h <= layers*Dp)");
-  #ifdef AVAILABLE_DIVCLEAN
+  #ifdef AVAILABLE_DIVCLEAN   //<vs_divclean_ini>
   if(DivCleaning){
     Log->Print(fun::VarStr("Div Cleaning","true"));
     Log->Print(fun::VarStr(" Div Cleaning Kp",DivCleanKp));
   }else{
     Log->Print(fun::VarStr("Div Cleaning","false"));
   }
-  #endif
+  #endif                      //<vs_divclean_end>
   //-Shifting.
   if(Shifting){
     Shifting->VisuConfig();
@@ -2149,7 +2146,7 @@ void JSph::CheckRhoLimits(){
 //==============================================================================
 void JSph::LoadCaseParticles(){
   Log->Print("Loading initial state of particles...");
-  PartsLoaded=new JPartsLoad4(Cpu);
+  PartsLoaded=new JPartsLoad4(Cpu,Log);
   PartsLoaded->LoadParticles(DirCase,CaseName,PartBegin,PartBeginDir);
   PartsLoaded->CheckConfig(CaseNp,CaseNfixed,CaseNmoving,CaseNfloat,CaseNfluid
     ,Simulate2D,Simulate2DPosY,TpPeri(PeriActive));
@@ -2172,13 +2169,14 @@ void JSph::LoadCaseParticles(){
   //-Calcula limites reales de la simulacion.
   if(PartsLoaded->MapSizeLoaded())PartsLoaded->GetMapSize(MapRealPosMin,MapRealPosMax);
   else{
-    PartsLoaded->CalculeLimits(double(KernelH)*BORDER_MAP,Dp/2.,PeriX,PeriY,PeriZ,MapRealPosMin,MapRealPosMax);
+    PartsLoaded->CalculeLimits(double(KernelH)*BORDER_MAP,Dp/2.,PeriX,PeriY,PeriZ
+      ,MapRealPosMin,MapRealPosMax);
     ResizeMapLimits();
   }
 
   Log->Print(string("MapRealPos(final)=")+fun::Double3gRangeStr(MapRealPosMin,MapRealPosMax));
   MapRealSize=MapRealPosMax-MapRealPosMin;
-  Log->Print("**Initial state of particles is loaded");
+  Log->Print("**Initial state of particles is loaded.");
 
   //-Configure limits of periodic axes. 
   //-Configura limites de ejes periodicos.
@@ -2229,7 +2227,7 @@ void JSph::InitRun(unsigned np,const unsigned* idp,const tdouble3* pos){
   }
   //-Adjust motion paddles for the instant of the loaded PART.
   if(WaveGen)WaveGen->SetTimeMod(!PartIni? PartBeginTimeStep: 0);
-  //-Adjust Multi-layer pistons for the instant of the loaded PART.
+  //-Configures Multi-Layer Pistons according to particles and initial time.
   if(MLPistons){
     MLPistons->SetTimeMod(!PartIni? PartBeginTimeStep: 0);
     MLPistons->CalculateMontionInit(TimeStepIni);
@@ -2390,7 +2388,7 @@ void JSph::InitFloatingsRestart(){
 }
 
 //==============================================================================
-/// Returns linear forces from external file according to timestep.
+/// Prepares WaveGen configuration.
 //==============================================================================
 void JSph::WavesInit(JGaugeSystem* gaugesystem,const JSphMk* mkinfo
   ,double timemax,double timepart)
@@ -2773,11 +2771,14 @@ void JSph::ConfigSaveData(unsigned piece,unsigned pieces,std::string div
   if(SvData&SDAT_Binx && (CaseNmoving || CaseNfloat)){
     const word mkboundfirst=MkInfo->GetMkBoundFirst();
     const unsigned countmk=MkInfo->CountBlockType(TpPartMoving)+MkInfo->CountBlockType(TpPartFloating);
-    PartMotionSave=new JDsPartMotionSave(Cpu||Mgpu,AppName,DirDataOut,CaseNfixed,CaseNmoving,CaseNfloat,mkboundfirst,countmk,TimePart,TimePartExtra);
+    PartMotionSave=new JDsPartMotionSave(Cpu||Mgpu,AppName,DirDataOut,CaseNfixed
+      ,CaseNmoving,CaseNfloat,mkboundfirst,countmk,TimePart,TimePartExtra);
     for(unsigned cmk=0;cmk<MkInfo->Size();cmk++){
       const JSphMkBlock* pmk=MkInfo->Mkblock(cmk);
-      if(pmk->Type==TpPartMoving  )PartMotionSave->ConfigAddMovingMk  (pmk->MkType,pmk->Begin,pmk->Count);
-      if(pmk->Type==TpPartFloating)PartMotionSave->ConfigAddFloatingMk(pmk->MkType,pmk->Begin,pmk->Count);
+      if(pmk->Type==TpPartMoving)
+        PartMotionSave->ConfigAddMovingMk  (pmk->MkType,pmk->Begin,pmk->Count);
+      if(pmk->Type==TpPartFloating)
+        PartMotionSave->ConfigAddFloatingMk(pmk->MkType,pmk->Begin,pmk->Count);
     }
     PartMotionSave->ConfigMotionRefs(np,pos,idp);
     PartMotionSave->SaveInitial();
@@ -3332,7 +3333,7 @@ void JSph::CheckTermination(){
 //==============================================================================
 void JSph::SaveDomainVtk(unsigned ndom,const tdouble6* vdom)const{ 
   if(vdom){
-    const string file=DirDataOut+fun::FileNameSec("Domain.vtk",Part);
+    const string file=DirVtkOut+fun::FileNameSec("Domain.vtk",Part);
     JSpVtkShape ss;
     ss.AddBoxes(ndom,(const tdouble3*)vdom,KernelH*0.5f);
     ss.SaveVtk(file,"Box");

@@ -61,7 +61,7 @@ protected:
   std::string DirOut;
 
   //-Variables to define the domain.
-  unsigned DomCellCode;  ///<Key for codifying cell of position. | Clave para la codificacion de la celda de posicion.
+  TpCellCode DomCellCode; ///<Key for codifying cell of position. | Clave para la codificacion de la celda de posicion.
   tuint3 DomCelIni;
   tuint3 DomCelFin;
   tdouble3 DomPosMin;
@@ -165,7 +165,8 @@ public:
   ~JCellDivGpu();
   void FreeMemoryGpu(){ FreeMemoryAll(); }
 
-  void DefineDomain(unsigned cellcode,tuint3 domcelini,tuint3 domcelfin,tdouble3 domposmin,tdouble3 domposmax);
+  void DefineDomain(TpCellCode cellcode,tuint3 domcelini,tuint3 domcelfin
+    ,tdouble3 domposmin,tdouble3 domposmax);
 
   void SortBasicArrays(const unsigned* idp,const typecode* code,const unsigned* dcell
     ,const double2* posxy,const double* posz,const float4* velrhop,unsigned* idp2

@@ -234,8 +234,8 @@ void JCellDivCpu::CheckMemoryNct(unsigned nctmin){
 /// Define simulation domain to use.
 /// Define el dominio de simulacion a usar.
 //==============================================================================
-void JCellDivCpu::DefineDomain(unsigned cellcode,tuint3 domcelini,tuint3 domcelfin
-  ,tdouble3 domposmin,tdouble3 domposmax)
+void JCellDivCpu::DefineDomain(TpCellCode cellcode,tuint3 domcelini
+  ,tuint3 domcelfin,tdouble3 domposmin,tdouble3 domposmax)
 {
   DomCellCode=cellcode;
   DomCelIni=domcelini;
