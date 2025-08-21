@@ -1640,13 +1640,14 @@ void JSphCpu::ComputeVerlet(double dt){
   Timersc->TmStart(TMC_SuComputeStep);
   const bool shift=(Shifting!=NULL);
   const tfloat3* indirvel=(InOut? InOut->GetDirVel(): NULL);
-  const byte* boundmode=AC_CPTR(BoundMode_c); //<vs_m2dbc>
+  const byte*    boundmode=AC_CPTR(BoundMode_c);   //<vs_m2dbc>
+  const tfloat4* nopenshift=AC_CPTR(NoPenShift_c); //<vs_m2dbcNP>
   VerletStep++;
   if(VerletStep<VerletSteps){
     const double twodt=dt+dt;
     ComputeVerletVarsFluid(shift,indirvel,Velrho_c->cptr(),VelrhoM1_c->cptr()
       ,boundmode,dt,twodt,Ar_c->cptr(),Ace_c->cptr()
-      ,ShiftPosfs_c->cptr(),AC_CPTR(NoPenShift_c)
+      ,ShiftPosfs_c->cptr(),nopenshift
       ,Pos_c->ptr(),Dcell_c->ptr(),Code_c->ptr(),VelrhoM1_c->ptr());
     ComputeVelrhoBound(VelrhoM1_c->cptr(),boundmode,Ar_c->cptr()
       ,twodt,VelrhoM1_c->ptr());
@@ -1654,7 +1655,7 @@ void JSphCpu::ComputeVerlet(double dt){
   else{
     ComputeVerletVarsFluid(shift,indirvel,Velrho_c->cptr(),Velrho_c->cptr()
       ,boundmode,dt,dt,Ar_c->cptr(),Ace_c->cptr()
-      ,ShiftPosfs_c->cptr(),AC_CPTR(NoPenShift_c)
+      ,ShiftPosfs_c->cptr(),nopenshift
       ,Pos_c->ptr(),Dcell_c->ptr(),Code_c->ptr(),VelrhoM1_c->ptr());
     ComputeVelrhoBound(Velrho_c->cptr(),boundmode,Ar_c->cptr()
       ,dt,VelrhoM1_c->ptr());

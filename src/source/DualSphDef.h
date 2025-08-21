@@ -462,7 +462,7 @@ typedef enum{
  ,SLIP_FreeSlip=3  ///<mDBC2 slip mode: Free slip (in development).
 }TpSlipMode;
 
-///???
+///mDBC and no-penetration modes.
 typedef enum{
   MDBC2_None=0    ///<mDBC original
  ,MDBC2_Std=1     ///<mDBC2 

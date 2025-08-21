@@ -942,7 +942,8 @@ void JSphGpu::ComputeVerlet(double dt){
   const bool shift=(ShiftingMode!=SHIFT_None);
   const bool inout=(InOut!=NULL);
   const float3* indirvel=(inout? InOut->GetDirVelg(): NULL);
-  const byte* boundmode=AG_CPTR(BoundMode_g); //<vs_m2dbc>
+  const byte*   boundmode=AG_CPTR(BoundMode_g);   //<vs_m2dbc>
+  const float4* nopenshift=AG_CPTR(NoPenShift_g); //<vs_m2dbcNP>
   VerletStep++;
   //-Allocates memory to compute the displacement.
   agdouble2 movxyg("movxyg",Arrays_Gpu,true);
@@ -952,14 +953,14 @@ void JSphGpu::ComputeVerlet(double dt){
     const double twodt=dt+dt;
     cusphs::ComputeStepVerlet(WithFloating,shift,inout,TMdbc2,Np,Npb
       ,Velrho_g->cptr(),VelrhoM1_g->cptr(),boundmode,Ar_g->cptr()
-      ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,AG_CPTR(NoPenShift_g),dt,twodt
+      ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,twodt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
       ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),NULL);
   }
   else{
     cusphs::ComputeStepVerlet(WithFloating,shift,inout,TMdbc2,Np,Npb
       ,Velrho_g->cptr(),Velrho_g->cptr(),boundmode,Ar_g->cptr()
-      ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,AG_CPTR(NoPenShift_g),dt,dt
+      ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,dt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
       ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),NULL);
     VerletStep=0;
@@ -975,8 +976,12 @@ void JSphGpu::ComputeVerlet(double dt){
     #ifndef MDBC2_KEEPVEL
       if(MotionVel_g)cusphs::CopyMotionVelFlexStruc(CaseNflexstruc,Code_g->cptr(),FlexStrucRidpg,MotionVel_g->cptr(),Velrho_g->ptr());
     #endif
-    cusphs::ComputeStepFlexStrucSemiImplicitEuler(CaseNflexstruc,Velrho_g->cptr(),Code_g->cptr(),FlexStrucRidpg,Ace_g->cptr(),dt,Gravity,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),NULL);
-    cusph::ComputeStepPosFlexStruc(CaseNflexstruc,FlexStrucRidpg,Posxy_g->cptr(),Posz_g->cptr(),movxyg.cptr(),movzg.cptr(),Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Code_g->ptr());
+    cusphs::ComputeStepFlexStrucSemiImplicitEuler(CaseNflexstruc,Velrho_g->cptr()
+      ,Code_g->cptr(),FlexStrucRidpg,Ace_g->cptr(),dt,Gravity
+      ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),NULL);
+    cusph::ComputeStepPosFlexStruc(CaseNflexstruc,FlexStrucRidpg,Posxy_g->cptr()
+      ,Posz_g->cptr(),movxyg.cptr(),movzg.cptr(),Posxy_g->ptr(),Posz_g->ptr()
+      ,Dcell_g->ptr(),Code_g->ptr());
     if(!cusph::FlexStrucStepIsValid(Npb,Code_g->cptr()))
       Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");
     BoundChanged=true;
@@ -995,6 +1000,7 @@ void JSphGpu::ComputeVerlet(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticPre(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
+  const bool mdbc2=(TMdbc2>=MDBC2_Std); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
   const bool inout=(InOut!=NULL);
   //-Assign memory to PRE variables.
@@ -1013,8 +1019,7 @@ void JSphGpu::ComputeSymplecticPre(double dt){
   //-Compute displacement, velocity and density.
   const double dt05=dt*.5;
   const float3* indirvel=(InOut? InOut->GetDirVelg(): NULL);
-  const byte* boundmode=AG_CPTR(BoundMode_g); //<vs_m2dbc>
-  const bool mdbc2=(TMdbc2>=MDBC2_Std);
+  const byte*   boundmode=AG_CPTR(BoundMode_g); //<vs_m2dbc>
   cusphs::ComputeStepSymplecticPre(WithFloating,shift,inout,mdbc2,Np,Npb
     ,VelrhoPre_g->cptr(),boundmode,Ar_g->cptr(),Ace_g->cptr(),ShiftPosfs_g->cptr()
     ,indirvel,dt05,RhopZero,RhopOutMin,RhopOutMax,Gravity
@@ -1063,11 +1068,12 @@ void JSphGpu::ComputeSymplecticCorr(double dt){
   //-Computes displacement, velocity and density.
   const double dt05=dt*.5;
   const float3* indirvel=(InOut? InOut->GetDirVelg(): NULL);
-  const byte*   boundmode=AG_CPTR(BoundMode_g); //<vs_m2dbc>
-  const float4* shiftvel=AG_CPTR(ShiftVel_g); //<vs_advshift>
+  const byte*   boundmode=AG_CPTR(BoundMode_g);   //<vs_m2dbc>
+  const float4* nopenshift=AG_CPTR(NoPenShift_g); //<vs_m2dbcNP>
+  const float4* shiftvel=AG_CPTR(ShiftVel_g);     //<vs_advshift>
   cusphs::ComputeStepSymplecticCor(WithFloating,shift,shiftadv,inout,TMdbc2,Np,Npb
     ,VelrhoPre_g->cptr(),boundmode,Ar_g->cptr(),Ace_g->cptr()
-    ,ShiftPosfs_g->cptr(),indirvel,AG_CPTR(NoPenShift_g),shiftvel
+    ,ShiftPosfs_g->cptr(),indirvel,nopenshift,shiftvel
     ,dt05,dt,RhopZero,RhopOutMin,RhopOutMax,Gravity
     ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
     ,AG_PTR(PsiClean_g),AG_CPTR(PsiCleanPre_g),AG_CPTR(PsiCleanRhs_g),DivCleaning,NULL);  //<vs_divclean>
@@ -1081,8 +1087,12 @@ void JSphGpu::ComputeSymplecticCorr(double dt){
   //-Computes new position and velocity for flexible structures.
   if(CaseNflexstruc){
     Timersg->TmStart(TMG_SuFlexStruc,false);
-    cusphs::ComputeStepFlexStrucSymplecticCor(CaseNflexstruc,VelrhoPre_g->cptr(),Code_g->cptr(),FlexStrucRidpg,Ace_g->cptr(),dt05,dt,Gravity,movxyg.ptr(),movzg.ptr(),Velrho_g->ptr(),NULL);
-    cusph::ComputeStepPosFlexStruc(CaseNflexstruc,FlexStrucRidpg,PosxyPre_g->cptr(),PoszPre_g->cptr(),movxyg.cptr(),movzg.cptr(),Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Code_g->ptr());
+    cusphs::ComputeStepFlexStrucSymplecticCor(CaseNflexstruc,VelrhoPre_g->cptr()
+      ,Code_g->cptr(),FlexStrucRidpg,Ace_g->cptr(),dt05,dt,Gravity
+      ,movxyg.ptr(),movzg.ptr(),Velrho_g->ptr(),NULL);
+    cusph::ComputeStepPosFlexStruc(CaseNflexstruc,FlexStrucRidpg
+      ,PosxyPre_g->cptr(),PoszPre_g->cptr(),movxyg.cptr(),movzg.cptr()
+      ,Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Code_g->ptr());
     if(!cusph::FlexStrucStepIsValid(Npb,Code_g->cptr()))
       Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");
     BoundChanged=true;
