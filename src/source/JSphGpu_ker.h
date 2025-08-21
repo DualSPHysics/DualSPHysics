@@ -39,16 +39,43 @@ class JLog2;
 
 
 /// Structure to collect kernel information.
-typedef struct{
-  int forcesbound_rg;
-  int forcesbound_bs;
-  int forcesbound_bsmax;
-  int forcesfluid_rg;
-  int forcesfluid_bs;
-  int forcesfluid_bsmax;
-  int forcesdem_rg;
-  int forcesdem_bs;
-  int forcesdem_bsmax;
+typedef struct StrKerDataInfo{
+  int regs;   ///<Registers.
+  int bsauto; ///<Block size for occupancy.
+  int bsmax;  ///<Maximum block size.
+  StrKerDataInfo(){ Clear(); }
+  StrKerDataInfo(int regs,int bsauto,int bsmax)
+  {
+    this->regs=regs; 
+    this->bsauto=bsauto; 
+    this->bsmax=bsmax;
+  }
+  void Clear(){ regs=bsauto=bsmax=0; }
+}StKerDataInfo; 
+
+/// Structure to collect kernel information.
+typedef struct StrKerInfo{
+  StKerDataInfo forcesbound_aux;
+  StKerDataInfo forcesfluid_aux;
+  StKerDataInfo forcesbound_rg0;
+  StKerDataInfo forcesbound_rg1;
+  StKerDataInfo forcesfluid_rg0_np0;
+  StKerDataInfo forcesfluid_rg1_np0;
+  StKerDataInfo forcesfluid_rg0_np1;
+  StKerDataInfo forcesfluid_rg1_np1;
+  StKerDataInfo forcesdem;
+  StrKerInfo(){ Clear(); }
+  void Clear(){ 
+    forcesbound_aux.Clear();
+    forcesfluid_aux.Clear();
+    forcesbound_rg0.Clear();
+    forcesbound_rg1.Clear();
+    forcesfluid_rg0_np0.Clear();
+    forcesfluid_rg1_np0.Clear();
+    forcesfluid_rg0_np1.Clear();
+    forcesfluid_rg1_np1.Clear();
+    forcesdem.Clear();
+  }
 }StKerInfo; 
 
 ///Structure with the parameters for particle interaction on GPU.

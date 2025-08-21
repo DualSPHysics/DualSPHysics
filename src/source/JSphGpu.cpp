@@ -706,18 +706,25 @@ int JSphGpu::SelecDevice(int gpuid){
 //==============================================================================
 /// Configures BlockSize for main interaction CUDA kernels.
 //==============================================================================
+std::string RegsStr(const StKerDataInfo& kinfo){
+  return(kinfo.regs? fun::IntStr(kinfo.regs): string("???"));
+}
+
+//==============================================================================
+/// Configures BlockSize for main interaction CUDA kernels.
+//==============================================================================
 void JSphGpu::ConfigBlockSizes(bool usezone,bool useperi){
   Log->Print(" ");
   BlockSizesStr="";
   if(CellMode==CELLMODE_Full || CellMode==CELLMODE_Half){
     BlockSizes.forcesbound=BlockSizes.forcesfluid=BlockSizes.forcesdem=BSIZE_FORCES;
+    const bool nopen=(TMdbc2==MDBC2_NoPen);
     //-Collects kernel information.
     StKerInfo kerinfo;
-    memset(&kerinfo,0,sizeof(StKerInfo));
     StDivDataGpu divdatag;
     memset(&divdatag,0,sizeof(StDivDataGpu));
     #ifndef DISABLE_BSMODES
-      const StInterParmsg parms=StrInterParmsg(Simulate2D
+      StInterParmsg parms=StrInterParmsg(Simulate2D
         ,TKernel,FtMode
         ,TVisco,TDensity,ShiftingMode,TMdbc2 //<vs_m2dbc>
         ,false,false,false,false             //<vs_advshift>
@@ -733,17 +740,42 @@ void JSphGpu::ConfigBlockSizes(bool usezone,bool useperi){
         ,NULL,NULL              //<vs_advshift>
         ,NULL,NULL,NULL,0,false //<vs_divclean>
         ,NULL,&kerinfo);
-      cusph::Interaction_Forces(parms);
-      if(UseDEM)cusph::Interaction_ForcesDem(BlockSizes.forcesdem,CaseNfloat
-        ,divdatag,NULL,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,&kerinfo);
+    
+      //-Get kernels info of Interaction_Forces().
+      //-Get info for CellXRange=true and TMdbc2==MDBC2_None or MDBC2_Std.
+      {
+        parms.mdbc2=(nopen? MDBC2_Std: TMdbc2);
+        cusph::Interaction_Forces(parms);
+        kerinfo.forcesbound_rg1    =kerinfo.forcesbound_aux;
+        kerinfo.forcesfluid_rg1_np0=kerinfo.forcesfluid_aux;
+      }
+      //-Get info for CellXRange=true and TMdbc2==MDBC2_NoPen.
+      if(nopen){
+        parms.mdbc2=MDBC2_NoPen;
+        cusph::Interaction_Forces(parms);
+        kerinfo.forcesfluid_rg1_np1=kerinfo.forcesfluid_aux;
+      }
+
+      //-Get kernels info of Interaction_ForcesDem().
+      {
+        if(UseDEM)cusph::Interaction_ForcesDem(BlockSizes.forcesdem,CaseNfloat
+          ,divdatag,NULL,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,&kerinfo);
+      }
     #endif
-    //Log->Printf("====> bound -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesbound_rg,kerinfo.forcesbound_bs,kerinfo.forcesbound_bsmax);
-    //Log->Printf("====> fluid -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesfluid_rg,kerinfo.forcesfluid_bs,kerinfo.forcesfluid_bsmax);
-    //Log->Printf("====> dem   -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesdem_rg  ,kerinfo.forcesdem_bs  ,kerinfo.forcesdem_bsmax);
+
     Log->Printf("BlockSize calculation mode: Fixed.");
-    const string txb=fun::PrintStr("BsForcesBound=%d ",BlockSizes.forcesbound)+(kerinfo.forcesbound_rg? fun::PrintStr("(%d regs)",kerinfo.forcesbound_rg): string("(? regs)"));
-    const string txf=fun::PrintStr("BsForcesFluid=%d ",BlockSizes.forcesfluid)+(kerinfo.forcesfluid_rg? fun::PrintStr("(%d regs)",kerinfo.forcesfluid_rg): string("(? regs)"));
-    const string txd=fun::PrintStr("BsForcesDem=%d "  ,BlockSizes.forcesdem)  +(kerinfo.forcesdem_rg  ? fun::PrintStr("(%d regs)",kerinfo.forcesdem_rg  ): string("(? regs)"));
+    //-Info for ForcesBound.
+    string txb=fun::PrintStr("BsForcesBound=%d",BlockSizes.forcesbound);
+      txb=txb+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesbound_rg1).c_str());
+    //-Info for ForcesFluid.
+    string txf=fun::PrintStr("BsForcesFluid=%d",BlockSizes.forcesfluid);
+        txf=txf+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesfluid_rg1_np0).c_str());
+        if(nopen)txf=txf+fun::PrintStr(" (rg1_nopen:%s regs)",RegsStr(kerinfo.forcesfluid_rg1_np1).c_str());
+    //-Info for ForcesDEM.
+    string txd=fun::PrintStr("BsForcesDEM=%d",BlockSizes.forcesdem);
+      txd=txd+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesdem).c_str());
+    
+    //-Prints CUDA kernel information.
     Log->Print(string("  ")+txb);
     Log->Print(string("  ")+txf);
     if(UseDEM)Log->Print(string("  ")+txd);

@@ -1005,9 +1005,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     cudaOccupancyMaxPotentialBlockSize(&mingridsize,&qblocksize,(void*)ptr,0,0);
     struct cudaFuncAttributes attr;
     cudaFuncGetAttributes(&attr,(void*)ptr);
-    kerinfo->forcesfluid_bs=qblocksize;
-    kerinfo->forcesfluid_rg=attr.numRegs;
-    kerinfo->forcesfluid_bsmax=attr.maxThreadsPerBlock;
+    kerinfo->forcesfluid_aux=StrKerDataInfo(attr.numRegs,qblocksize,attr.maxThreadsPerBlock);
     //printf(">> KerInteractionForcesFluid  blocksize:%u (%u)\n",qblocksize,0);
   }
   {
@@ -1019,9 +1017,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     cudaOccupancyMaxPotentialBlockSize(&mingridsize,&qblocksize,(void*)ptr,0,0);
     struct cudaFuncAttributes attr;
     cudaFuncGetAttributes(&attr,(void*)ptr);
-    kerinfo->forcesbound_bs=qblocksize;
-    kerinfo->forcesbound_rg=attr.numRegs;
-    kerinfo->forcesbound_bsmax=attr.maxThreadsPerBlock;
+    kerinfo->forcesbound_aux=StrKerDataInfo(attr.numRegs,qblocksize,attr.maxThreadsPerBlock);
     //printf(">> KerInteractionForcesBound  blocksize:%u (%u)\n",qblocksize,0);
   }
   fcuda::Check_CudaErroorFun("Error collecting kernel information.");
@@ -1335,9 +1331,7 @@ void Interaction_ForcesDemT_KerInfo(StKerInfo* kerinfo)
     cudaOccupancyMaxPotentialBlockSize(&mingridsize,&qblocksize,(void*)ptr,0,0);
     struct cudaFuncAttributes attr;
     cudaFuncGetAttributes(&attr,(void*)ptr);
-    kerinfo->forcesdem_bs=qblocksize;
-    kerinfo->forcesdem_rg=attr.numRegs;
-    kerinfo->forcesdem_bsmax=attr.maxThreadsPerBlock;
+    kerinfo->forcesdem=StrKerDataInfo(attr.numRegs,qblocksize,attr.maxThreadsPerBlock);
     //printf(">> KerInteractionForcesDem  blocksize:%u (%u)\n",qblocksize,0);
   }
   fcuda::Check_CudaErroorFun("Error collecting kernel information.");
