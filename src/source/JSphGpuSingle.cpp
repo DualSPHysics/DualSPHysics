@@ -223,7 +223,7 @@ void JSphGpuSingle::ConfigDomain(){
   CellDivSingle->DefineDomain(DomCellCode,DomCelIni,DomCelFin,DomPosMin,DomPosMax);
   ConfigCellDiv((JCellDivGpu*)CellDivSingle);
 
-  ConfigBlockSizes(false,PeriActive!=0);
+  ConfigBlockSizes();
   ConfigSaveData(0,1,"",Np,AuxPos_c->cptr(),Idp_c->cptr());
 
   //-Reorders particles according to cells.

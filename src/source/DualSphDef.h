@@ -414,6 +414,53 @@ typedef struct{
   bool setgravity;
 }StAceInput;
 
+///Structure that stores the block size to be used in each interaction kernel during GPU execution.
+typedef struct{
+  unsigned forcesfluid;
+  unsigned forcesbound;
+  unsigned forcesdem;
+}StBlockSizes;
+
+///Structure to collect kernel information.
+typedef struct StrKerDataInfo{
+  int regs;   ///<Registers.
+  int bsauto; ///<Block size for occupancy.
+  int bsmax;  ///<Maximum block size.
+  StrKerDataInfo(){ Clear(); }
+  StrKerDataInfo(int regs,int bsauto,int bsmax)
+  {
+    this->regs=regs; 
+    this->bsauto=bsauto; 
+    this->bsmax=bsmax;
+  }
+  void Clear(){ regs=bsauto=bsmax=0; }
+}StKerDataInfo; 
+
+///Structure to collect kernel information.
+typedef struct StrKerInfo{
+  StKerDataInfo forcesbound_aux;
+  StKerDataInfo forcesfluid_aux;
+  StKerDataInfo forcesbound_rg0;
+  StKerDataInfo forcesbound_rg1;
+  StKerDataInfo forcesfluid_rg0_np0;
+  StKerDataInfo forcesfluid_rg1_np0;
+  StKerDataInfo forcesfluid_rg0_np1;
+  StKerDataInfo forcesfluid_rg1_np1;
+  StKerDataInfo forcesdem;
+  StrKerInfo(){ Clear(); }
+  void Clear(){ 
+    forcesbound_aux.Clear();
+    forcesfluid_aux.Clear();
+    forcesbound_rg0.Clear();
+    forcesbound_rg1.Clear();
+    forcesfluid_rg0_np0.Clear();
+    forcesfluid_rg1_np0.Clear();
+    forcesfluid_rg0_np1.Clear();
+    forcesfluid_rg1_np1.Clear();
+    forcesdem.Clear();
+  }
+}StKerInfo; 
+
 ///Controls the output of information on the screen and/or log.
 typedef enum{ 
   MOUT_ScrFile=3,  ///<Output on the screen and log.

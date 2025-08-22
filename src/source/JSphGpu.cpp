@@ -44,6 +44,7 @@
 #include "JSphShifting.h"
 #include "JDataArrays.h"
 #include "JSpVtkData.h"
+#include "JSphShiftingAdv.h"  //<vs_advshift>
 
 #include <climits>
 
@@ -704,30 +705,31 @@ int JSphGpu::SelecDevice(int gpuid){
 }
 
 //==============================================================================
-/// Configures BlockSize for main interaction CUDA kernels.
+/// Get BlockSize configuration and CUDA kernel register information.
 //==============================================================================
-std::string RegsStr(const StKerDataInfo& kinfo){
-  return(kinfo.regs? fun::IntStr(kinfo.regs): string("???"));
-}
-
-//==============================================================================
-/// Configures BlockSize for main interaction CUDA kernels.
-//==============================================================================
-void JSphGpu::ConfigBlockSizes(bool usezone,bool useperi){
-  Log->Print(" ");
-  BlockSizesStr="";
-  if(CellMode==CELLMODE_Full || CellMode==CELLMODE_Half){
-    BlockSizes.forcesbound=BlockSizes.forcesfluid=BlockSizes.forcesdem=BSIZE_FORCES;
-    const bool nopen=(TMdbc2==MDBC2_NoPen);
+void JSphGpu::GetKernelsInfo(TpCellMode cellmode,bool simulate2d,bool cellxrange
+  ,TpKernel tkernel,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
+  ,TpShifting shiftingmode,TpMdbc2Mode tmdbc2,unsigned casenfloat,bool usedem
+  ,StBlockSizes& blocksizes,StKerInfo& kerinfo)const
+{
+  if(cellmode==CELLMODE_Full || cellmode==CELLMODE_Half){
+    blocksizes.forcesbound=blocksizes.forcesfluid=blocksizes.forcesdem=BSIZE_FORCES;
+    const bool nopen=(tmdbc2==MDBC2_NoPen);
     //-Collects kernel information.
-    StKerInfo kerinfo;
+    kerinfo.Clear();
     StDivDataGpu divdatag;
     memset(&divdatag,0,sizeof(StDivDataGpu));
+    //<vs_advshift_ini>
+    const bool shiftadv=(ShiftingAdv!=NULL);
+    const bool corrector=(InterStep==INTERSTEP_SymCorrector);
+    const bool aleform=(shiftadv? ShiftingAdv->GetAleActive(): false);
+    const bool ncpress=(shiftadv? ShiftingAdv->GetNcPress()  : false);
+    //<vs_advshift_end>
     #ifndef DISABLE_BSMODES
       StInterParmsg parms=StrInterParmsg(Simulate2D
         ,TKernel,FtMode
         ,TVisco,TDensity,ShiftingMode,TMdbc2 //<vs_m2dbc>
-        ,false,false,false,false             //<vs_advshift>
+        ,shiftadv,corrector,aleform,ncpress  //<vs_advshift>
         ,0,0,0,0,100,0,0
         ,0,0,divdatag,NULL
         ,NULL,NULL,NULL
@@ -738,52 +740,89 @@ void JSphGpu::ConfigBlockSizes(bool usezone,bool useperi){
         ,NULL                   //<vs_m2dbc>
         ,NULL,NULL
         ,NULL,NULL              //<vs_advshift>
-        ,NULL,NULL,NULL,0,false //<vs_divclean>
+        ,NULL,NULL,NULL,0,DivCleaning //<vs_divclean>
         ,NULL,&kerinfo);
     
       //-Get kernels info of Interaction_Forces().
-      //-Get info for CellXRange=true and TMdbc2==MDBC2_None or MDBC2_Std.
+      //-Get info for cellxrange=true and tmdbc2==MDBC2_None or MDBC2_Std.
       {
-        parms.mdbc2=(nopen? MDBC2_Std: TMdbc2);
+        parms.mdbc2=(nopen? MDBC2_Std: tmdbc2);
         cusph::Interaction_Forces(parms);
         kerinfo.forcesbound_rg1    =kerinfo.forcesbound_aux;
         kerinfo.forcesfluid_rg1_np0=kerinfo.forcesfluid_aux;
       }
-      //-Get info for CellXRange=true and TMdbc2==MDBC2_NoPen.
+      //-Get info for cellxrange=true and tmdbc2==MDBC2_NoPen.
       if(nopen){
         parms.mdbc2=MDBC2_NoPen;
         cusph::Interaction_Forces(parms);
         kerinfo.forcesfluid_rg1_np1=kerinfo.forcesfluid_aux;
       }
-
       //-Get kernels info of Interaction_ForcesDem().
       {
-        if(UseDEM)cusph::Interaction_ForcesDem(BlockSizes.forcesdem,CaseNfloat
+        if(usedem)cusph::Interaction_ForcesDem(blocksizes.forcesdem,casenfloat
           ,divdatag,NULL,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,&kerinfo);
       }
     #endif
-
-    Log->Printf("BlockSize calculation mode: Fixed.");
-    //-Info for ForcesBound.
-    string txb=fun::PrintStr("BsForcesBound=%d",BlockSizes.forcesbound);
-      txb=txb+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesbound_rg1).c_str());
-    //-Info for ForcesFluid.
-    string txf=fun::PrintStr("BsForcesFluid=%d",BlockSizes.forcesfluid);
-        txf=txf+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesfluid_rg1_np0).c_str());
-        if(nopen)txf=txf+fun::PrintStr(" (rg1_nopen:%s regs)",RegsStr(kerinfo.forcesfluid_rg1_np1).c_str());
-    //-Info for ForcesDEM.
-    string txd=fun::PrintStr("BsForcesDEM=%d",BlockSizes.forcesdem);
-      txd=txd+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesdem).c_str());
-    
-    //-Prints CUDA kernel information.
-    Log->Print(string("  ")+txb);
-    Log->Print(string("  ")+txf);
-    if(UseDEM)Log->Print(string("  ")+txd);
-    if(!BlockSizesStr.empty())BlockSizesStr=BlockSizesStr+" - ";
-    BlockSizesStr=BlockSizesStr+txb+" - "+txf;
-    if(UseDEM)BlockSizesStr=BlockSizesStr+" - "+txd;
+    //Log->Printf("====> bound -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesbound_rg,kerinfo.forcesbound_bs,kerinfo.forcesbound_bsmax); //<vs_dbgjar>
+    //Log->Printf("====> fluid -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesfluid_rg,kerinfo.forcesfluid_bs,kerinfo.forcesfluid_bsmax); //<vs_dbgjar>
+    //Log->Printf("====> dem   -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesdem_rg  ,kerinfo.forcesdem_bs  ,kerinfo.forcesdem_bsmax);   //<vs_dbgjar>
   }
   else Run_Exceptioon("CellMode unrecognised.");
+}
+
+//==============================================================================
+/// Get BlockSize configuration and CUDA kernel register information in strings.
+//==============================================================================
+void JSphGpu::GetKernelsInfoStr(TpMdbc2Mode tmdbc2,bool cellxrange
+  ,const StBlockSizes& blocksizes,const StKerInfo& kerinfo
+  ,std::string& regsbound,std::string& regsfluid,std::string& regsdem)const
+{
+  const bool nopen=(tmdbc2==MDBC2_NoPen);
+  auto RegsStr = [](const StKerDataInfo& kinfo) -> std::string{
+    return(kinfo.regs? fun::IntStr(kinfo.regs): std::string("???"));
+  };
+  //-Info for ForcesBound.
+  string txb=fun::PrintStr("BsForcesBound=%d",blocksizes.forcesbound);
+  if(cellxrange)txb=txb+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesbound_rg1).c_str());
+  //-Info for ForcesFluid.
+  string txf=fun::PrintStr("BsForcesFluid=%d",blocksizes.forcesfluid);
+  if(cellxrange){
+    txf=txf+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesfluid_rg1_np0).c_str());
+    if(nopen)txf=txf+fun::PrintStr(" (rg1_nopen:%s regs)",RegsStr(kerinfo.forcesfluid_rg1_np1).c_str());
+  }
+  else{ //<vs_mggpu_ini>
+    txf=txf+fun::PrintStr(" (rg0:%s regs)",RegsStr(kerinfo.forcesfluid_rg0_np0).c_str());
+    if(nopen)txf=txf+fun::PrintStr(" (rg0_nopen:%s regs)",RegsStr(kerinfo.forcesfluid_rg0_np1).c_str());
+  }     //<vs_mggpu_end>
+  //-Info for ForcesDEM.
+  string txd=fun::PrintStr("BsForcesDEM=%d",blocksizes.forcesdem);
+  if(cellxrange)txd=txd+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesdem).c_str());
+  //-Results.
+  regsbound=txb;
+  regsfluid=txf;
+  regsdem=txd;
+}
+
+//==============================================================================
+/// Configures BlockSize for main interaction CUDA kernels.
+//==============================================================================
+void JSphGpu::ConfigBlockSizes(){
+  Log->Print(" ");
+  //-Loads kernel info.
+  StKerInfo kerinfo;
+  GetKernelsInfo(CellMode,Simulate2D,true,TKernel,FtMode,TVisco,TDensity
+    ,ShiftingMode,TMdbc2,CaseNfloat,UseDEM,BlockSizes,kerinfo);
+  string regsbound,regsfluid,regsdem;
+  GetKernelsInfoStr(TMdbc2,true,BlockSizes,kerinfo,regsbound,regsfluid,regsdem);
+  const bool nopen=(TMdbc2==MDBC2_NoPen);
+  Log->Printf("BlockSize calculation mode: Fixed.");
+  Log->Print(string("  ")+regsbound);
+  Log->Print(string("  ")+regsfluid);
+  if(UseDEM)Log->Print(string("  ")+regsdem);
+  BlockSizesStr="";
+  if(!BlockSizesStr.empty())BlockSizesStr=BlockSizesStr+" - ";
+  BlockSizesStr=BlockSizesStr+regsbound+" - "+regsfluid;
+  if(UseDEM)BlockSizesStr=BlockSizesStr+" - "+regsdem;
   Log->Print(" ");
 }
 

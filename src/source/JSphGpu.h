@@ -61,14 +61,6 @@ protected:
 private:
   JCellDivGpu* CellDiv;
 
-public:
-  ///Structure that stores the block size to be used in each interaction kernel during GPU execution.
-  typedef struct {
-    unsigned forcesfluid;
-    unsigned forcesbound;
-    unsigned forcesdem;
-  }StBlockSizes;
-
 protected:
   StBlockSizes BlockSizes;    ///<Stores configuration of BlockSizes. | Almacena configuracion de BlockSizes.
   std::string BlockSizesStr;  ///<Stores configuration of BlockSizes in text form. | Almacena configuracion de BlockSizes en texto.
@@ -238,7 +230,14 @@ protected:
     ,unsigned& npfilterdel);
   
   int SelecDevice(int gpuid);
-  void ConfigBlockSizes(bool usezone,bool useperi);
+  void GetKernelsInfo(TpCellMode cellmode,bool simulate2d,bool cellxrange
+    ,TpKernel tkernel,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
+    ,TpShifting shiftingmode,TpMdbc2Mode tmdbc2,unsigned casenfloat,bool usedem
+    ,StBlockSizes& blocksizes,StKerInfo& kerinfo)const;
+  void GetKernelsInfoStr(TpMdbc2Mode tmdbc2,bool cellxrange
+    ,const StBlockSizes& blocksizes,const StKerInfo& kerinfo
+    ,std::string& regsbound,std::string& regsfluid,std::string& regsdem)const;
+  void ConfigBlockSizes();
 
   void ConfigRunMode();
   void ConfigCellDiv(JCellDivGpu* celldiv){ CellDiv=celldiv; }
