@@ -193,8 +193,7 @@ void JSph::InitVars(){
   ShiftingMode=(Shifting? Shifting->GetShiftMode(): SHIFT_None);
   Visco=0; ViscoBoundFactor=1;
   TBoundary=BC_DBC;
-  SlipMode=SLIP_None;
-  TMdbc2=MDBC2_None;               //<vs_m2dbcNP>  
+  SlipModx=BSLIP_None;
   MdbcNoPen=false;                 //<vs_m2dbcNP>
   MdbcCorrector=false;
   UseNormals=false;
@@ -706,14 +705,14 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   if(TBoundary==BC_MDBC){
     UseNormals=true;
     switch(eparms.GetValueInt("SlipMode",true,1)){
-      case 1:  SlipMode=SLIP_Vel0;      break;
-      case 2:  SlipMode=SLIP_NoSlip;    break;
-      case 3:  SlipMode=SLIP_FreeSlip;  break;
+      case 1:  SlipModx=BSLIP_OldVel0;   break;
+      case 11: SlipModx=BSLIP_TanVel0;   break;
+      case 2:  SlipModx=BSLIP_NoSlip;    break;
+      case 3:  SlipModx=BSLIP_FreeSlip;  break;
       default: Run_Exceptioon("Slip mode is not valid.");
     }
     //<vs_m2dbcNP_ini>
-    if(SlipMode>=SLIP_NoSlip)MdbcNoPen=eparms.GetValueBool("NoPenetration",true,false);   
-    if(SlipMode>=SLIP_NoSlip)TMdbc2=(MdbcNoPen? MDBC2_NoPen: MDBC2_Std);
+    if(SlipModx>=BSLIP_TanVel0)MdbcNoPen=eparms.GetValueBool("NoPenetration",true,false);   
     //<vs_m2dbcNP_end>
   } 
 
@@ -877,8 +876,7 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg){
   if(cfg->SvExtraParts!="undefined")SvExtraParts=cfg->SvExtraParts;
   if(cfg->TBoundary>=0){
     TBoundary=BC_DBC;
-    SlipMode=SLIP_None;
-    TMdbc2=MDBC2_None;
+    SlipModx=BSLIP_None;
     MdbcNoPen=false;
     switch(cfg->TBoundary){
       case 1:  TBoundary=BC_DBC;   break;
@@ -886,19 +884,17 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg){
       default: Run_Exceptioon("Boundary method is not valid.");
     }
     if(TBoundary==BC_MDBC){
-      switch(cfg->SlipMode){
-        case 1:  SlipMode=SLIP_Vel0;      break;
-        case 2:  SlipMode=SLIP_NoSlip;    break;
-        case 3:  SlipMode=SLIP_FreeSlip;  break;
+      switch(cfg->SlipModx){
+        case 1:  SlipModx=BSLIP_OldVel0;   break;
+        case 2:  SlipModx=BSLIP_TanVel0;   break;
+        case 3:  SlipModx=BSLIP_NoSlip;    break;
+        case 4:  SlipModx=BSLIP_FreeSlip;  break;
         default: Run_Exceptioon("Slip mode for mDBC is not valid.");
       }
-      if(SlipMode>=SLIP_NoSlip){
-        MdbcNoPen=cfg->MdbcNoPen;
-        TMdbc2=(MdbcNoPen? MDBC2_NoPen: MDBC2_Std);
-      }
+      if(SlipModx>=BSLIP_TanVel0)MdbcNoPen=cfg->MdbcNoPen;
     }
   }
-  MdbcCorrector=(SlipMode>=SLIP_NoSlip);
+  MdbcCorrector=(SlipModx>=BSLIP_TanVel0);
   UseNormals=(TBoundary==BC_MDBC);
     
   if(cfg->TStep)TStep=cfg->TStep;
@@ -1288,10 +1284,12 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
   //<vs_flexstruc_ini>
   //-Checks invalid options for flexible structures.
   if(FlexStruc){
-    if(PartBegin)   Run_Exceptioon("Simulation restart not allowed when flexible structures are used.");
-    if(PeriActive)  Run_Exceptioon("Flexible structures are not allowed with periodic conditions.");
-    if(TBoundary==BC_MDBC&&SlipMode==SLIP_Vel0)Run_Exceptioon("Flexible structures are not allowed with original mDBC (SlipMode=1).");
-    if(TBoundary==BC_MDBC&&TStep==STEP_Verlet) Run_Exceptioon("Flexible structures with mDBC are not allowed with Verlet.");
+    if(PartBegin) Run_Exceptioon("Simulation restart not allowed when flexible structures are used.");
+    if(PeriActive)Run_Exceptioon("Flexible structures are not allowed with periodic conditions.");
+    if(TBoundary==BC_MDBC && SlipModx<BSLIP_NoSlip)
+      Run_Exceptioon("Flexible structures are not allowed with original mDBC (SlipMode=1).");
+    if(TBoundary==BC_MDBC && TStep==STEP_Verlet)
+      Run_Exceptioon("Flexible structures with mDBC are not allowed with Verlet.");
   }
   //<vs_flexstruc_end>
 
@@ -1570,10 +1568,10 @@ void JSph::VisuConfig(){
   Log->Print(fun::VarStr("Boundary",GetBoundName(TBoundary)));
   ConfigInfo=ConfigInfo+sep+GetBoundName(TBoundary);
   if(TBoundary==BC_MDBC){
-    Log->Print(fun::VarStr("  SlipMode",GetSlipName(SlipMode)));
+    Log->Print(fun::VarStr("  SlipMode",GetSlipName(SlipModx)));
     Log->Print(fun::VarStr("  mDBC-Corrector",MdbcCorrector));
     Log->Print(fun::VarStr("  mDBC-NoPenetration",MdbcNoPen));
-    ConfigInfo=ConfigInfo+"("+GetSlipName(SlipMode);
+    ConfigInfo=ConfigInfo+"("+GetSlipName(SlipModx);
     if(MdbcCorrector)ConfigInfo=ConfigInfo+" - Corrector";
     if(MdbcNoPen)ConfigInfo=ConfigInfo+" - NoPen";
     ConfigInfo=ConfigInfo+")";
@@ -1596,7 +1594,7 @@ void JSph::VisuConfig(){
   Log->Print(fun::VarStr("Viscosity",GetViscoName(TVisco)));
   Log->Print(fun::VarStr("  Visco",Visco));
   Log->Print(fun::VarStr("  ViscoBoundFactor",ViscoBoundFactor));
-  if(ViscoBoundFactor!=1.f && SlipMode>=SLIP_NoSlip)
+  if(ViscoBoundFactor!=1.f && SlipModx>=BSLIP_NoSlip)
     Log->PrintWarning("ViscoBoundFactor should be 1.0 when mDBC no-slip or free slip is used.");
   if(ViscoTime)Log->Print(fun::VarStr("ViscoTime",ViscoTime->GetFile()));
   ConfigInfo=ConfigInfo+sep+"Visco_"+GetViscoName(TVisco)+fun::PrintStr("(%gb%g)",Visco,ViscoBoundFactor);
@@ -3593,11 +3591,12 @@ std::string JSph::GetBoundName(TpBoundary tboundary){
 /// Returns name of Slip mode for mDBC in text format.
 /// Devuelve nombre de modo Slip para mDBC en texto.
 //==============================================================================
-std::string JSph::GetSlipName(TpSlipMode tslip){
+std::string JSph::GetSlipName(TpBSlipMode tslip){
   string tx;
-  if(tslip==SLIP_Vel0)tx="DBC vel=0";
-  else if(tslip==SLIP_NoSlip)tx="No-slip";
-  else if(tslip==SLIP_FreeSlip)tx="Free-slip";
+  if(tslip==BSLIP_OldVel0)tx="Old-mDBC - DBC vel=0";
+  else if(tslip==BSLIP_TanVel0)tx="TanVel=0";
+  else if(tslip==BSLIP_NoSlip)tx="No-slip";
+  else if(tslip==BSLIP_FreeSlip)tx="Free-slip";
   else tx="???";
   return(tx);
 }

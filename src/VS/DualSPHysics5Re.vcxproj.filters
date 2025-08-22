@@ -574,6 +574,9 @@
     <ClInclude Include="..\source\JSphVResZone.h">
       <Filter>Source\VRes</Filter>
     </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_flexstruc_iker.h">
+      <Filter>Cuda</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\source\main.cpp">
@@ -992,6 +995,9 @@
       <Filter>Cuda</Filter>
     </CudaCompile>
     <CudaCompile Include="..\source\JSphGpu_VRes_iker.cu">
+      <Filter>Cuda</Filter>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphGpu_flexstruc_iker.cu">
       <Filter>Cuda</Filter>
     </CudaCompile>
   </ItemGroup>

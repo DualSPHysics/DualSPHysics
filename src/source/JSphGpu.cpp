@@ -22,6 +22,7 @@
 #include "JException.h"
 #include "JSphGpu_ker.h"
 #include "JSphGpu_mdbc_iker.h"
+#include "JSphGpu_flexstruc_iker.h" //<vs_flexstruc>
 #include "JSphGpuSimple_ker.h"
 #include "JCellDivGpu.h"
 #include "JDsGpuInfo.h"
@@ -436,7 +437,7 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
   //-Arrays for mDBC.
   if(UseNormals){
     BoundNor_g=new agfloat3("BoundNorg",Arrays_Gpu,true);
-    if(SlipMode>=SLIP_NoSlip){ //<vs_m2dbc_ini>
+    if(SlipModx>=BSLIP_TanVel0){ //<vs_m2dbc_ini>
       MotionVel_g=new agfloat3("MotionVelg",Arrays_Gpu,true);
       MotionAce_g=new agfloat3("MotionAceg",Arrays_Gpu,true);
       BoundMode_g=new agbyte  ("BoundModeg",Arrays_Gpu,false); //-NO INITIAL MEMORY.
@@ -459,7 +460,7 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
   Ar_g        =new agfloat ("Arg"    ,Arrays_Gpu,false); //-NO INITIAL MEMORY.
   Delta_g     =new agfloat ("Deltag" ,Arrays_Gpu,false); //-NO INITIAL MEMORY.
   //-Arrays for mDBC No Penetration.
-  if(TMdbc2==MDBC2_NoPen){
+  if(MdbcNoPen){
     NoPenShift_g=new agfloat4("NoPenShiftg",Arrays_Gpu,false); //-NO INITIAL MEMORY. //<vs_m2dbcNP>
   }
   //-Arrays for Shifting.
@@ -707,14 +708,12 @@ int JSphGpu::SelecDevice(int gpuid){
 //==============================================================================
 /// Get BlockSize configuration and CUDA kernel register information.
 //==============================================================================
-void JSphGpu::GetKernelsInfo(TpCellMode cellmode,bool simulate2d,bool cellxrange
-  ,TpKernel tkernel,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,TpShifting shiftingmode,TpMdbc2Mode tmdbc2,unsigned casenfloat,bool usedem
-  ,StBlockSizes& blocksizes,StKerInfo& kerinfo)const
-{
-  if(cellmode==CELLMODE_Full || cellmode==CELLMODE_Half){
+void JSphGpu::GetKernelsInfo(StBlockSizes& blocksizes,StKerInfo& kerinfo)const{
+  if(CellMode==CELLMODE_Full || CellMode==CELLMODE_Half){
     blocksizes.forcesbound=blocksizes.forcesfluid=blocksizes.forcesdem=BSIZE_FORCES;
-    const bool nopen=(tmdbc2==MDBC2_NoPen);
+    const TpMdbc3Mode tmdbc3=(SlipModx<BSLIP_TanVel0? MDBC3_None:
+      (SlipModx==BSLIP_TanVel0? MDBC3_TanVel0: MDBC3_NoSlipOrFree));    //<vs_m2dbc>
+    const bool mnopen=(MdbcNoPen);                                      //<vs_m2dbcNP>
     //-Collects kernel information.
     kerinfo.Clear();
     StDivDataGpu divdatag;
@@ -728,8 +727,8 @@ void JSphGpu::GetKernelsInfo(TpCellMode cellmode,bool simulate2d,bool cellxrange
     #ifndef DISABLE_BSMODES
       StInterParmsg parms=StrInterParmsg(Simulate2D
         ,TKernel,FtMode
-        ,TVisco,TDensity,ShiftingMode,TMdbc2 //<vs_m2dbc>
-        ,shiftadv,corrector,aleform,ncpress  //<vs_advshift>
+        ,TVisco,TDensity,ShiftingMode,tmdbc3,mnopen //<vs_m2dbc>
+        ,shiftadv,corrector,aleform,ncpress         //<vs_advshift>
         ,0,0,0,0,100,0,0
         ,0,0,divdatag,NULL
         ,NULL,NULL,NULL
@@ -744,22 +743,22 @@ void JSphGpu::GetKernelsInfo(TpCellMode cellmode,bool simulate2d,bool cellxrange
         ,NULL,&kerinfo);
     
       //-Get kernels info of Interaction_Forces().
-      //-Get info for cellxrange=true and tmdbc2==MDBC2_None or MDBC2_Std.
+      //-Get info for cellxrange=true and mnopen==false.
       {
-        parms.mdbc2=(nopen? MDBC2_Std: tmdbc2);
+        parms.mnopen=false;
         cusph::Interaction_Forces(parms);
         kerinfo.forcesbound_rg1    =kerinfo.forcesbound_aux;
         kerinfo.forcesfluid_rg1_np0=kerinfo.forcesfluid_aux;
       }
-      //-Get info for cellxrange=true and tmdbc2==MDBC2_NoPen.
-      if(nopen){
-        parms.mdbc2=MDBC2_NoPen;
+      //-Get info for cellxrange=true and mnopen==true.
+      if(mnopen){
+        parms.mnopen=true;
         cusph::Interaction_Forces(parms);
         kerinfo.forcesfluid_rg1_np1=kerinfo.forcesfluid_aux;
       }
       //-Get kernels info of Interaction_ForcesDem().
       {
-        if(usedem)cusph::Interaction_ForcesDem(blocksizes.forcesdem,casenfloat
+        if(UseDEM)cusph::Interaction_ForcesDem(blocksizes.forcesdem,CaseNfloat
           ,divdatag,NULL,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,&kerinfo);
       }
     #endif
@@ -773,11 +772,11 @@ void JSphGpu::GetKernelsInfo(TpCellMode cellmode,bool simulate2d,bool cellxrange
 //==============================================================================
 /// Get BlockSize configuration and CUDA kernel register information in strings.
 //==============================================================================
-void JSphGpu::GetKernelsInfoStr(TpMdbc2Mode tmdbc2,bool cellxrange
-  ,const StBlockSizes& blocksizes,const StKerInfo& kerinfo
+void JSphGpu::GetKernelsInfoStr(const StBlockSizes& blocksizes,const StKerInfo& kerinfo
   ,std::string& regsbound,std::string& regsfluid,std::string& regsdem)const
 {
-  const bool nopen=(tmdbc2==MDBC2_NoPen);
+  const bool mnopen=MdbcNoPen;
+  const bool cellxrange=true;
   auto RegsStr = [](const StKerDataInfo& kinfo) -> std::string{
     return(kinfo.regs? fun::IntStr(kinfo.regs): std::string("???"));
   };
@@ -788,11 +787,11 @@ void JSphGpu::GetKernelsInfoStr(TpMdbc2Mode tmdbc2,bool cellxrange
   string txf=fun::PrintStr("BsForcesFluid=%d",blocksizes.forcesfluid);
   if(cellxrange){
     txf=txf+fun::PrintStr(" (rg1:%s regs)",RegsStr(kerinfo.forcesfluid_rg1_np0).c_str());
-    if(nopen)txf=txf+fun::PrintStr(" (rg1_nopen:%s regs)",RegsStr(kerinfo.forcesfluid_rg1_np1).c_str());
+    if(mnopen)txf=txf+fun::PrintStr(" (rg1_nopen:%s regs)",RegsStr(kerinfo.forcesfluid_rg1_np1).c_str());
   }
   else{ //<vs_mggpu_ini>
     txf=txf+fun::PrintStr(" (rg0:%s regs)",RegsStr(kerinfo.forcesfluid_rg0_np0).c_str());
-    if(nopen)txf=txf+fun::PrintStr(" (rg0_nopen:%s regs)",RegsStr(kerinfo.forcesfluid_rg0_np1).c_str());
+    if(mnopen)txf=txf+fun::PrintStr(" (rg0_nopen:%s regs)",RegsStr(kerinfo.forcesfluid_rg0_np1).c_str());
   }     //<vs_mggpu_end>
   //-Info for ForcesDEM.
   string txd=fun::PrintStr("BsForcesDEM=%d",blocksizes.forcesdem);
@@ -810,11 +809,9 @@ void JSphGpu::ConfigBlockSizes(){
   Log->Print(" ");
   //-Loads kernel info.
   StKerInfo kerinfo;
-  GetKernelsInfo(CellMode,Simulate2D,true,TKernel,FtMode,TVisco,TDensity
-    ,ShiftingMode,TMdbc2,CaseNfloat,UseDEM,BlockSizes,kerinfo);
+  GetKernelsInfo(BlockSizes,kerinfo);
   string regsbound,regsfluid,regsdem;
-  GetKernelsInfoStr(TMdbc2,true,BlockSizes,kerinfo,regsbound,regsfluid,regsdem);
-  const bool nopen=(TMdbc2==MDBC2_NoPen);
+  GetKernelsInfoStr(BlockSizes,kerinfo,regsbound,regsfluid,regsdem);
   Log->Printf("BlockSize calculation mode: Fixed.");
   Log->Print(string("  ")+regsbound);
   Log->Print(string("  ")+regsfluid);
@@ -925,7 +922,7 @@ void JSphGpu::PreInteraction_Forces(TpInterStep interstep){
   if(DDTArray)Delta_g->Reserve();
   if(Shifting)ShiftPosfs_g->Reserve();
   if(TVisco==VISCO_LaminarSPS)Sps2Strain_g->Reserve();
-  if(TMdbc2==MDBC2_NoPen && interstep!=INTERSTEP_SymPredictor)NoPenShift_g->Reserve(); //<vs_m2dbcNP>
+  if(MdbcNoPen && interstep!=INTERSTEP_SymPredictor)NoPenShift_g->Reserve(); //<vs_m2dbcNP>
   if(ShiftingAdv){ //<vs_advshift_ini>
     FSMinDist_g->Reserve();
     FSNormal_g->Reserve();
@@ -1010,6 +1007,7 @@ void JSphGpu::PosInteraction_Forces(){
 //==============================================================================
 void JSphGpu::ComputeVerlet(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
+  const bool mdbc3=(SlipModx>=BSLIP_TanVel0);
   const bool shift=(ShiftingMode!=SHIFT_None);
   const bool inout=(InOut!=NULL);
   const float3* indirvel=(inout? InOut->GetDirVelg(): NULL);
@@ -1022,14 +1020,14 @@ void JSphGpu::ComputeVerlet(double dt){
   //-Computes displacement, velocity and density.
   if(VerletStep<VerletSteps){
     const double twodt=dt+dt;
-    cusphs::ComputeStepVerlet(WithFloating,shift,inout,TMdbc2,Np,Npb
+    cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc3,MdbcNoPen,Np,Npb
       ,Velrho_g->cptr(),VelrhoM1_g->cptr(),boundmode,Ar_g->cptr()
       ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,twodt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
       ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),NULL);
   }
   else{
-    cusphs::ComputeStepVerlet(WithFloating,shift,inout,TMdbc2,Np,Npb
+    cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc3,MdbcNoPen,Np,Npb
       ,Velrho_g->cptr(),Velrho_g->cptr(),boundmode,Ar_g->cptr()
       ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,dt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
@@ -1044,9 +1042,6 @@ void JSphGpu::ComputeVerlet(double dt){
   //-Computes new position and velocity for flexible structures.
   if(CaseNflexstruc){
     Timersg->TmStart(TMG_SuFlexStruc,false);
-    #ifndef MDBC2_KEEPVEL
-      if(MotionVel_g)cusphs::CopyMotionVelFlexStruc(CaseNflexstruc,Code_g->cptr(),FlexStrucRidpg,MotionVel_g->cptr(),Velrho_g->ptr());
-    #endif
     cusphs::ComputeStepFlexStrucSemiImplicitEuler(CaseNflexstruc,Velrho_g->cptr()
       ,Code_g->cptr(),FlexStrucRidpg,Ace_g->cptr(),dt,Gravity
       ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),NULL);
@@ -1071,7 +1066,7 @@ void JSphGpu::ComputeVerlet(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticPre(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
-  const bool mdbc2=(TMdbc2>=MDBC2_Std); //<vs_m2dbc>
+  const bool mdbc3=(SlipModx>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
   const bool inout=(InOut!=NULL);
   //-Assign memory to PRE variables.
@@ -1091,7 +1086,7 @@ void JSphGpu::ComputeSymplecticPre(double dt){
   const double dt05=dt*.5;
   const float3* indirvel=(InOut? InOut->GetDirVelg(): NULL);
   const byte*   boundmode=AG_CPTR(BoundMode_g); //<vs_m2dbc>
-  cusphs::ComputeStepSymplecticPre(WithFloating,shift,inout,mdbc2,Np,Npb
+  cusphs::ComputeStepSymplecticPre(WithFloating,shift,inout,mdbc3,Np,Npb
     ,VelrhoPre_g->cptr(),boundmode,Ar_g->cptr(),Ace_g->cptr(),ShiftPosfs_g->cptr()
     ,indirvel,dt05,RhopZero,RhopOutMin,RhopOutMax,Gravity
     ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
@@ -1109,9 +1104,6 @@ void JSphGpu::ComputeSymplecticPre(double dt){
   //-Computes new position and velocity for flexible structures.
   if(CaseNflexstruc){
     Timersg->TmStart(TMG_SuFlexStruc,false);
-    #ifndef MDBC2_KEEPVEL
-      if(MotionVel_g)cusphs::CopyMotionVelFlexStruc(CaseNflexstruc,Code_g->cptr(),FlexStrucRidpg,MotionVel_g->cptr(),VelrhoPre_g->ptr());
-    #endif
     cusphs::ComputeStepFlexStrucSymplecticPre(CaseNflexstruc,VelrhoPre_g->cptr(),Code_g->cptr(),FlexStrucRidpg,Ace_g->cptr(),dt05,Gravity,movxyg.ptr(),movzg.ptr(),Velrho_g->ptr(),NULL);
     cusph::ComputeStepPosFlexStruc(CaseNflexstruc,FlexStrucRidpg,PosxyPre_g->cptr(),PoszPre_g->cptr(),movxyg.cptr(),movzg.cptr(),Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Code_g->ptr());
     if(!cusph::FlexStrucStepIsValid(Npb,Code_g->cptr()))
@@ -1130,6 +1122,7 @@ void JSphGpu::ComputeSymplecticPre(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
+  const bool mdbc3=(SlipModx>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(ShiftingMode!=SHIFT_None);
   const bool inout=(InOut!=NULL);
   const bool shiftadv=(ShiftingAdv!=NULL); //<vs_advshift>
@@ -1142,7 +1135,8 @@ void JSphGpu::ComputeSymplecticCorr(double dt){
   const byte*   boundmode=AG_CPTR(BoundMode_g);   //<vs_m2dbc>
   const float4* nopenshift=AG_CPTR(NoPenShift_g); //<vs_m2dbcNP>
   const float4* shiftvel=AG_CPTR(ShiftVel_g);     //<vs_advshift>
-  cusphs::ComputeStepSymplecticCor(WithFloating,shift,shiftadv,inout,TMdbc2,Np,Npb
+  cusphs::ComputeStepSymplecticCor(WithFloating,shift,shiftadv,inout
+    ,mdbc3,MdbcNoPen,Np,Npb
     ,VelrhoPre_g->cptr(),boundmode,Ar_g->cptr(),Ace_g->cptr()
     ,ShiftPosfs_g->cptr(),indirvel,nopenshift,shiftvel
     ,dt05,dt,RhopZero,RhopOutMin,RhopOutMax,Gravity

@@ -34,7 +34,7 @@ using namespace std;
 //##############################################################################
 //==============================================================================
 /// Finds the clamp particles and updates the code.
-/// Encuentra las partículas de abrazadera y actualiza el código.
+/// Encuentra las particulas de abrazadera y actualiza el codigo.
 //==============================================================================
 void JSphCpu::SetFlexStrucClampCodes(unsigned np,const tdouble3* pos
   ,const StFlexStrucData* flexstrucdata,typecode* code)const
@@ -79,7 +79,7 @@ void JSphCpu::SetFlexStrucClampCodes(unsigned np,const tdouble3* pos
 
 //==============================================================================
 /// Counts the number of flexible structure particles (includes clamps).
-/// Cuenta el número de partículas de estructura flexible (incluye abrazaderas).
+/// Cuenta el numero de particulas de estructura flexible (incluye abrazaderas).
 //==============================================================================
 unsigned JSphCpu::CountFlexStrucParts(unsigned npb,const typecode* code)const{
   return(unsigned( count_if(code,code+npb,[](const typecode c){return CODE_IsFlexStrucAny(c);}) ));
@@ -87,7 +87,7 @@ unsigned JSphCpu::CountFlexStrucParts(unsigned npb,const typecode* code)const{
 
 //==============================================================================
 /// Calculates indices to the main arrays for the flexible structure particles.
-/// Calcula los índices de las matrices principales para las partículas de estructura flexible.
+/// Calcula los indices de las matrices principales para las particulas de estructura flexible.
 //==============================================================================
 void JSphCpu::CalcFlexStrucRidp(unsigned npb,const typecode* code,unsigned* flexstrucridp)const{
   vector<unsigned> idx(npb);
@@ -97,7 +97,7 @@ void JSphCpu::CalcFlexStrucRidp(unsigned npb,const typecode* code,unsigned* flex
 
 //==============================================================================
 /// Gathers values from a main array into the smaller flexible structure array.
-/// Reúne valores de una matriz principal en la matriz de estructura flexible más pequeña.
+/// Reune valores de una matriz principal en la matriz de estructura flexible mas reducida.
 //==============================================================================
 void JSphCpu::GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp,const tdouble3* fullarray,tdouble3* flexstrucarray)const{
   //-Starts execution using OpenMP.
@@ -110,7 +110,7 @@ void JSphCpu::GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp
 
 //==============================================================================
 /// Gathers values from a main array into the smaller flexible structure array.
-/// Reúne valores de una matriz principal en la matriz de estructura flexible más pequeña.
+/// Reune valores de una matriz principal en la matriz de estructura flexible mas reducida.
 //==============================================================================
 void JSphCpu::GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp,const tfloat3* fullarray,tfloat3* flexstrucarray)const{
   //-Starts execution using OpenMP.
@@ -123,7 +123,7 @@ void JSphCpu::GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp
 
 //==============================================================================
 /// Counts the total number of flexible structure pairs (neighbours).
-/// Cuenta el número total de pares de estructuras flexibles (vecinos).
+/// Cuenta el numero total de pares de estructuras flexibles (vecinos).
 //==============================================================================
 unsigned JSphCpu::CountFlexStrucPairs(unsigned np,const tdouble3* pos0,unsigned* numpairs)const{
   //-Starts execution using OpenMP.
@@ -154,7 +154,7 @@ unsigned JSphCpu::CountFlexStrucPairs(unsigned np,const tdouble3* pos0,unsigned*
 
 //==============================================================================
 /// Sets the indices for each flexible structure pair.
-/// Establece los índices para cada par de estructuras flexibles.
+/// Establece los indices para cada par de estructuras flexibles.
 //==============================================================================
 void JSphCpu::SetFlexStrucPairs(unsigned np,const tdouble3* pos0,unsigned** pairidx)const{
   //-Starts execution using OpenMP.
@@ -183,7 +183,7 @@ void JSphCpu::SetFlexStrucPairs(unsigned np,const tdouble3* pos0,unsigned** pair
 
 //==============================================================================
 /// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
+/// Calcula la matriz de correccion del kernel para cada particula de estructura flexible.
 //==============================================================================
 template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucKerCorr(unsigned np,const typecode* code,const StFlexStrucData* flexstrucdata
         ,const unsigned* flexstrucridp,const tdouble3* pos0,const unsigned* numpairs,const unsigned* const* pairidx
@@ -234,7 +234,7 @@ template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucKerCorr(unsig
 
 //==============================================================================
 /// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
+/// Calcula la matriz de correccion del kernel para cada particula de estructura flexible.
 //==============================================================================
 template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucKerCorrT()const{
   if(CaseNflexstruc){
@@ -245,7 +245,7 @@ template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucKerCorrT()con
 
 //==============================================================================
 /// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
+/// Calcula la matriz de correccion del kernel para cada particula de estructura flexible.
 //==============================================================================
 template<TpKernel tker> void JSphCpu::CalcFlexStrucKerCorr_ct0()const{
   if(Simulate2D)CalcFlexStrucKerCorrT<tker,true> ();
@@ -254,7 +254,7 @@ template<TpKernel tker> void JSphCpu::CalcFlexStrucKerCorr_ct0()const{
 
 //==============================================================================
 /// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
+/// Calcula la matriz de correccion del kernel para cada particula de estructura flexible.
 //==============================================================================
 void JSphCpu::CalcFlexStrucKerCorr()const{
   if(TKernel==KERNEL_Wendland)  CalcFlexStrucKerCorr_ct0<KERNEL_Wendland>();
@@ -263,7 +263,7 @@ void JSphCpu::CalcFlexStrucKerCorr()const{
 
 //==============================================================================
 /// Calculates the deformation gradient matrix for each flexible structure particle.
-/// Calcula la matriz de gradiente de deformación para cada partícula de estructura flexible.
+/// Calcula la matriz de gradiente de deformacion para cada particula de estructura flexible.
 //==============================================================================
 template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucDefGrad(unsigned np,const tdouble3* pos,const typecode* code
     ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
@@ -322,7 +322,7 @@ template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucDefGrad(unsig
 
 //==============================================================================
 /// Calculates the deformation gradient matrix for each flexible structure particle.
-/// Calcula la matriz de gradiente de deformación para cada partícula de estructura flexible.
+/// Calcula la matriz de gradiente de deformacion para cada particula de estructura flexible.
 //==============================================================================
 template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucDefGradT()const{
   if(CaseNflexstruc){
@@ -333,7 +333,7 @@ template<TpKernel tker,bool simulate2d> void JSphCpu::CalcFlexStrucDefGradT()con
 
 //==============================================================================
 /// Calculates the deformation gradient matrix for each flexible structure particle.
-/// Calcula la matriz de gradiente de deformación para cada partícula de estructura flexible.
+/// Calcula la matriz de gradiente de deformacion para cada particula de estructura flexible.
 //==============================================================================
 template<TpKernel tker> void JSphCpu::CalcFlexStrucDefGrad_ct0()const{
   if(Simulate2D)CalcFlexStrucDefGradT<tker,true> ();
@@ -342,7 +342,7 @@ template<TpKernel tker> void JSphCpu::CalcFlexStrucDefGrad_ct0()const{
 
 //==============================================================================
 /// Calculates the surface normal for each flexible structure particle.
-/// Calcula la superficie normal para cada partícula de estructura flexible.
+/// Calcula la superficie normal para cada particula de estructura flexible.
 //==============================================================================
 void JSphCpu::CalcFlexStrucNormals()const
 {
@@ -368,17 +368,17 @@ void JSphCpu::CalcFlexStrucNormals()const
 
 //==============================================================================
 /// Updates the geometric information for each flexible structure particle.
-/// Actualiza la información geométrica de cada partícula de estructura flexible.
+/// Actualiza la informacion geometrica de cada particula de estructura flexible.
 //==============================================================================
 void JSphCpu::UpdateFlexStrucGeometry()const{
   if(TKernel==KERNEL_Wendland)  CalcFlexStrucDefGrad_ct0<KERNEL_Wendland>();
   else if(TKernel==KERNEL_Cubic)CalcFlexStrucDefGrad_ct0<KERNEL_Cubic>   ();
-  if(CaseNflexstruc&&TMdbc2>=MDBC2_Std)CalcFlexStrucNormals();
+  if(CaseNflexstruc && SlipModx>=BSLIP_TanVel0)CalcFlexStrucNormals();
 }
 
 //==============================================================================
 /// Calculates the PK1 stress matrix for each flexible structure particle.
-/// Calcula la matriz de tensión PK1 para cada partícula de estructura flexible.
+/// Calcula la matriz de tension PK1 para cada particula de estructura flexible.
 //==============================================================================
 inline tmatrix3f JSphCpu::CalcFlexStrucPK1Stress(const tmatrix3f& defgrad,const tmatrix6f& cmat)const{
   //-Calculate Green-Lagrange strain from deformation gradient.
@@ -409,15 +409,18 @@ inline tmatrix3f JSphCpu::CalcFlexStrucPK1Stress(const tmatrix3f& defgrad,const 
 
 //==============================================================================
 /// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
+/// Fuerzas de interaccion para las particulas de estructura flexible.
 //==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void JSphCpu::InteractionForcesFlexStruc(unsigned np,float visco
-    ,StDivDataCpu divdata,const unsigned* dcell
-    ,const tdouble3* pos,const tfloat4* velrhop,const float* press,const typecode* code
-    ,const byte* boundmode,const tfloat3* tangenvel
-    ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
-    ,const tdouble3* pos0,const unsigned* numpairs,const unsigned* const* pairidx,const tmatrix3f* kercorr,const tmatrix3f* defgrad
-    ,float& flexstrucdt,tfloat3* ace)const{
+template<TpKernel tker,TpVisco tvisco,TpMdbc3Mode tmdbc3>
+  void JSphCpu::InteractionForcesFlexStruc(unsigned np,float visco
+  ,StDivDataCpu divdata,const unsigned* dcell
+  ,const tdouble3* pos,const tfloat4* velrhop,const float* press,const typecode* code
+  ,const byte* boundmode,const tfloat3* tangenvel
+  ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
+  ,const tdouble3* pos0,const unsigned* numpairs,const unsigned* const* pairidx
+  ,const tmatrix3f* kercorr,const tmatrix3f* defgrad
+  ,float& flexstrucdt,tfloat3* ace)const
+{
   //-Initialise flexstructh to calculate max flexstrucdt.
   float flexstructh[OMP_MAXTHREADS*OMP_STRIDE];
   for(int th=0;th<OmpThreads;th++)flexstructh[th*OMP_STRIDE]=0;
@@ -462,7 +465,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void JSphCpu::Interacti
 
       //-Modify values if using mDBC.
       float massp2=MassFluid;
-      if(mdbc2>=MDBC2_Std){
+      if(tmdbc3==MDBC3_NoSlipOrFree){
         if(boundmode[p1]==BMODE_MDBC2OFF)massp2=0;
         const tfloat3 tangentvelp1=tangenvel[p1];
         velrhop1.x=tangentvelp1.x;
@@ -578,35 +581,41 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void JSphCpu::Interacti
     }
   }
   //-Keep max value in flexstrucdt.
-  for(int th=0;th<OmpThreads;th++)if(flexstrucdt<flexstructh[th*OMP_STRIDE])flexstrucdt=flexstructh[th*OMP_STRIDE];
+  for(int th=0;th<OmpThreads;th++)if(flexstrucdt<flexstructh[th*OMP_STRIDE])
+    flexstrucdt=flexstructh[th*OMP_STRIDE];
 }
 
 //==============================================================================
 /// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
+/// Fuerzas de interaccion para las particulas de estructura flexible.
 //==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void JSphCpu::Interaction_ForcesFlexStrucT(float& flexstrucdtmax)const{
+template<TpKernel tker,TpVisco tvisco,TpMdbc3Mode tmdbc3> 
+ void JSphCpu::Interaction_ForcesFlexStrucT(float& flexstrucdtmax)const
+ {
   if(CaseNflexstruc){
-    InteractionForcesFlexStruc<tker,tvisco,mdbc2>
-      (CaseNflexstruc,Visco*ViscoBoundFactor,DivData,Dcell_c->cptr(),Pos_c->cptr(),Velrho_c->cptr(),Press_c->cptr(),Code_c->cptr(),AC_CPTR(BoundMode_c),AC_CPTR(TangenVel_c),FlexStrucDatac,FlexStrucRidpc,Pos0c,NumPairsc,PairIdxc,KerCorrc,DefGradc,flexstrucdtmax,Ace_c->ptr());
+    InteractionForcesFlexStruc<tker,tvisco,tmdbc3>
+      (CaseNflexstruc,Visco*ViscoBoundFactor,DivData,Dcell_c->cptr()
+      ,Pos_c->cptr(),Velrho_c->cptr(),Press_c->cptr(),Code_c->cptr()
+      ,AC_CPTR(BoundMode_c),AC_CPTR(TangenVel_c),FlexStrucDatac,FlexStrucRidpc
+      ,Pos0c,NumPairsc,PairIdxc,KerCorrc,DefGradc,flexstrucdtmax,Ace_c->ptr());
   }
 }
 
 //==============================================================================
 /// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
+/// Fuerzas de interaccion para las particulas de estructura flexible.
 //==============================================================================
-template<TpKernel tker,TpVisco tvisco> void JSphCpu::Interaction_ForcesFlexStruc_ct1(float& flexstrucdtmax)const{
-  const TpMdbc2Mode tmdbc2=
-    (TMdbc2==MDBC2_NoPen && InterStep==INTERSTEP_SymPredictor? MDBC2_Std: TMdbc2); //<vs_m2dbcNP>
-       if(tmdbc2==MDBC2_None )Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None >(flexstrucdtmax);
-  else if(tmdbc2==MDBC2_Std  )Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_Std  >(flexstrucdtmax);
-  else if(tmdbc2==MDBC2_NoPen)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_NoPen>(flexstrucdtmax);
+template<TpKernel tker,TpVisco tvisco> 
+  void JSphCpu::Interaction_ForcesFlexStruc_ct1(float& flexstrucdtmax)const
+{
+  const TpMdbc3Mode tmdbc3=(SlipModx>=BSLIP_NoSlip? MDBC3_NoSlipOrFree: MDBC3_None);
+  if(tmdbc3==MDBC3_NoSlipOrFree)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC3_NoSlipOrFree>(flexstrucdtmax);
+  else                          Interaction_ForcesFlexStrucT<tker,tvisco,MDBC3_None        >(flexstrucdtmax);
 }
 
 //==============================================================================
 /// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
+/// Fuerzas de interaccion para las particulas de estructura flexible.
 //==============================================================================
 template<TpKernel tker> void JSphCpu::Interaction_ForcesFlexStruc_ct0(float& flexstrucdtmax)const{
        if(TVisco==VISCO_Artificial)Interaction_ForcesFlexStruc_ct1<tker,VISCO_Artificial>(flexstrucdtmax);
@@ -616,7 +625,7 @@ template<TpKernel tker> void JSphCpu::Interaction_ForcesFlexStruc_ct0(float& fle
 
 //==============================================================================
 /// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
+/// Fuerzas de interaccion para las particulas de estructura flexible.
 //==============================================================================
 void JSphCpu::Interaction_ForcesFlexStruc(float& flexstrucdtmax)const{
   if(TKernel==KERNEL_Wendland)  Interaction_ForcesFlexStruc_ct0<KERNEL_Wendland>(flexstrucdtmax);
@@ -625,7 +634,7 @@ void JSphCpu::Interaction_ForcesFlexStruc(float& flexstrucdtmax)const{
 
 //==============================================================================
 /// Copy motion velocity of flexible structure particles.
-/// Copie la velocidad de movimiento de partículas de estructura flexible.
+/// Copie la velocidad de movimiento de particulas de estructura flexible.
 //==============================================================================
 void JSphCpu::CopyMotionVelFlexStruc(tfloat4* velrhop)const
 {
@@ -644,7 +653,7 @@ void JSphCpu::CopyMotionVelFlexStruc(tfloat4* velrhop)const
 
 //==============================================================================
 /// Checks if any issues with FlexStruc particle update.
-/// Comprueba si hay algún problema con la actualización de partículas FlexStruc.
+/// Comprueba si hay algun problema con la actualizacion de particulas FlexStruc.
 //==============================================================================
 bool JSphCpu::FlexStrucStepIsValid(unsigned npb,const typecode* code)const{
   return !any_of(code,code+npb,[] (const typecode& code) { return CODE_IsFlexStrucAny(code) && !CODE_IsNotOut(code); });
@@ -652,7 +661,7 @@ bool JSphCpu::FlexStrucStepIsValid(unsigned npb,const typecode* code)const{
 
 //==============================================================================
 /// Updates position and velocity using semi-implicit Euler scheme (used with Verlet scheme).
-/// Actualiza la posición y la velocidad usando el esquema de Euler semiimplícito (usado con el esquema de Verlet).
+/// Actualiza la posicion y la velocidad usando el esquema de Euler semiimplicito (usado con el esquema de Verlet).
 //==============================================================================
 void JSphCpu::ComputeSemiImplicitEulerFlexStruc(double dt,tdouble3* pos,unsigned* dcell,typecode* code)const
 {
@@ -688,7 +697,7 @@ void JSphCpu::ComputeSemiImplicitEulerFlexStruc(double dt,tdouble3* pos,unsigned
 
 //==============================================================================
 /// Updates position and velocity using symplectic predictor scheme.
-/// Actualiza la posición y la velocidad utilizando un esquema predictor simpléctico.
+/// Actualiza la posicion y la velocidad utilizando un esquema predictor simplectico.
 //==============================================================================
 void JSphCpu::ComputeSymplecticPreFlexStruc(double dtm,tdouble3* pos,unsigned* dcell,typecode* code)const
 {
@@ -726,7 +735,7 @@ void JSphCpu::ComputeSymplecticPreFlexStruc(double dtm,tdouble3* pos,unsigned* d
 
 //==============================================================================
 /// Updates position and velocity using symplectic corrector scheme.
-/// Actualiza la posición y la velocidad utilizando un esquema corrector simpléctico.
+/// Actualiza la posicion y la velocidad utilizando un esquema corrector simplectico.
 //==============================================================================
 void JSphCpu::ComputeSymplecticCorrFlexStruc(double dtm,double dt,tdouble3* pos,unsigned* dcell,typecode* code)const
 {

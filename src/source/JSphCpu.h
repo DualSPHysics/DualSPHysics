@@ -255,12 +255,11 @@ protected:
     ,const tdouble3* pos,const tfloat4* velrho,const typecode* code,const unsigned* id
     ,float& viscdt,float* ar)const;
 
-  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-    ,bool shift,TpMdbc2Mode mdbc2
+  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
     ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
     void InteractionForcesFluid
-    (unsigned n,unsigned pinit,bool boundp2,float visco
-    ,StDivDataCpu divdata,const unsigned* dcell
+    (unsigned n,unsigned pinit,bool boundp2,TpMdbc3Mode tmdbc3,bool mnopen
+    ,float visco,StDivDataCpu divdata,const unsigned* dcell
     ,const tsymatrix3f* tau,tsymatrix3f* gradvel
     ,const tdouble3* pos,const tfloat4* velrho,const typecode* code
     ,const unsigned* idp,const float* press,const tfloat3* dengradcorr
@@ -278,13 +277,13 @@ protected:
     ,const tdouble3* pos,const tfloat4* velrho,const typecode* code
     ,const unsigned* idp,float& viscdt,tfloat3* ace)const;
 
-  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2
+  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
     ,bool shiftadv,bool aleform,bool ncpress,bool divclean>  //<vs_advshift>
     void Interaction_ForcesCpuT(const stinterparmsc& t,StInterResultc& res)const;
-  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2
-,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
-  void Interaction_Forces_ct7(const stinterparmsc& t,StInterResultc& res)const;
-  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2>
+  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
+    ,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
+    void Interaction_Forces_ct7(const stinterparmsc& t,StInterResultc& res)const;
+  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift>
     void Interaction_Forces_ct6(const stinterparmsc& t,StInterResultc& res)const;
   template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity> 
     void Interaction_Forces_ct5(const stinterparmsc& t,StInterResultc& res)const;
@@ -445,14 +444,16 @@ protected:
   void CalcFlexStrucNormals()const;
   void UpdateFlexStrucGeometry()const;
   inline tmatrix3f CalcFlexStrucPK1Stress(const tmatrix3f& defgrad,const tmatrix6f& cmat)const;
-  template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void InteractionForcesFlexStruc(unsigned np,float visco
+  template<TpKernel tker,TpVisco tvisco,TpMdbc3Mode tmdbc3> 
+    void InteractionForcesFlexStruc(unsigned np,float visco
       ,StDivDataCpu divdata,const unsigned* dcell
       ,const tdouble3* pos,const tfloat4* velrhop,const float* press,const typecode* code
       ,const byte* boundmode,const tfloat3* tangenvel
       ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
       ,const tdouble3* pos0,const unsigned* numpairs,const unsigned* const* pairidx,const tmatrix3f* kercorr,const tmatrix3f* defgrad
       ,float& flexstrucdt,tfloat3* ace)const;
-  template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void Interaction_ForcesFlexStrucT(float& flexstrucdtmax)const;
+  template<TpKernel tker,TpVisco tvisco,TpMdbc3Mode tmdbc3> 
+    void Interaction_ForcesFlexStrucT(float& flexstrucdtmax)const;
   template<TpKernel tker,TpVisco tvisco> void Interaction_ForcesFlexStruc_ct1(float& flexstrucdtmax)const;
   template<TpKernel tker> void Interaction_ForcesFlexStruc_ct0(float& flexstrucdtmax)const;
   void Interaction_ForcesFlexStruc(float& flexstrucdtmax)const;

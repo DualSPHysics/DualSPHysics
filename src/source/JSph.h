@@ -180,9 +180,8 @@ protected:
   JDsViscoInput* ViscoTime;   ///<Provides a viscosity value as a function of simulation time.
 
   TpBoundary TBoundary;       ///<Boundary condition: DBC, M-DBC.
-  TpSlipMode SlipMode;        ///<Slip mode for mDBC 0:None, 1:DBC vel=0, 2:No-slip, 3:Free slip (default=1).
-  TpMdbc2Mode TMdbc2;         ///<Mdbc2 mode 0:None, 1:mDBC2 std, 2:mDBC2 No penetration.               <vs_m2dbcNP>
-  bool MdbcNoPen;             ///<No penetration algorithm for mDBC2.                                   <vs_m2dbcNP>
+  TpBSlipMode SlipModx;       ///<Slip mode for mDBC 0:None, 1:Old-mDBC DBC vel=0, 2:TanVel=0, 3:No-slip, 4:Free slip (default=1).
+  bool MdbcNoPen;             ///<No penetration algorithm for mDBC2. //<vs_m2dbcNP>
   bool MdbcCorrector;         ///<mDBC correction is also applied in corrector of Symplectic (default=0).
   bool UseNormals;            ///<Indicates use of normals for mDBC.
   bool UseNormalsFt;          ///<Indicates use of normals of floating bodies for mDBC.
@@ -558,7 +557,7 @@ public:
 
   static std::string GetStepName(TpStep tstep);
   static std::string GetBoundName(TpBoundary tboundary);
-  static std::string GetSlipName(TpSlipMode tslip);
+  static std::string GetSlipName(TpBSlipMode tslip);
   std::string GetDDTName(TpDensity tdensity)const;
 
   std::string GetDDTConfig()const;

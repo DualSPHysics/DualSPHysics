@@ -286,7 +286,7 @@ __device__ float3 KerMdbc2TangenVel(const float3& boundnor,const float3& velfina
 //------------------------------------------------------------------------------
 /// Perform interaction between ghost node of selected boundary and fluid.
 //------------------------------------------------------------------------------
-template<TpKernel tker,bool sim2d,TpSlipMode tslip,bool sp>
+template<TpKernel tker,bool sim2d,TpBSlipMode tslip,bool sp>
   __global__ void KerInteractionMdbc2Correction_Fast
   (unsigned n,unsigned nbound,float3 gravity
   ,double3 mapposmin,float poscellsize,const float4* poscell
@@ -449,37 +449,28 @@ template<TpKernel tker,bool sim2d,TpSlipMode tslip,bool sp>
         }
 
         //-Store the results.
-        if(tslip==SLIP_NoSlip){//-No-Slip: vel = 2*motion - ghost
+        if(tslip==BSLIP_TanVel0){//-TanVel0
+          velrho[p1].w=rhofinal;
+        }
+        else if(tslip==BSLIP_NoSlip){//-No-Slip: vel = 2*motion - ghost
           const float3 v=motionvel[p1];
           const float3 v2=make_float3(v.x+v.x - velrhofinal.x,
                                       v.y+v.y - velrhofinal.y,
                                       v.z+v.z - velrhofinal.z); 
-          #ifndef MDBC2_KEEPVEL
-            velrho[p1]=make_float4(v2.x,v2.y,v2.z,rhofinal);
-          #else
-            velrho[p1].w=rhofinal;
-          #endif
+          velrho[p1].w=rhofinal;
           tangenvel[p1]=KerMdbc2TangenVel(bnormalp1,v2);
         }
-        else if(tslip==SLIP_FreeSlip){//-Free slip: vel = ghost vel
+        else if(tslip==BSLIP_FreeSlip){//-Free slip: vel = ghost vel
           //-Copy velocity from ghost node.
           const float3 v2=make_float3(velrhofinal.x,velrhofinal.y,velrhofinal.z);
-          #ifndef MDBC2_KEEPVEL
-            velrho[p1]=make_float4(v2.x,v2.y,v2.z,rhofinal);
-          #else
-            velrho[p1].w=rhofinal;
-          #endif
+          velrho[p1].w=rhofinal;
           tangenvel[p1]=KerMdbc2TangenVel(bnormalp1,v2);
         }
       }
       else{//-If unsubmerged switch off boundary particle.
         boundmode[p1]=BMODE_MDBC2OFF;
         const float3 v=motionvel[p1];
-        #ifndef MDBC2_KEEPVEL
-          velrho[p1]=make_float4(v.x,v.y,v.z,CTE.rhopzero);
-        #else
-          velrho[p1].w=CTE.rhopzero;
-        #endif
+        velrho[p1].w=CTE.rhopzero;
         tangenvel[p1]=KerMdbc2TangenVel(bnormalp1,v);
       }
     }
@@ -488,9 +479,10 @@ template<TpKernel tker,bool sim2d,TpSlipMode tslip,bool sp>
 
 //==============================================================================
 /// Calculates extrapolated data on boundary particles from fluid domain for mDBC.
-/// Calcula datos extrapolados en el contorno para mDBC.
+/// Use: boundnor[], motionvel[] (for no-slip and free-slip) and motionace[].
+/// Compute: boundmode[], tangenvel[] (for no-slip and free-slip).
 //==============================================================================
-template<TpKernel tker,bool sim2d,TpSlipMode tslip> void Interaction_Mdbc2CorrectionT2
+template<TpKernel tker,bool sim2d,TpBSlipMode tslip> void Interaction_Mdbc2CorrectionT2
   (unsigned n,unsigned nbound,const tfloat3 gravity
   ,const StDivDataGpu& dvd,const tdouble3& mapposmin,const double2* posxy
   ,const double* posz,const float4* poscell,const typecode* code
@@ -513,33 +505,45 @@ template<TpKernel tker,bool sim2d,TpSlipMode tslip> void Interaction_Mdbc2Correc
 }
 //==============================================================================
 template<TpKernel tker> void Interaction_Mdbc2CorrectionT(bool simulate2d
-  ,TpSlipMode slipmode,unsigned n,unsigned nbound,const tfloat3 gravity
+  ,TpBSlipMode slipmodx,unsigned n,unsigned nbound,const tfloat3 gravity
   ,const StDivDataGpu& dvd,const tdouble3& mapposmin,const double2* posxy
   ,const double* posz,const float4* poscell,const typecode* code
   ,const unsigned* idp,const float3* boundnor,const float3* motionvel
   ,const float3* motionace,float4* velrho,byte* boundmode,float3* tangenvel
   ,cudaStream_t stm)
 {
-  switch(slipmode){
-    case SLIP_NoSlip:{   const TpSlipMode tslip=SLIP_NoSlip;
-      if(simulate2d){    const bool sim2d=true;
+  switch(slipmodx){
+    case BSLIP_TanVel0:{  const TpBSlipMode tslip=BSLIP_TanVel0;
+      if(simulate2d){     const bool sim2d=true;
         Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
           ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
           ,motionace,velrho,boundmode,tangenvel,stm);
       }
-      else{              const bool sim2d=false;
+      else{               const bool sim2d=false;
         Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
           ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
           ,motionace,velrho,boundmode,tangenvel,stm);
       }
     }break;
-    case SLIP_FreeSlip:{ const TpSlipMode tslip=SLIP_FreeSlip;
-      if(simulate2d){    const bool sim2d=true;
+    case BSLIP_NoSlip:{   const TpBSlipMode tslip=BSLIP_NoSlip;
+      if(simulate2d){     const bool sim2d=true;
         Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
           ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
           ,motionace,velrho,boundmode,tangenvel,stm);
       }
-      else{              const bool sim2d=false;
+      else{               const bool sim2d=false;
+        Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
+          ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
+          ,motionace,velrho,boundmode,tangenvel,stm);
+      }
+    }break;
+    case BSLIP_FreeSlip:{ const TpBSlipMode tslip=BSLIP_FreeSlip;
+      if(simulate2d){     const bool sim2d=true;
+        Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
+          ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
+          ,motionace,velrho,boundmode,tangenvel,stm);
+      }
+      else{               const bool sim2d=false;
         Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
           ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel
           ,motionace,velrho,boundmode,tangenvel,stm);
@@ -550,10 +554,11 @@ template<TpKernel tker> void Interaction_Mdbc2CorrectionT(bool simulate2d
 }
 //==============================================================================
 /// Calculates extrapolated data on boundary particles from fluid domain for mDBC.
-/// Calcula datos extrapolados en el contorno para mDBC.
+/// Use: boundnor[], motionvel[] (for no-slip and free-slip) and motionace[].
+/// Compute: boundmode[], tangenvel[] (for no-slip and free-slip).
 //==============================================================================
 void Interaction_Mdbc2Correction(TpKernel tkernel,bool simulate2d
-  ,TpSlipMode slipmode,unsigned n,unsigned nbound,const tfloat3 gravity
+  ,TpBSlipMode slipmodx,unsigned n,unsigned nbound,const tfloat3 gravity
   ,const StDivDataGpu& dvd,const tdouble3& mapposmin,const double2* posxy
   ,const double* posz,const float4* poscell,const typecode* code
   ,const unsigned* idp,const float3* boundnor,const float3* motionvel
@@ -562,13 +567,13 @@ void Interaction_Mdbc2Correction(TpKernel tkernel,bool simulate2d
 {
   switch(tkernel){
     case KERNEL_Wendland:{ const TpKernel tker=KERNEL_Wendland;
-      Interaction_Mdbc2CorrectionT <tker> (simulate2d,slipmode,n,nbound,gravity
+      Interaction_Mdbc2CorrectionT <tker> (simulate2d,slipmodx,n,nbound,gravity
         ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel,motionace
         ,velrho,boundmode,tangenvel,stm);
     }break;
 #ifndef DISABLE_KERNELS_EXTRA
     case KERNEL_Cubic:{ const TpKernel tker=KERNEL_Cubic;
-      Interaction_Mdbc2CorrectionT <tker> (simulate2d,slipmode,n,nbound,gravity
+      Interaction_Mdbc2CorrectionT <tker> (simulate2d,slipmodx,n,nbound,gravity
         ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel,motionace
         ,velrho,boundmode,tangenvel,stm);
     }break;

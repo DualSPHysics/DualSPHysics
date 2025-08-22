@@ -250,7 +250,7 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
   //-Arrays for mDBC.
   if(UseNormals){
     BoundNor_c=new acfloat3("BoundNorc",Arrays_Cpu,true);
-    if(SlipMode>=SLIP_NoSlip){ //<vs_m2dbc_ini>
+    if(SlipModx>=BSLIP_TanVel0){ //<vs_m2dbc_ini>
       MotionVel_c=new acfloat3("MotionVelc",Arrays_Cpu,true);
       MotionAce_c=new acfloat3("MotionAcec",Arrays_Cpu,true);
       BoundMode_c=new acbyte  ("BoundModec",Arrays_Cpu,false); //-NO INITIAL MEMORY.
@@ -272,7 +272,7 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
   Press_c=new acfloat ("Pressc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   Delta_c=new acfloat ("Deltac",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   //-Arrays for mDBC No Penetration.
-  if(TMdbc2==MDBC2_NoPen){
+  if(MdbcNoPen){
     NoPenShift_c=new acfloat4("NoPenShiftc",Arrays_Cpu,false); //-NO INITIAL MEMORY. //<vs_m2dbcNP>
   }
   //-Arrays for Shifting.
@@ -493,7 +493,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   if(DDTArray)Delta_c->Reserve();
   if(Shifting)ShiftPosfs_c->Reserve();
   if(TVisco==VISCO_LaminarSPS)Sps2Strain_c->Reserve();
-  if(TMdbc2==MDBC2_NoPen && interstep!=INTERSTEP_SymPredictor)NoPenShift_c->Reserve(); //<vs_m2dbcNP>
+  if(MdbcNoPen && interstep!=INTERSTEP_SymPredictor)NoPenShift_c->Reserve(); //<vs_m2dbcNP>
   if(ShiftingAdv){ //<vs_advshift_ini>
     FSMinDist_c->Reserve();
     FSNormal_c->Reserve();
@@ -725,11 +725,11 @@ void ComputeNoPenVel(const float dv,const float norm,const float dr
 /// Perform interaction between particles: Fluid/Float-Fluid/Float or Fluid/Float-Bound
 /// Realiza interaccion entre particulas: Fluid/Float-Fluid/Float or Fluid/Float-Bound
 //==============================================================================
-template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode mdbc2
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
   ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
   void JSphCpu::InteractionForcesFluid(unsigned n,unsigned pinit,bool boundp2
-  ,float visco,StDivDataCpu divdata,const unsigned* dcell
+  ,TpMdbc3Mode tmdbc3,bool mnopen,float visco
+  ,StDivDataCpu divdata,const unsigned* dcell
   ,const tsymatrix3f* tau,tsymatrix3f* two_strain
   ,const tdouble3* pos,const tfloat4* velrho,const typecode* code
   ,const unsigned* idp,const float* press,const tfloat3* dengradcorr
@@ -851,7 +851,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
             compute=!(USE_FTEXTERNAL && ftp1 && (boundp2 || ftp2)); //-Deactivate when using DEM and if it is of type float-float or float-bound. | Se desactiva cuando se usa DEM y es float-float o float-bound.
           }
           //-Changing the mass of boundary particle with boundmode. //<vs_m2dbc_ini>
-          if(mdbc2>=MDBC2_Std && boundp2 && !ftp2){
+          if(tmdbc3>=MDBC3_TanVel0 && boundp2 && !ftp2){
             if(boundmode[p2]==BMODE_MDBC2OFF)massp2=0;
           } //<vs_m2dbc_end>
 
@@ -877,14 +877,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
           //-Density derivative (Continuity equation).
           float dvx=velp1.x-velrhop2.x, dvy=velp1.y-velrhop2.y, dvz=velp1.z-velrhop2.z;
-          #ifndef MDBC2_KEEPVEL
-            if(mdbc2>=MDBC2_Std && boundp2 && !ftp2){ //<vs_m2dbc_ini>
-              const tfloat3 movvelp2=motionvel[p2];
-              dvx=velp1.x-movvelp2.x; //-mDBC2 no slip.
-              dvy=velp1.y-movvelp2.y;
-              dvz=velp1.z-movvelp2.z;
-            } //<vs_m2dbc_end>
-          #endif
           if(compute)arp1+=massp2*(dvx*frx+dvy*fry+dvz*frz)*(rhop1/velrhop2.w);
 
           //<vs_divclean_ini>
@@ -953,8 +945,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
             shiftposfsp1.w-=massrho*(drx*frx+dry*fry+drz*frz);
           }
 
-          //-mDBC No-Penetration correction (mdbc2==MDBC2_NoPen).
-          if(boundp2 && mdbc2==MDBC2_NoPen && !ftp2){//<vs_m2dbcNP_ini>
+          //-mDBC No-Penetration correction.
+          if(boundp2 && mnopen && !ftp2){//<vs_m2dbcNP_ini>
             if(rr2<nopendp125p){ //-if fluid particle is less than 1.25dp from a boundary particle
               const tfloat3 bnor=boundnor[p2];
               const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
@@ -989,7 +981,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
           //===== Viscosity ===== 
           if(compute){
-            if(mdbc2>=MDBC2_Std && boundp2 && !ftp2){ //<vs_m2dbc_ini>
+            if(tmdbc3==MDBC3_NoSlipOrFree && boundp2 && !ftp2){ //<vs_m2dbc_ini>
               const tfloat3 tangentvelp2=tangenvel[p2];
               dvx=velp1.x-tangentvelp2.x;
               dvy=velp1.y-tangentvelp2.y;
@@ -1101,8 +1093,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       if(shift)shiftposfs[p1]=shiftposfsp1;
     }
 
-    //-mDBC No-Penetration correction (mdbc2==MDBC2_NoPen).
-    if(mdbc2==MDBC2_NoPen){ //<vs_m2dbcNP_ini>
+    //-mDBC No-Penetration correction.
+    if(mnopen){ //<vs_m2dbcNP_ini>
       if(nopencountp1.x || nopencountp1.y || nopencountp1.z){
         //-Average correction velocity over number of boundary particles
         if(nopencountp1.x)nopenshiftp1.x=nopenshiftp1.x/nopencountp1.x;
@@ -1305,8 +1297,7 @@ void JSphCpu::ComputeSpsTau(unsigned n,unsigned pini,const tfloat4* velrho
 /// Interaction of Fluid-Fluid/Bound & Bound-Fluid (forces and DEM).
 /// Interaccion Fluid-Fluid/Bound & Bound-Fluid (forces and DEM).
 //==============================================================================
-template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode mdbc2
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
   ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift> //<vs_divclean>
   void JSphCpu::Interaction_ForcesCpuT(const stinterparmsc& t,StInterResultc& res)const
 {
@@ -1318,14 +1309,18 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   #endif
   //<vs_divclean_end>
   if(t.npf){
+    const TpMdbc3Mode tmdbc3=(SlipModx<BSLIP_TanVel0? MDBC3_None:
+      (SlipModx==BSLIP_TanVel0? MDBC3_TanVel0: MDBC3_NoSlipOrFree));    //<vs_m2dbc>
+    const bool mnopen=(MdbcNoPen && InterStep!=INTERSTEP_SymPredictor); //<vs_m2dbcNP>
     acfloat     fstresh   ("-",Arrays_Cpu, shiftadv);  //<vs_advshift_ini>
     acmatrix3d  lcorr     ("-",Arrays_Cpu,  ncpress);
     acfloat3    presssym  ("-",Arrays_Cpu,  ncpress);
     acfloat3    pressasym ("-",Arrays_Cpu,  ncpress);
     acfloat     pou       ("-",Arrays_Cpu,  ncpress);  //<vs_advshift_end>
     //-Interaction Fluid-Fluid.
-    InteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean> 
-      (t.npf,t.npb,false,Visco,t.divdata,t.dcell,t.spstaurho2,t.sps2strain
+    InteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,divclean> 
+      (t.npf,t.npb,false,tmdbc3,mnopen,Visco
+      ,t.divdata,t.dcell,t.spstaurho2,t.sps2strain
       ,t.pos,t.velrho,t.code,t.idp,t.press,t.dengradcorr
       ,t.boundmode,t.tangenvel,t.motionvel,t.boundnor  //<vs_m2dbc>
       ,viscdt,t.ar,t.ace,t.delta,t.nopenshift
@@ -1335,8 +1330,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       ,t.psiclean,t.psicleanrhs,cspsiclean);           //<vs_divclean>
     //-Interaction Fluid-Bound.
     const float viscb=Visco*ViscoBoundFactor;
-    InteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean>
-      (t.npf,t.npb,true ,viscb,t.divdata,t.dcell,t.spstaurho2,t.sps2strain
+    InteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,divclean>
+      (t.npf,t.npb,true ,tmdbc3,mnopen,viscb
+      ,t.divdata,t.dcell,t.spstaurho2,t.sps2strain
       ,t.pos,t.velrho,t.code,t.idp,t.press,NULL
       ,t.boundmode,t.tangenvel,t.motionvel,t.boundnor  //<vs_m2dbc>
       ,viscdt,t.ar,t.ace,t.delta,t.nopenshift
@@ -1369,52 +1365,42 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 }
 
 //==============================================================================
-template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2
-,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
+  ,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
   void JSphCpu::Interaction_Forces_ct7(const stinterparmsc& t,StInterResultc& res)const
 {
   #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-  if(DivCleaning)Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,true>(t,res);
-  else           Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t,res);
+  if(DivCleaning)Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,true>(t,res);
+  else           Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,false>(t,res);
   #else                      //<vs_divclean_end>
-    Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t,res);
+    Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,false>(t,res);
   #endif                     //<vs_divclean>
 }
 
 //==============================================================================
-template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2> 
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift> 
   void JSphCpu::Interaction_Forces_ct6(const stinterparmsc& t,StInterResultc& res)const
 {
   if(ShiftingAdv){ //<vs_advshift_ini>
     const bool aleform=ShiftingAdv->GetAleActive();
     const bool ncpress=ShiftingAdv->GetNcPress();
     if(aleform){ const bool ale=true;
-      if(ncpress)Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true>(t,res);
-      else       Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false>(t,res);
+      if(ncpress)Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,true,ale,true>(t,res);
+      else       Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,true,ale,false>(t,res);
     }
     else{        const bool ale=false;
-      if(ncpress)Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true>(t,res);
-      else       Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false>(t,res);
+      if(ncpress)Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,true,ale,true>(t,res);
+      else       Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,true,ale,false>(t,res);
     }
   } //<vs_advshift_end>
-  else           Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,mdbc2,false,false,false>(t,res);
+  else           Interaction_Forces_ct7<tker,ftmode,tvisco,tdensity,shift,false,false,false>(t,res);
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity> 
   void JSphCpu::Interaction_Forces_ct5(const stinterparmsc& t,StInterResultc& res)const
 {
-  const TpMdbc2Mode tmdbc2=
-    (TMdbc2==MDBC2_NoPen && InterStep==INTERSTEP_SymPredictor? MDBC2_Std: TMdbc2); //<vs_m2dbcNP>
-  if(tmdbc2==MDBC2_None){ 
-    if(Shifting)Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,true ,MDBC2_None>(t,res);
-    else        Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,false,MDBC2_None>(t,res);
-  }else if(tmdbc2==MDBC2_Std){         
-    if(Shifting)Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,true ,MDBC2_Std>(t,res);
-    else        Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,false,MDBC2_Std>(t,res);
-  }else{
-    if(Shifting)Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,true ,MDBC2_NoPen>(t,res);
-    else        Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,false,MDBC2_NoPen>(t,res);
-  }
+  if(Shifting)Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,true >(t,res);
+  else        Interaction_Forces_ct6<tker,ftmode,tvisco,tdensity,false>(t,res);
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
@@ -1553,7 +1539,7 @@ void JSphCpu::ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
         float(double(velrho2[p].z) + acegr.z*dt2),
         rhonew);
       //-Adding no-penetration correction velocity for mDBC.
-      if(TMdbc2==MDBC2_NoPen){//<vs_m2dbcNP_ini>
+      if(MdbcNoPen){//<vs_m2dbcNP_ini>
         if(nopenshift[p].w>5.f){ //-Check if correction should be applied or not.
           if(nopenshift[p].x!=0){
             rvelrhonew.x=velrho1[p].x+nopenshift[p].x;//-Correcting velocity.
@@ -1608,20 +1594,21 @@ void JSphCpu::ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
 void JSphCpu::ComputeVelrhoBound(const tfloat4* velrhoold,const byte* boundmode
   ,const float* ar,double armul,tfloat4* velrhonew)const
 {
+  const bool mdbc3=(SlipModx>=BSLIP_TanVel0);
   const int npb=int(Npb);
-  if(TMdbc2>=MDBC2_Std){ //<vs_m2dbc_ini>
+  if(mdbc3){ //<vs_m2dbc_ini>
     #ifdef OMP_USE
       #pragma omp parallel for schedule (static) if(npb>OMP_LIMIT_COMPUTESTEP)
     #endif
     for(int p=0;p<npb;p++){
       if(boundmode[p]>=BMODE_MDBC2)velrhonew[p]=velrhoold[p]; //-For mDBC2.
-      else{//-For DBC and mDBC (SLIP_Vel0).
+      else{//-For some particles using DBC and mDBC (BSLIP_OldVel0).
         const float rhonew=float(double(velrhoold[p].w)+armul*ar[p]);
         velrhonew[p]=TFloat4(0,0,0,(rhonew<RhopZero? RhopZero: rhonew));//-Avoid fluid particles being absorved by boundary ones. | Evita q las boundary absorvan a las fluidas.
       }
     }
   } //<vs_m2dbc_end>
-  else{ //-For DBC and mDBC (SLIP_Vel0). //<vs_m2dbc>
+  else{ //-For DBC and mDBC (BSLIP_OldVel0). //<vs_m2dbc>
     #ifdef OMP_USE
       #pragma omp parallel for schedule (static) if(npb>OMP_LIMIT_COMPUTESTEP)
     #endif
@@ -1666,9 +1653,6 @@ void JSphCpu::ComputeVerlet(double dt){
   //-Computes new position and velocity for flexible structures.
   if(CaseNflexstruc){
     Timersc->TmStart(TMC_SuFlexStruc);
-    #ifndef MDBC2_KEEPVEL
-      if(MotionVel_c)CopyMotionVelFlexStruc(Velrho_c->ptr());
-    #endif
     ComputeSemiImplicitEulerFlexStruc(dt,Pos_c->ptr(),Dcell_c->ptr(),Code_c->ptr());
     if(!FlexStrucStepIsValid(Npb,Code_c->cptr()))
       Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");
@@ -1689,7 +1673,7 @@ void JSphCpu::ComputeVerlet(double dt){
 //==============================================================================
 void JSphCpu::ComputeSymplecticPre(double dt){
   Timersc->TmStart(TMC_SuComputeStep);
-  const bool mdbc2=(TMdbc2>=MDBC2_Std); //<vs_m2dbc>
+  const bool mdbc3=(SlipModx>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
   const double dt05=dt*.5;
   const int np=int(Np);
@@ -1717,7 +1701,7 @@ void JSphCpu::ComputeSymplecticPre(double dt){
     #endif
     for(int p=0;p<npb;p++){
       tfloat4 vr=velrhoprec[p];
-      if(!mdbc2 || boundmode[p]<BMODE_MDBC2){ //-For DBC or mDBC1 //<vs_m2dbc>
+      if(!mdbc3 || boundmode[p]<BMODE_MDBC2){ //-For DBC or mDBC1 //<vs_m2dbc>
         vr.w=float(double(vr.w)+dt05*arc[p]);
         vr.w=(vr.w<RhopZero? RhopZero: vr.w); //-To prevent absorption of fluid particles by boundaries. | Evita que las boundary absorvan a las fluidas.
       }
@@ -1796,7 +1780,7 @@ void JSphCpu::ComputeSymplecticPre(double dt){
       }
       else{//-Floating Particles.
         velrhoc[p]=velrhoprec[p];
-        if(!mdbc2 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
+        if(!mdbc3 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
           velrhoc[p].w=(rhonew<RhopZero? RhopZero: rhonew); //-Avoid fluid particles being absorbed by floating ones. | Evita q las floating absorvan a las fluidas.
       }
     }
@@ -1831,9 +1815,6 @@ void JSphCpu::ComputeSymplecticPre(double dt){
   //-Computes new position and velocity for flexible structures.
   if(CaseNflexstruc){
     Timersc->TmStart(TMC_SuFlexStruc);
-    #ifndef MDBC2_KEEPVEL
-      if(MotionVel_c)CopyMotionVelFlexStruc(VelrhoPre_c->ptr());
-    #endif
     ComputeSymplecticPreFlexStruc(dt05,Pos_c->ptr(),Dcell_c->ptr(),Code_c->ptr());
     if(!FlexStrucStepIsValid(Npb,Code_c->cptr()))
       Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");
@@ -1851,7 +1832,7 @@ void JSphCpu::ComputeSymplecticPre(double dt){
 //==============================================================================
 void JSphCpu::ComputeSymplecticCorr(double dt){
   Timersc->TmStart(TMC_SuComputeStep);
-  const bool mdbc2=(TMdbc2>=MDBC2_Std); //<vs_m2dbc>
+  const bool mdbc3=(SlipModx>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(Shifting!=NULL);
   const bool shiftadv=(ShiftingAdv!=NULL); //<vs_advshift>
   const double dt05=dt*.5;
@@ -1869,7 +1850,7 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
       #pragma omp parallel for schedule (static) if(npb>OMP_LIMIT_COMPUTESTEP)
     #endif
     for(int p=0;p<npb;p++){
-      if(!mdbc2 || boundmode[p]<BMODE_MDBC2){ //<vs_m2dbc>
+      if(!mdbc3 || boundmode[p]<BMODE_MDBC2){ //<vs_m2dbc>
         const double epsilon_rdot=(-double(arc[p])/double(velrhoc[p].w))*dt;
         const float rhonew=float(double(velrhoprec[p].w)*  (2.-epsilon_rdot)/(2.+epsilon_rdot));
         velrhoc[p]=TFloat4(0,0,0,(rhonew<RhopZero? RhopZero: rhonew));//-Avoid fluid particles being absorbed by boundary ones. | Evita q las boundary absorvan a las fluidas.
@@ -1919,7 +1900,7 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
         double dy=(double(velrhoprec[p].y)+double(rvelrhonew.y))*  dt05; 
         double dz=(double(velrhoprec[p].z)+double(rvelrhonew.z))*  dt05;
         //-Adding no-penetration correction velocity for mDBC.
-        if(TMdbc2==MDBC2_NoPen){//<vs_m2dbcNP_ini>
+        if(MdbcNoPen){//<vs_m2dbcNP_ini>
           if(nopenshift[p].w>5.f){ //-Check if correction should be applied or not.
             if(nopenshift[p].x!=0){
               rvelrhonew.x=velrhoprec[p].x+nopenshift[p].x;//-Correcting velocity. 
@@ -1977,7 +1958,7 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
       }
       else{//-Floating Particles.
         velrhoc[p]=velrhoprec[p];
-        if(!mdbc2 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
+        if(!mdbc3 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
           velrhoc[p].w=(rhonew<RhopZero? RhopZero: rhonew); //-Avoid fluid particles being absorbed by floating ones. | Evita q las floating absorvan a las fluidas.
       }
     }

@@ -242,6 +242,8 @@ tfloat3 JSphCpu::Mdbc2TangenVel(const tfloat3& boundnor,const tfloat3& velfinal)
 
 //==============================================================================
 /// Perform interaction between ghost nodes of boundaries and fluid.
+/// Use: boundnor[], motionvel[] (for no-slip and free-slip) and motionace[].
+/// Compute: boundmode[], tangenvel[] (for no-slip and free-slip).
 //==============================================================================
 template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
   (unsigned n,const StDivDataCpu &divdata,const tdouble3* pos,const typecode* code
@@ -397,37 +399,28 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
         }
 
         //-Store the results.
-        if(SlipMode==SLIP_NoSlip){//-No-Slip: vel = 2*motion - ghost
+        if(SlipModx==BSLIP_TanVel0){//-TanVel0
+          velrho[p1].w=rhofinal;
+        }
+        else if(SlipModx==BSLIP_NoSlip){//-No-Slip: vel = 2*motion - ghost
           const tfloat3 v=motionvel[p1];
           const tfloat3 v2=TFloat3(v.x+v.x - velrhofinal.x,
                                    v.y+v.y - velrhofinal.y,
                                    v.z+v.z - velrhofinal.z); 
-          #ifndef MDBC2_KEEPVEL
-            velrho[p1]=TFloat4(v2.x,v2.y,v2.z,rhofinal);
-          #else
-            velrho[p1].w=rhofinal;
-          #endif
+          velrho[p1].w=rhofinal;
           tangenvel[p1]=Mdbc2TangenVel(bnormalp1,v2);
         }
-        else if(SlipMode==SLIP_FreeSlip){//-Free slip: vel = ghost vel
+        else if(SlipModx==BSLIP_FreeSlip){//-Free slip: vel = ghost vel
           //-Copy velocity from ghost node.
           const tfloat3 v2=TFloat3(velrhofinal.x,velrhofinal.y,velrhofinal.z);
-          #ifndef MDBC2_KEEPVEL
-             velrho[p1]=TFloat4(v2.x,v2.y,v2.z,rhofinal);
-          #else
-             velrho[p1].w=rhofinal;
-          #endif
+          velrho[p1].w=rhofinal;
           tangenvel[p1]=Mdbc2TangenVel(bnormalp1,v2);
         }
       }
       else{//-If unsubmerged switch off boundary particle.
         boundmode[p1]=BMODE_MDBC2OFF;
         const tfloat3 v=motionvel[p1];
-        #ifndef MDBC2_KEEPVEL
-          velrho[p1]=TFloat4(v.x,v.y,v.z,RhopZero);
-        #else
-          velrho[p1].w=RhopZero;
-        #endif
+        velrho[p1].w=RhopZero;
         tangenvel[p1]=Mdbc2TangenVel(bnormalp1,v);
       }
     }
@@ -451,7 +444,8 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
 
 //==============================================================================
 /// Calculates extrapolated data on boundary particles from fluid domain for mDBC.
-/// Calcula datos extrapolados en el contorno para mDBC.
+/// Use: boundnor[], motionvel[] (for no-slip and free-slip) and motionace[].
+/// Compute: boundmode[], tangenvel[] (for no-slip and free-slip).
 //==============================================================================
 void JSphCpu::Interaction_Mdbc2Correction(const StDivDataCpu &divdata
   ,const tdouble3* pos,const typecode* code,const unsigned* idp

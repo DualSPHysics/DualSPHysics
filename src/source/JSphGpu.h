@@ -230,12 +230,8 @@ protected:
     ,unsigned& npfilterdel);
   
   int SelecDevice(int gpuid);
-  void GetKernelsInfo(TpCellMode cellmode,bool simulate2d,bool cellxrange
-    ,TpKernel tkernel,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-    ,TpShifting shiftingmode,TpMdbc2Mode tmdbc2,unsigned casenfloat,bool usedem
-    ,StBlockSizes& blocksizes,StKerInfo& kerinfo)const;
-  void GetKernelsInfoStr(TpMdbc2Mode tmdbc2,bool cellxrange
-    ,const StBlockSizes& blocksizes,const StKerInfo& kerinfo
+  void GetKernelsInfo(StBlockSizes& blocksizes,StKerInfo& kerinfo)const;
+  void GetKernelsInfoStr(const StBlockSizes& blocksizes,const StKerInfo& kerinfo
     ,std::string& regsbound,std::string& regsfluid,std::string& regsdem)const;
   void ConfigBlockSizes();
 

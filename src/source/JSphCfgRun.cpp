@@ -53,7 +53,7 @@ void JSphCfgRun::Reset(){
   CellMode=CELLMODE_Full;
   CellDomFixed=false;
   TBoundary=-1;
-  SlipMode=-1;
+  SlipModx=-1;
   MdbcNoPen=false;
   DomainMode=0;
   DomainFixedMin=DomainFixedMax=TDouble3(0);
@@ -156,7 +156,8 @@ void JSphCfgRun::VisuInfo()const{
 
   printf("  Formulation options:\n");
   printf("    -dbc                    Dynamic Boundary Condition DBC (by default)\n");
-  printf("    -mdbc                   Modified Dynamic Boundary Condition mDBC (vel=0 mode)\n");
+  printf("    -mdbc                   Original Modified Dynamic Boundary Condition mDBC (vel=0 mode)\n");
+  printf("    -mdbc_tanvel0[:nopen]   Modified Dynamic Boundary Condition mDBC (tanvel=0 mode)\n");
   printf("    -mdbc_noslip[:nopen]    Modified Dynamic Boundary Condition mDBC (no-slip mode)\n");
   printf("    -mdbc_freeslip[:nopen]  Modified Dynamic Boundary Condition mDBC (free-slip mode)\n");
 /////////|---------1---------2---------3---------4---------5---------6---------7--------X8
@@ -359,20 +360,25 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       else if(txword=="CELLFIXED")CellDomFixed=OptIsEnabled(txoptfull);
       else if(txword=="DBC"){
         TBoundary=int(BC_DBC);
-        SlipMode=int(SLIP_None);
+        SlipModx=int(BSLIP_None);
       }
       else if(txword=="MDBC"){
         TBoundary=int(BC_MDBC);
-        SlipMode=int(SLIP_Vel0);
+        SlipModx=int(BSLIP_OldVel0);
+      }
+      else if(txword=="MDBC_TANVEL0"){
+        TBoundary=int(BC_MDBC);
+        SlipModx=int(BSLIP_TanVel0);
+        if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="MDBC_NOSLIP"){
         TBoundary=int(BC_MDBC);
-        SlipMode=int(SLIP_NoSlip);
+        SlipModx=int(BSLIP_NoSlip);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="MDBC_FREESLIP"){
         TBoundary=int(BC_MDBC);
-        SlipMode=int(SLIP_FreeSlip);
+        SlipModx=int(BSLIP_FreeSlip);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="SYMPLECTIC")TStep=STEP_Symplectic;

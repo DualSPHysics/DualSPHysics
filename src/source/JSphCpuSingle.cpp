@@ -708,7 +708,7 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Interaction flexible structure-flexible structure.
   if(FlexStruc){
     Timersc->TmStart(TMC_SuFlexStruc);
-    JSphCpu::Interaction_ForcesFlexStruc(FlexStrucDtMax);
+    Interaction_ForcesFlexStruc(FlexStrucDtMax);
     Timersc->TmStop(TMC_SuFlexStruc);
   }
   //<vs_flexstruc_end>
@@ -756,7 +756,7 @@ void JSphCpuSingle::MdbcBoundCorrection(TpInterStep interstep){
     && (MdbcCorrector || interstep!=INTERSTEP_SymCorrector));
   if(runmdbc){
     Timersc->TmStart(TMC_CfPreMDBC);
-    if(SlipMode==SLIP_Vel0){
+    if(SlipModx==BSLIP_OldVel0){
       Interaction_MdbcCorrection(DivData,Pos_c->cptr(),Code_c->cptr()
         ,Idp_c->cptr(),BoundNor_c->cptr(),Velrho_c->ptr());
     }
@@ -1047,6 +1047,7 @@ void JSphCpuSingle::FtPartsUpdate(double dt,bool updatenormals
   ,tdouble3* posc,tfloat4* velrhoc,unsigned* dcellc,typecode* codec
   ,tfloat3* boundnorc,tfloat3* motionvelc,tfloat3* motionacec)const
 {
+  const bool mdbc3=(SlipModx>=BSLIP_TanVel0); 
   const int ftcount=int(FtCount);
   #ifdef OMP_USE
     #pragma omp parallel for schedule (guided)
@@ -1086,7 +1087,7 @@ void JSphCpuSingle::FtPartsUpdate(double dt,bool updatenormals
         vr.z=fvel.z+(fomega.x*dist.y - fomega.y*dist.x);
         velrhoc[p]=vr;
         //-Updates motionvel and motionace for mDBC no-slip.
-        if(TMdbc2>=MDBC2_Std){ //<vs_m2dbc_ini>
+        if(mdbc3){ //<vs_m2dbc_ini>
           const tfloat3 mvel0=motionvelc[p];
           motionacec[p]=TFloat3(float((double(vr.x)-mvel0.x)/dt),
                                 float((double(vr.y)-mvel0.y)/dt),
@@ -1404,7 +1405,7 @@ void JSphCpuSingle::FlexStrucInit(){
 
 //==============================================================================
 /// Updates the geometric information for each flexible structure particle.
-/// Actualiza la información geométrica de cada partícula de estructura flexible.
+/// Actualiza la informacion geometrica de cada particula de estructura flexible.
 //==============================================================================
 void JSphCpuSingle::UpdateFlexStrucGeometry(){
   Timersc->TmStart(TMC_SuFlexStruc);

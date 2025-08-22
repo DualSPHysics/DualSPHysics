@@ -22,6 +22,7 @@
 #include "JCellDivGpuSingle.h"
 #include "JSphGpu_preloop_iker.h" //<vs_advshift>
 #include "JSphGpu_mdbc_iker.h"
+#include "JSphGpu_flexstruc_iker.h" //<vs_flexstruc>
 #include "JSphMk.h"
 #include "JPartsLoad4.h"
 #include "Functions.h"
@@ -428,7 +429,7 @@ void JSphGpuSingle::RunCellDivide(bool updateperiodic){
     SpsTauRho2_g->SwapPtr(&spstaug);
   }
   if(UseNormals){
-    if(SlipMode<SLIP_NoSlip){
+    if(SlipModx<BSLIP_TanVel0){
       agfloat3 bnorg("-",Arrays_Gpu,true);
       CellDivSingle->SortDataArrays(BoundNor_g->cptr(),bnorg.ptr());
       BoundNor_g->SwapPtr(&bnorg);
@@ -592,8 +593,9 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   Timersg->TmStart(TMG_CfForces,true);
   const unsigned bsfluid=BlockSizes.forcesfluid;
   const unsigned bsbound=BlockSizes.forcesbound;
-  const TpMdbc2Mode tmdbc2=
-    (TMdbc2==MDBC2_NoPen && InterStep==INTERSTEP_SymPredictor? MDBC2_Std: TMdbc2); //<vs_m2dbcNP>
+  const TpMdbc3Mode tmdbc3=(SlipModx<BSLIP_TanVel0? MDBC3_None:
+    (SlipModx==BSLIP_TanVel0? MDBC3_TanVel0: MDBC3_NoSlipOrFree));    //<vs_m2dbc>
+  const bool mnopen=(MdbcNoPen && InterStep!=INTERSTEP_SymPredictor); //<vs_m2dbcNP>
 
   //<vs_advshift_ini>
   const bool shiftadv=(ShiftingAdv!=NULL);
@@ -605,7 +607,7 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Interaction of Fluid-Fluid/Bound & Bound-Fluid (forces).
   const StInterParmsg parms=StrInterParmsg(Simulate2D
     ,TKernel,FtMode
-    ,TVisco,TDensity,ShiftingMode,tmdbc2         //<vs_m2dbcNP>
+    ,TVisco,TDensity,ShiftingMode,tmdbc3,mnopen  //<vs_m2dbcNP>
     ,shiftadv,corrector,aleform,ncpress          //<vs_advshift>
     ,Visco*ViscoBoundFactor,Visco
     ,bsbound,bsfluid,Np,Npb,NpbOk
@@ -635,11 +637,13 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Interaction flexible structure-flexible structure.
   if(FlexStruc){
     Timersg->TmStart(TMG_SuFlexStruc,false);
-    const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2
+    const TpMdbc3Mode tmdbc3=(SlipModx>=BSLIP_NoSlip? MDBC3_NoSlipOrFree: MDBC3_None);
+    const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc3
       ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
       ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()
       ,AG_CPTR(BoundMode_g),AG_CPTR(TangenVel_g)
-      ,FlexStrucDatag,FlexStrucRidpg,PosCell0g,NumPairsg,PairIdxg,KerCorrg,BoundNor0g,DefGradg,AG_PTR(BoundNor_g),FlexStrucDtg,Ace_g->ptr(),NULL);
+      ,FlexStrucDatag,FlexStrucRidpg,PosCell0g,NumPairsg,PairIdxg,KerCorrg,BoundNor0g
+      ,DefGradg,AG_PTR(BoundNor_g),FlexStrucDtg,Ace_g->ptr(),NULL);
     cusph::Interaction_ForcesFlexStruc(parmsfs);
     Timersg->TmStop(TMG_SuFlexStruc,false);
   }
@@ -691,7 +695,7 @@ void JSphGpuSingle::MdbcBoundCorrection(TpInterStep interstep){
     && (MdbcCorrector || interstep!=INTERSTEP_SymCorrector));
   if(runmdbc){
     Timersg->TmStart(TMG_CfPreMDBC,false);
-    if(SlipMode==SLIP_Vel0){
+    if(SlipModx==BSLIP_OldVel0){
       const unsigned n=(UseNormalsFt? Np: NpbOk);
       cusph::Interaction_MdbcCorrection(TKernel,Simulate2D,n,CaseNbound
         ,DivData,Map_PosMin,Posxy_g->cptr(),Posz_g->cptr(),PosCell_g->cptr()
@@ -702,7 +706,7 @@ void JSphGpuSingle::MdbcBoundCorrection(TpInterStep interstep){
       BoundMode_g->Reserve();     //-BoundOnOff_g is freed in PosInteraction_Forces().
       BoundMode_g->CuMemset(0,n); //-BoundMode_g[]=0=BMODE_DBC
       TangenVel_g->Reserve();     //-TangenVel_g is freed in PosInteraction_Forces().
-      cusph::Interaction_Mdbc2Correction(TKernel,Simulate2D,SlipMode,n,CaseNbound
+      cusph::Interaction_Mdbc2Correction(TKernel,Simulate2D,SlipModx,n,CaseNbound
         ,Gravity,DivData,Map_PosMin,Posxy_g->cptr(),Posz_g->cptr()
         ,PosCell_g->cptr(),Code_g->cptr(),Idp_g->cptr(),BoundNor_g->cptr()
         ,MotionVel_g->cptr(),MotionAce_g->cptr(),Velrho_g->ptr()
@@ -1225,11 +1229,13 @@ void JSphGpuSingle::FlexStrucInit(){
   //-Set the indices for each particle pair.
   cusph::SetFlexStrucPairs(CaseNflexstruc,PosCell0g,PairIdxg);
   //-Interaction parameters.
-  const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,TMdbc2
+  const TpMdbc3Mode tmdbc3=(SlipModx>=BSLIP_NoSlip? MDBC3_NoSlipOrFree: MDBC3_None);
+  const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc3
     ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
     ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()
     ,AG_CPTR(BoundMode_g),AG_CPTR(TangenVel_g)
-    ,FlexStrucDatag,FlexStrucRidpg,PosCell0g,NumPairsg,PairIdxg,KerCorrg,BoundNor0g,DefGradg,AG_PTR(BoundNor_g),FlexStrucDtg,Ace_g->ptr(),NULL);
+    ,FlexStrucDatag,FlexStrucRidpg,PosCell0g,NumPairsg,PairIdxg,KerCorrg,BoundNor0g
+    ,DefGradg,AG_PTR(BoundNor_g),FlexStrucDtg,Ace_g->ptr(),NULL);
   //-Calculate kernel correction and update geometry.
   cusph::CalcFlexStrucKerCorr(parmsfs);
   cusph::UpdateFlexStrucGeometry(parmsfs);
@@ -1239,15 +1245,17 @@ void JSphGpuSingle::FlexStrucInit(){
 
 //==============================================================================
 /// Updates the geometric information for each flexible structure particle.
-/// Actualiza la información geométrica de cada partícula de estructura flexible.
+/// Actualiza la informacion geometrica de cada particula de estructura flexible.
 //==============================================================================
 void JSphGpuSingle::UpdateFlexStrucGeometry(){
   Timersg->TmStart(TMG_SuFlexStruc,false);
-  const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,TMdbc2
+  const TpMdbc3Mode tmdbc3=(SlipModx>=BSLIP_NoSlip? MDBC3_NoSlipOrFree: MDBC3_None);
+  const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc3
     ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
     ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()
     ,AG_CPTR(BoundMode_g),AG_CPTR(TangenVel_g)
-    ,FlexStrucDatag,FlexStrucRidpg,PosCell0g,NumPairsg,PairIdxg,KerCorrg,BoundNor0g,DefGradg,AG_PTR(BoundNor_g),FlexStrucDtg,Ace_g->ptr(),NULL);
+    ,FlexStrucDatag,FlexStrucRidpg,PosCell0g,NumPairsg,PairIdxg,KerCorrg,BoundNor0g
+    ,DefGradg,AG_PTR(BoundNor_g),FlexStrucDtg,Ace_g->ptr(),NULL);
   cusph::UpdateFlexStrucGeometry(parmsfs);
   Timersg->TmStop(TMG_SuFlexStruc,false);
 }

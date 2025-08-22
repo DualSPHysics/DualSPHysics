@@ -996,7 +996,7 @@ unsigned ReduUintSum(unsigned nblocks,unsigned* aux){
 //<vs_flexstruc_ini>
 //==============================================================================
 /// Sorts the indices of the flexible structure particles.
-/// Ordena los índices de las partículas de estructura flexible.
+/// Ordena los indices de las particulas de estructura flexible.
 //==============================================================================
 void SortIndices(unsigned* sortpart,unsigned* sortidx,unsigned np,bool stable){
   thrust::device_ptr<unsigned> dev_sortidx(sortidx);
@@ -1006,7 +1006,7 @@ void SortIndices(unsigned* sortpart,unsigned* sortidx,unsigned np,bool stable){
 
 //==============================================================================
 /// Updates the indices of the flexible structure particles.
-/// Actualiza los índices de las partículas de estructura flexible..
+/// Actualiza los indices de las particulas de estructura flexible..
 //==============================================================================
 __global__ void KerUpdateIndices(unsigned n,const unsigned* sortidx,unsigned* idx)
 {
@@ -1016,7 +1016,7 @@ __global__ void KerUpdateIndices(unsigned n,const unsigned* sortidx,unsigned* id
 
 //==============================================================================
 /// Updates the indices of the flexible structure particles.
-/// Actualiza los índices de las partículas de estructura flexible..
+/// Actualiza los indices de las particulas de estructura flexible..
 //==============================================================================
 void UpdateIndices(unsigned n,const unsigned* sortidx,unsigned* idx){
   if(n){

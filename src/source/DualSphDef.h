@@ -503,20 +503,19 @@ typedef enum{
 
 ///Slip modes for mDBC. 
 typedef enum{ 
-  SLIP_None=0      ///<mDBC is not used.
- ,SLIP_Vel0=1      ///<mDBC original: DBC vel=0
- ,SLIP_NoSlip=2    ///<mDBC2 slip mode: No-slip
- ,SLIP_FreeSlip=3  ///<mDBC2 slip mode: Free slip (in development).
-}TpSlipMode;
+  BSLIP_None=0      ///<mDBC is not used (use DBC).
+ ,BSLIP_OldVel0=1   ///<Old mDBC: DBC vel=0
+ ,BSLIP_TanVel0=2   ///<mDBC2 tanvel=0.
+ ,BSLIP_NoSlip=3    ///<mDBC2 No-slip.
+ ,BSLIP_FreeSlip=4  ///<mDBC2 Free slip.
+}TpBSlipMode;
 
-///mDBC and no-penetration modes.
+///Boundary mode for interaction.
 typedef enum{
-  MDBC2_None=0    ///<mDBC original
- ,MDBC2_Std=1     ///<mDBC2 
- ,MDBC2_NoPen=2   ///<mDBC2 No Penetration.
-}TpMdbc2Mode;
-
-#define MDBC2_KEEPVEL  ///<En MdbcBoundCorrection() no modifica velrho para usarlo en interaccion en lugar de velmotion.
+  MDBC3_None=10         ///<DBC or Old mDBC.
+ ,MDBC3_TanVel0=11      ///<mDBC2 tanvel=0.
+ ,MDBC3_NoSlipOrFree=12 ///<mDBC2 No Penetration.
+}TpMdbc3Mode;
 
 #define BMODE_DBC 0       ///<Boundary particle use DBC.
 #define BMODE_MDBC2 1     ///<Boundary particle use mDBC2.
