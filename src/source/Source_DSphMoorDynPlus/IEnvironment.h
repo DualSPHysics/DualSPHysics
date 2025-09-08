@@ -40,6 +40,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <cstdint>
 
 class IEnvironment : protected JObject
 {
