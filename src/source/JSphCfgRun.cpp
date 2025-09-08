@@ -53,7 +53,7 @@ void JSphCfgRun::Reset(){
   CellMode=CELLMODE_Full;
   CellDomFixed=false;
   TBoundary=-1;
-  SlipModx=-1;
+  SlipMode=-1;
   MdbcNoPen=false;
   DomainMode=0;
   DomainFixedMin=DomainFixedMax=TDouble3(0);
@@ -360,25 +360,25 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       else if(txword=="CELLFIXED")CellDomFixed=OptIsEnabled(txoptfull);
       else if(txword=="DBC"){
         TBoundary=int(BC_DBC);
-        SlipModx=int(BSLIP_None);
+        SlipMode=int(BSLIP_None);
       }
       else if(txword=="MDBC"){
         TBoundary=int(BC_MDBC);
-        SlipModx=int(BSLIP_OldVel0);
+        SlipMode=int(BSLIP_OldVel0);
       }
       else if(txword=="MDBC_TANVEL0"){
         TBoundary=int(BC_MDBC);
-        SlipModx=int(BSLIP_TanVel0);
+        SlipMode=int(BSLIP_TanVel0);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="MDBC_NOSLIP"){
         TBoundary=int(BC_MDBC);
-        SlipModx=int(BSLIP_NoSlip);
+        SlipMode=int(BSLIP_NoSlip);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="MDBC_FREESLIP"){
         TBoundary=int(BC_MDBC);
-        SlipModx=int(BSLIP_FreeSlip);
+        SlipMode=int(BSLIP_FreeSlip);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="SYMPLECTIC")TStep=STEP_Symplectic;

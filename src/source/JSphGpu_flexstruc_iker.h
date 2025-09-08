@@ -32,7 +32,7 @@ typedef struct StrInterParmsFlexStrucg{
   bool simulate2d;
   TpKernel tkernel;
   TpVisco tvisco;
-  TpMdbc3Mode tmdbc3;              //<vs_m2dbc>
+  TpMdbc2Mode tmdbc2;              //<vs_m2dbc>
   //-Execution values.
   float viscob;
   unsigned vnpfs;
@@ -61,7 +61,7 @@ typedef struct StrInterParmsFlexStrucg{
 
   ///Structure constructor.
   StrInterParmsFlexStrucg(
-       bool simulate2d,TpKernel tkernel,TpVisco tvisco,TpMdbc3Mode tmdbc3
+       bool simulate2d,TpKernel tkernel,TpVisco tvisco,TpMdbc2Mode tmdbc2
       ,float viscob,unsigned vnpfs
       ,const StDivDataGpu& divdatag
       ,const unsigned* dcell
@@ -76,7 +76,7 @@ typedef struct StrInterParmsFlexStrucg{
   {
     //-Configuration options.
     this->simulate2d=simulate2d; this->tkernel=tkernel; this->tvisco=tvisco;
-    this->tmdbc3=tmdbc3;    //<vs_m2dbc>
+    this->tmdbc2=tmdbc2;    //<vs_m2dbc>
     //-Execution values.
     this->viscob=viscob;
     this->vnpfs=vnpfs;

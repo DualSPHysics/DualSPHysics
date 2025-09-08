@@ -46,7 +46,7 @@ typedef struct StrInterParmsg{
   TpVisco tvisco;
   TpDensity tdensity;
   TpShifting shiftmode;
-  TpMdbc3Mode tmdbc3;              //<vs_m2dbc>
+  TpMdbc2Mode tmdbc2;              //<vs_m2dbc>
   bool mnopen;                     //<vs_m2dbcNP>
   bool shiftadv;                   //<vs_advshift>
   bool corrector;                  //<vs_advshift>
@@ -105,7 +105,7 @@ typedef struct StrInterParmsg{
     ,TpVisco tvisco
     ,TpDensity tdensity
     ,TpShifting shiftmode
-    ,TpMdbc3Mode tmdbc3         //<vs_m2dbc>
+    ,TpMdbc2Mode tmdbc2         //<vs_m2dbc>
     ,bool mnopen                //<vs_m2dbcNP>
     ,bool shiftadv              //<vs_advshift>
     ,bool corrector             //<vs_advshift>
@@ -151,7 +151,7 @@ typedef struct StrInterParmsg{
     this->tvisco=tvisco;
     this->tdensity=tdensity;
     this->shiftmode=shiftmode;
-    this->tmdbc3=tmdbc3;        //<vs_m2dbc>
+    this->tmdbc2=tmdbc2;        //<vs_m2dbc>
     this->mnopen=mnopen;        //<vs_m2dbcNP>
     this->shiftadv=shiftadv;    //<vs_advshift>
     this->corrector=corrector;  //<vs_advshift>

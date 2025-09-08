@@ -38,7 +38,7 @@ void Interaction_MdbcCorrection(TpKernel tkernel,bool simulate2d,unsigned n
 //<vs_m2dbc_ini>
 //-Kernels for the boundary correction (mDBC2).
 void Interaction_Mdbc2Correction(TpKernel tkernel,bool simulate2d
-  ,TpBSlipMode slipmodx,unsigned n,unsigned nbound,const tfloat3 gravity
+  ,TpBSlipMode slipmode,unsigned n,unsigned nbound,const tfloat3 gravity
   ,const StDivDataGpu& dvd,const tdouble3& mapposmin,const double2* posxy
   ,const double* posz,const float4* poscell,const typecode* code
   ,const unsigned* idp,const float3* boundnor,const float3* motionvel

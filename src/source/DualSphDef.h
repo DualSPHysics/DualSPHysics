@@ -512,10 +512,10 @@ typedef enum{
 
 ///Boundary mode for interaction.
 typedef enum{
-  MDBC3_None=10         ///<DBC or Old mDBC.
- ,MDBC3_TanVel0=11      ///<mDBC2 tanvel=0.
- ,MDBC3_NoSlipOrFree=12 ///<mDBC2 No Penetration.
-}TpMdbc3Mode;
+  MDBC2_None=10         ///<DBC or Old mDBC.
+ ,MDBC2_TanVel0=11      ///<mDBC2 tanvel=0.
+ ,MDBC2_NoSlipOrFree=12 ///<mDBC2 No Penetration.
+}TpMdbc2Mode;
 
 #define BMODE_DBC 0       ///<Boundary particle use DBC.
 #define BMODE_MDBC2 1     ///<Boundary particle use mDBC2.

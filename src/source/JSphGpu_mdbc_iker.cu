@@ -505,14 +505,14 @@ template<TpKernel tker,bool sim2d,TpBSlipMode tslip> void Interaction_Mdbc2Corre
 }
 //==============================================================================
 template<TpKernel tker> void Interaction_Mdbc2CorrectionT(bool simulate2d
-  ,TpBSlipMode slipmodx,unsigned n,unsigned nbound,const tfloat3 gravity
+  ,TpBSlipMode slipmode,unsigned n,unsigned nbound,const tfloat3 gravity
   ,const StDivDataGpu& dvd,const tdouble3& mapposmin,const double2* posxy
   ,const double* posz,const float4* poscell,const typecode* code
   ,const unsigned* idp,const float3* boundnor,const float3* motionvel
   ,const float3* motionace,float4* velrho,byte* boundmode,float3* tangenvel
   ,cudaStream_t stm)
 {
-  switch(slipmodx){
+  switch(slipmode){
     case BSLIP_TanVel0:{  const TpBSlipMode tslip=BSLIP_TanVel0;
       if(simulate2d){     const bool sim2d=true;
         Interaction_Mdbc2CorrectionT2 <tker,sim2d,tslip>(n,nbound,gravity
@@ -558,7 +558,7 @@ template<TpKernel tker> void Interaction_Mdbc2CorrectionT(bool simulate2d
 /// Compute: boundmode[], tangenvel[] (for no-slip and free-slip).
 //==============================================================================
 void Interaction_Mdbc2Correction(TpKernel tkernel,bool simulate2d
-  ,TpBSlipMode slipmodx,unsigned n,unsigned nbound,const tfloat3 gravity
+  ,TpBSlipMode slipmode,unsigned n,unsigned nbound,const tfloat3 gravity
   ,const StDivDataGpu& dvd,const tdouble3& mapposmin,const double2* posxy
   ,const double* posz,const float4* poscell,const typecode* code
   ,const unsigned* idp,const float3* boundnor,const float3* motionvel
@@ -567,13 +567,13 @@ void Interaction_Mdbc2Correction(TpKernel tkernel,bool simulate2d
 {
   switch(tkernel){
     case KERNEL_Wendland:{ const TpKernel tker=KERNEL_Wendland;
-      Interaction_Mdbc2CorrectionT <tker> (simulate2d,slipmodx,n,nbound,gravity
+      Interaction_Mdbc2CorrectionT <tker> (simulate2d,slipmode,n,nbound,gravity
         ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel,motionace
         ,velrho,boundmode,tangenvel,stm);
     }break;
 #ifndef DISABLE_KERNELS_EXTRA
     case KERNEL_Cubic:{ const TpKernel tker=KERNEL_Cubic;
-      Interaction_Mdbc2CorrectionT <tker> (simulate2d,slipmodx,n,nbound,gravity
+      Interaction_Mdbc2CorrectionT <tker> (simulate2d,slipmode,n,nbound,gravity
         ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel,motionace
         ,velrho,boundmode,tangenvel,stm);
     }break;

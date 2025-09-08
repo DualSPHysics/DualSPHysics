@@ -399,10 +399,10 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
         }
 
         //-Store the results.
-        if(SlipModx==BSLIP_TanVel0){//-TanVel0
+        if(SlipMode==BSLIP_TanVel0){//-TanVel0
           velrho[p1].w=rhofinal;
         }
-        else if(SlipModx==BSLIP_NoSlip){//-No-Slip: vel = 2*motion - ghost
+        else if(SlipMode==BSLIP_NoSlip){//-No-Slip: vel = 2*motion - ghost
           const tfloat3 v=motionvel[p1];
           const tfloat3 v2=TFloat3(v.x+v.x - velrhofinal.x,
                                    v.y+v.y - velrhofinal.y,
@@ -410,7 +410,7 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
           velrho[p1].w=rhofinal;
           tangenvel[p1]=Mdbc2TangenVel(bnormalp1,v2);
         }
-        else if(SlipModx==BSLIP_FreeSlip){//-Free slip: vel = ghost vel
+        else if(SlipMode==BSLIP_FreeSlip){//-Free slip: vel = ghost vel
           //-Copy velocity from ghost node.
           const tfloat3 v2=TFloat3(velrhofinal.x,velrhofinal.y,velrhofinal.z);
           velrho[p1].w=rhofinal;

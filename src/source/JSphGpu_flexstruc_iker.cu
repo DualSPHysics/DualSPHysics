@@ -412,7 +412,7 @@ void UpdateFlexStrucGeometry(const StInterParmsFlexStrucg& tfs){
     default: throw "KERNEL option not included in the compilation for FlexStruc...";
   }
 
-  if(tfs.vnpfs && tfs.tmdbc3==MDBC3_NoSlipOrFree){
+  if(tfs.vnpfs && tfs.tmdbc2==MDBC2_NoSlipOrFree){
     dim3 sgridb=GetSimpleGridSize(tfs.vnpfs,SPHBSIZE);
     KerCalcFlexStrucNormals <<<sgridb,SPHBSIZE,0,tfs.stm>>>(tfs.vnpfs
       ,tfs.flexstrucridp,tfs.defgrad,tfs.boundnor0,tfs.boundnor);
@@ -455,7 +455,7 @@ __device__ tmatrix3f KerCalcFlexStrucPK1Stress(const tmatrix3f& defgrad,const tm
 /// Interaction forces for the flexible structure particles.
 /// Fuerzas de interaccion para las particulas de estructura flexible.
 //==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc3Mode tmdbc3>
+template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2>
   __global__ void KerInteractionForcesFlexStruc(unsigned n,float visco
   ,int scelldiv,int4 nc,int3 cellzero,const int2* beginendcellfluid,const unsigned* dcell
   ,const float4* poscell,const float4* velrhop,const typecode* code
@@ -502,7 +502,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc3Mode tmdbc3>
 
       //-Modify values if using mDBC.
       float massp2=CTE.massf;
-      if(tmdbc3==MDBC3_NoSlipOrFree){
+      if(tmdbc2==MDBC2_NoSlipOrFree){
         if(boundmode[p1]==BMODE_MDBC2OFF)massp2=0;
         const float3 tangentvelp1=tangenvel[p1];
         velrhop1.x=tangentvelp1.x;
@@ -625,13 +625,13 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc3Mode tmdbc3>
 /// Interaction forces for the flexible structure particles.
 /// Fuerzas de interaccion para las particulas de estructura flexible.
 //==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc3Mode tmdbc3> 
+template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2> 
   void Interaction_ForcesFlexStrucT(const StInterParmsFlexStrucg& tfs)
 {
   if(tfs.vnpfs){
     const StDivDataGpu& dvd=tfs.divdatag;
     dim3 sgridb=GetSimpleGridSize(tfs.vnpfs,SPHBSIZE);
-    KerInteractionForcesFlexStruc<tker,tvisco,tmdbc3> <<<sgridb,SPHBSIZE,0,tfs.stm>>>
+    KerInteractionForcesFlexStruc<tker,tvisco,tmdbc2> <<<sgridb,SPHBSIZE,0,tfs.stm>>>
       (tfs.vnpfs,tfs.viscob,dvd.scelldiv,dvd.nc,dvd.cellzero
       ,dvd.beginendcell+dvd.cellfluid,tfs.dcell,tfs.poscell,tfs.velrhop
       ,tfs.code,tfs.boundmode,tfs.tangenvel,tfs.flexstrucdata
@@ -647,8 +647,8 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc3Mode tmdbc3>
 template<TpKernel tker,TpVisco tvisco> 
   void Interaction_ForcesFlexStruc_gt1(const StInterParmsFlexStrucg& tfs)
 {
-  if(tfs.tmdbc3==MDBC3_NoSlipOrFree)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC3_NoSlipOrFree>(tfs);
-  else                              Interaction_ForcesFlexStrucT<tker,tvisco,MDBC3_None        >(tfs);
+  if(tfs.tmdbc2==MDBC2_NoSlipOrFree)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_NoSlipOrFree>(tfs);
+  else                              Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None        >(tfs);
 }
 
 //==============================================================================

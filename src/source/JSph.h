@@ -180,7 +180,7 @@ protected:
   JDsViscoInput* ViscoTime;   ///<Provides a viscosity value as a function of simulation time.
 
   TpBoundary TBoundary;       ///<Boundary condition: DBC, M-DBC.
-  TpBSlipMode SlipModx;       ///<Slip mode for mDBC 0:None, 1:Old-mDBC DBC vel=0, 2:TanVel=0, 3:No-slip, 4:Free slip (default=1).
+  TpBSlipMode SlipMode;       ///<Slip mode for mDBC 0:None, 1:Old-mDBC DBC vel=0, 2:TanVel=0, 3:No-slip, 4:Free slip (default=1).
   bool MdbcNoPen;             ///<No penetration algorithm for mDBC2. //<vs_m2dbcNP>
   bool MdbcCorrector;         ///<mDBC correction is also applied in corrector of Symplectic (default=0).
   bool UseNormals;            ///<Indicates use of normals for mDBC.

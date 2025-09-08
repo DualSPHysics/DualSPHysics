@@ -437,7 +437,7 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
   //-Arrays for mDBC.
   if(UseNormals){
     BoundNor_g=new agfloat3("BoundNorg",Arrays_Gpu,true);
-    if(SlipModx>=BSLIP_TanVel0){ //<vs_m2dbc_ini>
+    if(SlipMode>=BSLIP_TanVel0){ //<vs_m2dbc_ini>
       MotionVel_g=new agfloat3("MotionVelg",Arrays_Gpu,true);
       MotionAce_g=new agfloat3("MotionAceg",Arrays_Gpu,true);
       BoundMode_g=new agbyte  ("BoundModeg",Arrays_Gpu,false); //-NO INITIAL MEMORY.
@@ -711,8 +711,8 @@ int JSphGpu::SelecDevice(int gpuid){
 void JSphGpu::GetKernelsInfo(StBlockSizes& blocksizes,StKerInfo& kerinfo)const{
   if(CellMode==CELLMODE_Full || CellMode==CELLMODE_Half){
     blocksizes.forcesbound=blocksizes.forcesfluid=blocksizes.forcesdem=BSIZE_FORCES;
-    const TpMdbc3Mode tmdbc3=(SlipModx<BSLIP_TanVel0? MDBC3_None:
-      (SlipModx==BSLIP_TanVel0? MDBC3_TanVel0: MDBC3_NoSlipOrFree));    //<vs_m2dbc>
+    const TpMdbc2Mode tmdbc2=(SlipMode<BSLIP_TanVel0? MDBC2_None:
+      (SlipMode==BSLIP_TanVel0? MDBC2_TanVel0: MDBC2_NoSlipOrFree));    //<vs_m2dbc>
     const bool mnopen=(MdbcNoPen);                                      //<vs_m2dbcNP>
     //-Collects kernel information.
     kerinfo.Clear();
@@ -727,7 +727,7 @@ void JSphGpu::GetKernelsInfo(StBlockSizes& blocksizes,StKerInfo& kerinfo)const{
     #ifndef DISABLE_BSMODES
       StInterParmsg parms=StrInterParmsg(Simulate2D
         ,TKernel,FtMode
-        ,TVisco,TDensity,ShiftingMode,tmdbc3,mnopen //<vs_m2dbc>
+        ,TVisco,TDensity,ShiftingMode,tmdbc2,mnopen //<vs_m2dbc>
         ,shiftadv,corrector,aleform,ncpress         //<vs_advshift>
         ,0,0,0,0,100,0,0
         ,0,0,divdatag,NULL
@@ -1007,7 +1007,7 @@ void JSphGpu::PosInteraction_Forces(){
 //==============================================================================
 void JSphGpu::ComputeVerlet(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
-  const bool mdbc3=(SlipModx>=BSLIP_TanVel0);
+  const bool mdbc2=(SlipMode>=BSLIP_TanVel0);
   const bool shift=(ShiftingMode!=SHIFT_None);
   const bool inout=(InOut!=NULL);
   const float3* indirvel=(inout? InOut->GetDirVelg(): NULL);
@@ -1020,14 +1020,14 @@ void JSphGpu::ComputeVerlet(double dt){
   //-Computes displacement, velocity and density.
   if(VerletStep<VerletSteps){
     const double twodt=dt+dt;
-    cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc3,MdbcNoPen,Np,Npb
+    cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc2,MdbcNoPen,Np,Npb
       ,Velrho_g->cptr(),VelrhoM1_g->cptr(),boundmode,Ar_g->cptr()
       ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,twodt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
       ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),NULL);
   }
   else{
-    cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc3,MdbcNoPen,Np,Npb
+    cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc2,MdbcNoPen,Np,Npb
       ,Velrho_g->cptr(),Velrho_g->cptr(),boundmode,Ar_g->cptr()
       ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,dt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
@@ -1066,7 +1066,7 @@ void JSphGpu::ComputeVerlet(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticPre(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
-  const bool mdbc3=(SlipModx>=BSLIP_TanVel0); //<vs_m2dbc>
+  const bool mdbc2=(SlipMode>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
   const bool inout=(InOut!=NULL);
   //-Assign memory to PRE variables.
@@ -1086,7 +1086,7 @@ void JSphGpu::ComputeSymplecticPre(double dt){
   const double dt05=dt*.5;
   const float3* indirvel=(InOut? InOut->GetDirVelg(): NULL);
   const byte*   boundmode=AG_CPTR(BoundMode_g); //<vs_m2dbc>
-  cusphs::ComputeStepSymplecticPre(WithFloating,shift,inout,mdbc3,Np,Npb
+  cusphs::ComputeStepSymplecticPre(WithFloating,shift,inout,mdbc2,Np,Npb
     ,VelrhoPre_g->cptr(),boundmode,Ar_g->cptr(),Ace_g->cptr(),ShiftPosfs_g->cptr()
     ,indirvel,dt05,RhopZero,RhopOutMin,RhopOutMax,Gravity
     ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
@@ -1122,7 +1122,7 @@ void JSphGpu::ComputeSymplecticPre(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
-  const bool mdbc3=(SlipModx>=BSLIP_TanVel0); //<vs_m2dbc>
+  const bool mdbc2=(SlipMode>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(ShiftingMode!=SHIFT_None);
   const bool inout=(InOut!=NULL);
   const bool shiftadv=(ShiftingAdv!=NULL); //<vs_advshift>
@@ -1136,7 +1136,7 @@ void JSphGpu::ComputeSymplecticCorr(double dt){
   const float4* nopenshift=AG_CPTR(NoPenShift_g); //<vs_m2dbcNP>
   const float4* shiftvel=AG_CPTR(ShiftVel_g);     //<vs_advshift>
   cusphs::ComputeStepSymplecticCor(WithFloating,shift,shiftadv,inout
-    ,mdbc3,MdbcNoPen,Np,Npb
+    ,mdbc2,MdbcNoPen,Np,Npb
     ,VelrhoPre_g->cptr(),boundmode,Ar_g->cptr(),Ace_g->cptr()
     ,ShiftPosfs_g->cptr(),indirvel,nopenshift,shiftvel
     ,dt05,dt,RhopZero,RhopOutMin,RhopOutMax,Gravity
