@@ -36,6 +36,7 @@
 #include "JMLPistons.h"
 #include "JRelaxZones.h"
 #include "JChronoObjects.h"
+#include "JChronoObjectsFEA.h" //<vs_chronofea>
 #include "JDsFtForcePoints.h"
 #include "JDsDamping.h"
 #include "JDsAccInput.h"

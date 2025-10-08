@@ -33,6 +33,7 @@
 #include "JMLPistons.h"
 #include "JRelaxZones.h"
 #include "JChronoObjects.h"
+#include "JChronoObjectsFEA.h" //<vs_chronofea>
 #include "JDsMooredFloatings.h"
 #include "JDsFtForcePoints.h"
 #include "JDsOutputTime.h"
@@ -203,6 +204,12 @@ void JSphGpuSingle::ConfigDomain(){
   //-Computes initial cell of the particles and checks if there are unexpected excluded particles.
   //-Calcula celda inicial de particulas y comprueba si hay excluidas inesperadas.
   LoadDcellParticles(Np,Code_c->cptr(),AuxPos_c->cptr(),Dcell_c->ptr());
+
+  //<vs_chronofea_ini>
+  //-Configuration of particles of ChronoFEA objects (needed before than RunCellDivide()). 
+  //-Configuracion de las particulas de los objetos ChronoFEA (necesario antes que RunCellDivide()). 
+  if(ChronoObjectsFEA)ChronoObjectsFEA->ConfigDomain(Np,Idp_c->cptr(),Code_c->cptr(),AuxPos_c->cptr(),UseNormals?boundnorc.ptr():NULL); //Store the particles of each ChronoFEA object //<vs_chronofea>
+  //<vs_chronofea_end>
 
   //-Allocates fixed GPU memory for moving & floating particles.
   AllocGpuMemoryFixed();
@@ -775,6 +782,7 @@ double JSphGpuSingle::ComputeStep_Ver(){
   if(Shifting)RunShifting(dt);           //-Shifting.
   ComputeVerlet(dt);                     //-Update particles using Verlet (periodic particles become invalid).
   if(CaseNfloat)RunFloating(dt,false);   //-Control of floating bodies.
+  if(ChronoObjectsFEA)RunMotionFea(dt);  //-Updates particles of FEA elements //<vs_chronofea>
   PosInteraction_Forces();               //-Free memory used for interaction.
   if(Damping)RunDamping(dt);             //-Aplies Damping.
   if(RelaxZones)RunRelaxZone(dt);        //-Generate waves using RZ.
@@ -818,6 +826,7 @@ double JSphGpuSingle::ComputeStep_Sym(){
   if(Shifting)RunShifting(dt);            //-Standard shifting.
   ComputeSymplecticCorr(dt);              //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
   if(CaseNfloat)RunFloating(dt,false);    //-Control of floating bodies.
+  if(ChronoObjectsFEA)RunMotionFea(dt);   //-Updates particles of FEA elements //<vs_chronofea>
   PosInteraction_Forces();                //-Free memory used for interaction.
   if(Damping)RunDamping(dt);              //-Aplies Damping.
   if(RelaxZones)RunRelaxZone(dt);         //-Generate waves using RZ.
@@ -846,9 +855,10 @@ void JSphGpuSingle::RunFloating(double dt,bool predictor){
   }
 
   //-Run floatings with Chrono library (change computed center, linear and angular velocity).
-  if(!ftpaused && ChronoObjects){
+  if(!ftpaused&& !predictor && ChronoObjects){
     Timersg->TmStop(TMG_SuFloating,true);
     Timersg->TmStart(TMG_SuChrono,false);
+    if(ChronoObjectsFEA)ComputeForcesFea(dt);//-Compute forces on FEA elements //<vs_chronofea>
     FtComputeChrono(dt,predictor,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
     Timersg->TmStop(TMG_SuChrono,false);
     Timersg->TmStart(TMG_SuFloating,false);
@@ -879,6 +889,7 @@ void JSphGpuSingle::RunFloating(double dt,bool predictor){
       }
       //-Run CUDA kernel.
       cudaStream_t stm=(NStmFloatings? StmFloatings[cf%NStmFloatings]: NULL);
+      if(!fobj.usefea) //<vs_chronofea>
       cusph::FtPartsUpdate(PeriActive!=0,dt,updatenormals
         ,fnp,fpini,fradius,matc,fvel,fomega,fcenter
         ,RidpMotg,Posxy_g->ptr(),Posz_g->ptr(),Velrho_g->ptr()
@@ -1111,6 +1122,13 @@ void JSphGpuSingle::SaveData(){
   //-Stores particle data. | Graba datos de particulas.
   JDataArrays arrays;
   AddBasicArrays(arrays,npsave,AuxPos_c->cptr(),Idp_c->cptr(),AuxVel_c->cptr(),AuxRho_c->cptr());
+  //<vs_chronofea_ini>
+  if(ChronoObjectsFEA){
+    double* stress=arrays.CreateArrayPtrDouble("BeamStress",npsave);//-Creates new array for pressure initialized to zero. 
+    memset(stress,0,sizeof(double)*npsave);
+    ChronoObjectsFEA->GetStress(npsave,Idp_c->cptr(),AuxPos_c->cptr(),stress);
+  }
+  //<vs_chronofea_end>
   JSph::SaveData(npsave,arrays,1,&vdom,infoplus);
   //-Save VTK file with current boundary normals (for debug).
   if(UseNormals && SvNormals)SaveVtkNormalsGpu(DirVtkOut+"Normals.vtk",Part
@@ -1261,3 +1279,29 @@ void JSphGpuSingle::UpdateFlexStrucGeometry(){
 }
 //<vs_flexstruc_end>
 
+//<vs_chronofea_ini>
+//==============================================================================
+/// Applies the forces over the FEA nodes.
+/// Aplica las fuerzas sobre los nodos FEA.
+//==============================================================================
+void JSphGpuSingle::ComputeForcesFea(double dt){ 
+  Timersg->TmStart(TMG_SuFea,true);
+  if(ChronoObjectsFEA)ChronoObjectsFEA->ComputeForcesGpu(Np,Ace_g->cptr(),RidpMotg,CaseNmoving+CaseNfloat,TimeStep+dt,dt); //<vs_chronofea>
+  Timersg->TmStop(TMG_SuFea,true);
+}
+//==============================================================================
+/// Applies the displacement to particles of FEA bodies.
+/// Aplica el desplazamiento a las particulas de los cuerpos FEA.
+//==============================================================================
+void JSphGpuSingle::RunMotionFea(double dt){
+  if(!BoundChanged && (CaseNmoving || CaseNfloat)){
+    const unsigned np=(CaseNmoving? Npb: 0) + (CaseNfloat? Np-Npb: 0);
+    const unsigned pini=(CaseNmoving? 0: Npb);
+    cusph::CalcRidp(PeriActive!=0,np,pini,CaseNfixed,CaseNbound
+      ,Code_g->cptr(),Idp_g->cptr(),RidpMotg);
+  }
+  Timersg->TmStart(TMG_SuFea,false);
+  if(ChronoObjectsFEA)ChronoObjectsFEA->RunMotionGpu(PeriActive!=0,dt,RidpMotg,Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Velrho_g->ptr(),Code_g->ptr(),UseNormals?BoundNor_g->ptr():NULL,Nstep,TimeStep);
+  Timersg->TmStop(TMG_SuFea,false);
+}
+//<vs_chronofea_end>

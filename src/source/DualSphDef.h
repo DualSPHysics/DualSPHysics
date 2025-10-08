@@ -271,6 +271,7 @@ typedef struct{
   tfloat3 faceang;  ///<Angular acceleration of the floating object computed from velocity difference (units:rad/s^2).
   tmatrix3f inertiaini; ///<Initial state inertia tensor in world coordinates (computed or user-given).
   bool usechrono;   ///<Activates the use of Chrono library.
+  bool usefea;      ///<Activates the use of Finite Element Analysis of Chrono library. //<vs_chronofea>
   //-Additional data stored for output results only.
   tfloat3 extforcelin;  ///<External linear forces (moorings and imposed forces) (units:N).
   tfloat3 extforceang;  ///<External angular forces (moorings and imposed forces) (units:N*m*rad).

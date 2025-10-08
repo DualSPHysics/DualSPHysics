@@ -123,6 +123,7 @@ private:
   JCellDivCpu* CellDiv;
 
 protected:
+  JSphCpu* GetJSphCpu(){ return(this);}; ///<Returns a pointer to this class. | Devuelve un puntero a esta clase. //<vs_chronofea>
   int OmpThreads;       ///<Max number of OpenMP threads in execution on CPU host (minimum 1). | Numero maximo de hilos OpenMP en ejecucion por host en CPU (minimo 1).
 
   StDivDataCpu DivData; ///<Current data of cell division for neighborhood search on CPU.

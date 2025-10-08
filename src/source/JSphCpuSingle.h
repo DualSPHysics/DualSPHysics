@@ -104,6 +104,10 @@ protected:
   void UpdateFlexStrucGeometry();
   //<vs_flexstruc_end>
 
+  //<vs_chronofea_ini>
+  void ComputeForcesFea(double dt);
+  void RunMotionFea(double dt);
+  //<vs_chronofea_end>
 public:
   JSphCpuSingle();
   ~JSphCpuSingle();

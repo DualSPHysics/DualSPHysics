@@ -574,9 +574,19 @@
     <ClInclude Include="..\source\JSphVResZone.h">
       <Filter>Source\VRes</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JSphGpu_flexstruc_iker.h">
+    <ClInclude Include="..\source\JBeamPoints.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsFEA.h">
+      <Filter>Src_Chrono</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsFEAUndef.h">
+      <Filter>Src_Chrono</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsFEA_ker.h">
       <Filter>Cuda</Filter>
     </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_flexstruc_iker.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\source\main.cpp">
@@ -936,8 +946,14 @@
     <ClCompile Include="..\source\JSphVResZone.cpp">
       <Filter>Source\VRes</Filter>
     </ClCompile>
+    <ClCompile Include="..\source\JBeamPoints.cpp">
+      <Filter>Common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JChronoObjectsFEA.cpp">
+      <Filter>Src_Chrono</Filter>
+    </ClCompile>
     <ClCompile Include="..\source\JSphCpu_flexstruc.cpp">
-      <Filter>Source\FlexStruc</Filter>
+      <Filter>Cuda</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -998,6 +1014,9 @@
       <Filter>Cuda</Filter>
     </CudaCompile>
     <CudaCompile Include="..\source\JSphGpu_flexstruc_iker.cu">
+      <Filter>Cuda</Filter>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JChronoObjectsFEA_ker.cu">
       <Filter>Cuda</Filter>
     </CudaCompile>
   </ItemGroup>

@@ -45,6 +45,7 @@ typedef enum{
   ,TMC_SuInOut=18
   ,TMC_SuGauges=19
   ,TMC_SuFlexStruc=20 //<vs_flexstruc>
+  ,TMC_SuFea=21       //<vs_chronofea>
 }TpTimersCPU;
 
 //##############################################################################
@@ -87,6 +88,7 @@ public:
     Add(TMC_SuInOut      ,"SU-InOut"      ,0,SvTimers);
     Add(TMC_SuGauges     ,"SU-Gauges"     ,0,SvTimers);
     Add(TMC_SuFlexStruc  ,"SU-FlexStruc"  ,0,SvTimers); //<vs_flexstruc>
+    Add(TMC_SuFea        ,"SU-FEA"        ,0,SvTimers); //<vs_chronofea>
   }
   
   //==============================================================================

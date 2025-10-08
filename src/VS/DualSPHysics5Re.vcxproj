@@ -430,6 +430,9 @@ rem ***Sentencia de compilacion
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
       <FileType>Document</FileType>
     </CudaCompile>
+    <CudaCompile Include="..\source\JChronoObjectsFEA_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
     <CudaCompile Include="..\source\JDsPips_ker.cu">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
@@ -569,6 +572,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClInclude Include="..\source\JAppInfo.h" />
     <ClInclude Include="..\source\JAppInfoDef.h" />
     <ClInclude Include="..\source\JArraysCpu.h" />
+    <ClInclude Include="..\source\JBeamPoints.h" />
     <ClInclude Include="..\source\JBinaryData.h" />
     <ClInclude Include="..\source\JBoxDef.h" />
     <ClInclude Include="..\source\JCaseVRes.h" />
@@ -606,7 +610,12 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClInclude Include="..\source\JCfgRunBaseDef.h" />
     <ClInclude Include="..\source\JChronoData.h" />
     <ClInclude Include="..\source\JChronoGeoObj.h" />
+    <ClInclude Include="..\source\JChronoObjectsFEA.h" />
     <ClInclude Include="..\source\JChronoObjects.h" />
+    <ClInclude Include="..\source\JChronoObjectsFEAUndef.h" />
+    <ClInclude Include="..\source\JChronoObjectsFEA_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
     <ClInclude Include="..\source\JChronoObjectsUndef.h" />
     <ClInclude Include="..\source\JComputeMotionRef.h" />
     <ClInclude Include="..\source\JDebugSphCpu.h" />
@@ -844,6 +853,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClCompile Include="..\source\FunSphKernelsCfg.cpp" />
     <ClCompile Include="..\source\JAppInfo.cpp" />
     <ClCompile Include="..\source\JArraysCpu.cpp" />
+    <ClCompile Include="..\source\JBeamPoints.cpp" />
     <ClCompile Include="..\source\JBinaryData.cpp" />
     <ClCompile Include="..\source\JBoxDef.cpp" />
     <ClCompile Include="..\source\JCaseVRes.cpp" />
@@ -860,6 +870,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClCompile Include="..\source\JCfgRunBase.cpp" />
     <ClCompile Include="..\source\JChronoGeoObj.cpp" />
     <ClCompile Include="..\source\JChronoObjects.cpp" />
+    <ClCompile Include="..\source\JChronoObjectsFEA.cpp" />
     <ClCompile Include="..\source\JComputeMotionRef.cpp" />
     <ClCompile Include="..\source\JDebugSphCpu.cpp" />
     <ClCompile Include="..\source\JDsDamping.cpp" />

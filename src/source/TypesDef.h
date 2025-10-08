@@ -235,6 +235,8 @@ inline bool operator !=(const tdouble3& a, const tdouble3& b){ return(a.x!=b.x||
 inline bool operator <(const tdouble3& a, const tdouble3& b){ return(a.x<b.x&&a.y<b.y&&a.z<b.z); }
 inline bool operator >(const tdouble3& a, const tdouble3& b){ return(a.x>b.x&&a.y>b.y&&a.z>b.z); }
 inline bool operator <=(const tdouble3& a, const tdouble3& b){ return(a.x<=b.x&&a.y<=b.y&&a.z<=b.z); }
+inline bool operator <=(const tdouble3& a, const double& b)  { return(a.x<=b&&a.y<=b&&a.z<=b); }
+inline bool operator <(const tdouble3& a, const double& b)  { return(a.x<b&&a.y<b&&a.z<b); }
 inline bool operator >=(const tdouble3& a, const tdouble3& b){ return(a.x>=b.x&&a.y>=b.y&&a.z>=b.z); }
 inline tdouble3 operator +(const tdouble3& a, const tdouble3& b){ return(TDouble3(a.x+b.x,a.y+b.y,a.z+b.z)); }
 inline tdouble3 operator -(const tdouble3& a, const tdouble3& b){ return(TDouble3(a.x-b.x,a.y-b.y,a.z-b.z)); }
@@ -412,6 +414,7 @@ inline bool operator !=(const tdouble4& a, const tdouble4& b){ return(a.x!=b.x||
 inline tdouble4 operator +(const tdouble4& a, const tdouble4& b){ return(TDouble4(a.x+b.x,a.y+b.y,a.z+b.z,a.w+b.w)); }
 inline tdouble4 operator -(const tdouble4& a, const tdouble4& b){ return(TDouble4(a.x-b.x,a.y-b.y,a.z-b.z,a.w-b.w)); }
 inline tdouble4 operator *(const tdouble4& a, const tdouble4& b){ return(TDouble4(a.x*b.x,a.y*b.y,a.z*b.z,a.w*b.w)); }
+inline tdouble4 operator *(const tdouble4& a, const double& b)  { return(TDouble4(a.x*b,a.y*b,a.z*b,a.w*b)); }
 inline tdouble4 operator /(const tdouble4& a, const tdouble4& b){ return(TDouble4(a.x/b.x,a.y/b.y,a.z/b.z,a.w/b.w)); }
 inline tdouble4 MinValues (const tdouble4& a, const tdouble4& b){ return(TDouble4((a.x<=b.x? a.x: b.x),(a.y<=b.y? a.y: b.y),(a.z<=b.z? a.z: b.z),(a.w<=b.w? a.w: b.w))); }
 inline tdouble4 MaxValues (const tdouble4& a, const tdouble4& b){ return(TDouble4((a.x>=b.x? a.x: b.x),(a.y>=b.y? a.y: b.y),(a.z>=b.z? a.z: b.z),(a.w>=b.w? a.w: b.w))); }
