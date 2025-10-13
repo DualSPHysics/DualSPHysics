@@ -143,7 +143,7 @@ void DataUp(unsigned* dst,const unsigned* src,const unsigned size){
 void DataDown(float3* dst,const float3* src,const unsigned size){
   if(size){
     cudaError_t err;
-    err=cudaMemcpy(dst,src,sizeof(float3)*size ,cudaMemcpyHostToHost);
+    err=cudaMemcpy(dst,src,sizeof(float3)*size ,cudaMemcpyDeviceToHost);
     //if(err!=0)printf("#>DataDown(float3) Fallo en cudaMemcpy downloading data to dst. (err: %d)\n",err);
   }
 }
@@ -349,38 +349,6 @@ void JChronoObjectsFEA::GetStress(const unsigned np,const unsigned* idp
 /// Applies forces to each JChronoObjectFEA object. 
 /// Aplica fuerzas a cada objeto JChronoObjectsFEA.
 ///------------------------------------------------------------------------------
-/// \param ftobjs    Array of structures with the floating object information.
-/// \param acec      Array of accelerations.
-/// \param ridpmot   Identifier to access to floating and moving particles [CaseNmoving+CaseNfloat].
-/// \param timestep  The current time of the simulation.
-//==============================================================================
-//void JChronoObjectsFEA::ComputeForcesCpu(const StFloatingData* ftobjs,const tfloat3* acec
-//  ,const unsigned* ridpmot,const double timestep){
-//  for(unsigned c=0;c<ChObjFeaCount;c++){
-//    JChronoObjectFEA* objfea=ChFeaList[c];
-//    const unsigned ftidx=objfea->GetFtIdx();
-//    objfea->ComputeForcesCpu(ftobjs[ftidx],acec,ridpmot,timestep);
-//  }
-  //bool err=false;
-  //double maxdisp=0.00002;
-  //do {
-  //  Log->Print("Executing the PreRunChrono");
-  //  err=chronolib->PreRunChrono(timestep,dt,maxdisp);
-  //  Log->Print("Going out the PreRunChrono");
-  //  double dt_r=dt*0.1;//Reduces 10% the dt value
-  //  timestep=(timestep-dt)+dt_r;
-  //  dt=dt_r;
-  //  Log->Printf("Error %s. Values:",err?"TRUE":"FALSE");
-  //  Log->Printf("timestep :%g, dt=%g",timestep,dt);
-  //}
-  //while(err && timestep>=0);
-  //getchar();
-//}
-
-//==============================================================================
-/// Applies forces to each JChronoObjectFEA object. 
-/// Aplica fuerzas a cada objeto JChronoObjectsFEA.
-///------------------------------------------------------------------------------
 /// \param acec      Array of accelerations.
 /// \param ridpmot   Identifier to access to floating and moving particles [CaseNmoving+CaseNfloat].
 /// \param timestep  The current time of the simulation.
@@ -538,7 +506,7 @@ JChronoObjectFEA::~JChronoObjectFEA(){
 /// Inicializacion de variables.
 //==============================================================================
 void JChronoObjectFEA::Reset(){
-  ComputeStress=true;
+  ComputeStress=false;
 
   FreeMemory();
   Radius=0;
@@ -847,7 +815,6 @@ void JChronoObjectFEA::Init(DSPHChronoLib* chronolib,const double timemax
   UniVec=fgeo::VecUnitary(Pb0-Pa0); //-Vector of direction normalized. | Vector de direccion normalizado.
   if(Simulate2D && fun::IsEqual(Pa0.y,Pb0.y,DBL_EPSILON))Yref=Pa0.y; //- Y reference for 2D cases
   //if(!Simulate2D && !fun::IsEqual(UniVec,DirX,DBL_EPSILON))Run_Exceptioon(fun::PrintStr("3D simulations only allows FEA beams built in X-Direction (1,0,0).",Mkbtxt.c_str()));
-  
   //if(!fun::IsEqual(UniVec,DirX,DBL_EPSILON) || !fun::IsEqual(UniVec,DirZ,DBL_EPSILON))ComputeStress=false;
 
   //const tdouble3 fp=BodyFEA->GetFirstPos()*UniVec;
@@ -1684,7 +1651,7 @@ void JChronoObjectFEA::SaveCsv(double dt,unsigned nstep,double timestep)const{
         //-Guarda datos.
         scsv.SetData();
         scsv << nstep << timestep << dt;
-        for(unsigned n=0;n<NodeCount;n++)scsv << beamrot[n];//-Rotations.| Rotacopmes.
+        for(unsigned n=0;n<NodeCount;n++)scsv << beamrot[n];//-Rotations.| Rotaciones.
         scsv << jcsv::Endl();
         scsv.SaveData();
 
