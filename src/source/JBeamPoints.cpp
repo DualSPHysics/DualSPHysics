@@ -290,15 +290,17 @@ void JBeamPoints::ComputePartData2D(const unsigned nodcount,const tdouble3* nodp
 //==============================================================================
 /// Computes the rotation on each node according to the displacement.
 //==============================================================================
-void JBeamPoints::ComputeBeamRot(const unsigned nodcount,const tdouble3* nodinitpos,const tdouble3* nodpos,const tdouble3 size,double* beamrot,bool simulate2d)
+void JBeamPoints::ComputeBeamRot(const unsigned nodcount,const tdouble3* nodinitpos
+  ,const tdouble3* nodpos,const tdouble3 size,double* beamrot,double* beamdx,bool simulate2d)
 {
-  if(simulate2d)ComputeBeamRot2D(nodcount,nodinitpos,nodpos,size,beamrot);
+  if(simulate2d)ComputeBeamRot2D(nodcount,nodinitpos,nodpos,size,beamrot,beamdx);
 }
 
 //==============================================================================
 /// Computes the rotation on each node according to the displacement in 2D.
 //==============================================================================
-void JBeamPoints::ComputeBeamRot2D(const unsigned nodcount,const tdouble3* nodinitpos,const tdouble3* nodpos,const tdouble3 size,double* beamrot) 
+void JBeamPoints::ComputeBeamRot2D(const unsigned nodcount,const tdouble3* nodinitpos
+  ,const tdouble3* nodpos,const tdouble3 size,double* beamrot,double* beamdx) 
 {
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
 
@@ -306,16 +308,6 @@ void JBeamPoints::ComputeBeamRot2D(const unsigned nodcount,const tdouble3* nodin
   const tdouble3 ptfirst0 =nodinitpos[0];
   const tdouble3 ptlast0  =nodinitpos[nodcount-1];
   tdouble3 dir0=fgeo::VecUnitary(ptlast0-ptfirst0); //-Vector of direction normalized. | Vector de direccion normalizado.
-
-  //-Gets the size of the beam.
-  const double sx=size.x;
-  const double sy=size.y;
-  const double sz=size.z;
-
-  //-Computes the moments of inertia.
-  const double Ixx=sx*(sz*sz*sz)/12;
-  const double Iyy=sy*(sz*sz*sz)/12; //<Second moment of inertia
-  const double Izz=sz*(sx*sx*sx)/12;
 
   //-Compute relative rotations for each node
   for(unsigned idn=0;idn<nodcount;idn++) {
@@ -325,19 +317,22 @@ void JBeamPoints::ComputeBeamRot2D(const unsigned nodcount,const tdouble3* nodin
     const tdouble3 pt0=nodinitpos[idn]; //-Next node position
     const tdouble3 ptpre0=(idn>0         ?nodinitpos[idn-1]:pt0); //<Next initial node position
     const tdouble3 ptpos0=(idn+1<nodcount?nodinitpos[idn+1]:pt); //-Next node position
-    double dx=0,dz=0;
+    double dx=0,dy=0,dz=0;
+    double auxdx=0,auxdy=0,auxdz=0;
+
     if(idn>=nodcount-1){
-      JBeamPoints::GetDistanceX(dir0,pt0  ,ptpre0,dx);
-      JBeamPoints::GetDistanceZ(dir0,ptpre,pt    ,dz);
+      JBeamPoints::GetDistanceDir(dir0,pt0  ,ptpre0,dx,auxdy,auxdz);//<Distance in X
+      JBeamPoints::GetDistanceDir(dir0,ptpre,pt    ,auxdx,auxdy,dz);   //<Distance in Z
     }
     else{
-      JBeamPoints::GetDistanceX(dir0,pt0  ,ptpos0,dx);
-      JBeamPoints::GetDistanceZ(dir0,ptpos,pt    ,dz);
+      JBeamPoints::GetDistanceDir(dir0, pt0, ptpos0,dx,auxdy,auxdz); //<Distance in X
+      JBeamPoints::GetDistanceDir(dir0,ptpos,pt    ,auxdx,auxdy,dz);    //<Distance in Z
     }
     dx=std::abs(dx);
     double rphi=dx?std::asin(dz/dx):0;
     if(fun::IsNAN(rphi)||fun::IsInfinity(rphi))rphi=0;
     beamrot[idn]=rphi;
+    if(beamdx)beamdx [idn]=dx; 
   }
 }
 
@@ -360,51 +355,22 @@ void JBeamPoints::ComputeBendingMoment2D(const unsigned nodcount,const tdouble3*
 {
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
 
-  //-Initial positions
-  const tdouble3 ptfirst0 =nodinitpos[0];
-  const tdouble3 ptlast0  =nodinitpos[nodcount-1];
-  tdouble3 dir0=fgeo::VecUnitary(ptlast0-ptfirst0); //-Vector of direction normalized. | Vector de direccion normalizado.
-
+  //-Arrays for beam rotations and displacement
   double* beamrot=new double[nodcount];
   double* beamdx =new double[nodcount];
   memset(beamrot,0,sizeof(double)*nodcount);
   memset(beamdx ,0,sizeof(double)*nodcount);
 
-  //tdouble3 dirdtv=fgeo::VecUnitary(nodpos[0]-nodpos[nodcount-1]); //-Vector of direction normalized. | Vector de direccion normalizado.
+  //-Compute rotations amd displacements.
+  ComputeBeamRot2D(nodcount,nodinitpos,nodpos,size,beamrot,beamdx);
 
-  //-Gets the size of the beam.
-  const double sx=size.x;
-  const double sy=size.y;
-  const double sz=size.z;
+  // Beam along X-axis
+  const double sy = size.y; // width  (in Y)
+  const double sz = size.z; // height (in Z)
 
-  //-Computes the moments of inertia.
-  const double Ixx=sx*(sz*sz*sz)/12;
-  const double Iyy=sy*(sz*sz*sz)/12; //<Second moment of inertia
-  const double Izz=sz*(sx*sx*sx)/12;
-
-  //-Compute relative rotations for each node
-  for(unsigned idn=0;idn<nodcount;idn++) {
-    const tdouble3 pt=nodpos[idn]; //-Node position
-    const tdouble3 ptpre=(idn>0?         nodpos[idn-1]:pt); //-Previous node position
-    const tdouble3 ptpos=(idn+1<nodcount?nodpos[idn+1]:pt); //-Next node position
-    const tdouble3 pt0=nodinitpos[idn]; //-Next node position
-    const tdouble3 ptpre0=(idn>0         ?nodinitpos[idn-1]:pt0); //<Next initial node position
-    const tdouble3 ptpos0=(idn+1<nodcount?nodinitpos[idn+1]:pt); //-Next node position
-    double dx=0,dz=0;
-    if(idn>=nodcount-1){
-      JBeamPoints::GetDistanceX(dir0,pt0  ,ptpre0,dx);
-      JBeamPoints::GetDistanceZ(dir0,ptpre,pt    ,dz);
-    }
-    else{
-      JBeamPoints::GetDistanceX(dir0,pt0  ,ptpos0,dx);
-      JBeamPoints::GetDistanceZ(dir0,ptpos,pt    ,dz);
-    }
-    dx=std::abs(dx);
-    double rphi=dx?std::asin(dz/dx):0;
-    if(fun::IsNAN(rphi)||fun::IsInfinity(rphi))rphi=0;
-    beamrot[idn]=rphi;
-    beamdx [idn]=dx; 
-  }
+  // Second moments of area for a rectangular section (Y-Z plane)
+  const double Iyy=sy*(sz*sz*sz)/12.0;  //<Bending about Y-axis
+  const double Izz=sz*(sy*sy*sy)/12.0;  //<Bending about Z-axis
 
   //===================================
   //----------------------------
@@ -731,34 +697,25 @@ void JBeamPoints::ComputePartRelPos(const unsigned nodcount,const tdouble3* nodp
       ,fun::Double3gStr(TDouble3(1,0,0)).c_str(),fun::Double3gStr(TDouble3(0,0,1)).c_str(),fun::Double3gStr(dir).c_str()));
   }
 }
-//------------------------------
-//------------------------------
-//-Transform from local to global coordinates
-void JBeamPoints::GetDistance(const unsigned nodcount,const tdouble3* nodinitpos,const tdouble3 node1,const tdouble3 node2,double &dx,double &dy,double &dz){
+
+//==============================================================================
+/// Transform from local to global coordinates
+//==============================================================================
+void JBeamPoints::GetDistance(const unsigned nodcount,const tdouble3* nodinitpos
+  ,const tdouble3 node1,const tdouble3 node2,double &dx,double &dy,double &dz){
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
   //-Initial positions
   const tdouble3 ptfirst =nodinitpos[0];
   const tdouble3 ptlast  =nodinitpos[nodcount-1];
   tdouble3 dir=fgeo::VecUnitary(ptlast-ptfirst); //-Vector of direction normalized. | Vector de direccion normalizado.
-  JBeamPoints::GetDistance(dir,node1,node2,dx,dy,dz);
+  JBeamPoints::GetDistanceDir(dir,node1,node2,dx,dy,dz);
 }
 
-void JBeamPoints::GetDistanceX(const unsigned nodcount,const tdouble3* nodinitpos,const tdouble3 node1,const tdouble3 node2,double &dx){
-  double dy=0,dz=0;;
-  JBeamPoints::GetDistance(nodcount,nodinitpos,node1,node2,dx,dy,dz);
-}
-
-void JBeamPoints::GetDistanceY(const unsigned nodcount,const tdouble3* nodinitpos,const tdouble3 node1,const tdouble3 node2,double &dy){
-  double dx=0,dz=0;;
-  JBeamPoints::GetDistance(nodcount,nodinitpos,node1,node2,dx,dy,dz);
-}
-
-void JBeamPoints::GetDistanceZ(const unsigned nodcount,const tdouble3* nodinitpos,const tdouble3 node1,const tdouble3 node2,double &dz){
-  double dx=0,dy=0;;
-  JBeamPoints::GetDistance(nodcount,nodinitpos,node1,node2,dx,dy,dz);
-}
-
-void JBeamPoints::GetDistance(const tdouble3 dir,const tdouble3 node1,const tdouble3 node2,double &dx,double &dy,double &dz){
+// ============================================================================
+/// Get distance in a given direction
+// ============================================================================
+void JBeamPoints::GetDistanceDir(const tdouble3 dir,const tdouble3 node1
+  ,const tdouble3 node2,double &dx,double &dy,double &dz){
   if (fun::IsEqual(dir,TDouble3(1,0,0),DBL_EPSILON)) {
     dx=node2.x-node1.x; dy=node2.y-node1.y; dz=node2.z-node1.z;
   }
@@ -767,36 +724,4 @@ void JBeamPoints::GetDistance(const tdouble3 dir,const tdouble3 node1,const tdou
   }
   else fun::Run_ExceptioonFun(fun::PrintStr("Only (%s) and (%s) directions are available yet. Given: (%s)"
    ,fun::Double3gStr(TDouble3(1,0,0)).c_str(),fun::Double3gStr(TDouble3(0,0,1)).c_str(),fun::Double3gStr(dir).c_str()));
-}
-
-void JBeamPoints::GetDistanceX(const tdouble3 dir,const tdouble3 node1,const tdouble3 node2,double &dx){
-  double dy=0,dz=0;;
-  JBeamPoints::GetDistance(dir,node1,node2,dx,dy,dz);
-}
-
-void JBeamPoints::GetDistanceY(const tdouble3 dir,const tdouble3 node1,const tdouble3 node2,double &dy){
-  double dx=0,dz=0;;
-  JBeamPoints::GetDistance(dir,node1,node2,dx,dy,dz);
-}
-
-void JBeamPoints::GetDistanceZ(const tdouble3 dir,const tdouble3 node1,const tdouble3 node2,double &dz){
-  double dx=0,dy=0;;
-  JBeamPoints::GetDistance(dir,node1,node2,dx,dy,dz);
-}
-
-void JBeamPoints::GetSize(const unsigned nodcount,const tdouble3* nodinitpos,double &sx,double &sy,double &sz){
-  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
-  //-Initial positions
-  const tdouble3 ptfirst =nodinitpos[0];
-  const tdouble3 ptlast  =nodinitpos[nodcount-1];
-  tdouble3 dir=fgeo::VecUnitary(ptlast-ptfirst); //-Vector of direction normalized. | Vector de direccion normalizado.
-  if (fun::IsEqual(dir,TDouble3(1,0,0),DBL_EPSILON)) {
-    sx=sx; sy=sy; sz=sz;
-  }
-  else if (fun::IsEqual(dir,TDouble3(0,0,1),DBL_EPSILON)) {
-    const double sxx=sx;
-    sx=sz; sy=sy; sz=sxx;
-  }
-  else fun::Run_ExceptioonFun(fun::PrintStr("Only (%s) and (%s) directions are available yet. Given: (%s)"
-    ,fun::Double3gStr(TDouble3(1,0,0)).c_str(),fun::Double3gStr(TDouble3(0,0,1)).c_str(),fun::Double3gStr(dir).c_str()));
 }

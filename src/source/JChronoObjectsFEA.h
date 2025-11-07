@@ -290,7 +290,7 @@ private:
   void ConfigBlocks();
 
   unsigned GetBlockByPos (const tdouble3 pos)const;
-  unsigned GetBlockByPos2 (const tdouble3 pos)const;
+  //unsigned GetBlockByPos2 (const tdouble3 pos)const;
 
   void ReadExtForcesFile(double timestep);
   void ReadExtLoadsFile (double timestep);

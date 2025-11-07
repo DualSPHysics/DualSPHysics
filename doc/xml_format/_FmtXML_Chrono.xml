@@ -175,17 +175,19 @@
 <!-- *** Attribute "scaleforce" in elements <bodyfloating> to enable *** --> 
 <!-- *** the use of a coefficient to scale the forces of each object.*** -->
 <!-- *** The scale factor will be multipled by the fluid force       *** -->
-<scaleforce>
-	<body mkbound="1" x="0.01" y="1" z="1" comment="Scale forces in all directions."/>
-	<body mkbound="2-4" x="0.02" y="1" z="1" comment="Scale forces in all directions."/>
-	<body mkbound="5" file="ScaleForce.csv" comment="Scale forces in all directions."/>
-	<body mkbound="5" comment="Scale forces in all directions.">
-		<scale time="0" x="0.01" y="1" z="1"/>
-		<scale time="5" x="0.5" y="1" z="1"/>
-		<scale time="5" x="0.8" y="1" z="1"/>
-		<scaletime="10" x="1" y="1" z="0.5"/>
-	</body>
-</scaleforce>
+<chrono active="true">
+	<scaleforce>
+		<body mkbound="1" x="0.01" y="1" z="1" comment="Scale forces in all directions."/>
+		<body mkbound="2-4" x="0.02" y="1" z="1" comment="Scale forces in all directions."/>
+		<body mkbound="5" file="ScaleForce.csv" comment="Scale forces in all directions."/>
+		<body mkbound="5" comment="Scale forces in all directions.">
+			<scale time="0" x="0.01" y="1" z="1"/>
+			<scale time="5" x="0.5" y="1" z="1"/>
+			<scale time="5" x="0.8" y="1" z="1"/>
+			<scaletime="10" x="1" y="1" z="0.5"/>
+		</body>
+	</scaleforce>
+</chrono>
 
 <!----------------------------------------------------------------------------------------->
 <!----------------------------------------------------------------------------------------->

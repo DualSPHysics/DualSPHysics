@@ -403,7 +403,6 @@ void JChronoObjectsFEA::RunMotionCpu(double dt,const JSphCpu* sphcpu
     ChFeaList[c]->RunMotionCpu(dt,sphcpu,ridpmot,idp,pos,dcell,velrho,code,boundnor,nstep,timestep);
 }
 
-
 #ifdef _WITHGPU
 //==============================================================================
 /// Computes the motion for each JChronoObjectFEA object on GPU.
@@ -1308,7 +1307,6 @@ void JChronoObjectFEA::RunMotionCpu(double dt,const JSphCpu* sphcpu
   const tdouble3* nodpos=BodyFEA->GetPosArray();
   //-Compute current space vectors of nodes.
   JBeamPoints::ComputeAllNodeVectors(NodeCount,nodpos,NodVec1,NodVec2,Simulate2D);
-  //JBeamPoints::ComputeAllNodeVectors(NodeCount,nodpos,NodVec1,NodVec2,true);
   //-Update position, velocity and normals starting from node positions.
   const int ini=int(IdBegin-CaseNfixed);
   const int count=int(Count);
@@ -1642,11 +1640,10 @@ void JChronoObjectFEA::SaveCsv(double dt,unsigned nstep,double timestep)const{
         }
         tdouble3 sizegb=BodyFEA->GetSize();
         double sx=sizegb.x,sy=sizegb.y,sz=sizegb.z;
-        //JBeamPoints::GetSize(NodeCount,NodInitPos,sx,sy,sz);
         const tdouble3 size=TDouble3(sx,sy,sz);
         double* beamrot=new double[NodeCount];
         memset(beamrot,0,sizeof(double)*NodeCount);
-        JBeamPoints::ComputeBeamRot(NodeCount,NodInitPos,BodyFEA->GetPosArray(),size,beamrot,Simulate2D);
+        JBeamPoints::ComputeBeamRot(NodeCount,NodInitPos,BodyFEA->GetPosArray(),size,beamrot,NULL,Simulate2D);
         //-Saves data.
         //-Guarda datos.
         scsv.SetData();
