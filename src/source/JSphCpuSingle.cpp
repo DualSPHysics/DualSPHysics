@@ -556,6 +556,7 @@ void JSphCpuSingle::RunCellDivide(bool updateperiodic){
   #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
     if(DivCleaning){
       CellDivSingle->SortArray(PsiClean_c->ptr());
+      if(PsiCleanPre_c->Active())CellDivSingle->SortArray(PsiCleanPre_c->ptr());
     }
   #endif                     //<vs_divclean_end>
 

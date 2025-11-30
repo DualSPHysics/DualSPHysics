@@ -886,7 +886,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
               if(boundp2)psicleanp2=psicleanp1;
               float dvpsiclean=-(psicleanp1+psicleanp2)*massp2/(velrhop2.w);
               acep1.x+=dvpsiclean*frx; acep1.y+=dvpsiclean*fry; acep1.z+=dvpsiclean*frz;
-              psicleanr+=(float)Cs0*(float)Cs0*(massp2)*(dvx*frx+dvy*fry+dvz*frz)*(velrhop2.w);
+              psicleanr+=(float)Cs0*(float)Cs0*(massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
             }
           #endif
           //<vs_divclean_end>
