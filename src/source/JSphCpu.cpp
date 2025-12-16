@@ -946,7 +946,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
           }
 
           //-mDBC No-Penetration correction.
+#ifdef ENABLE_NOPEN_FT  //<vs_chges_ini>
+          if(mnopen && (boundp2 || ftp2)){//<vs_m2dbcNP_ini>
+#else                   //<vs_chges_end>
           if(boundp2 && mnopen && !ftp2){//<vs_m2dbcNP_ini>
+#endif                  //<vs_chges>
             if(rr2<nopendp125p){ //-if fluid particle is less than 1.25dp from a boundary particle
               const tfloat3 bnor=boundnor[p2];
               const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
@@ -981,7 +985,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
 
           //===== Viscosity ===== 
           if(compute){
+#ifdef ENABLE_TANVEL_FT //<vs_chges_ini>
+            if(tmdbc2==MDBC2_NoSlipOrFree && (boundp2 || ftp2)){//<vs_m2dbc_ini>
+#else                   //<vs_chges_end>
             if(tmdbc2==MDBC2_NoSlipOrFree && boundp2 && !ftp2){ //<vs_m2dbc_ini>
+#endif                  //<vs_chges>
               const tfloat3 tangentvelp2=tangenvel[p2];
               dvx=velp1.x-tangentvelp2.x;
               dvy=velp1.y-tangentvelp2.y;
@@ -1100,6 +1108,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
         if(nopencountp1.x)nopenshiftp1.x=nopenshiftp1.x/nopencountp1.x;
         if(nopencountp1.y)nopenshiftp1.y=nopenshiftp1.y/nopencountp1.y;
         if(nopencountp1.z)nopenshiftp1.z=nopenshiftp1.z/nopencountp1.z;
+#ifdef ENABLE_NOPEN_FT  //<vs_chges_ini>
+        //-Saves maximum value between bound and ft interaction.
+        if(boundp2){//-Second interaction with fixed and moving boundary.
+          if(abs(nopenshift[p1].x)>abs(nopenshiftp1.x))nopenshiftp1.x=nopenshift[p1].x;
+          if(abs(nopenshift[p1].y)>abs(nopenshiftp1.y))nopenshiftp1.y=nopenshift[p1].y;
+          if(abs(nopenshift[p1].z)>abs(nopenshiftp1.z))nopenshiftp1.z=nopenshift[p1].z;
+        }
+#endif                  //<vs_chges_end>
         nopenshift[p1]=TFloat4(nopenshiftp1.x,nopenshiftp1.y,nopenshiftp1.z,10);
       }
     }//<vs_m2dbcNP_end>

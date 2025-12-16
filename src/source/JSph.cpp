@@ -1571,6 +1571,12 @@ void JSph::VisuConfig(){
     Log->Print(fun::VarStr("  SlipMode",GetSlipName(SlipMode)));
     Log->Print(fun::VarStr("  mDBC-Corrector",MdbcCorrector));
     Log->Print(fun::VarStr("  mDBC-NoPenetration",MdbcNoPen));
+#ifdef ENABLE_NOPEN_FT  //<vs_chges_ini>
+    Log->Print(fun::VarStr("  mDBC-NoPenetrationFt",MdbcNoPen));
+#endif                  //<vs_chges_end>
+#ifdef ENABLE_TANVEL_FT //<vs_chges_ini>
+    Log->Print(fun::VarStr("  mDBC-TanVelFt",true));
+#endif                  //<vs_chges_end>
     ConfigInfo=ConfigInfo+"("+GetSlipName(SlipMode);
     if(MdbcCorrector)ConfigInfo=ConfigInfo+" - Corrector";
     if(MdbcNoPen)ConfigInfo=ConfigInfo+" - NoPen";
