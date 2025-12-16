@@ -1,0 +1,2 @@
+bin/linux/libChrono_core.so filter=lfs diff=lfs merge=lfs -text
+src/lib/linux_gcc/libChrono_core.so filter=lfs diff=lfs merge=lfs -text
