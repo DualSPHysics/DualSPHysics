@@ -645,6 +645,17 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         arp1+=massrhop*(dvx1*frx+dvy1*fry+dvz1*frz);
         // //-Density derivative (Continuity equation).
         arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*velrhop1.w;
+        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+        if(divclean && compute){
+          float psicleanp2=psiclean[p2];
+          if(boundp2)psicleanp2=psicleanp1;
+          psicleanr+=psicleanp1*(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
+          const float dvpsix=shiftp1.x*psicleanp1+shiftp2.x*psicleanp2;
+          const float dvpsiy=shiftp1.y*psicleanp1+shiftp2.y*psicleanp2;
+          const float dvpsiz=shiftp1.z*psicleanp1+shiftp2.z*psicleanp2;
+          psicleanr+=(USE_FLOATING? ftmassp2: massp2)*(dvpsix*frx+dvpsiy*fry+dvpsiz*frz)/velrhop2.w;
+        }
+        #endif
       }
       //<vs_advshift_end>
 
