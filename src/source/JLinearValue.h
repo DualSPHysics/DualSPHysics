@@ -73,7 +73,7 @@ class TiXmlElement;
 class JLinearValue : protected JObject
 {
 protected:
-  static const unsigned SIZEMAX=20000000;
+  static const unsigned SIZEMAX=2000000000; ///<Maximum file size (2GB).
   static const unsigned SIZEINITIAL=500;
 
   std::string File;

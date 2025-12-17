@@ -64,6 +64,11 @@ class JChBody;
 class JChLink;
 class DSPHChronoLib;
 class JLinearValue;
+//<vs_chronofea_ini>
+class JChNodeFea;
+class JChBodyFloating;
+class JChBodyFEA;
+//<vs_chronofea_end>
 
 //##############################################################################
 //# JChronoObjects
@@ -94,9 +99,16 @@ protected:
   const bool UseDVI;     ///<Uses Differential Variational Inequality (DVI) method.
   bool UseChronoSMC;     ///<Uses Smooth Contacts for collisions.
   bool UseCollision;     ///<Activates collisions between chrono objects.
+  //<vs_chronofea_ini>
+  unsigned FeaCollision;      ///<Collision mode for FEA elements
+  double FeaCollisionOverlap; ///<Allowable overlap value
+  //<vs_chronofea_end>
 
   bool WithMotion;       ///<Some Chrono object with geometry is a moving object.
   const tfloat3 Gravity; ///<Gravity acceleration. | Aceleracion por gravedad.
+
+  void* Ptr_VtkSimple_AutoActual;
+  void* Ptr_VtkSimple_AutoDp;
 
   JChronoData* ChronoDataXml; ///<Chrono data loaded from XML. | Datos de Chrono cargados del XML.
   DSPHChronoLib* ChronoLib;   ///<Object for the integrarion with Chrono Engine library. | Objeto para integracion con libreria de Chrono Engine.
@@ -122,6 +134,7 @@ protected:
   void CheckParams(const JChBody* body)const;
   void VisuValues(const JChValues* values)const;
   void VisuBody(const JChBody* body)const;
+  void VisuBodyFEA(const JChBody* body)const;//<vs_chronofea>
   void VisuLink(const JChLink* link)const;
   void SaveVtkScheme_Spring(JSpVtkShape* ss,word mk,word mk1,tdouble3 pt0,tdouble3 pt1
     ,double restlength,double radius,double revlength,int nside)const;
@@ -131,6 +144,11 @@ protected:
   void SetVarScaleForce(const double timestep);
   void ReadLinkCoeffs(JChLink* link,const JXml* sxml,TiXmlElement* ele,bool islinklock=false);
   void ReadScaleForces(const JXml* sxml,TiXmlElement* lis);
+  //<vs_chronofea_ini>
+  void ReadNodes(const JXml* sxml,TiXmlElement* lis)const;
+  JChNodeFea* ReadSingleNode(const JXml* sxml,TiXmlElement* lis,const std::string xmlrow)const;
+  void ConfigRectSection(const JXml* sxml,const TiXmlElement* elesec,const tdouble3 pa,const tdouble3 pb,const unsigned mkbound,tdouble3 &size);
+  //<vs_chronofea_end>
 
 public:
   JChronoObjects(const std::string& dirdata,const std::string& casename
@@ -167,6 +185,12 @@ public:
 
   void SavePart(int part);
 
+  //<vs_chronofea_ini>
+  DSPHChronoLib* GetChronoLib() const{ return(ChronoLib);     }
+  JChronoData*   GetChronoData()const{ return(ChronoDataXml); }
+  JChBodyFloating* ReadBodyFEA(const JXml *sxml,TiXmlElement* ele,unsigned idb,const std::string idname,const word mkbound);
+  //JChBodyMoving* ReadBodyFEA(const JXml *sxml,TiXmlElement* ele,unsigned idb,const std::string idname,const word mkbound,double mass);
+  //<vs_chronofea_end>
 };
 #endif //!DISABLE_CHRONO
 #endif

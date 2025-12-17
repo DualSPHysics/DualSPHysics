@@ -44,6 +44,7 @@
 #include "JMLPistons.h"
 #include "JRelaxZones.h"
 #include "JChronoObjects.h"
+#include "JChronoObjectsFEA.h" //<vs_chronofea>
 #include "JDsMooredFloatings.h"
 #include "JDsFtForcePoints.h"
 #include "JDsAccInput.h"
@@ -105,6 +106,7 @@ JSph::JSph(int gpucount,bool withmpi):Cpu(gpucount==0)
   MLPistons=NULL;
   RelaxZones=NULL;
   ChronoObjects=NULL;
+  ChronoObjectsFEA=NULL;//<vs_chronofea>
   Moorings=NULL;
   ForcePoints=NULL;
   Shifting=NULL;
@@ -150,6 +152,7 @@ JSph::~JSph(){
   delete MLPistons;     MLPistons=NULL;
   delete RelaxZones;    RelaxZones=NULL;
   delete ChronoObjects; ChronoObjects=NULL;
+  delete ChronoObjectsFEA;ChronoObjectsFEA=NULL; //<vs_chronofea>
   delete Moorings;      Moorings=NULL;
   delete ForcePoints;   ForcePoints=NULL;
   delete Shifting;      Shifting=NULL;
@@ -203,6 +206,7 @@ void JSph::InitVars(){
   UseDEM=false;  //(DEM)
   delete[] DemData; DemData=NULL;  //(DEM)
   UseChrono=false;
+  UseChronoFea=false; //<vs_chronofea>
   UseWavegenAWAS=false;
   RhopOut=true; RhopOutMin=700; RhopOutMax=1300;
   TimeMax=TimePart=0;
@@ -1051,6 +1055,13 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
     UseChrono=true;
     if(RigidMode==FTRIGID_Chrono && !ChronoObjects->GetUseCollision())
       Log->PrintfWarning("Collisions are configured in terms of Chrono (RigidAlgorithm=3) but the collisions are disabled in Chrono configuration.");
+    //<vs_chronofea_ini>
+	if(xml.GetNodeSimple("case.execution.special.chrono.configfea",true)){
+	  ChronoObjectsFEA=new JChronoObjectsFEA(&xml,"case.execution.special.chrono.configfea"
+            ,Cpu,Simulate2D,Dp,CaseNfixed,MkInfo,ChronoObjects->GetChronoData(),Gravity);
+    UseChronoFea=true;
+	   if(!ChronoObjectsFEA->GetChObjFeaCount())Run_Exceptioon("There are not FEA floating objects configured.");
+	}//<vs_chronofea_end>
   }
   else if(RigidMode==FTRIGID_Chrono)Run_ExceptioonFile("Chrono configuration in XML file for defined rigid-algorithm is missing.",FileXml);
 
@@ -1163,6 +1174,7 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
         fobj->usechrono=(ChronoObjects && ChronoObjects->ConfigBodyFloating(fblock.GetMkType()
           ,fblock.GetMassbody(),fblock.GetCenter(),inertiaini,fblock.GetTranslationFree()
           ,fblock.GetRotationFree(),fobj->fvel,fobj->fomega));
+        fobj->usefea=(ChronoObjects && ChronoObjectsFEA && ChronoObjectsFEA->UseFea(fobj->mkbound)); //<vs_chronofea>
         //-Additional data.
         fobj->extforcelin=TFloat3(0);
         fobj->extforceang=TFloat3(0);
@@ -1311,23 +1323,22 @@ StDemData JSph::LoadDemData(bool checkdata,const JCasePartBlock* block)const{
   if(checkdata){
     const string objdesc=fun::PrintStr("Object mk=%u (mkbound=%u)",mk,mkbound);
     if(!block->ExistsSubValue("Kfric","value"))Run_Exceptioon(objdesc+" - Value of Kfric is invalid.");
-    //if(!block->ExistsSubValue("Sfric","value"))Run_Exceptioon(objdesc+" - Value of Sfric is invalid.");
+    if(!block->ExistsSubValue("Sfric","value"))Run_Exceptioon(objdesc+" - Value of Sfric is invalid.");
     if(!block->ExistsSubValue("Restitution_Coefficient","value"))Run_Exceptioon(objdesc+" - Value of Restitution_Coefficient is invalid.");
     if(!block->ExistsSubValue("Young_Modulus","value"))Run_Exceptioon(objdesc+" - Value of Young_Modulus is invalid.");
     if(!block->ExistsSubValue("PoissonRatio","value"))Run_Exceptioon(objdesc+" - Value of PoissonRatio is invalid.");
   }
   //-Loads necessary values for collisions using DEM or Chrono.
   data.kfric=block->GetSubValueFloat("Kfric","value",true,FLT_MAX);
-  //data.sfric=block->GetSubValueFloat("Sfric","value",true,FLT_MAX); 
+  data.sfric=block->GetSubValueFloat("Sfric","value",true,FLT_MAX); 
   data.restitu=block->GetSubValueFloat("Restitution_Coefficient","value",true,FLT_MAX);
   data.young=block->GetSubValueFloat("Young_Modulus","value",true,FLT_MAX);
   data.poisson=block->GetSubValueFloat("PoissonRatio","value",true,FLT_MAX);
   if(block->ExistsValue("Kfric_User"))data.kfric=block->GetValueFloat("Kfric_User");
-  //if(block->ExistsValue("Sfric_User"))data.sfric=block->GetValueFloat("Sfric_User");
+  if(block->ExistsValue("Sfric_User"))data.sfric=block->GetValueFloat("Sfric_User");
   if(block->ExistsValue("Restitution_Coefficient_User"))data.restitu=block->GetValueFloat("Restitution_Coefficient_User");
 
   //-Checks and initialises the friction coefficients when one of them was not defined.
-  data.sfric=FLT_MAX; //-Disable sfric.
   if     (data.kfric==FLT_MAX && data.sfric!=FLT_MAX)data.kfric=data.sfric; 
   else if(data.kfric!=FLT_MAX && data.sfric==FLT_MAX)data.sfric=data.kfric;
 
@@ -1743,6 +1754,9 @@ void JSph::VisuRefs(){
   if(WithFloating )Log->Print("- Floating objects (Canelas et al., 2015  https://doi.org/10.1002/fld.4031)");
   if(UseDEM       )Log->Print("- Coupling SPH-DCDEM (Canelas et al., 2017  https://doi.org/10.1061/(ASCE)HY.1943-7900.0001331)");
   if(UseChrono    )Log->Print("- New coupling with Project Chrono (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cpc.2022.108581)");
+  //<vs_chronofea_ini>
+  if(UseChronoFea )Log->Print("- Coupling SPH-FEA for FSI (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cma.2023.115989)");
+  //<vs_chronofea_end>
   if(Moorings     )Log->Print("- Coupling with MoorDynPlus (Dominguez et al., 2019  https://doi.org/10.1016/j.coastaleng.2019.103560)");
   if(Shifting     )Log->Print("- Shifting algorithm (Lind et al., 2012  https://doi.org/10.1016/j.jcp.2011.10.027)");
   if(AccInput     )Log->Print("- External imposed forces (Longshaw and Rogers, 2015  https://doi.org/10.1016/j.advengsoft.2015.01.008)");
@@ -2284,6 +2298,10 @@ void JSph::InitRun(unsigned np,const unsigned* idp,const tdouble3* pos){
     }
     ChronoObjects->Init(MkInfo);
     ChronoObjects->VisuConfig(""," ");
+    //<vs_chronofea_ini>
+    if(ChronoObjectsFEA)ChronoObjectsFEA->Init(FtObjs,FtCount,CaseNpb,ChronoObjects->GetChronoLib(),TimeMax); //<vs_chronofea>
+	  //*?TODO: #> ChronoObjectsFEA->VisuConfig(""," ");
+    //<vs_chronofea_end>
   }
 
   //-Prepares Moorings configuration.
@@ -3284,6 +3302,7 @@ void JSph::SaveData(unsigned npsave,const JDataArrays& arrays
   if(SaveDt)SaveDt->SaveData();
   if(GaugeSystem)GaugeSystem->SaveResults(Part);
   if(ChronoObjects)ChronoObjects->SavePart(Part);
+  if(ChronoObjectsFEA)ChronoObjectsFEA->SavePart(Part); //<vs_chronofea>
   if(Moorings)Moorings->SaveData(Part);
   if(ForcePoints)ForcePoints->SaveData(Part);
   if(DsPips && DsPips->SvData && SvData!=SDAT_None)DsPips->SaveData();

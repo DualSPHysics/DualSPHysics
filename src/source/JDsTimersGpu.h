@@ -49,6 +49,7 @@ typedef enum{
   ,TMG_SuInOut=21
   ,TMG_SuGauges=22
   ,TMG_SuFlexStruc=23 //<vs_flexstruc>
+  ,TMG_SuFea=24       //<vs_chronofea>
 }TpTimersGPU;
 
 //##############################################################################
@@ -94,6 +95,7 @@ public:
     Add(TMG_SuInOut           ,"SU-InOut"      ,0,SvTimers);
     Add(TMG_SuGauges          ,"SU-Gauges"     ,0,SvTimers);
     Add(TMG_SuFlexStruc       ,"SU-FlexStruc"  ,0,SvTimers);  //<vs_flexstruc>
+    Add(TMG_SuFea             ,"SU-FEA"        ,0,SvTimers); //<vs_chronofea>
   }
   
   //==============================================================================
