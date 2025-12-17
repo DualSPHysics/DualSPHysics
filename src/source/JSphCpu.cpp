@@ -886,7 +886,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
               if(boundp2)psicleanp2=psicleanp1;
               float dvpsiclean=-(psicleanp1+psicleanp2)*massp2/(velrhop2.w);
               acep1.x+=dvpsiclean*frx; acep1.y+=dvpsiclean*fry; acep1.z+=dvpsiclean*frz;
-              psicleanr+=(float)Cs0*(float)Cs0*(massp2)*(dvx*frx+dvy*fry+dvz*frz)*(velrhop2.w);
+              psicleanr+=(float)Cs0*(float)Cs0*(massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
             }
           #endif
           //<vs_divclean_end>
@@ -913,6 +913,17 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
             arp1+=massrhop*(dvx1*frx+dvy1*fry+dvz1*frz);
             // //-Density derivative (Continuity equation).
             arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*rhop1;
+            #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+            if(divclean && compute){
+              float psicleanp2=psiclean[p2];
+              if(boundp2)psicleanp2=psicleanp1;
+              psicleanr+=psicleanp1*massp2*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
+              const float dvpsix=shiftvelp1.x*psicleanp1+shiftvelp2.x*psicleanp2;
+              const float dvpsiy=shiftvelp1.y*psicleanp1+shiftvelp2.y*psicleanp2;
+              const float dvpsiz=shiftvelp1.z*psicleanp1+shiftvelp2.z*psicleanp2;
+              psicleanr+=massp2*(dvpsix*frx+dvpsiy*fry+dvpsiz*frz)/velrhop2.w;
+            }
+            #endif
           } //<vs_advshift_end>
 
           const float cbar=(float)Cs0;

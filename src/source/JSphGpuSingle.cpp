@@ -471,6 +471,11 @@ void JSphGpuSingle::RunCellDivide(bool updateperiodic){
     agfloat   psiclean("-",Arrays_Gpu,true);
     CellDivSingle->SortDataArrays(PsiClean_g->cptr(),psiclean.ptr());
     PsiClean_g->SwapPtr(&psiclean);
+    if(PsiCleanPre_g->Active()){
+      agfloat   psicleanpre("-",Arrays_Gpu,true);
+      CellDivSingle->SortDataArrays(PsiCleanPre_g->cptr(),psicleanpre.ptr());
+      PsiCleanPre_g->SwapPtr(&psicleanpre);
+    }
   }
   #endif //<vs_divclean_end>
 
