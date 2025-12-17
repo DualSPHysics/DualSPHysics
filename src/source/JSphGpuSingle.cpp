@@ -706,6 +706,7 @@ void JSphGpuSingle::MdbcBoundCorrection(TpInterStep interstep){
       BoundMode_g->Reserve();     //-BoundOnOff_g is freed in PosInteraction_Forces().
       BoundMode_g->CuMemset(0,n); //-BoundMode_g[]=0=BMODE_DBC
       TangenVel_g->Reserve();     //-TangenVel_g is freed in PosInteraction_Forces().
+      TangenVel_g->CuMemset(0,n); //-TangenVel_g[]=0
       cusph::Interaction_Mdbc2Correction(TKernel,Simulate2D,SlipMode,n,CaseNbound
         ,Gravity,DivData,Map_PosMin,Posxy_g->cptr(),Posz_g->cptr()
         ,PosCell_g->cptr(),Code_g->cptr(),Idp_g->cptr(),BoundNor_g->cptr()
