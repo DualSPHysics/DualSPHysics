@@ -42,12 +42,7 @@ You should have received a copy of the GNU General Public License, along with Du
 
 class JBeamPoints : protected JObject
 {
-private:
-
 public:
-  //static void ComputeSpaceVectors(unsigned cnod,unsigned nodcount,const tdouble3 *nodpos
-  //  ,tdouble3 &vec1,tdouble3 &vec2);
- 
   //- Returns space vectors in nodes.
   static void ComputeNodeVectors2D(unsigned cnod,unsigned nodcount,const tdouble3 *nodpos
     ,const tdouble3 dir,tdouble3 &vec1,tdouble3 &vec2);
@@ -59,7 +54,7 @@ public:
     ,tdouble3 *vec1,tdouble3 *vec2);
   static void ComputeAllNodeVectors3D(const unsigned nodcount,const tdouble3 *nodpos
     ,tdouble3 *vec1,tdouble3 *vec2);
-
+  
   //- Computes particles data in beam starting from initial particles data.
   static void ComputePartDataNode(const unsigned nodcount,const tdouble3 *nodpos
      ,unsigned np,const tdouble3* pos,const tfloat3 *nor
@@ -74,6 +69,17 @@ public:
     ,const tdouble3 *nodvec1,const tdouble3 *nodvec2
     ,unsigned np,const unsigned *partnodnum,const tfloat3 *partnodpos
     ,const tfloat3 *partnodnor,tdouble3* pos,tfloat3 *nor);
+
+  //- Computes the tangent vector in a given node.
+  static tdouble3 ComputeNodeTangent(unsigned cnod,unsigned nodcount,const tdouble3 *nodpos);
+
+  //- Computes the normal vector in a given node.
+  static void ComputeNodeIndexLocalZ(const tplane3d &pla,const double dismax,const double tolerance
+    ,const double dnode,const double invdnode,const unsigned maxcn,const tdouble3 &ps,unsigned &cn,double &localz);
+  //- Computes the ghost position in local coordinates.
+  static bool ComputeGhostLocal(const tplane3d &pla,const double dismax,const double tolerance
+    ,const double dnode,const double invdnode,const unsigned maxcn,const tplane3d &plavec1,const tplane3d *plavec2
+    ,const tdouble3 &ps,const tfloat3 &nn,tdouble3 &psgn_out);
 
   //- Computes the rotation on each node according to the displacement.
   static void ComputeBeamRot(const unsigned nodcount,const tdouble3* nodinitpos
