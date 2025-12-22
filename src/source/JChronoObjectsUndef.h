@@ -64,6 +64,12 @@ public:
 
   void SavePart(int part){};
 
+  //<vs_chronofea_ini>
+  DSPHChronoLib* GetChronoLib() const{ return(NULL); };
+  JChronoData*   GetChronoData()const{ return(NULL); };
+  JChBodyFloating* ReadBodyFEA(const JXml *sxml,TiXmlElement* ele,unsigned idb,const std::string idname,const word mkbound){ return(NULL); };
+  //JChBodyMoving* ReadBodyFEA(const JXml *sxml,TiXmlElement* ele,unsigned idb,const std::string idname,const word mkbound,double mass){ return(NULL); };
+  //<vs_chronofea_end>
 };
 #endif //DISABLE_CHRONO
 #endif

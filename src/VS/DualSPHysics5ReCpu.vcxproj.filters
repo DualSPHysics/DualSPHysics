@@ -515,6 +515,16 @@
       <Filter>Cuda</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JSphGpu_mdbc_iker.h">
+    <ClInclude Include="..\source\JBeamPoints.h">
+      <Filter>Src_Chrono</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsFEA.h">
+      <Filter>Src_Chrono</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsFEAUndef.h">
+      <Filter>Src_Chrono</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsFEA_ker.h">
       <Filter>Cuda</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JDebugSphCpu.h">
@@ -906,6 +916,12 @@
     <ClCompile Include="..\source\JSpVtkShape.cpp">
       <Filter>Common</Filter>
     </ClCompile>
+    <ClCompile Include="..\source\JBeamPoints.cpp">
+      <Filter>Src_Chrono</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JChronoObjectsFEA.cpp">
+      <Filter>Src_Chrono</Filter>
+    </ClCompile>
     <ClCompile Include="..\source\JChronoGeoObj.cpp">
       <Filter>Src_Chrono</Filter>
     </ClCompile>
@@ -995,6 +1011,9 @@
       <Filter>Cuda</Filter>
     </CudaCompile>
     <CudaCompile Include="..\source\JSphGpu_VRes_iker.cu">
+      <Filter>Cuda</Filter>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JChronoObjectsFEA_ker.cu">
       <Filter>Cuda</Filter>
     </CudaCompile>
   </ItemGroup>

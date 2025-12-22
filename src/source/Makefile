@@ -156,16 +156,19 @@ OBINOUTGPU=JSphGpuSingle_InOut.o
 OBMESH=JMeshData.o JMeshTDatas.o JMeshTDatasLoad.o JMeshTDatasSave.o JMeshTDatasDsVel.o JMeshTDatasXml.o
 OBVRES=JSphVRes.o JSphVResZone.o JSphCpuSingle_VRes.o JSphGpuSingle_VRes.o JSphCpu_VRes.o JCaseVRes.o JVResDataLimits.o JDsVresData.o JBoxDef.o
 OBFLEXSTRUC=JSphFlexStruc.o JSphCpu_flexstruc.o
+OBCUDAFEA=JChronoObjectsFEA_ker.o
+OBCHRONOFEA=JChronoObjectsFEA.o JBeamPoints.o
 
 OBJECTS=$(OBJXML) $(OBJSPHMOTION) $(OBCOMMON) $(OBCOMMONDSPH) $(OBSPH) $(OBSPHSINGLE)
 OBJECTS:=$(OBJECTS) $(OBCOMMONGPU) $(OBSPHGPU) $(OBSPHSINGLEGPU) $(OBCUDA)
 OBJECTS:=$(OBJECTS) $(OBWAVERZ) $(OBWAVERZCUDA) $(OBCHRONO) $(OBMOORDYNPLUS)
 OBJECTS:=$(OBJECTS) $(OBINOUT) $(OBINOUTGPU) $(OBMESH) $(OBVRES) $(OBFLEXSTRUC)
+OBJECTS:=$(OBJECTS) $(OBCUDAFEA) $(OBCHRONOFEA)
 
 #=============== DualSPHysics libs to be included ===============
 JLIBS=${LIBS_DIRECTORIES}
 ifeq ($(COMPILE_CHRONO), YES)
-  JLIBS:=$(JLIBS) -ldsphchrono -lChronoEngine 
+  JLIBS:=$(JLIBS) -ldsphchrono -lChrono_core 
 endif
 ifeq ($(COMPILE_WAVEGEN), YES)
   JLIBS:=$(JLIBS) -ljwavegen_64
@@ -242,6 +245,9 @@ JReduSum_ker.o: JReduSum_ker.cu
 
 JRelaxZone_ker.o: JRelaxZone_ker.cu
 	$(NCC) $(NCCFLAGS) JRelaxZone_ker.cu
+
+JChronoObjectsFEA_ker.o: JChronoObjectsFEA_ker.cu
+	$(NCC) $(NCCFLAGS) JChronoObjectsFEA_ker.cu
 
 clean:
 ifeq ($(COMPILE_MOORDYNPLUS), YES)

@@ -41,7 +41,13 @@
 //-Enable/Disable compilation of formulations.
 //#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 //#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
-//#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclan. //<vs_divclean>
+
+//-Enable/Disable compilation options on mDBC2 with floatings.                                             //<vs_chges> 
+#define ENABLE_NOPEN_FT  ///<Activa NoPen correction de mDBC2 tambien para floatings.                      //<vs_chges> 
+#define ENABLE_TANVEL_FT ///<Activa uso de tanvel[] (no-slip y free-slip) de mDBC2 tambien para floatings. //<vs_chges> 
+
+
+#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclan. //<vs_divclean>
 
 
 //#define DISABLE_TIMERS     ///<Compiles without timers. | Compilado sin timers.
@@ -271,6 +277,7 @@ typedef struct{
   tfloat3 faceang;  ///<Angular acceleration of the floating object computed from velocity difference (units:rad/s^2).
   tmatrix3f inertiaini; ///<Initial state inertia tensor in world coordinates (computed or user-given).
   bool usechrono;   ///<Activates the use of Chrono library.
+  bool usefea;      ///<Activates the use of Finite Element Analysis of Chrono library. //<vs_chronofea>
   //-Additional data stored for output results only.
   tfloat3 extforcelin;  ///<External linear forces (moorings and imposed forces) (units:N).
   tfloat3 extforceang;  ///<External angular forces (moorings and imposed forces) (units:N*m*rad).

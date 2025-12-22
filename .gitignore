@@ -9,7 +9,12 @@ src__*
 src/source__*
 src/source/___*
 
+_out_MakePackage/
+
 ## Ignores output of examples in 01_DamBreak.
+examples/*
+
+!examples/main/01_DamBreak
 examples/main/01_DamBreak/*_out
 examples/01_DamBreak/*
 examples_vres/*
@@ -32,3 +37,4 @@ src/lib/vs2022/*.pdb
 src/lib/vs2022/LibDSphMoorDynPlus_*.*
 bin/windows/DualSPHysics*.exe
 bin/linux/DualSPHysics*_linux64
+

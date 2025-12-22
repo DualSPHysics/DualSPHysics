@@ -72,6 +72,7 @@ class JGaugeSystem;
 class JPartsLoad4;
 class JCasePartBlock;
 class JChronoObjects;
+class JChronoObjectsFEA; //<vs_chronofea>
 class JDsMooredFloatings;
 class JDsFtForcePoints;
 class JSphInOut;
@@ -309,6 +310,10 @@ protected:
   //-Variables for Chrono use.
   bool UseChrono;  ///<Use Chrono library for rigid body dynamics.
   JChronoObjects* ChronoObjects;  ///<Object for integration with Chrono Engine.
+  //<vs_chronofea_ini>
+  bool UseChronoFea;  ///<Use Chrono library for flexible body dynamics.
+  JChronoObjectsFEA* ChronoObjectsFEA;	///<Object to manage the Finite Element Analysis (FEA). //<vs_chronofea>
+  //<vs_chronofea_end>
 
   //<vs_flexstruc_ini>
   //-Variables for flexible structures.

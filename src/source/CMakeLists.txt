@@ -169,9 +169,9 @@ set(LINKER_FLAGS "")
 #------------------------------------------------------------------
 # Chrono Engine
 if(ENABLE_CHRONO)
-  message(STATUS "Using ChronoEngine Module")
+  message(STATUS "Using Chrono_core Module")
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    set(LINKER_FLAGS ${LINKER_FLAGS} ChronoEngine dsphchrono)
+    set(LINKER_FLAGS ${LINKER_FLAGS} Chrono_core dsphchrono)
   elseif(MSVC) 
     set(LINKER_FLAGS ${LINKER_FLAGS} dsphchrono)
   endif()

@@ -26,7 +26,6 @@
 #include "JLog2.h"
 #include "JXml.h"
 #include "JCaseParts.h"
-#include "JAppInfo.h"
 #include "JSaveCsv2.h"
 #include "JSpVtkShape.h"
 #include "JRangeFilter.h"
@@ -78,6 +77,10 @@ void JChronoObjects::Reset(){
   UseChronoSMC=false;
   UseCollision=false;
   WithMotion=false;
+  //<vs_chronofea_ini>
+  FeaCollision=0;
+  FeaCollisionOverlap=0;
+  //<vs_chronofea_end>
   delete ChronoDataXml; ChronoDataXml=NULL;
   delete ChronoLib; ChronoLib=NULL;
   CollisionDp=0;
@@ -214,7 +217,7 @@ unsigned JChronoObjects::CreateObjFiles(std::string idname,const std::vector<uns
 void JChronoObjects::ReadXml(const JXml* sxml,TiXmlElement* lis){
   Reset();
   //-Checks XML elements.
-  sxml->CheckElementNames(lis,true,"configfea savedata schemescale gravity timestepper scaleforce ompthreads collision nodes *bodyfixed *bodyfloating *bodymoving *feafloating *link_hinge *link_spheric *link_pointline *link_linearspring *link_coulombdamping *link_pulley *link_pointframe");
+  sxml->CheckElementNames(lis,true,"configfea savedata schemescale gravity timestepper scaleforce ompthreads collision nodes *bodyfixed *bodyfloating *bodymoving *feafloating *link_free *link_hinge *link_spheric *link_pointline *link_linearspring *link_coulombdamping *link_pulley *link_pointframe");
 
   ChronoDataXml=new JChronoData;
   ChronoDataXml->SetUseNSCChrono(UseDVI);
@@ -233,6 +236,11 @@ void JChronoObjects::ReadXml(const JXml* sxml,TiXmlElement* lis){
    
   //-Loads time stepper.
   ChronoDataXml->SetTimeStepper(JChronoData::TpTStepperType::EULER_IL);
+
+  //<vs_chronofea_ini>
+  //-Loads time stepper. Only TpTStepperType::EULER_IL is allowed yet
+  ChronoDataXml->SetTimeStepper(JChronoData::TpTStepperType::EULER_IL);
+  //<vs_chronofea_end>
 
   //-Read the number of threads
   OmpThreads=sxml->ReadElementInt(lis,"ompthreads","value",true,1); //-Default=Single-core
@@ -258,6 +266,12 @@ void JChronoObjects::ReadXml(const JXml* sxml,TiXmlElement* lis){
     }
   }
 
+  //<vs_chronofea_ini>
+  //-Read nodes
+  if(sxml->ExistsElement(lis,"nodes"))  ReadNodes(sxml,lis);
+  //-Get the gravity value. | Coge el valor de gravedad.
+  if(sxml->ReadElementBool(lis,"gravity","value",true,true))ChronoDataXml->SetGravity(Gravity);
+  //<vs_chronofea_end>
   //-Loads body elements.
   CollisionShapes=0;
   unsigned nextidbody=0;
@@ -320,6 +334,17 @@ void JChronoObjects::ReadXml(const JXml* sxml,TiXmlElement* lis){
           }
           ReadXmlValues(sxml,ele->FirstChildElement("values"),body->GetValuesPtr());
         }
+        //<vs_chronofea_ini>
+        else if(elename=="feafloating"){
+          if(UseCollision && !UseChronoSMC) Run_Exceptioon("SMC contacts should be used when the collisions are enabled with FEA objects \'<contactmethod value=\"1\" />\'");
+          JChBodyFloating* body=ReadBodyFEA(sxml,ele,idb,idname,mkbound);		//-For Finite Element
+          if(UseCollision){
+            body->SetModel(mfile,tnormal);
+            body->SetImposeFric(imposefric);
+          }
+          ReadXmlValues(sxml,ele->FirstChildElement("values"),body->GetValuesPtr());
+        }
+        //<vs_chronofea_end>
         else sxml->ErrReadElement(ele,elename,false);
       }
     }
@@ -348,11 +373,22 @@ void JChronoObjects::ReadXml(const JXml* sxml,TiXmlElement* lis){
         if(idx2==UINT_MAX)Run_ExceptioonFile(fun::PrintStr("idbody2 \'%s\' is not found.",idnamebody2.c_str()),xmlrow);
         idbody2=ChronoDataXml->GetBody(idx2)->Idb;
       }
+      //<vs_chronofea_ini> 
+      //-Identify FEA node.
+      const unsigned noderef=sxml->GetAttributeUnsigned(ele,"noderef",true,UINT_MAX);
+      if(noderef!=UINT_MAX){
+        unsigned idxnode=ChronoDataXml->NodeIndexByRef(noderef);
+        if(idxnode==UINT_MAX)Run_ExceptioonFile(fun::PrintStr("noderef \'%d\' is not found.",noderef),xmlrow);
+      }
+      //<vs_chronofea_end> 
 
       //-Defines link name.
       string name=sxml->GetAttributeStr(ele,"name",true);
       if(name.empty()){
         if(idbody2!=UINT_MAX)name=fun::PrintStr("Link_%s_%s",idnamebody1.c_str(),idnamebody2.c_str());
+        //<vs_chronofea_ini> 
+        else if(noderef!=UINT_MAX)name=fun::PrintStr("Link_%s_node%04u",idnamebody1.c_str(),noderef);
+        //<vs_chronofea_end> 
         else name=fun::PrintStr("Link_%s",idnamebody1.c_str());
         if(ChronoDataXml->LinkIndexByName(name)!=UINT_MAX){//-Adds number to name when the name already exists.
           int num=2;
@@ -369,13 +405,19 @@ void JChronoObjects::ReadXml(const JXml* sxml,TiXmlElement* lis){
         JChLinkHinge* link=ChronoDataXml->AddLinkHinge(name,idbody1,idbody2,xmlrow);
         link->SetRotPoint (sxml->ReadElementDouble3(ele,"rotpoint" ));
         link->SetRotVector(sxml->ReadElementDouble3(ele,"rotvector"));
-        ReadLinkCoeffs(link,sxml,ele,false);//-Read Stiffness and Damping
+        ReadLinkCoeffs(link,sxml,ele,true);//-Read Stiffness and Damping
+        ReadXmlValues(sxml,ele->FirstChildElement("values"),link->GetValuesPtr());
+      }
+      else if(elename=="link_free"){
+        JChLinkFree* link=ChronoDataXml->AddLinkFree(name,idbody1,idbody2,xmlrow);
+        link->SetRotPoint (sxml->ReadElementDouble3(ele,"rotpoint" ));
+        ReadLinkCoeffs(link,sxml,ele,true);//-Read Stiffness and Damping
         ReadXmlValues(sxml,ele->FirstChildElement("values"),link->GetValuesPtr());
       }
       else if(elename=="link_spheric"){
         JChLinkSpheric* link=ChronoDataXml->AddLinkSpheric(name,idbody1,idbody2,xmlrow);
         link->SetRotPoint (sxml->ReadElementDouble3(ele,"rotpoint"));
-        ReadLinkCoeffs(link,sxml,ele,false);//-Read Stiffness and Damping
+        ReadLinkCoeffs(link,sxml,ele,true);//-Read Stiffness and Damping
         ReadXmlValues(sxml,ele->FirstChildElement("values"),link->GetValuesPtr());
       }
       else if(elename=="link_pointline"){
@@ -429,6 +471,16 @@ void JChronoObjects::ReadXml(const JXml* sxml,TiXmlElement* lis){
         link->SetRadius2(sxml->ReadElementFloat(ele,"radius2","value"));
         ReadXmlValues(sxml,ele->FirstChildElement("values"),link->GetValuesPtr());
       }
+      //<vs_chronofea_ini> 
+      //-Creates link object.
+      else if(elename=="link_pointframe"){
+        if(idnamebody1=="NULL")Run_ExceptioonFile("link_pointframe uses a rigid body and a FEA node.",xmlrow);
+        JChLinkPointFrame* link=ChronoDataXml->AddLinkPointFrame(name,idbody1,idbody2,xmlrow);
+        link->SetRotPoint (sxml->ReadElementDouble3(ele,"rotpoint",true,TDouble3(DBL_MAX)));
+        link->SetNodeRef (noderef);
+        ReadXmlValues(sxml,ele->FirstChildElement("values"),link->GetValuesPtr());
+      }
+      //<vs_chronofea_end> 
       else sxml->ErrReadElement(ele,elename,false);
     }
     ele=ele->NextSiblingElement();
@@ -453,6 +505,29 @@ void JChronoObjects::ReadXml(const JXml* sxml,TiXmlElement* lis){
 void JChronoObjects::ReadLinkCoeffs(JChLink* link,const JXml* sxml,TiXmlElement* ele,bool islinklock){
   double k=sxml->ReadElementDouble (ele,"stiffness","value",true,DBL_MAX);
   double c=sxml->ReadElementDouble (ele,"damping","value",true,DBL_MAX);
+  //<vs_chronodev_ini>
+  if(islinklock){
+    double lk=sxml->ReadElementDouble (ele,"linstiffness","value",true,DBL_MAX);
+    double lc=sxml->ReadElementDouble (ele,"lindamping","value",true,DBL_MAX);
+    JChLinkLock* linktype=(JChLinkLock*)link;
+    //-Check the use of linear stiffness and damping
+    bool uselinc=lk==DBL_MAX && lc==DBL_MAX?false:true;
+    linktype->SetUseLinConst(uselinc);
+    if(uselinc){
+      linktype->SetLinStiffness(lk);
+      linktype->SetLinDamping(lc);
+    }
+    double rk=sxml->ReadElementDouble (ele,"rotstiffness","value",true,k);
+    double rc=sxml->ReadElementDouble (ele,"rotdamping","value",true,c);
+    //-Check the use of rotational stiffness and damping
+    bool userotc=rk==DBL_MAX && rc==DBL_MAX?false:true;
+    linktype->SetUseRotConst(userotc);
+    if(userotc){
+      linktype->SetStiffness(rk);
+      linktype->SetDamping(rc);
+    }
+  }
+  //<vs_chronodev_end>
   
   const unsigned nl=ChronoDataXml->GetLinkCount();   //-Number of links.
   const unsigned pl=ChronoDataXml->GetPosLink(link); //-Position of link.
@@ -519,6 +594,138 @@ void JChronoObjects::ReadScaleForces(const JXml* sxml,TiXmlElement* lis){
     ele=ele->NextSiblingElement();
   }
 }
+
+//<vs_chronofea_ini>
+//==============================================================================
+/// Reads the Finit Elements from the XML file
+//==============================================================================
+JChBodyFloating* JChronoObjects::ReadBodyFEA(const JXml* sxml,TiXmlElement* ele,unsigned idb,const std::string idname,const word mkbound) {
+  const string xmlrow=sxml->ErrGetFileRow(ele);
+  JChBodyFEA* body_ret=NULL; //-Body to return
+  TiXmlElement fea=*ele; 
+  if(sxml->ExistsElement(&fea, "beamEuler")) {
+    JChBeamEuler* body=ChronoDataXml->AddBeamEulerFloating(idb,idname,mkbound,xmlrow);
+    ChronoDataXml->SetUseFEA(true); body->SetUseFEA(true);//This configures the rigth solver for Finite Elements 
+    ReadXmlValues(sxml,ele->FirstChildElement("values"),body->GetValuesPtr());
+    //-Beam element
+    TiXmlElement* beam=fea.FirstChildElement("beamEuler");
+    if(!beam) Run_ExceptioonFile(fun::PrintStr("The tag <beamEuler> is missing."),sxml->ErrGetFileRow(beam));
+    sxml->CheckElementNames(beam,true,"pointA pointB section");
+    //-Beam properties
+    tdouble3 pa=TDouble3(0);
+    tdouble3 pb=TDouble3(0);
+   if(sxml->ExistsElement(beam,"pointA") && sxml->ExistsElement(beam,"pointB")){
+      JChNodeFea nodeA;
+      JChNodeFea nodeB;
+      const unsigned refA=(sxml->ReadElementUnsigned(beam,"pointA","noderef",true,UINT_MAX));
+      if(refA!=UINT_MAX) nodeA=JChNodeFea(*ChronoDataXml->GetNodeFeaByRef(refA));
+      else nodeA=(*ReadSingleNode(sxml,beam->FirstChildElement("pointA"),xmlrow));
+      const unsigned refB=(sxml->ReadElementUnsigned(beam,"pointB","noderef",true,UINT_MAX));
+      if(refB!=UINT_MAX) nodeB=JChNodeFea(*ChronoDataXml->GetNodeFeaByRef(refB));
+      else nodeB=(*ReadSingleNode(sxml,beam->FirstChildElement("pointB"),xmlrow));
+      //-Assign nodes
+      body->SetNodeA(nodeA);
+      body->SetNodeB(nodeB);
+      pa=nodeA.GetPos();
+      pb=nodeB.GetPos();
+    }else Run_ExceptioonFile(fun::PrintStr("<pointA> and <pointB> should be defined for each <feafloating>."),sxml->ErrGetFileRow(beam));
+
+    const unsigned segments=sxml->GetAttributeUnsigned(beam,"segments",true,1);
+    body->SetSegmentCount(segments);
+      
+    if(segments)body->SetBuild(JChBodyFEA::TpBuild::Auto  ); //-Auto
+    else        body->SetBuild(JChBodyFEA::TpBuild::Manual); //-Manual
+
+    body->CalculateNodes(Dp); //Call this after segment and order assign
+
+    //-Material Beam properties
+    TiXmlElement* elesec=beam->FirstChildElement("section");
+    if(!elesec) Run_ExceptioonFile(fun::PrintStr("The tag <section> is missing."),sxml->ErrGetFileRow(elesec));
+    
+    if (sxml->ExistsElement(elesec, "size"))
+      Run_ExceptioonFile(fun::PrintStr("The option \'size\' is deprecated. For rectangular shapes you should use the options \'width\' and \'thickness\'.\nExample:  <width value=\"1\"/>; <thickness value=\"0.02\"/>."),sxml->ErrGetFileRow(elesec));
+
+    sxml->CheckElementNames(elesec,true,"axrigmul radius width thickness density poisson youngmodulus rgdamping stiffness");
+    
+    const unsigned shape=sxml->GetAttributeInt(elesec,"shape",false);
+    if(shape<0||shape>1)Run_ExceptioonFile(fun::PrintStr("Shape value should be 0 or 1."),sxml->ErrGetFileRow(elesec));
+    body->SetShape(shape==JChBodyFEA::TpShape::Circular?JChBodyFEA::TpShape::Circular:JChBodyFEA::TpShape::Rectangular);
+    JChBeamEuler::StSectionAdv* section=new JChBeamEuler::StSectionAdv();
+    if(shape==JChBeamIGA::TpShape::Circular)section->Radius=sxml->ReadElementDouble(elesec,"radius","value");
+    else{
+      tdouble3 size=TDouble3(0);
+      ConfigRectSection(sxml,elesec,pa,pb,mkbound,size);
+      section->Size=size;
+    }
+    //section->Iyy=sxml->ReadElementDouble(elesec,"iyy","value",true,1);
+    //section->Izz=sxml->ReadElementDouble(elesec,"izz","value",true,1);
+    section->AxRigMul=sxml->ReadElementDouble(elesec,"axrigmul","value",true,1);
+    section->Density=sxml->ReadElementDouble(elesec,"density","value",true,1000);
+    section->Stiffness=sxml->ReadElementDouble(elesec,"stiffness","value",true,0.01e9);
+    section->RaleyghDamping=sxml->ReadElementDouble(elesec,"rgdamping","value",true,0.0);
+    section->Young=sxml->ReadElementDouble(elesec,"youngmodulus","value",true,0.0);
+    section->Poisson=sxml->ReadElementDouble(elesec,"poisson","value",true,0.0);
+    if(!section->Poisson)Run_ExceptioonFile(fun::PrintStr("Poisson Ratio cannot be 0."),sxml->ErrGetFileRow(ele));
+
+    body->SetSection(*section); //adds the section to the body
+    body_ret=body; ///<Pointer to return
+  }
+  else Run_ExceptioonFile(fun::PrintStr("Finite Element type is not allowed."),sxml->ErrGetFileRow(ele)); 
+
+  //-Set the collision mode if the collisions are enabled
+  if(UseCollision){
+    body_ret->SetCollisionMode(JChBodyFEA::TpCollisionFEA::Mesh_RigidBody);
+    body_ret->SetCollisionOverlap(FeaCollisionOverlap);
+  }
+  return(body_ret);
+}
+
+//==============================================================================
+/// Configures the section of beams for rectangular shapes.
+//==============================================================================
+void JChronoObjects::ConfigRectSection(const JXml *sxml,const TiXmlElement *elesec,const tdouble3 pa,const tdouble3 pb,const unsigned mkbound,tdouble3 &size){
+  //section->Size=sxml->ReadElementDouble3(elesec,"size");
+  const float wy=sxml->ReadElementFloat(elesec,"width","value",true,1);
+  const float wz=sxml->ReadElementFloat(elesec,"thickness","value",false);
+  size=TDouble3(fgeo::PointsDist(pa,pb),wy,wz);
+  if(Simulate2D && size.y!=1) Log->PrintfWarning("Size in Y-Direction should be the unit for FEA elements in 2D simulations (mkbound=%u).",mkbound);
+  if(!size.x) Run_ExceptioonFile(fun::PrintStr("The size of the axial axis cannot be 0."),sxml->ErrGetFileRow(elesec));
+  if(!size.y) Run_ExceptioonFile(fun::PrintStr("The width of the cross section cannot be 0."),sxml->ErrGetFileRow(elesec));
+  if(!size.z) Run_ExceptioonFile(fun::PrintStr("The size of the cross section cannot be 0 in any direction."),sxml->ErrGetFileRow(elesec));
+}
+
+//==============================================================================
+/// Reads list of nodes in the XML node.
+//==============================================================================
+void JChronoObjects::ReadNodes(const JXml* sxml,TiXmlElement* lis)const{
+  TiXmlElement* ele=lis->FirstChildElement("nodes");
+  const std::string xmlrow=sxml->ErrGetFileRow(ele);
+  sxml->CheckElementNames(ele,true,"*node");
+  ele=ele->FirstChildElement();
+  while(ele){
+    std::string cmd=ele->Value();
+    if(cmd.length()&&cmd[0]!='_' && sxml->CheckElementActive(ele)){
+      if(cmd=="node")ReadSingleNode(sxml,ele,xmlrow);
+    }
+    ele=ele->NextSiblingElement();
+  }
+}
+
+//==============================================================================
+/// Reads a single node in the XML node. Adds it to JChronoData and returns it.
+//==============================================================================
+JChNodeFea* JChronoObjects::ReadSingleNode(const JXml* sxml,TiXmlElement* lis,const std::string xmlrow)const{
+  tdouble3 pos=sxml->GetAttributeDouble3(lis); //-Get the vector of position. | Coge el vector de posiciones.
+  unsigned ref=sxml->GetAttributeUnsigned(lis,"ref",true,UINT_MAX);
+  bool fixed=sxml->GetAttributeBool(lis,"fixed",true,false);
+  double mass=sxml->GetAttributeDouble(lis,"mass",true,0.0);
+  //-Initial conditions
+  tfloat3 linearVelini =sxml->ReadElementFloat3(lis,(sxml->ExistsElement(lis,"linearvelini" )? "linearvelini" : "velini"  ),true);
+  tfloat3 angularVelini=sxml->ReadElementFloat3(lis,(sxml->ExistsElement(lis,"angularvelini")? "angularvelini": "omegaini"),true);
+  
+  return ChronoDataXml->AddNodeFea(xmlrow,ref,pos,mass,fixed,linearVelini,angularVelini);
+}
+//<vs_chronofea_end>
 
 //==============================================================================
 /// Reads list of values in the XML node.
@@ -591,6 +798,13 @@ void JChronoObjects::SaveVtkScheme()const{
     if(link->GetBodyRefCount()<1)Run_Exceptioon("Link without body reference.");
     const word mk=link->GetBodyRef(0)->MkBound+MkBoundFirst;
     switch(link->Type){
+      case JChLink::LK_Free:{
+        const JChLinkFree* linktype=(const JChLinkFree*)link;
+        ss.AddSphere(linktype->GetRotPoint(),ds*2,mk);
+        const tdouble3 pt=linktype->GetRotPoint();
+        const tdouble3 v=fgeo::VecUnitary(linktype->GetSlidingVector())*(ds*4);
+        ss.AddCylinder(pt-(v*4.),pt+(v*4.),ds*1.5,mk);
+      }break;
       case JChLink::LK_Hinge:{
         const JChLinkHinge* linktype=(const JChLinkHinge*)link;
         const tdouble3 pt=linktype->GetRotPoint();
@@ -638,6 +852,11 @@ void JChronoObjects::SaveVtkScheme()const{
         const tdouble3 v=fgeo::VecUnitary(linktype->GetRotVector())*(ds*2);
         ss.AddCylinder(pt-v,pt+v,ds*1.5,mk);
       }break;
+      //<vs_chronofea_ini>
+      case JChLink::LK_PointFrame:{
+        const JChLinkPointFrame* linktype=(const JChLinkPointFrame*)link;
+        //*?TODO
+      }break;//<vs_chronofea_end>
       default: Run_Exceptioon("Type of link is not supported.");
     }
   }
@@ -687,7 +906,7 @@ void JChronoObjects::Init(const JSphMk* mkinfo){
   //-Creates VTK file with the scheme of Chrono objects.
   SaveVtkScheme();
   //-Creates and configures object ChronoLib.
-  ChronoLib=new DSPHChronoLibSC(*ChronoDataXml);
+  ChronoLib=new DsChronoCpuSingle(*ChronoDataXml);
   const bool svforces=SaveDataTime>=0;
   ChronoLib->Config(AppInfo.GetDirOut(),svforces,Simulate2D);
   if(svforces){
@@ -781,7 +1000,7 @@ void JChronoObjects::VisuBody(const JChBody* body)const{
 
   if(!body->GetModelFile().empty() && UseCollision){
     Log->Printf("    Kfric........: %g %s",body->GetKfric(),body->GetImposeFric()?"(Impose)":"");
-    //Log->Printf("    Sfric........: %g %s",body->GetSfric(),body->GetImposeFric()?"(Impose)":"");
+    Log->Printf("    Sfric........: %g %s",body->GetSfric(),body->GetImposeFric()?"(Impose)":"");
     Log->Printf("    Restitution..: %g",body->GetRestitu());
     if(UseChronoSMC){
       Log->Printf("    Young_Modulus: %g",body->GetYoung());
@@ -795,6 +1014,7 @@ void JChronoObjects::VisuBody(const JChBody* body)const{
     Log->Printf("    Scale Force..: (%s)",fun::Float3gStr(body->GetScaleForce()).c_str());
   if (body->GetUseVarScaleForce())
     Log->Printf("    Scale Force..: Yes (Variable)");
+  if(body->GetUseFEA())VisuBodyFEA(body);  //<vs_chronofea>
   VisuValues(body->GetValuesPtr());
   if(body->GetLinkRefCount()){
     Log->Printf("    Links......: %u",body->GetLinkRefCount());
@@ -803,6 +1023,43 @@ void JChronoObjects::VisuBody(const JChBody* body)const{
     }
   }
 }
+//<vs_chronofea_ini>
+//==============================================================================
+/// Shows Finite Element configuration using Log.
+//==============================================================================
+void JChronoObjects::VisuBodyFEA(const JChBody* body)const{
+  const JChBodyFEA* bodyFEA=(const JChBodyFEA*)body;
+	Log->Printf("    %s properties:",bodyFEA->TypeFEAToStr().c_str());
+	switch(bodyFEA->GetTypeFEA()){
+    //-JChBeamEuler
+    case JChBodyFEA::TpBodyFEA::BeamEuler:{
+      const JChBeamEuler* beam=(const JChBeamEuler*)bodyFEA;
+      Log->Printf("      PointA ......: (%s)",fun::Double3gStr(beam->GetPointA()).c_str());
+      Log->Printf("      PointB ......: (%s)",fun::Double3gStr(beam->GetPointB()).c_str());
+      Log->Printf("      Segments ....: %u"  ,beam->GetSegmentCount());
+      Log->Printf("      Order .......: %s"  ,beam->OrderToStr().c_str());
+      Log->Printf("      Mode ........: %s"  ,beam->BuildToStr().c_str());
+      Log->Printf("      Nodes .......: %u"  ,beam->GetNodeCount());
+      Log->Printf("      Shape .......: %s"  ,beam->ShapeToStr().c_str());
+      Log->Printf("      Gravity .....: %s"  ,beam->GetUseGravity()?"Yes":"No");
+      Log->Printf("      Linear Loads.: %s"  ,beam->GetUseLinLoads()?"Yes":"No");
+      if(beam->GetShape()==JChBodyFEA::TpShape::Circular)
+        Log->Printf("        Radius .........: %g ",beam->GetSection()->Radius);
+      else
+        Log->Printf("        Size ........: (%s) [m]",fun::Double3gStr(beam->GetSection()->Size).c_str());
+      //Log->Printf("        Iyy ............: %g ",beam->GetSection()->Iyy);
+      //Log->Printf("        Izz ............: %g ",beam->GetSection()->Izz);
+      Log->Printf("        Young Modulus ..: %g ",beam->GetSection()->Young);
+      Log->Printf("        Poisson ........: %g ",beam->GetSection()->Poisson);
+      Log->Printf("        RaleyghDamping .: %g ",beam->GetSection()->RaleyghDamping);
+      Log->Printf("        Density ........: %g ",beam->GetSection()->Density);
+      //Log->Printf("        Stiffness ......: %g ",beam->GetSection()->Stiffness);
+      Log->Printf("        AxRigMul........: %g ",beam->GetSection()->AxRigMul);
+    }	break;
+    default: Run_Exceptioon("Type of FEA is not supported.");	break;
+  }
+}
+//<vs_chronofea_end>
 
 //==============================================================================
 /// Shows link configuration using Log.
@@ -810,6 +1067,10 @@ void JChronoObjects::VisuBody(const JChBody* body)const{
 void JChronoObjects::VisuLink(const JChLink* link)const{
   Log->Printf("  Link \"%s\" -  type: %s",link->Name.c_str(),link->TypeToStr(link->Type).c_str());
   switch(link->Type){
+    case JChLink::LK_Free:{
+      const JChLinkFree* linktype=(const JChLinkFree*)link;
+      Log->Printf("    Rotation point......: (%s)",fun::Double3gStr(linktype->GetRotPoint()).c_str());
+    }break;
     case JChLink::LK_Hinge:{
       const JChLinkHinge* linktype=(const JChLinkHinge*)link;
       Log->Printf("    Rotation point: (%s)",fun::Double3gStr(linktype->GetRotPoint()).c_str());
@@ -846,11 +1107,21 @@ void JChronoObjects::VisuLink(const JChLink* link)const{
       Log->Printf("    Radius body1..: %g",linktype->GetRadius());
       Log->Printf("    Radius body2..: %g",linktype->GetRadius2());
     }break;
+    //<vs_chronofea_ini>
+    case JChLink::LK_PointFrame:{
+      const JChLinkPointFrame* linktype=(const JChLinkPointFrame*)link;
+      Log->Printf("    Rotation point: (%s)",fun::Double3gStr(linktype->GetRotPoint()).c_str());
+    }break;//<vs_chronofea_end>
     default: Run_Exceptioon("Type of link is not supported.");
   }
   if(link->Type!=JChLink::LK_CoulombDamping && link->Type!=JChLink::LK_Pulley && link->Type!=JChLink::LK_PointFrame){
     Log->Printf("    Stiffness.....: %s",link->GetVariableK()?"Variable":fun::PrintStr("%g",link->GetStiffness()).c_str());
     Log->Printf("    Damping.......: %s",link->GetVariableC()?"Variable":fun::PrintStr("%g",link->GetDamping()).c_str());
+  }
+  if(link->GetUseLinConst() && (link->Type==JChLink::LK_Free || link->Type==JChLink::LK_PointLine)){
+    const JChLinkLock* linktype=(const JChLinkLock*)link;
+    Log->Printf("    Linear Stiffness....: %s",fun::PrintStr("%g",linktype->GetLinStiffness()).c_str());
+    Log->Printf("    Linear Damping......: %s",fun::PrintStr("%g",linktype->GetLinDamping()).c_str());
   }
   VisuValues(link->GetValuesPtr());
   if(link->GetBodyRefCount()){
@@ -859,6 +1130,7 @@ void JChronoObjects::VisuLink(const JChLink* link)const{
       Log->Printf("      Body_%04u \"%s\"",link->GetBodyRef(c)->Idb,link->GetBodyRef(c)->IdName.c_str());
     }
   }
+  //if(link->Type==JChLink::LK_PointFrame)Log->Printf("      Node_%04u \"%s\"",((const JChLinkPointFrame*)link)->NodeRef); //<vs_chronofea>
 }
 
 //==============================================================================
@@ -867,8 +1139,7 @@ void JChronoObjects::VisuLink(const JChLink* link)const{
 void JChronoObjects::VisuConfig(std::string txhead, std::string txfoot)const{
   if(!txhead.empty())Log->Print(txhead);
   const JChronoData* chdata=ChronoLib->GetChronoData();
-  std::string appname=fun::PrintStr("DSPHChronoLib %s (%s)",ChronoLib->DsphChVersion.c_str(),ChronoLib->DsphChDate.c_str());
-  Log->Printf("%s\n%s",appname.c_str(),fun::StrFillEnd("","=",unsigned(appname.size())+1).c_str());
+  Log->Printf("%s",ChronoLib->GetLicense().c_str());
   Log->Printf("  Chrono version.......: %s",ChronoLib->ChronoVersion.c_str());
   Log->Printf("  DSPH coupled version.: %s",ChronoLib->DsphVersion.c_str());
   Log->Printf("  Data directory.......: [%s]",chdata->GetDataDir().c_str());
@@ -980,7 +1251,6 @@ void JChronoObjects::SetVarLinkCoeff(const double timestep){
   for(unsigned c=0;c<StiffnessV.size() && c<nl;c++)if(StiffnessV[c]){
     JChLink* link=chdata->GetLink(c);
     if(link->GetVariableK())link->SetStiffness(StiffnessV[c]->GetValue(timestep));
-
   }
   //-Damping
   for(unsigned c=0;c<DampingV.size() && c<nl;c++)if(DampingV[c]){
@@ -1041,9 +1311,4 @@ void JChronoObjects::SavePart(int part){
     }
   }
 }
-
 #endif
-
-
-
-

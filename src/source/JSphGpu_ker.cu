@@ -645,6 +645,17 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         arp1+=massrhop*(dvx1*frx+dvy1*fry+dvz1*frz);
         // //-Density derivative (Continuity equation).
         arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*velrhop1.w;
+        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+        if(divclean && compute){
+          float psicleanp2=psiclean[p2];
+          if(boundp2)psicleanp2=psicleanp1;
+          psicleanr+=psicleanp1*(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
+          const float dvpsix=shiftp1.x*psicleanp1+shiftp2.x*psicleanp2;
+          const float dvpsiy=shiftp1.y*psicleanp1+shiftp2.y*psicleanp2;
+          const float dvpsiz=shiftp1.z*psicleanp1+shiftp2.z*psicleanp2;
+          psicleanr+=(USE_FLOATING? ftmassp2: massp2)*(dvpsix*frx+dvpsiy*fry+dvpsiz*frz)/velrhop2.w;
+        }
+        #endif
       }
       //<vs_advshift_end>
 
@@ -678,7 +689,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       }
 
       //-mDBC No-Penetration correction.
+#ifdef ENABLE_NOPEN_FT  //<vs_chges_ini>
+      if(mnopen && (boundp2 || ftp2)){//<vs_m2dbcNP_ini>
+#else                   //<vs_chges_end>
       if(boundp2 && mnopen && !ftp2){//<vs_m2dbcNP_ini>
+#endif                  //<vs_chges>
         if(rr2<CTE.nopendp125p){ //-if fluid particle is less than 1.25dp from a boundary particle
           const float3 bnor=boundnor[p2];
           const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
@@ -713,7 +728,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
       //===== Viscosity ===== 
       if(compute){
+#ifdef ENABLE_TANVEL_FT //<vs_chges_ini>
+        if(tmdbc2==MDBC2_NoSlipOrFree  && (boundp2 || ftp2)){ //<vs_m2dbc_ini>
+#else                   //<vs_chges_end>
         if(tmdbc2==MDBC2_NoSlipOrFree && boundp2 && !ftp2){ //<vs_m2dbc_ini>
+#endif                  //<vs_chges>
           const float3 tangentvelp2=tangenvel[p2];
           dvx=velrhop1.x-tangentvelp2.x;
           dvy=velrhop1.y-tangentvelp2.y;
@@ -1750,6 +1769,55 @@ void MoveMatBound(byte periactive,bool simulate2d,unsigned np,unsigned ini
   }
 }
 
+//<vs_chronofea_ini>
+//------------------------------------------------------------------------------
+/// Applies a matrix movement to a set of particles.
+/// Aplica un movimiento matricial a un conjunto de particulas.
+//------------------------------------------------------------------------------
+template<bool periactive,bool simulate2d> __global__ void KerMovePartsFEA(unsigned n,unsigned ini,double dt
+  ,const unsigned *ftridp,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
+  ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code,float3 *boundnor)
+{
+  unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  if(p<n){
+    int pid=ftridp[p+ini];
+    if(pid>=0){
+      const double2 rxy=posxy[pid];
+      const double  rz =posz [pid];
+      const double2 cxy=cpyposxy[p];
+      const double  cz =cpyposz [p];
+      //-Computes displacement and updates position.
+      const double dx=cxy.x-rxy.x;
+      const double dy=(simulate2d?0:cxy.y-rxy.y);
+      const double dz=cz-rz;
+      KerUpdatePos<periactive>(rxy,rz,dx,dy,dz,false,pid,posxy,posz,dcell,code);
+      //-Computes velocity.
+      velrho[pid]=make_float4(float(dx/dt),float(dy/dt),float(dz/dt),velrho[pid].w);
+      //-Computes normal.
+      if(boundnor)boundnor[pid]=cpyboundnor[p];
+    }
+  }
+}
+
+//==============================================================================
+/// Applies a matrix movement to a set of particles.
+/// Aplica un movimiento matricial a un conjunto de particulas.
+//==============================================================================
+void MovePartsFEA(byte periactive,bool simulate2d,unsigned np,unsigned ini,double dt
+  ,const unsigned *ftridp,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
+  ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code,float3 *boundnor)
+{
+  dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
+  if(periactive){ const bool peri=true;
+    if(simulate2d)KerMovePartsFEA<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFEA<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+  }
+  else{ const bool peri=false;
+    if(simulate2d)KerMovePartsFEA<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFEA<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+  }
+}
+//<vs_chronofea_end>
 
 //------------------------------------------------------------------------------
 /// Applies a matrix movement to a set of particles.
