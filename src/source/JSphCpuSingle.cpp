@@ -562,6 +562,7 @@ void JSphCpuSingle::RunCellDivide(bool updateperiodic){
   #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
     if(DivCleaning){
       CellDivSingle->SortArray(PsiClean_c->ptr());
+      if(PsiCleanPre_c->Active())CellDivSingle->SortArray(PsiCleanPre_c->ptr());
     }
   #endif                     //<vs_divclean_end>
 
@@ -767,10 +768,11 @@ void JSphCpuSingle::MdbcBoundCorrection(TpInterStep interstep){
         ,Idp_c->cptr(),BoundNor_c->cptr(),Velrho_c->ptr());
     }
     else{ //<vs_m2dbc_ini>
-      const unsigned nmode=(UseNormalsFt? Np: Npb);
-      BoundMode_c->Reserve();       //-BoundMode_c is freed in PosInteraction_Forces().
-      BoundMode_c->Memset(0,nmode); //-BoundMode_c[]=0=BMODE_DBC
-      TangenVel_c->Reserve();       //-TangenVel_c is freed in PosInteraction_Forces().
+      const unsigned n=(UseNormalsFt? Np: Npb);
+      BoundMode_c->Reserve();   //-BoundMode_c is freed in PosInteraction_Forces().
+      BoundMode_c->Memset(0,n); //-BoundMode_c[]=0=BMODE_DBC
+      TangenVel_c->Reserve();   //-TangenVel_c is freed in PosInteraction_Forces().
+      TangenVel_c->Memset(0,n); //-TangenVel_c[]=0
       Interaction_Mdbc2Correction(DivData,Pos_c->cptr(),Code_c->cptr()
         ,Idp_c->cptr(),BoundNor_c->cptr(),MotionVel_c->cptr(),MotionAce_c->cptr()
         ,Velrho_c->ptr(),BoundMode_c->ptr(),TangenVel_c->ptr());

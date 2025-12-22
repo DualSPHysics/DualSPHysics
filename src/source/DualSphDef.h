@@ -41,7 +41,13 @@
 //-Enable/Disable compilation of formulations.
 //#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 //#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
-//#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclan. //<vs_divclean>
+
+//-Enable/Disable compilation options on mDBC2 with floatings.                                             //<vs_chges> 
+#define ENABLE_NOPEN_FT  ///<Activa NoPen correction de mDBC2 tambien para floatings.                      //<vs_chges> 
+#define ENABLE_TANVEL_FT ///<Activa uso de tanvel[] (no-slip y free-slip) de mDBC2 tambien para floatings. //<vs_chges> 
+
+
+#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclan. //<vs_divclean>
 
 
 //#define DISABLE_TIMERS     ///<Compiles without timers. | Compilado sin timers.

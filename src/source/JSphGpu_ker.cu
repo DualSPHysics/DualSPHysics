@@ -645,6 +645,17 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         arp1+=massrhop*(dvx1*frx+dvy1*fry+dvz1*frz);
         // //-Density derivative (Continuity equation).
         arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*velrhop1.w;
+        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+        if(divclean && compute){
+          float psicleanp2=psiclean[p2];
+          if(boundp2)psicleanp2=psicleanp1;
+          psicleanr+=psicleanp1*(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
+          const float dvpsix=shiftp1.x*psicleanp1+shiftp2.x*psicleanp2;
+          const float dvpsiy=shiftp1.y*psicleanp1+shiftp2.y*psicleanp2;
+          const float dvpsiz=shiftp1.z*psicleanp1+shiftp2.z*psicleanp2;
+          psicleanr+=(USE_FLOATING? ftmassp2: massp2)*(dvpsix*frx+dvpsiy*fry+dvpsiz*frz)/velrhop2.w;
+        }
+        #endif
       }
       //<vs_advshift_end>
 
@@ -678,7 +689,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       }
 
       //-mDBC No-Penetration correction.
+#ifdef ENABLE_NOPEN_FT  //<vs_chges_ini>
+      if(mnopen && (boundp2 || ftp2)){//<vs_m2dbcNP_ini>
+#else                   //<vs_chges_end>
       if(boundp2 && mnopen && !ftp2){//<vs_m2dbcNP_ini>
+#endif                  //<vs_chges>
         if(rr2<CTE.nopendp125p){ //-if fluid particle is less than 1.25dp from a boundary particle
           const float3 bnor=boundnor[p2];
           const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
@@ -713,7 +728,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
       //===== Viscosity ===== 
       if(compute){
+#ifdef ENABLE_TANVEL_FT //<vs_chges_ini>
+        if(tmdbc2==MDBC2_NoSlipOrFree  && (boundp2 || ftp2)){ //<vs_m2dbc_ini>
+#else                   //<vs_chges_end>
         if(tmdbc2==MDBC2_NoSlipOrFree && boundp2 && !ftp2){ //<vs_m2dbc_ini>
+#endif                  //<vs_chges>
           const float3 tangentvelp2=tangenvel[p2];
           dvx=velrhop1.x-tangentvelp2.x;
           dvy=velrhop1.y-tangentvelp2.y;
