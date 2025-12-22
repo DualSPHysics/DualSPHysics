@@ -962,24 +962,29 @@ unsigned JChronoObjectFEA::GetBlockByPos(const tdouble3 pos) const
   const double radtol=DBL_MAX;// radial tolerance (distance to beam centerline)
 
   //-Scalar coordinate of the particle along the beam axis
+  //-Coordenada escalar de la particula a lo largo del eje de la viga
   const double sP=fgeo::ProductScalar(pos,UniVec);
 
   //-Iterate blocks defined by consecutive nodes [b,b+1]
+  //-Itera bloques definidos por nodos consecutivos [b,b+1]
   for (unsigned b=0; b<BlockCount-1 && index<0;b++) {
     const tdouble3 b1=BlockPos[b];
     const tdouble3 b2=BlockPos[b+1];
 
     //-Axial coordinates of block endpoints
+    //-Coordenadas axiales de los extremos del bloque
     const double s1=fgeo::ProductScalar(b1,UniVec);
     const double s2=fgeo::ProductScalar(b2,UniVec);
     const double smin=(s1<s2?s1:s2);
     const double smax=(s1<s2?s2:s1);
 
     //-Axial inclusion test with tolerance
+    //-Test de inclusion axial con tolerancia
     const bool axialin=(sP+axitol>=smin) && (sP-axitol<=smax);
     if (!axialin) continue;
 
     //-Optional radial gate: point-to-segment orthogonal distance (if DBL_MAX then disabled)
+    //-Compuerta radial opcional: distancia ortogonal punto-segmento (si DBL_MAX entonces deshabilitado)
     if(radtol==DBL_MAX) index=static_cast<int>(b);
     else{
       const tdouble3 cP=fgeo::LineOrthogonalPoint(pos,b1,b2);  // closest point on segment
@@ -989,6 +994,7 @@ unsigned JChronoObjectFEA::GetBlockByPos(const tdouble3 pos) const
   }
 
   //-Edge case: particle projects at the very end of the beam
+  //-Caso extremo: la particula proyecta en el extremo de la viga
   if (index<0) {
     const double sfirst=fgeo::ProductScalar(BlockPos[0],UniVec);
     const double slast =fgeo::ProductScalar(BlockPos[BlockCount-1],UniVec);
@@ -998,6 +1004,7 @@ unsigned JChronoObjectFEA::GetBlockByPos(const tdouble3 pos) const
   }
 
   //-Final checks
+  //-Comprobaciones finales
   if (index<0)
     Run_Exceptioon(fun::PrintStr(
       "Cannot assign the particle (%s) to any block. The limits of the beam are [(%s),(%s)].",
@@ -1007,10 +1014,34 @@ unsigned JChronoObjectFEA::GetBlockByPos(const tdouble3 pos) const
       Mkbtxt.c_str()));
 
   //-Bounds check against number of blocks (BlockCount-1), not NodeCount
+  //-Comprobacion de limites contra el numero de bloques (BlockCount-1), no NodeCount
   if (index >= static_cast<int>(BlockCount-1)) 
     Run_Exceptioon(fun::PrintStr("Index of block exceeds number of blocks %s.",Mkbtxt.c_str()));
 
+  //-Return the index of the block
+  //-Devuelve el indice del bloque
   return static_cast<unsigned>(index);
+}
+
+//==============================================================================
+/// Returns the index of the nearest node to the given position.
+/// Busca el nodo mas cercano a la posicion dada.
+///------------------------------------------------------------------------------
+/// \param  pos    Position to search the nearest node.
+/// \return index  The index of the nearest node to the given position.
+//==============================================================================
+unsigned JChronoObjectFEA::GetNodeByPos(const tdouble3 pos) const
+{
+  if(NodeCount==0)return 0u;
+  const tdouble3* nodepos=(BodyFEA? BodyFEA->GetPosArray():NodInitPos);
+  if(!nodepos) return 0u;
+  unsigned nearest=0u;
+  double dist1=fgeo::PointsDist2(nodepos[0],pos);
+  for(unsigned i=1;i<NodeCount;i++){
+    const double dist2=fgeo::PointsDist2(nodepos[i], pos);
+    if(dist2<dist1){dist1=dist2;nearest=i;}
+  }
+  return nearest;
 }
 
 //unsigned JChronoObjectFEA::GetBlockByPos2(const tdouble3 pos)const{
@@ -1062,8 +1093,8 @@ void JChronoObjectFEA::ComputeForcesCpu(const tfloat3* acec
   //-Applies forces. Remember to apply forces loaded from external file first.
   //-Aplica fuerzas. Recordar aplicar fuerzas cargadas de fichero externo primero.
   if(UseChrono){
-    if(UseExtForce)ReadExtForcesFile(timestep);
-    if(UseExtLoad) ReadExtLoadsFile (timestep);
+    if(UseExtForce) ReadExtForcesFile(timestep);
+    if(UseExtLoad)  ReadExtLoadsFile (timestep);
     if(FromSph){
       if(!UseLinLoads)ComputeForcesSph();
       else            ComputeLoadsSph ();

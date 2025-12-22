@@ -232,7 +232,7 @@ private:
   typecode Code;           ///<Code of Body. | Codigo del cuerpo.
   unsigned Count;          ///<Number of particles. | Numero de particulas.
   unsigned IdBegin;        ///<First id of particles. | Primer id de las particulas.
-  unsigned Np;              ///<Number of particles in the domain. | Numero de particulas en el dominio.
+  unsigned Np;             ///<Number of particles in the domain. | Numero de particulas en el dominio.
 
   //-Temporary arrays for initialisation (they are freed after initialisation). 
   tdouble3* InitPos;       ///<Initial position of particle [Count].
@@ -337,6 +337,8 @@ public:
     ,const JSphMk* mkinfo,const StFloatingData ftobj
     ,const unsigned ftidx,const unsigned casnpb);
  
+  unsigned GetNodeByPos(const tdouble3 pos) const;
+
   void SavePart(unsigned part)const;
     
   void ComputeForcesCpu(const tfloat3* acec,const unsigned* ftridp
