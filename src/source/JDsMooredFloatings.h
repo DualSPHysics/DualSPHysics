@@ -203,6 +203,7 @@ public:
 #endif // _WITHGPU
 
   void SaveVtkMoorings(unsigned numfile,bool svlines)const;
+  void SaveVtkNodes(unsigned numfile)const;
   void SaveData(unsigned numfile)const;
 
   unsigned FtCount()const{ return(unsigned(Floatings.size())); }

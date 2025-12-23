@@ -383,11 +383,60 @@ void JDsMooredFloatings::SaveVtkMoorings(unsigned numfile,bool svlines)const{
 }
 
 //==============================================================================
+/// Saves VTK with moorings with node data.
+//==============================================================================
+void JDsMooredFloatings::SaveVtkNodes(unsigned numfile)const{
+  JSpVtkData ss;
+
+  const unsigned nlines=MoorDynPlus_LinesCount();
+  std::vector<unsigned> nodesline;
+  unsigned nodestot=0;
+  for(unsigned cl=0;cl<nlines;cl++){
+    const unsigned nnodes=MoorDynPlus_SegsCount(cl)+1;
+    nodesline.push_back(nnodes);
+    nodestot+=nnodes;
+  }
+
+  JDataArrays anodes;
+  tfloat3*  pos =anodes.CreateArrayPtrFloat3("Pos",nodestot);
+  int*      line=anodes.CreateArrayPtrInt   ("Line",nodestot);
+  unsigned* node=anodes.CreateArrayPtrUint  ("Node",nodestot);
+  tfloat3*  vel =anodes.CreateArrayPtrFloat3("Velocity",nodestot);
+  double*   ten =anodes.CreateArrayPtrDouble("Tension",nodestot);
+  double*   str =anodes.CreateArrayPtrDouble("StrainRate",nodestot);
+  tfloat3*  fnet=anodes.CreateArrayPtrFloat3("Force",nodestot);
+  tfloat3*  fvel=anodes.CreateArrayPtrFloat3("FluidVel",nodestot);
+
+  //-Almacena datos de cada nodo
+  unsigned cnode=0;
+  for(unsigned cl=0;cl<nlines;cl++){
+    const unsigned nodes=MoorDynPlus_SegsCount(cl)+1;
+    for(unsigned cn=0;cn<nodes;cn++){
+      pos [cnode]=ToTFloat3(MoorDynPlus_GetNodePos(cl,cn));      
+      line[cnode]=cl;
+      node[cnode]=cn;
+      vel [cnode]=ToTFloat3(MoorDynPlus_GetNodeVel(cl,cn));
+      ten [cnode]=MoorDynPlus_GetNodeTen(cl,cn);
+      str [cnode]=MoorDynPlus_GetNodeStrain(cl,cn);
+      fnet[cnode]=ToTFloat3(MoorDynPlus_GetNodeForce(cl,cn));
+      fvel[cnode]=ToTFloat3(MoorDynPlus_GetNodeFluidVel(cl,cn));
+      cnode++;
+    }
+  }
+  
+  //-Genera fichero VTK.
+  Log->AddFileInfo(AppInfo.GetDirOut()+"MooringsVtk/MooringsNodes_????.vtk","Saves VTK file with mooring nodes.");
+  const string files=AppInfo.GetDirOut()+"MooringsVtk/MooringsNodes.vtk";
+  ss.SaveVtkLines(fun::FileNameSec(files,numfile),anodes,"Pos",&nodesline,NULL);
+}
+
+//==============================================================================
 /// Saves data of moorings.
 //==============================================================================
 void JDsMooredFloatings::SaveData(unsigned numfile)const{
   if(SvVtkLines)   SaveVtkMoorings(numfile,true); 
-  if(SvVtkMoorings)SaveVtkMoorings(numfile,false); 
+  if(SvVtkMoorings)SaveVtkMoorings(numfile,false);
+  if(SvVtkNodes)   SaveVtkNodes   (numfile);
 }
 
 //==============================================================================
