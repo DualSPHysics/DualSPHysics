@@ -1,7 +1,7 @@
 /*===================================================================================
 <MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -100,10 +100,10 @@ public:
   void InitializeFairlead(const tdouble3 pX,const tmatrix3d& transMat);
   void InitializeConnect(double* X);
   void GetNetForceAndMass();
-  void DoRHS(const double* X,double* Xd,const double time);
-  void InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn,const double time);
-  void UpdateFairlead(const double time);
-  void LoadXml(JXml* sxml,const std::string& place,TiXmlElement*  elec,const int id);
+  void DoRHS(const double* X,double* Xd,double time);
+  void InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn,double time);
+  void UpdateFairlead(double time);
+  void LoadXml(JXml* sxml,const std::string& place,TiXmlElement* elec,int id);
   void AddLineToConnect(ILine* line);
   tdouble3 GetPositions()const {return R;}  ///<Return a TDouble3 with th positions of connection
   void SetPositions(const tdouble3& pos) {  R=pos;} ///<Stores the new positions [X Y Z]
@@ -122,7 +122,7 @@ public:
   void SetId      (const unsigned idn)    { Idn=idn;     } ///<Stores the number id
   void SetNode    (const unsigned node)   { Node=node;   } ///<Stores the node position
   void SetRef     (unsigned ref)          { Ref=ref;     } ///<Stores the reference of connect
-  void SetEnv     (IEnvironment* env_in)   { Env=env_in;  } ///<Stores a pointer to IEnvironment settings
+  void SetEnv     (IEnvironment* env_in)  { Env=env_in;  } ///<Stores a pointer to IEnvironment settings
   void SetDisabled(const bool b)          { Disabled=b;  } ///<Stores the new value for Disabled variable
 
   bool IsVessel() const{return (Type==TpConnection::vessel) ;}

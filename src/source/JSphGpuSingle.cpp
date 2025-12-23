@@ -923,7 +923,8 @@ void JSphGpuSingle::RunFloating(double dt,bool predictor){
   if(!predictor && ForcePoints){
     Timersg->TmStart(TMG_SuMoorings,false);
     ForcePoints->UpdatePoints(TimeStep,dt,ftpaused,FtObjs);
-    if(Moorings)Moorings->ComputeForces(Nstep,TimeStep,dt,ForcePoints);
+    if(Moorings)Moorings->ComputeForcesGpu(Nstep,TimeStep,dt,Posxy_g->cptr(),Posz_g->cptr()
+                                           ,Code_g->cptr(),Velrho_g->cptr(),CSP,DivData,ForcePoints);
     ForcePoints->ComputeForcesSum();
     Timersg->TmStop(TMG_SuMoorings,true);
   }

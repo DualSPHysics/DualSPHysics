@@ -1,7 +1,7 @@
 /*===================================================================================
 <MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -46,6 +46,7 @@ class IBody;
 class IConnection;
 class IEnvironment;
 class IQSlines;
+class IWaves;
 
 //********************************************************************************
 /// Class ILineBase
@@ -100,15 +101,17 @@ private:
 
   JLog2* Log;
   IQSlines* Qslines;
+  IWaves* Waves;
 
   double Depth;          ///<Depth of the water (m).
   double Zmin;           ///<Gets the minimum position at z for contacts with ground
   std::string FileName; ///<Pointer to file output name
   IEnvironment* Env;      ///<Pointer to environmental settings
   unsigned* BodyId;      ///<Id of body and Floating object (used when there is a coupling with external software)
-  std::vector<tdouble3> R;  ///<Node positions [i][x/y/z]
-  std::vector<tdouble3> Rd; ///<Node velocities [i][x/y/z]
-  std::vector<tdouble3> Q;  ///<Unit tangent vectors for each segment
+  
+  std::vector<tdouble3> R;  ///<Node positions [i][x/y/z] [count: N+1]
+  std::vector<tdouble3> Rd; ///<Node velocities [i][x/y/z] [count: N+1]
+  std::vector<tdouble3> Q;  ///<Unit tangent vectors for each segment [count: N]
 
   std::vector<IConnection*> Connections; ///<Array of Connections
   IConnection* AnchConnect; ///<Pointer to anchor connection
@@ -133,26 +136,28 @@ private:
   tdouble3 aq; ///<axial component of absolute acceleration
 
   // forces 
-  std::vector<tdouble3> T;  ///<
-  std::vector<tdouble3> Td; ///<
-  std::vector<double> Tmag; ///<Segment tension magnitude 
-  std::vector<tdouble3> W;  ///<Node weight 
+  std::vector<tdouble3> T;  ///< [count: N]
+  std::vector<tdouble3> Td; ///< [count: N]
+  //std::vector<double> Tmag; ///<Segment tension magnitude [count: N]
+  std::vector<tdouble3> W;  ///<Node weight [count: N+1]
 
-  std::vector<tdouble3> Dp; ///<Node drag (transverse)
-  std::vector<tdouble3> Dq; ///<Node drag (axial)
-  std::vector<tdouble3> Ap; ///<Node added mass forcing (transverse)
-  std::vector<tdouble3> Aq; ///<Node added mass forcing (axial)
-  std::vector<tdouble3> B; ///<Node bottom contact force
+  std::vector<tdouble3> Dp; ///<Node drag (transverse) [count: N+1]
+  std::vector<tdouble3> Dq; ///<Node drag (axial) [count: N+1]
+  std::vector<tdouble3> Ap; ///<Node added mass forcing (transverse) [count: N+1]
+  std::vector<tdouble3> Aq; ///<Node added mass forcing (axial) [count: N+1]
+  std::vector<tdouble3> B;  ///<Node bottom contact force [count: N+1]
 
-  std::vector<tdouble3> Fnet; ///<total force on node
+  std::vector<tdouble3> Fnet; ///<total force on node [count: N+1]
 
-  std::vector<tmatrix3d> S; ///<Inverse mass matrices (3x3) for each node
-  std::vector<tmatrix3d> M; ///<Node mass+added mass matrix
+  std::vector<tdouble3> Fvel;  ///<Fluid velocities [count: N+1]
 
-  std::vector<double> F;    ///<VOF scalar for each segment (1=fully submerged,0=out of water)
-  std::vector<double> L;    ///< ILine unstretched segment lengths
-  std::vector<double> Lstr; ///<Stretched lengths (m)
-  std::vector<double> Ldstr;///<Rate of stretch (m/s)
+  std::vector<tmatrix3d> S; ///<Inverse mass matrices (3x3) for each node [count: N+1]
+  std::vector<tmatrix3d> M; ///<Node mass+added mass matrix [count: N+1]
+
+  std::vector<double> F;    ///<VOF scalar for each segment (1=fully submerged,0=out of water) [count: N+1]
+  std::vector<double> L;    ///< ILine unstretched segment lengths [count: N]
+  std::vector<double> Lstr; ///<Stretched lengths (m)  [count: N]
+  std::vector<double> Ldstr;///<Rate of stretch (m/s) [count: N]
 
   double Rho;    ///<line density
   double ReFac;  ///<
@@ -161,9 +166,9 @@ private:
   std::vector<double> V; ///<ILine segment volume
 
   //-set up output arrays,at each node i:
-  std::vector<tdouble3> U;  ///<Wave velocities  
-  std::vector<tdouble3> Ud; ///<Wave accelerations
-  std::vector<double> Zeta; ///<Free surface elevation
+  std::vector<tdouble3> U;  ///<Wave velocities [count: N+1]
+  std::vector<tdouble3> Ud; ///<Wave accelerations [count: N+1]
+  std::vector<double> Zeta; ///<Free surface elevation [count: N+1]
 
   //-file stuff
   //-new additions for handling waves in-object and precalculating them  (not necessarily used right now)
@@ -188,7 +193,7 @@ private:
   std::vector<double> WaveS2Sdd;  ///<
   misc::doubleC WGNC_Fact;        ///<This factor is needed by the discrete time inverse Fourier transform to ensure that the time series WGN process has unit variance // sqrt( PI/(dw*WaveDT) );   
   double S2Sd_Fact;               ///<This factor is also needed by the discrete time inverse Fourier transform // 1.0/WaveDT;
-  double*  Ucurrent;              ///<Constant uniform current to add (three components)
+  double* Ucurrent;              ///<Constant uniform current to add (three components)
 
   // new additions for precalculating wave quantities
   std::vector<std::vector<double>> zetaTS;             ///<Time series of wave elevations above each node
@@ -219,26 +224,31 @@ public:
 
   void LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleL
     ,const unsigned num_tag,std::vector<IConnection*> connects,ILineBase* lineDef=NULL);
-  void Setup(std::string& dir,IEnvironment* env_in,IBody* body=NULL);
+  void Setup(std::string& dir,IEnvironment* env_in,IWaves* waves_in,IBody* body=NULL);
   void SetupWaves(double* Ucurrent_in,float dt_in);
   void Initialize(double* X);
   
-  double   GetNodeTen       (unsigned i)const; 
-  tdouble3 GetNodePos       (unsigned i)const;
-  unsigned GetNConns        (const unsigned ref)const;
-  double   GetTensionOutput (const unsigned n)const; 
-  tdouble3 GetPositionOutput(const unsigned n)const;
-  tdouble3 GetVelocityOutput(const unsigned n)const;
-  tdouble3 GetForceOutput   (const unsigned n)const; 
+  tdouble3 GetNodePos       (unsigned n)const;  
+  tdouble3 GetNodeVel       (unsigned n)const;
+  tdouble3 GetNodeForce     (unsigned n)const;
+  double   GetNodeTen       (unsigned n)const; 
+  double   GetNodeStrain    (unsigned n)const; 
+  double   GetTensionOutput (unsigned n)const; 
+  tdouble3 GetPositionOutput(unsigned n)const;
+  tdouble3 GetVelocityOutput(unsigned n)const;
+  tdouble3 GetForceOutput   (unsigned n)const; 
+  tdouble3 GetNodeFluidVel  (unsigned n)const;
+  unsigned GetNConns        (unsigned ref)const;
 
   std::vector<IConnection*> GetConnections(const TpConnection type)const; 
-  std::vector<IConnection*> GetFairs(const unsigned ref)const;
+  std::vector<IConnection*> GetFairs(unsigned ref)const;
+
   std::vector<IConnection*> GetConnConnects()const;
-  std::vector<IConnection*> GetConnConnects(const unsigned ref)const; 
+  std::vector<IConnection*> GetConnConnects(unsigned ref)const; 
 
   void ScaleDrag(double scaler);
-  void DoRHS(const double* X,double* Xd,const double time,const double dt);
-  void WriteOutput(double timestep,double dt,double start,double finish,double next);
+  void DoRHS(const double* X,double* Xd,double time,double dt,bool icgen=false);
+  void WriteOutput(double timestep,double dt,double start,double finish,double next,bool icgen=false);
   void GetFASTtens(float* FairHTen,float* FairVTen,float* AnchHTen,float* AnchVTen); 
   void GetAnchStuff(tdouble3 & fnet,tmatrix3d& mass); 
   void GetFairStuff(tdouble3 & fnet,tmatrix3d& mass);
@@ -267,6 +277,15 @@ public:
   bool     GetUseOutput()const           { return OutputLine;      } ///<Returns true if will store data of this line
   double   GetM(const unsigned seg)const { return M[seg].a11;      } ///<Returns the Mass of one segment
   double   GetV(const unsigned seg)const { return V[seg];          } ///<Returns the Volumn of one segment
+  
+  std::vector<tdouble3> GetNodePos()     const{ return R;             } ///<Returns node positions 
+  std::vector<tdouble3> GetNodeVel()     const{ return Rd;            } ///<Returns node velocities 
+  std::vector<tdouble3> GetNodeForce()   const{ return Fnet;          } ///<Returns node forces 
+  std::vector<tdouble3> GetNodeFluidVel()const{ return Fvel;          } ///<Returns node forces 
+
+  void SetNodeFluidVel(unsigned n,tdouble3 vel); ///<Sets node velocities 
+  void SetNodeFluidVel(std::vector<tdouble3> vvel); ///<Sets node velocities 
+
 
   void SetIndex(const unsigned index){ StartIndex=index; } ///<Stores the new Index
   void SetDisabled(const bool b)     { Disabled=b;       } ///<Stores the new value for Disabled variable

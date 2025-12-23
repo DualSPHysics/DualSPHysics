@@ -44,6 +44,13 @@
 
 #include "JObject.h"
 #include "DualSphDef.h"
+#include "JArraysCpu.h"
+#include "JCellDivCpu.h"
+
+#ifdef _WITHGPU
+#include "JCellDivDataGpu.h"
+#endif // _WITHGPU
+
 #include <string>
 #include <vector>
 #include <cmath>
@@ -52,6 +59,7 @@ class JLog2;
 class JXml;
 class TiXmlElement;
 class JDsFtForcePoints;
+
 
 //##############################################################################
 //# XML format in _FmtXML_Moorings.xml.
@@ -96,7 +104,7 @@ public:
 
   unsigned GetFtIdx()const{ return(FtIdx); }
   unsigned GetFtId()const{ return(FtId); }
-  unsigned Count()const{ return(unsigned(Fairleads.size())); }
+  unsigned FairCount()const{ return(unsigned(Fairleads.size())); }
   StLinkData GetFairlead(unsigned fairnum)const;
 
 };
@@ -116,7 +124,12 @@ private:
   const double TimeMax;
   const double DtOut;
   std::string FileLines;
-  std::string MdpDir;   ///<Work directory for MoorDynPlus.
+  std::string MdpDir;  ///<Work directory for MoorDynPlus.
+
+  tdouble3 DomPosMin;  ///<Lower limit of simulation + edge (KernelSize) if periodic conditions. DomPosMin=Map_PosMin+(DomCelIni*Scell); | Limite inferior de simulacion + borde (KernelSize) si hay condiciones periodicas. 
+  tdouble3 DomPosMax;  ///<Upper limit of simulation + edge (KernelSize) if periodic conditions. DomPosMax=min(Map_PosMax,Map_PosMin+(DomCelFin*Scell)); | Limite inferior de simulacion + borde (KernelSize) si hay condiciones periodicas. 
+
+  float MinKerSum;     ///<Minimum kernel to compute the velocity on a node
 
   double StartTime;    ///<Start time of the application of mooring forces. (def=0).
   double StartRamp;    ///<Ramp time after start time. (def=0).
@@ -124,21 +137,30 @@ private:
 
   bool SvVtkLines;     ///<Saves vtk with mooring lines (def=true).
   bool SvVtkMoorings;  ///<Saves vtk with moorings (def=true).
+  bool SvVtkNodes;     ///<Saves vtk with nodes (def=true).
   bool SvCsvPoints;    ///<Saves csv with link points (def=true). 
   bool SvVtkPoints;    ///<Saves vtk with link points (def=false).
-
+  bool SphFluidVel;    ///<Activates the computation of fluid velocities on the mooring nodes (def=false).
+  
   std::vector<JDsMooredFloating*> Floatings; ///<List of floatings with moorings.
 
   bool MoorDynPlusReady;    ///<Indicate if MoorDynPlus was initializated.
 
-  bool FairArrays;          ///<Indicate if the fairlead arrays was initializated.
+  bool FairArrays;          ///<Indicate if the fairlead arrays were initializated.
   unsigned FairNftm;        ///<Number of moored floatings.
   unsigned* FairFtmNum;     ///<Number of fairleads per each moored floating [FairNftm].
   double*** FairleadPos;    ///<Stores link positions  [FairNftm][FairFtmNum[cf]][3].  
   double*** FairleadVel;    ///<Stores link velocities [FairNftm][FairFtmNum[cf]][3].  
   double*** FairleadForce;  ///<Stores link forces     [FairNftm][FairFtmNum[cf]][3].  
 
-  //double SaveDataTime;   ///<Saves CSV with data exchange (0=all steps, <0:none).
+  bool NodeArrays;          ///<Indicate if the node arrays were initializated.
+  unsigned LineCount;       ///<Number of mooring lines.
+  unsigned NodeCount;       ///<Number of nodes in the mooring lines.
+  tdouble3* NodePos;        ///<Node positions [NodeCount].
+  tfloat3* NodeVel;         ///<Node velocities [NodeCount].
+  unsigned* NodeIdB;        ///<Starting node id of each line stored in the arrays [LineCount].
+
+  //double SaveDataTime;    ///<Saves CSV with data exchange (0=all steps, <0:none).
   //double NextTime;
   //double LastTimeOk;
 
@@ -146,23 +168,45 @@ private:
   void ReadXml(const JXml* sxml,TiXmlElement* ele);
   void ConfigFloatings(unsigned ftcount,const StFloatingData* ftdata);
   void AllocFairMemory();
+  void AllocNodeMemory();
   void FreeFairMemory();
+  void FreeNodeMemory();
+  void PrepareData();
+  void TransferData();
+  void ComputeForces(unsigned nstep,double timestep,double dt,JDsFtForcePoints* forcepoints);
+
+  template<TpKernel tker> void ComputeVelCpu(const tdouble3* pos,const typecode* code
+    ,const tfloat4* velrho,const StCteSph& csp,const StDivDataCpu& dvd,unsigned ncount
+    ,const tdouble3* npos,tfloat3* nvel);
+#ifdef _WITHGPU
+  template<TpKernel tker> void ComputeVelGpu(const double2* posxy,const double* posz
+    ,const typecode* code,const float4* velrho,const StCteSph& csp,const StDivDataGpu& dvd
+    ,unsigned ncount,const tdouble3* npos,tfloat3* nvel);
+#endif // _WITHGPU
 
 public:
   JDsMooredFloatings(std::string dircase,std::string casename,tfloat3 gravity,double timemax,double dtout);
   ~JDsMooredFloatings();
   void Reset();
   void LoadXml(const JXml* sxml,const std::string& place);
-  void Config(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints);
+  void Config(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax);
 
   void VisuConfig(std::string txhead,std::string txfoot)const;
 
-  void ComputeForces(unsigned nstep,double timestep,double dt,JDsFtForcePoints* forcepoints);
+  void ComputeForcesCpu(unsigned nstep,double timestep,double dt,const tdouble3* pos
+    ,const typecode* code,const tfloat4* velrho,const StCteSph& csp,const StDivDataCpu& dvd
+    ,JDsFtForcePoints* forcepoints);
+#ifdef _WITHGPU
+  void ComputeForcesGpu(unsigned nstep,double timestep,double dt,const double2* posxy
+    ,const double* posz,const typecode* code,const float4* velrho,const StCteSph& csp
+    ,const StDivDataGpu& dvd,JDsFtForcePoints* forcepoints);
+#endif // _WITHGPU
 
   void SaveVtkMoorings(unsigned numfile,bool svlines)const;
+  void SaveVtkNodes(unsigned numfile)const;
   void SaveData(unsigned numfile)const;
 
-  unsigned Count()const{ return(unsigned(Floatings.size())); }
+  unsigned FtCount()const{ return(unsigned(Floatings.size())); }
 };
 
 

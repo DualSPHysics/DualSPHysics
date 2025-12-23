@@ -87,15 +87,74 @@ unsigned MoorDynPlus_SegsCount(const unsigned line);
 unsigned MoorDynPlus_SegsCount(const unsigned ftid,const unsigned line);
 
 //==============================================================================
+/// Returns number of segments.
+//==============================================================================
+unsigned MoorDynPlus_SegsCount();
+
+//==============================================================================
 /// Returns position of node. (line=0... node=0...)
 //==============================================================================
 tdouble3 MoorDynPlus_GetNodePosLink(const unsigned ftid,const unsigned line);
-
 
 //==============================================================================
 /// Returns position of node. (line=0... node=0...)
 //==============================================================================
 tdouble3 MoorDynPlus_GetNodePos(const unsigned line,const unsigned node);
+
+//==============================================================================
+/// Returns velocity of node. (line=0... node=0...)
+//==============================================================================
+tdouble3 MoorDynPlus_GetNodeVel(const unsigned line,const unsigned node);
+
+//==============================================================================
+/// Returns force of node. (line=0... node=0...)
+//==============================================================================
+tdouble3 MoorDynPlus_GetNodeForce(const unsigned line,const unsigned node);
+
+//==============================================================================
+/// Returns tension of node. (line=0... node=0...)
+//==============================================================================
+double MoorDynPlus_GetNodeTen(const unsigned line,const unsigned node);
+
+//==============================================================================
+/// Returns strain of node. (line=0... node=0...)
+//==============================================================================
+double MoorDynPlus_GetNodeStrain(const unsigned line,const unsigned node);
+
+//==============================================================================
+/// Returns fluid velocity of node. (line=0... node=0...)
+//==============================================================================
+tdouble3 MoorDynPlus_GetNodeFluidVel(const unsigned line,const unsigned node);
+
+//==============================================================================
+/// Returns position of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodePos(const unsigned line);
+
+//==============================================================================
+/// Returns velocities of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodeVel(const unsigned line);
+
+//==============================================================================
+/// Returns forces of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodeForce(const unsigned line);
+
+//==============================================================================
+/// Returns fluid velocities of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodeFluidVel(const unsigned line);
+
+//==============================================================================
+/// Sets velocity from fluid. (line=0... node=0...)
+//==============================================================================
+void MoorDynPlus_SetFluidVel(const unsigned line,const unsigned node,tdouble3 vel);
+
+//==============================================================================
+/// Sets velocity from fluid. (line=0... )
+//==============================================================================
+void MoorDynPlus_SetFluidVel(const unsigned line,std::vector<tdouble3> vvel);
 
 //==============================================================================
 /// Returns number of Moorings created

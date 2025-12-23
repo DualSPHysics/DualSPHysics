@@ -3031,6 +3031,95 @@ __global__ void KerComputeOutputPartsMk(unsigned n,unsigned pini
     }
   }
 }
+
+//##############################################################################
+//# Kernels for gauge interaction.
+//##############################################################################
+//------------------------------------------------------------------------------
+//------------------------------------------------------------------------------
+template<TpKernel tker> __global__ void KerInteractionPointVel(float aker
+  ,int scelldiv,int4 nc,int3 cellzero,const int2* beginendcellfluid,unsigned axis
+  ,unsigned cellcode,double3 domposmin,double3 domposmax,float scell,float poscellsize
+  ,float kernelsize2,float kernelh,float massf,float minkersum,const double2* posxy
+  ,const double* posz,const typecode* code,const float4* velrhop,unsigned ncount
+  ,const double3* npos,float3* ptvel)
+{
+  unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of node
+  
+  if(p<ncount){
+    const double3 ptpos=npos[p];
+    const double px=ptpos.x;
+    const double py=ptpos.y;
+    const double pz=ptpos.z;
+
+    const bool ptout=(px!=px || py!=py || pz!=pz || 
+                      px<domposmin.x  || py<domposmin.y  || pz<domposmin.z || 
+                      px>=domposmax.x || py>=domposmax.y || pz>=domposmax.z);
+    
+   if(!ptout){
+      double sumwab=0;
+      double3 sumvel=make_double3(0,0,0);
+
+      //-Obtains neighborhood search limits.
+      int ini1,fin1,ini2,fin2,ini3,fin3;
+      cunsearch::Initsp(px,py,pz,axis,domposmin,scell,scelldiv,nc,cellzero,ini1,fin1,ini2,fin2,ini3,fin3);
+
+      //-Interaction with fluids.
+      for(int c3=ini3;c3<fin3;c3+=nc.w)for(int c2=ini2;c2<fin2;c2+=nc.x){
+        unsigned pini,pfin=0;  cunsearch::ParticleRange(c2,c3,ini1,fin1,beginendcellfluid,pini,pfin);
+        if(pfin)for(int p2=pini;p2<pfin;p2++){
+          const double2 pxyp2=posxy[p2];
+          const float drx=float(px-pxyp2.x);
+          const float dry=float(py-pxyp2.y);
+          const float drz=float(pz-posz[p2]);
+          const float rr2=(drx*drx + dry*dry + drz*drz);
+          //-Interaction with real neighboring fluid particles.
+          if(rr2<=kernelsize2 && rr2>=ALMOSTZERO && CODE_IsFluid(code[p2])){
+            float wab=cufsph::GetKernel_Wab<tker>(rr2,kernelh,aker);
+            const float4 velrhopp2=velrhop[p2];
+            wab*=massf/velrhopp2.w;
+            sumwab+=wab;
+            sumvel.x+=wab*velrhopp2.x;
+            sumvel.y+=wab*velrhopp2.y;
+            sumvel.z+=wab*velrhopp2.z;
+          }
+        }
+      }
+      //-Applies velocity correction.
+      if(sumwab<double(minkersum))sumvel=make_double3(0,0,0);
+
+      //-Stores result. | Guarda resultado.
+      ptvel[p]=make_float3(float(sumvel.x),float(sumvel.y),float(sumvel.z));
+      //printf("  ***[%d] -> pos:(%g,%g,%g) vel:(%g,%g,%g)\n",p,px,py,pz,sumvel.x,sumvel.y,sumvel.z);
+    }
+  }
+}
+
+//==============================================================================
+/// Calculates velocity in indicated point.
+//==============================================================================
+void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
+  ,double3 domposmin,double3 domposmax,float minkersum,const double2* posxy
+  ,const double* posz,const typecode* code,const float4* velrhop,unsigned ncount
+  ,const double3* npos,float3* nvel)
+{
+  //-Interaction Fluid-Fluid
+  const int2* beginendcellfluid=dvd.beginendcell+dvd.cellfluid;
+  const unsigned bsize=32;
+  dim3 sgrid=GetSimpleGridSize(ncount,bsize);
+  switch(CSP.tkernel){
+    case KERNEL_Cubic:   //Kernel Cubic is not available.
+    case KERNEL_Wendland:{ const float aker=CSP.kwend.awen;
+      KerInteractionPointVel<KERNEL_Wendland> <<<sgrid,bsize>>> (aker
+        ,dvd.scelldiv,dvd.nc,dvd.cellzero,beginendcellfluid
+        ,dvd.axis,dvd.domcellcode,domposmin,domposmax,dvd.scell,dvd.poscellsize
+        ,dvd.kernelsize2,CSP.kernelh,CSP.massfluid,minkersum,posxy,posz,code,velrhop
+        ,ncount,npos,nvel);
+    }break;
+    default: throw "Kernel unknown at Interaction_PointVel().";
+  }
+}
+
 //==============================================================================
 /// Compute filter for particles.
 //==============================================================================
