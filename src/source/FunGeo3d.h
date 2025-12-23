@@ -139,7 +139,7 @@ inline tfloat3 ProductVec(const tfloat3& v1,const tfloat3& v2){
 inline bool PointInMinMax(const tdouble3& pt,const tdouble3& pmin
   ,const tdouble3& pmax)
 {
-  return(pmin.x<=pt.x && pmin.y<=pt.y && pmin.z<=pt.z && pt.x<=pmax.x && pt.y<=pmax.x && pt.z<=pmax.z);
+  return(pmin.x<=pt.x && pmin.y<=pt.y && pmin.z<=pt.z && pt.x<=pmax.x && pt.y<=pmax.y && pt.z<=pmax.z);
 }
 
 //==============================================================================
@@ -149,7 +149,7 @@ inline bool PointInMinMax(const tdouble3& pt,const tdouble3& pmin
 inline bool PointInMinMax(const tfloat3& pt,const tfloat3& pmin
   ,const tfloat3& pmax)
 {
-  return(pmin.x<=pt.x && pmin.y<=pt.y && pmin.z<=pt.z && pt.x<=pmax.x && pt.y<=pmax.x && pt.z<=pmax.z);
+  return(pmin.x<=pt.x && pmin.y<=pt.y && pmin.z<=pt.z && pt.x<=pmax.x && pt.y<=pmax.y && pt.z<=pmax.z);
 }
 
 

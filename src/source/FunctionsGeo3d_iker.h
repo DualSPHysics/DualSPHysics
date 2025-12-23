@@ -37,7 +37,7 @@ namespace cugeo{
 __device__ bool PointInMinMax(const double3& pt,const double3& pmin
   ,const double3& pmax)
 {
-  return(pmin.x<=pt.x && pmin.y<=pt.y && pmin.z<=pt.z && pt.x<=pmax.x && pt.y<=pmax.x && pt.z<=pmax.z);
+  return(pmin.x<=pt.x && pmin.y<=pt.y && pmin.z<=pt.z && pt.x<=pmax.x && pt.y<=pmax.y && pt.z<=pmax.z);
 }
 
 //------------------------------------------------------------------------------
