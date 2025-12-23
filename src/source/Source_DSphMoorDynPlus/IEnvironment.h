@@ -97,8 +97,8 @@ public:
 	double GetStatDynFricScale()const { return StatDynFricScale; }; ///<Returns the Ratio of static to dynamic friction 
 
 	void SetDtM0       (const double dtm){ DtM0=dtm; DtMmod=true;}; ///<Sets a new value of Dtm0
-  void SetG          (const tfloat3 g) { G=std::abs(g.z);};       ///<Sets the Gravity		
-  void SetTimeMax    (const double t)  { TimeMax=t;      };       ///<Sets Time of simulation	
+	void SetG          (const tfloat3 g) { G=std::abs(g.z);};       ///<Sets the Gravity		
+	void SetTimeMax    (const double t)  { TimeMax=t;      };       ///<Sets Time of simulation	
 	void SetFreeSurface(const double fs) { FreeSurface=fs; };       ///<Sets the Z position of water free surface
 };
 

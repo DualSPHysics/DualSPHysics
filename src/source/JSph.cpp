@@ -1763,7 +1763,7 @@ void JSph::VisuRefs(){
   //<vs_chronofea_ini>
   if(UseChronoFea )Log->Print("- Coupling SPH-FEA for FSI (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cma.2023.115989)");
   //<vs_chronofea_end>
-  if(Moorings     )Log->Print("- Coupling with MoorDynPlus (Dominguez et al., 2019  https://doi.org/10.1016/j.coastaleng.2019.103560)");
+  if(Moorings     )Log->Print("- Coupling with MoorDynPlus (Martinez-Estevez et al., 2025  https://doi.org/10.1016/j.joes.2025.12.001)");
   if(Shifting     )Log->Print("- Shifting algorithm (Lind et al., 2012  https://doi.org/10.1016/j.jcp.2011.10.027)");
   if(AccInput     )Log->Print("- External imposed forces (Longshaw and Rogers, 2015  https://doi.org/10.1016/j.advengsoft.2015.01.008)");
   if(FlexStruc    )Log->Print("- Flexible fluid-structure interaction (O'Connor and Rogers, 2021  https://doi.org/10.1016/j.jfluidstructs.2021.103312)"); //<vs_flexstruc>
@@ -2313,7 +2313,7 @@ void JSph::InitRun(unsigned np,const unsigned* idp,const tdouble3* pos){
   //-Prepares Moorings configuration.
   if(Moorings){
     Log->Print("Moorings configuration:");
-    if(!PartBegin)Moorings->Config(FtCount,FtObjs,ForcePoints);
+    if(!PartBegin)Moorings->Config(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax);
     else Run_Exceptioon("Simulation restart not allowed when moorings are used.");
     Moorings->VisuConfig(""," ");
   }

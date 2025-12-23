@@ -1,7 +1,8 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYN>     Copyright (c) 2014-2018 by Matt Hall
+<MOORDYNPLUS> Copyright (c) 2018-2025 by Ivan Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -255,7 +256,7 @@ int IQSlines::Catenary(double XF,double ZF,double L,double EA,double W,double CB
 		}
 
 		else if((I==MaxIter) && (!FirstIter)) { // .TRUE. if we've iterated as much as we can take without finding a solution; Abort
-			Log->PrintfWarning("Warning from Catenary:: Iteration not convergent. Cannot solve quasi-static mooring line solution. Check ILine %d.",lineid);
+			Log->PrintfWarning("Iteration not convergent. Cannot solve quasi-static mooring line solution. Check Line %d.",lineid);
 			return -1;
 		}
 
@@ -275,10 +276,10 @@ int IQSlines::Catenary(double XF,double ZF,double L,double EA,double W,double CB
 													  // Anchor tensions:
 		HA=HF;
 		VA=VFMinWL;
-		//! ILine position and tension at each node:
+		//! Line position and tension at each node:
 		for(int I=0; I<Nnodes; I++) { // Loop through all nodes where the line position and tension are to be computed
 			if((s[I]<0.0) || (s[I]>L)) {
-				Log->PrintfWarning("Warning from Catenary:: All line nodes must be located between the anchor and fairlead (inclusive) in routine Catenary(). Check ILine %d.",lineid);
+				Log->PrintfWarning("All line nodes must be located between the anchor and fairlead (inclusive) in routine Catenary(). Check Line %d.",lineid);
 				//cout << "        s[I]=" << s[I] << " and L=" << L << endl;
 				return -1;
 			}
@@ -298,10 +299,10 @@ int IQSlines::Catenary(double XF,double ZF,double L,double EA,double W,double CB
 		HA=HF+CB*VFMinWL;
 		VA=0.0;
 
-		// ILine position and tension at each node:
+		// Line position and tension at each node:
 		for(int I=0; I<Nnodes; I++) {  // Loop through all nodes where the line position and tension are to be computed
 			if((s[I]<0.0) || (s[I]>L)) {
-				Log->PrintfWarning("Warning from Catenary:: All line nodes must be located between the anchor and fairlead (inclusive) in routine Catenary(). Check ILine %d.",lineid);
+				Log->PrintfWarning("All line nodes must be located between the anchor and fairlead (inclusive) in routine Catenary(). Check Line %d.",lineid);
 				//cout << "        s[I]=" << s[I] << " and L=" << L << endl;
 				return -1;
 			}
@@ -328,10 +329,10 @@ int IQSlines::Catenary(double XF,double ZF,double L,double EA,double W,double CB
 		   // Anchor tensions:
 		HA=0.0;
 		VA=0.0;
-		// ILine position and tension at each node:
+		// Line position and tension at each node:
 		for(int I=0; I<Nnodes; I++) {  // Loop through all nodes where the line position and tension are to be computed
 			if((s[I]<0.0) || (s[I]>L)) {
-				Log->PrintfWarning("Warning from Catenary:: All line nodes must be located between the anchor and fairlead (inclusive) in routine Catenary(). Check ILine %d.",lineid);
+				Log->PrintfWarning("All line nodes must be located between the anchor and fairlead (inclusive) in routine Catenary(). Check Line %d.",lineid);
 				//cout << "        s[I]=" << s[I] << " and L=" << L << endl;
         return -1;
       }

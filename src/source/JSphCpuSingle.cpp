@@ -989,7 +989,8 @@ void JSphCpuSingle::RunFloating(double dt,bool predictor){
   if(!predictor && ForcePoints){
     Timersc->TmStart(TMC_SuMoorings);
     ForcePoints->UpdatePoints(TimeStep,dt,ftpaused,FtObjs);
-    if(Moorings)Moorings->ComputeForces(Nstep,TimeStep,dt,ForcePoints);
+    if(Moorings)Moorings->ComputeForcesCpu(Nstep,TimeStep,dt,Pos_c->cptr(),Code_c->cptr()
+                                          ,Velrho_c->cptr(),CSP,DivData,ForcePoints);
     ForcePoints->ComputeForcesSum();
     Timersc->TmStop(TMC_SuMoorings);
   }

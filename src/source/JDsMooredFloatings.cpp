@@ -26,15 +26,26 @@
 /// \file JDsMooredFloatings.cpp \brief Implements the class \ref JDsMooredFloatings.
 
 #include "JDsMooredFloatings.h"
+#include "JDsFtForcePoints.h"
 #include "JXml.h"
 #include "JLog2.h"
-#include "JSpVtkShape.h"
 #include "Functions.h"
 #include "FunGeo3d.h"
 #include "JSaveCsv2.h"
-#include "JDsFtForcePoints.h"
 #include "JAppInfo.h"
+#include "JSpVtkShape.h"
+#include "JSpVtkData.h"
+#include "FunSphKernel.h"
+#include "JCellSearch_inline.h"
 #include "DSphMoorDynPlus.h"
+#include "JDataArrays.h"
+#ifdef _WITHGPU
+#include "FunctionsCuda.h"
+#include "FunctionsBasic_iker.h"
+#include "JArraysGpu.h"
+#include "JSphGpu_ker.h"
+#include <cuda_runtime_api.h>
+#endif // _WITHGPU
 
 #include <cstdio>
 #include <cstdlib>
@@ -96,7 +107,7 @@ void JDsMooredFloating::AddFairlead(unsigned fairnum,const tdouble3& linkpos
 //==============================================================================
 void JDsMooredFloating::VisuConfig()const{
   Log->Printf("  Floating_%u (MkBound:%u)",FtId,FloatingMkBound);
-  for(unsigned c=0;c<Count();c++){
+  for(unsigned c=0;c<FairCount();c++){
     const tdouble3 pos=Fairleads[c].linkpos;
     Log->Printf("    Link_%u:  LinkPos:(%g,%g,%g)  Point_%u",Fairleads[c].fairnum,pos.x,pos.y,pos.z,Fairleads[c].ptid);
   }
@@ -106,10 +117,9 @@ void JDsMooredFloating::VisuConfig()const{
 /// Returns the requested fairlead data.
 //==============================================================================
 JDsMooredFloating::StLinkData JDsMooredFloating::GetFairlead(unsigned fairnum)const{
-  if(fairnum>=Count())Run_Exceptioon("The requested fairlead is invalid.");
+  if(fairnum>=FairCount())Run_Exceptioon("The requested fairlead is invalid.");
   return(Fairleads[fairnum]);
 }
-
 
 //##############################################################################
 //# JDsMooredFloatings
@@ -124,15 +134,19 @@ JDsMooredFloatings::JDsMooredFloatings(std::string dircase,std::string casename
 {
   ClassName="JDsMooredFloatings";
   MoorDynPlusReady=false;
-  FairArrays=false;
-  FairNftm=0;
+  FairArrays=NodeArrays=false;
+  FairNftm=LineCount=NodeCount=0;
   FairFtmNum=NULL;
   FairleadPos=NULL;
   FairleadVel=NULL;
   FairleadForce=NULL;
-  MoorDynPlus_LogInit(Log);
+  NodePos=NULL;
+  NodeVel=NULL;
+  NodeIdB=NULL;
   Reset();
+  MoorDynPlus_LogInit(Log);
 }
+
 //==============================================================================
 /// Destructor
 //==============================================================================
@@ -140,21 +154,25 @@ JDsMooredFloatings::~JDsMooredFloatings(){
   DestructorActive=true;
   Reset();
 }
+
 //==============================================================================
 /// Initialisation of variables.
 //==============================================================================
 void JDsMooredFloatings::Reset(){
   FileLines="";
   MdpDir="";
+  DomPosMin=DomPosMax=TDouble3(0);
   StartTime=StartRamp=StartEnd=0;
-  SvVtkLines=SvVtkMoorings=SvCsvPoints=SvVtkPoints=false;
-  for(unsigned c=0;c<Count();c++)delete Floatings[c];
+  SvVtkLines=SvVtkMoorings=SvVtkNodes=SvCsvPoints=SvVtkPoints=SphFluidVel=false;
+  MinKerSum=0;
+  for(unsigned c=0;c<FtCount();c++)delete Floatings[c];
   Floatings.clear();
   if(MoorDynPlusReady){
     if(MoorDynPlus_LinesClose())Run_Exceptioon("Error releasing moorings in MoorDynPlus library.");
   }
   MoorDynPlusReady=false;
   FreeFairMemory();  //-Frees link data arrays.
+  FreeNodeMemory();  //-Frees node data arrays.
   //SaveDataTime=NextTime=0;
   //LastTimeOk=-1;
 }
@@ -164,15 +182,15 @@ void JDsMooredFloatings::Reset(){
 //==============================================================================
 unsigned JDsMooredFloatings::GetFloatingByMkbound(word mkbound)const{
   unsigned c=0;
-  for(c=0;c<Count() && Floatings[c]->FloatingMkBound!=mkbound;c++);
-  return(c>=Count()? UINT_MAX: c);
+  for(c=0;c<FtCount() && Floatings[c]->FloatingMkBound!=mkbound;c++);
+  return(c>=FtCount()? UINT_MAX: c);
 }
 
 //==============================================================================
 /// Reads list of mooredfloatings in the XML node.
 //==============================================================================
 void JDsMooredFloatings::ReadXml(const JXml* sxml,TiXmlElement* lis){
-  sxml->CheckElementNames(lis,true,"moordynplus moordyn start savevtk_lines savevtk_moorings savecsv_points savevtk_points mooredfloatings");
+  sxml->CheckElementNames(lis,true,"moordynplus moordyn start savevtk_lines savevtk_moorings savecsv_points savevtk_points savevtk_nodes sphfluidvel mooredfloatings");
   //-Loads configuration file for MoorDynPlus solver.
   if(sxml->CheckElementActive(lis,"moordyn")) Run_Exceptioon(fun::PrintStr("Option <moordyn> is deprecated, use <moordynplus> instead."));
   if(sxml->CheckElementActive(lis,"moordynplus")){
@@ -192,8 +210,18 @@ void JDsMooredFloatings::ReadXml(const JXml* sxml,TiXmlElement* lis){
   //-Loads configuration to save VTK and CSV files.
   SvVtkLines=sxml->ReadElementBool(lis,"savevtk_lines","value",true,true);
   SvVtkMoorings=sxml->ReadElementBool(lis,"savevtk_moorings","value",true,true);
+  SvVtkNodes=sxml->ReadElementBool(lis,"savevtk_nodes","value",true,true);
   SvCsvPoints=sxml->ReadElementBool(lis,"savecsv_points","value",true,true);
   SvVtkPoints=sxml->ReadElementBool(lis,"savevtk_points","value",true,false);
+  SphFluidVel=sxml->ReadElementBool(lis,"sphfluidvel","value",true,false);
+  if(SphFluidVel && sxml->ExistsElement(lis,"sphfluidvel")){
+    TiXmlElement* ele=lis->FirstChildElement("sphfluidvel");
+    MinKerSum=sxml->GetAttributeFloat(ele,"minkersum",true,0);
+    if(MinKerSum<0 || MinKerSum>1){
+      Log->PrintfWarning("Attribute \'minkernelsum\' should be set between 0 and 1. Value \'minkernelsum=0\' will be used.");
+      MinKerSum=0;
+    }
+  }
   //-Loads floatings with moorings.
   TiXmlElement* mlis=lis->FirstChildElement("mooredfloatings");
   if(mlis){
@@ -227,7 +255,7 @@ void JDsMooredFloatings::ConfigFloatings(unsigned ftcount
   ,const StFloatingData* ftdata)
 {
   //-Ordena floatings amarrados segun MkBound de floating.
-  const unsigned nftm=Count();
+  const unsigned nftm=FtCount();
   for(unsigned c=0;c<nftm-1;c++)for(unsigned c2=c+1;c2<nftm;c2++)if(Floatings[c]->FloatingMkBound>Floatings[c2]->FloatingMkBound){
     JDsMooredFloating* mo=Floatings[c]; Floatings[c]=Floatings[c2]; Floatings[c2]=mo;
   }
@@ -245,14 +273,15 @@ void JDsMooredFloatings::ConfigFloatings(unsigned ftcount
 /// Configures object.
 //==============================================================================
 void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
-  ,JDsFtForcePoints* forcepoints)
+  ,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax)
 {
+  DomPosMin=domposmin;
+  DomPosMax=domposmax;
   //-Asocia moorings con floatings y los reordena.
   ConfigFloatings(ftcount,ftdata);
-  const unsigned nftm=Count();
+  const unsigned nftm=FtCount();
   //-Checks errors.
   if(nftm<1)Run_Exceptioon("There are not moored floatings.");
-  //if(nftm>1)Run_Exceptioon("MoorDynPlus only supports one moored floating.");
   
   //-Initilizes MoorDynPlus moorings.
   {
@@ -277,7 +306,12 @@ void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
     if(Gravity.x || Gravity.y)Log->PrintfWarning("Gravity.x or Gravity.y are not zero but only gravity.z=%f is used for MoorDynPlus.",fabs(Gravity.z));
     if(MoorDynPlus_LinesInit(filexml,nodexml,MdpDir,nftm,ftmkb,ftvellin,ftvelang,Gravity,TimeMax,DtOut))
       Run_Exceptioon("Error initializing moorings in MoorDynPlus library.");
+
+    //-Stores the setup
+    LineCount=MoorDynPlus_LinesCount();
+    NodeCount=MoorDynPlus_SegsCount()+LineCount;
     MoorDynPlusReady=true;
+
     //-Free memory.
     delete[] ftmkb;    ftmkb   =NULL;
     delete[] ftvellin; ftvellin=NULL;
@@ -307,8 +341,10 @@ void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
 void JDsMooredFloatings::VisuConfig(std::string txhead,std::string txfoot)const{
   if(!txhead.empty())Log->Print(txhead);
   Log->Printf("  Start...........: %g [s]  (ramp time: %g [s])",StartTime,StartRamp);
+  Log->Printf("  Fluid-mooring...: %s",SphFluidVel?"Yes":"No");
+  if (SphFluidVel)Log->Printf("    Min kernel....: %g", MinKerSum);
   Log->Printf("  Output directory: %s",MdpDir.c_str());
-  for(unsigned cfm=0;cfm<Count();cfm++)Floatings[cfm]->VisuConfig();
+  for(unsigned cfm=0;cfm<FtCount();cfm++)Floatings[cfm]->VisuConfig();
   if(!txfoot.empty())Log->Print(txfoot);
 }
 
@@ -359,7 +395,7 @@ void JDsMooredFloatings::SaveData(unsigned numfile)const{
 //==============================================================================
 void JDsMooredFloatings::AllocFairMemory(){
   if(FairArrays)FreeFairMemory();
-  FairNftm=Count();
+  FairNftm=FtCount();
   if(FairNftm){
     FairFtmNum   =new unsigned[FairNftm];
     FairleadPos  =new double**[FairNftm];
@@ -367,7 +403,7 @@ void JDsMooredFloatings::AllocFairMemory(){
     FairleadForce=new double**[FairNftm];
     for(unsigned cf=0;cf<FairNftm;cf++){
       const JDsMooredFloating* mo=Floatings[cf];
-      const unsigned nfairs=mo->Count();
+      const unsigned nfairs=mo->FairCount();
       FairFtmNum   [cf]=nfairs;
       if(nfairs){
         FairleadPos  [cf]=new double*[nfairs];
@@ -382,6 +418,27 @@ void JDsMooredFloatings::AllocFairMemory(){
     }
   }
   FairArrays=true;
+}
+//==============================================================================
+/// Allocates memory for node data.
+//==============================================================================
+void JDsMooredFloatings::AllocNodeMemory(){
+  if(NodeArrays)FreeNodeMemory();
+  //-Prepare data
+  if(LineCount && NodeCount){
+    try{
+        //-Allocates memory for moving and floating particles.
+        NodePos=new tdouble3[NodeCount];
+        NodeVel=new tfloat3 [NodeCount];
+        NodeIdB=new unsigned[LineCount];
+        memset(NodePos,0,NodeCount*sizeof(tdouble3));
+        memset(NodeVel,0,NodeCount*sizeof(tfloat3 ));
+        memset(NodeIdB,0,LineCount*sizeof(unsigned));
+    }catch(const std::bad_alloc){
+      Run_Exceptioon("Could not allocate the requested memory.");
+    }
+    NodeArrays=true;
+  }
 }
 
 //==============================================================================
@@ -408,6 +465,47 @@ void JDsMooredFloatings::FreeFairMemory(){
 }
 
 //==============================================================================
+/// Frees memory for node data.
+//==============================================================================
+void JDsMooredFloatings::FreeNodeMemory(){
+  delete[] NodePos; NodePos=NULL;
+  delete[] NodeVel; NodeVel=NULL;
+  delete[] NodeIdB; NodePos=NULL;
+  NodeArrays=false;
+}
+
+//==============================================================================
+/// Prepares the arrays to store node data.
+//==============================================================================
+void JDsMooredFloatings::PrepareData()
+{  
+  //-Stores the positions and node ids in the arrays
+  unsigned nodestot=0,ncount=0;
+  for(unsigned cl=0;cl<LineCount;cl++){
+    std::vector<tdouble3> vpos=MoorDynPlus_GetNodePos(cl);
+    std::copy(vpos.begin(),vpos.end(),NodePos+ncount);
+    NodeIdB[cl]=ncount;
+    ncount+=MoorDynPlus_SegsCount(cl)+1;
+  }
+}
+
+//==============================================================================
+/// Transfers fluid velocity to MoorDynPlus.
+//==============================================================================
+void JDsMooredFloatings::TransferData()
+{
+  //-Transfers data to MoorDynPlus
+  unsigned nini,nend;
+  for(unsigned cl=0;cl<LineCount;cl++){
+    std::vector<tdouble3> vvel;
+    nini=NodeIdB[cl];
+    nend=nini+MoorDynPlus_SegsCount(cl)+1;
+    for(unsigned cn=nini;cn<nend;cn++)vvel.push_back(ToTDouble3(NodeVel[cn]));
+    MoorDynPlus_SetFluidVel(cl,vvel);
+  }
+}
+
+//==============================================================================
 /// Calcula acelaracion y momento angular para aplicar al floating.
 //==============================================================================
 void JDsMooredFloatings::ComputeForces(unsigned nstep,double timestep,double dt
@@ -416,7 +514,6 @@ void JDsMooredFloatings::ComputeForces(unsigned nstep,double timestep,double dt
   //Log->Printf("Moorings> timestep:%f",timestep);
   //-Allocates memory for fairlead link data.
   if(!FairArrays)AllocFairMemory();
-
   //-Loads position and velocity data for MoorDynPlus calculation.
   for(unsigned cf=0;cf<FairNftm;cf++){
     const JDsMooredFloating* mo=Floatings[cf];
@@ -455,3 +552,125 @@ void JDsMooredFloatings::ComputeForces(unsigned nstep,double timestep,double dt
   }
 }
 
+//==============================================================================
+/// Calcula acelaracion y momento angular para aplicar al floating (on CPU).
+//==============================================================================
+void JDsMooredFloatings::ComputeForcesCpu(unsigned nstep,double timestep,double dt
+  ,const tdouble3* pos,const typecode* code,const tfloat4* velrho,const StCteSph& csp
+  ,const StDivDataCpu& dvd,JDsFtForcePoints* forcepoints)
+{
+  if(SphFluidVel){
+    //-Prepare data
+    if(!NodeArrays)AllocNodeMemory();
+    PrepareData();
+    //-Computes SPH interaction
+    switch(csp.tkernel){
+      case KERNEL_Cubic:    //Kernel Wendland is used since Cubic is not available.
+      case KERNEL_Wendland: ComputeVelCpu<KERNEL_Wendland>(pos,code,velrho,csp,dvd,NodeCount,NodePos,NodeVel);break;
+      default: Run_Exceptioon("Kernel unknown.");
+    }
+    //-Visualisation for debug
+    //for(unsigned cn=0;cn<nnodes;cn++)printf(" [%d]->pos:%s vel:%s\n",cn,fun::Double3gStr(npos[cn]).c_str(),fun::Float3gStr(nvel[cn]).c_str());
+    TransferData();
+  }
+  //-Computes forces
+  ComputeForces(nstep,timestep,dt,forcepoints);
+}
+
+//==============================================================================
+/// Calculates velocity at indicated points (on CPU).
+//==============================================================================
+template<TpKernel tker> void JDsMooredFloatings::ComputeVelCpu(const tdouble3* pos
+  ,const typecode* code,const tfloat4* velrho,const StCteSph& csp,const StDivDataCpu& dvd
+  ,unsigned ncount,const tdouble3* npos,tfloat3* nvel)
+{
+  for(unsigned cn=0;cn<ncount;cn++){
+    //-Start measure.
+    const tdouble3 ptpos=npos[cn];
+    //-Check if the point is in the domain
+    const bool ptout=(ptpos.x!=ptpos.x || ptpos.y!=ptpos.y || ptpos.z!=ptpos.z || 
+                      ptpos.x<DomPosMin.x  || ptpos.y<DomPosMin.y  || ptpos.z<DomPosMin.z || 
+                      ptpos.x>=DomPosMax.x || ptpos.y>=DomPosMax.y || ptpos.z>=DomPosMax.z);
+    if(!ptout){
+      //-Auxiliary variables.
+      double sumwab=0;
+      tdouble3 sumvel=TDouble3(0);
+      //-Search for fluid neighbours in adjacent cells.
+      const StNgSearch ngs=nsearch::Init(ptpos,false,dvd);
+      for(int z=ngs.zini;z<ngs.zfin;z++)for(int y=ngs.yini;y<ngs.yfin;y++){
+        const tuint2 pif=nsearch::ParticleRange(y,z,ngs,dvd);
+        for(unsigned p2=pif.x;p2<pif.y;p2++){
+          const float rr2=nsearch::Distance2(ptpos,pos[p2]);
+          //-Interaction with real neighbouring particles.
+          if(rr2<=csp.kernelsize2 && rr2>=ALMOSTZERO && CODE_IsFluid(code[p2])){
+            float wab=fsph::GetKernel_Wab<tker>(csp,rr2);
+            const tfloat4 velrho2=velrho[p2];
+            wab*=csp.massfluid/velrho2.w;
+            sumwab+=wab;
+            sumvel.x+=wab*velrho2.x;
+            sumvel.y+=wab*velrho2.y;
+            sumvel.z+=wab*velrho2.z;
+          }
+        }
+      }
+      //-Applies velocity correction.
+      if(sumwab<double(MinKerSum))sumvel=TDouble3(0);
+
+      //-Stores result. | Guarda resultado.
+      nvel[cn]=ToTFloat3(sumvel);
+    }
+  }
+}
+
+#ifdef _WITHGPU
+//==============================================================================
+/// Calcula acelaracion y momento angular para aplicar al floating (on GPU).
+//==============================================================================
+void JDsMooredFloatings::ComputeForcesGpu(unsigned nstep,double timestep,double dt
+  ,const double2* posxy,const double* posz,const typecode* code,const float4* velrho
+  ,const StCteSph& csp,const StDivDataGpu& dvd,JDsFtForcePoints* forcepoints)
+{
+  if(SphFluidVel){
+    //-Prepare data
+    if(!NodeArrays)AllocNodeMemory();
+    PrepareData();
+    //-Computes SPH interaction
+    switch(csp.tkernel){
+      case KERNEL_Cubic:    //Kernel Wendland is used since Cubic is not available.
+      case KERNEL_Wendland: ComputeVelGpu<KERNEL_Wendland>(posxy,posz,code,velrho,csp,dvd,NodeCount,NodePos,NodeVel);break;
+      default: Run_Exceptioon("Kernel unknown.");
+    }
+    //-Visualisation for debug
+    //for(unsigned cn=0;cn<nnodes;cn++)printf(" [%d]->pos:%s vel:%s\n",cn,fun::Double3gStr(npos[cn]).c_str(),fun::Float3gStr(nvel[cn]).c_str());
+    TransferData();
+  }
+  //-Computes forces
+  ComputeForces(nstep,timestep,dt,forcepoints);
+}
+
+//==============================================================================
+/// Calculates velocity at indicated points (on GPU).
+//==============================================================================
+template<TpKernel tker> void JDsMooredFloatings::ComputeVelGpu(const double2* posxy
+  ,const double* posz,const typecode* code,const float4* velrho,const StCteSph& csp
+  ,const StDivDataGpu& dvd,unsigned ncount,const tdouble3* npos,tfloat3* nvel)
+{
+  //-Prepare data
+  double3* nposg; ///<Array with node positions
+  float3* nvelg;  ///<Array to store node velocities
+  const size_t spos=fcuda::Malloc(&nposg,ncount);
+  const size_t svel=fcuda::Malloc(&nvelg,ncount);
+  cudaMemcpy(nposg,npos,spos,cudaMemcpyHostToDevice);
+  cudaMemcpy(nvelg,nvel,svel,cudaMemcpyHostToDevice);
+ 
+  //-Computes the interaction
+  cusph::Interaction_PointVel(csp,dvd,Double3(DomPosMin),Double3(DomPosMax),MinKerSum
+                             ,posxy,posz,code,velrho,ncount,nposg,nvelg);
+  //Check_CudaErroor("Failed in velocity calculation.");
+  cudaMemcpy(nvel,nvelg,svel,cudaMemcpyDeviceToHost);
+
+  //-Frees memory
+  cudaFree(nposg);
+  cudaFree(nvelg);
+}
+#endif // _WITHGPU
