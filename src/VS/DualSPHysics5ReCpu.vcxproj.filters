@@ -445,9 +445,6 @@
     <ClInclude Include="..\source\JDsDcellDef.h">
       <Filter>Source</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JDsExtraData.h">
-      <Filter>Source</Filter>
-    </ClInclude>
     <ClInclude Include="..\source\JDsTimers.h">
       <Filter>Source</Filter>
     </ClInclude>
@@ -508,23 +505,10 @@
     <ClInclude Include="..\source\JSphGpu_cte.h">
       <Filter>Cuda</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JTrianglesMesh.h">
-      <Filter>Common</Filter>
-    </ClInclude>
     <ClInclude Include="..\source\JSphGpu_InOut_iker.h">
       <Filter>Cuda</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JSphGpu_mdbc_iker.h">
-    <ClInclude Include="..\source\JBeamPoints.h">
-      <Filter>Src_Chrono</Filter>
-    </ClInclude>
-    <ClInclude Include="..\source\JChronoObjectsFEA.h">
-      <Filter>Src_Chrono</Filter>
-    </ClInclude>
-    <ClInclude Include="..\source\JChronoObjectsFEAUndef.h">
-      <Filter>Src_Chrono</Filter>
-    </ClInclude>
-    <ClInclude Include="..\source\JChronoObjectsFEA_ker.h">
       <Filter>Cuda</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JDebugSphCpu.h">
@@ -586,6 +570,25 @@
     </ClInclude>
     <ClInclude Include="..\source\JSphVResZone.h">
       <Filter>Source\VRes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JBeamPoints.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsFEA.h">
+      <Filter>Src_Chrono</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsFEAUndef.h">
+      <Filter>Src_Chrono</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsFEA_ker.h">
+      <Filter>Cuda</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_flexstruc_iker.h" />
+    <ClInclude Include="..\source\JDsRestartLoad.h">
+      <Filter>Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JDsRestartSave.h">
+      <Filter>Source</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -850,9 +853,6 @@
     <ClCompile Include="..\source\JDsDcell.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClCompile Include="..\source\JDsExtraData.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClCompile Include="..\source\JDsTimers.cpp">
       <Filter>Source</Filter>
     </ClCompile>
@@ -895,9 +895,6 @@
     <ClCompile Include="..\source\JMotionData.cpp">
       <Filter>Common\JMotion</Filter>
     </ClCompile>
-    <ClCompile Include="..\source\JTrianglesMesh.cpp">
-      <Filter>Common</Filter>
-    </ClCompile>
     <ClCompile Include="..\source\JSphCpu_mdbc.cpp">
       <Filter>Source</Filter>
     </ClCompile>
@@ -915,12 +912,6 @@
     </ClCompile>
     <ClCompile Include="..\source\JSpVtkShape.cpp">
       <Filter>Common</Filter>
-    </ClCompile>
-    <ClCompile Include="..\source\JBeamPoints.cpp">
-      <Filter>Src_Chrono</Filter>
-    </ClCompile>
-    <ClCompile Include="..\source\JChronoObjectsFEA.cpp">
-      <Filter>Src_Chrono</Filter>
     </ClCompile>
     <ClCompile Include="..\source\JChronoGeoObj.cpp">
       <Filter>Src_Chrono</Filter>
@@ -954,6 +945,21 @@
     </ClCompile>
     <ClCompile Include="..\source\JSphVResZone.cpp">
       <Filter>Source\VRes</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JBeamPoints.cpp">
+      <Filter>Common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JChronoObjectsFEA.cpp">
+      <Filter>Src_Chrono</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JSphCpu_flexstruc.cpp">
+      <Filter>Cuda</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JDsRestartLoad.cpp">
+      <Filter>Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JDsRestartSave.cpp">
+      <Filter>Source</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1011,6 +1017,9 @@
       <Filter>Cuda</Filter>
     </CudaCompile>
     <CudaCompile Include="..\source\JSphGpu_VRes_iker.cu">
+      <Filter>Cuda</Filter>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphGpu_flexstruc_iker.cu">
       <Filter>Cuda</Filter>
     </CudaCompile>
     <CudaCompile Include="..\source\JChronoObjectsFEA_ker.cu">
