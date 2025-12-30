@@ -5,21 +5,20 @@
 <!------------------------------------------------------------------------------->
 <!-- *** Example for configuration of moorings using coupling with MoorDynPlus. *** -->
 <special>
-    <moorings>
-        <start value="4" ramptime="0" comment="Start time of the application of mooring forces with configurable ramp time (default=0)" />
-        <savevtk_lines value="true" comment="Saves vtk with mooring lines (default=true)" />
-        <savevtk_moorings value="true" comment="Saves vtk with moorings (default=true)" />
-        <savecsv_points value="true" comment="Saves csv with link points (default=true)" />
-        <savevtk_points value="false" comment="Saves vtk with link points (default=false)" />
+	<moorings>
+		<start value="4" ramptime="0" comment="Start time of the application of mooring forces with configurable ramp time (default=0)" />
+		<savevtk_lines value="true" comment="Saves vtk with mooring lines (default=true)" />
+		<savevtk_moorings value="true" comment="Saves vtk with moorings (default=true)" />
+		<savecsv_points value="true" comment="Saves csv with link points (default=true)" />
+		<savevtk_points value="false" comment="Saves vtk with link points (default=false)" />
 		<savevtk_nodes value="true" comment="Saves vtk with node data (default=true)" />
 		<sphfluidvel value="true" minkersum="0.1" comment="Applies the SPH velocity on nodes (default=false)" /> %minkersum must be between 0 and 1.
-    </moorings>
 		<mooredfloatings>
 			<floating mkbound="45" comment="Mkbound of the Floating body the mooring is linked to" />
 			<floating mkbound="50" comment="Mkbound of the Floating body the mooring is linked to" />
 		</mooredfloatings>
 		<moordynplus file="moordynplus.xml" comment="MoorDynPlus configuration"/>
-    </moorings>
+	</moorings>
 </special>
 <!----------------------------------------------------------------------------------------->
 <!----------------------------------------------------------------------------------------->
@@ -38,7 +37,7 @@
 <!-- *** MoorDynPlus (23-12-2025) *** -->
 <!----------------------------------------------------------------------------------->
 <!-- *** Example for complete configuration of moorings using MoorDynPlus. *** ------>
-<moordynplusplus>
+<moordynplus>
 	<solverOptions>
 		<waterDepth value="0.5" comment="Water depth" units_comment="m"/>
 		<freesurface value="0" comment="Z position of the water free surface.(default=0)" />

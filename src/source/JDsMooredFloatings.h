@@ -196,6 +196,8 @@ public:
   void ComputeForcesCpu(unsigned nstep,double timestep,double dt,const tdouble3* pos
     ,const typecode* code,const tfloat4* velrho,const StCteSph& csp,const StDivDataCpu& dvd
     ,JDsFtForcePoints* forcepoints);
+  void ComputeForcesCpu(unsigned nstep,double timestep,double dt,JDsFtForcePoints* forcepoints);
+
 #ifdef _WITHGPU
   void ComputeForcesGpu(unsigned nstep,double timestep,double dt,const double2* posxy
     ,const double* posz,const typecode* code,const float4* velrho,const StCteSph& csp

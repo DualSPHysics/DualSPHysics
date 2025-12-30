@@ -87,7 +87,7 @@ public:
   bool ConfigPiston(word mkbound,word pistonid,unsigned idbegin,unsigned np,double timemax){ return(false); }
   bool ExistsPistonByMk(word mkbound){ return(false); }
   void CheckPistons(){}
-  void PreparePiston(double dp,unsigned np,const unsigned* idp,const tdouble3* pos){}
+  void PreparePiston(double dp,unsigned np,const tdouble3* pos){}
 
   void VisuConfig(std::string txhead,std::string txfoot){}
 
@@ -159,7 +159,7 @@ private:
   bool Use_AwasZsurf;  //-AWAS-Zsurf.
 
   void ReadXml(const JXml* sxml,TiXmlElement* lis);
-  void PreparePiston1d(double dp,unsigned np,const unsigned* idp,const tdouble3* pos);
+  void PreparePiston1d(double dp,unsigned np,const tdouble3* pos);
 
 public:
   JMLPistons(bool usegpu,JLog2* log,std::string dirdata);
@@ -174,7 +174,7 @@ public:
   bool ConfigPiston(word mkbound,word pistonid,unsigned idbegin,unsigned np,double timemax);
   bool ExistsPistonByMk(word mkbound);
   void CheckPistons();
-  void PreparePiston(double dp,unsigned np,const unsigned* idp,const tdouble3* pos);
+  void PreparePiston(double dp,unsigned np,const tdouble3* pos);
 
   void VisuConfig(std::string txhead,std::string txfoot);
 

@@ -16,10 +16,10 @@
  You should have received a copy of the GNU Lesser General Public License along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>. 
 */
 
-/// \file JDsExtraData.h \brief Declares the class \ref JDsExtraData.
+/// \file JDsRestartSave.h \brief Declares the class \ref JDsRestartSave.
 
-#ifndef _JDsExtraData_
-#define _JDsExtraData_
+#ifndef _JDsRestartSave_
+#define _JDsRestartSave_
 
 #include "JObject.h"
 #include "TypesDef.h"
@@ -30,77 +30,68 @@ class JBinaryData;
 class JRangeFilter;
 
 //##############################################################################
-//# JDsExtraDataSave
+//# JDsRestartSave
 //##############################################################################
 /// \brief Saves extra data for restart option.
 
-class JDsExtraDataSave : protected JObject
+class JDsRestartSave : protected JObject
 {
 protected:
-  static const unsigned FormatVerDef=211030;   ///<Version de formato by default.
+  static const unsigned FormatVerDef=250402;   ///<Version de formato by default.
   JLog2* Log;
 
   const std::string AppName;   ///<Nombre de aplicacion. Application Name.
   const std::string Dir;       ///<Directorio de datos. Data Directory.
   const unsigned CaseNbound;   ///<Number of boundary particles ( \ref Nfixed + \ref Nmoving + \ref Nfloat ).
+  const unsigned CaseNfixed;   ///<Number of fixed boundary particles. 
+  const unsigned CaseNmoving;  ///<Number of moving boundary particles. 
   const unsigned CaseNfloat;   ///<Number of floating boundary particles. 
 
   int SvParts; ///<Part interval (or list) for saving extra data for restart option (default=empty=disabled)
   JRangeFilter* FilterParts;
 
+  //-Initial data.
+  JBinaryData* InitDat;
+
+  //-Normal data of moving and floating particles.
+  unsigned VarNorBegin; ///<First idp of boundary (moving or float) with valid normal.
+  unsigned VarNorSize;  ///<Number of normals to save up to the last valid normal.
+
+  unsigned FtCount;     ///<Number of floating objects.
+
+  unsigned FpFtCount;   ///<Number of selected floating bodies.
+
   int Cpart;
   JBinaryData* Data;
 
-public:
-  JDsExtraDataSave(std::string appname,std::string dir
-    ,unsigned casenbound,unsigned casenfloat,JLog2* log);
-  ~JDsExtraDataSave();
-  void Reset();
+protected:
+  static std::string GetFileNameInit();
   static std::string GetFileNamePart(int cpart);
+  void NormalsValidRange0(unsigned idini,unsigned idend,const tfloat3* boundnor
+    ,unsigned& idbeg, unsigned& idsize)const;
+  void NormalsValidRange(unsigned idini,unsigned idend,unsigned np
+    ,const unsigned* idp,const tfloat3* boundnor,unsigned& idbeg
+    ,unsigned& idsize)const;
 
-  void Config(std::string svparts);
+public:
+  JDsRestartSave(std::string appname,std::string dir
+    ,unsigned casenbound,unsigned casenfixed,unsigned casenmoving
+    ,unsigned casenfloat,JLog2* log);
+  ~JDsRestartSave();
+  void Reset();
+
+  void ConfigInit(std::string svparts,unsigned np,const unsigned* idp
+    ,const tfloat3* boundnor,unsigned ftcount,const StFloatingData* ftobjs);
+  void SaveInitData();
 
   bool CheckSave(int cpart)const;
+  unsigned GetVarNorSize()const{ return(VarNorSize); }
 
-  void InitPartData(int cpart,double timestep,int nstep);
-  void AddNormals(bool usenormalsft,unsigned np,unsigned npb
-    ,const unsigned* idp,const typecode* code,const tfloat3* boundnor);
+  void ConfigPartData(int cpart,double timestep,int nstep);
+  void AddNormals(unsigned nsave,const unsigned* idp,const tfloat3* boundnor);
+  void AddFtData(unsigned ftcount,const StFloatingData* ftobjs);
   void SavePartData();
 };
 
-
-//##############################################################################
-//# JDsExtraDataLoad
-//##############################################################################
-/// \brief Loads extra data for restart option.
-
-class JDsExtraDataLoad : protected JObject
-{
-protected:
-  static const unsigned FormatVerDef=211030;   ///<Version de formato by default.
-  JLog2* Log;
-
-  const unsigned CaseNbound;   ///<Number of boundary particles ( \ref Nfixed + \ref Nmoving + \ref Nfloat ).
-  const unsigned CaseNfloat;   ///<Number of floating boundary particles. 
-
-  std::string Dir;   ///<Data Directory.
-  int Cpart;
-  std::string FileData;
-  JBinaryData* Data;
-
-public:
-  JDsExtraDataLoad(unsigned casenbound,unsigned casenfloat,JLog2* log);
-  ~JDsExtraDataLoad();
-  void Reset();
-  static std::string GetFileNamePart(std::string dir,int cpart);
-
-  static bool ExistsPartData(std::string dir,int cpart);
-  void LoadPartData(std::string dir,int cpart);
-
-  bool LoadNormals(unsigned np,unsigned npb,const unsigned* idp,tfloat3* boundnor);
-
-};
-
 #endif
-
 

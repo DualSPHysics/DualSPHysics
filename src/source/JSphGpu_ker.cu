@@ -32,9 +32,9 @@
 #pragma warning(disable : 4503) //Cancels "warning C4503: decorated name length exceeded, name was truncated"
 #include <thrust/device_vector.h>
 #include <thrust/sort.h>
-#include <thrust/gather.h>
-#include <thrust/logical.h>
-#include <thrust/count.h>
+#include <thrust/gather.h>   //<vs_flexstruc>
+#include <thrust/logical.h>  //<vs_flexstruc>
+#include <thrust/count.h>    //<vs_flexstruc>
 
 __constant__ StCteInteraction CTE;
 #define CTE_AVAILABLE
@@ -1055,7 +1055,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   const StDivDataGpu& dvd=t.divdatag;
   //-Interaction Fluid-Fluid & Fluid-Bound.
   if(t.fluidnum){
-    //printf("[ns:%u  id:%d] halo:%d fini:%d(%d) bini:%d(%d)\n",t.nstep,t.id,t.halo,t.fluidini,t.fluidnum,t.boundini,t.boundnum);
     dim3 sgridf=GetSimpleGridSize(t.fluidnum,t.bsfluid);
     KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,shiftadv,aleform,ncpress,divclean> <<<sgridf,t.bsfluid,0,t.stm>>> 
       (t.fluidnum,t.fluidini,t.viscob,t.viscof,dvd.scelldiv,dvd.nc,dvd.cellzero,dvd.beginendcell,dvd.cellfluid,t.dcell
@@ -1146,9 +1145,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
 {
   switch(t.tdensity){
 #ifndef FAST_CUCOMPILE
+#endif
     case DDT_None:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_None    >(t); break;
     case DDT_DDT:       Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT     >(t); break;
-#endif
     case DDT_DDT2:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2    >(t); break;
     case DDT_DDT2Full:  Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2Full>(t); break;
     default: throw "DDT option not included in the compilation...";
@@ -1547,7 +1546,6 @@ template<bool periactive,bool floatings> __global__ void KerComputeStepPos2(
       if(fluid){//-Only applied for fluid displacement. | Solo se aplica desplazamiento al fluido.
         const double2 rmovxy=movxy[p];
         KerUpdatePos<periactive>(posxypre[p],poszpre[p],rmovxy.x,rmovxy.y,movz[p],outrhop,p,posxy,posz,dcell,code);
-
       }
       else{ //-Copy position of floating particles.
         posxy[p]=posxypre[p];
@@ -1770,6 +1768,9 @@ void MoveMatBound(byte periactive,bool simulate2d,unsigned np,unsigned ini
 }
 
 //<vs_chronofea_ini>
+//##############################################################################
+//# Kernels for FEA particles motion.
+//##############################################################################
 //------------------------------------------------------------------------------
 /// Applies a matrix movement to a set of particles.
 /// Aplica un movimiento matricial a un conjunto de particulas.
@@ -1819,6 +1820,10 @@ void MovePartsFEA(byte periactive,bool simulate2d,unsigned np,unsigned ini,doubl
 }
 //<vs_chronofea_end>
 
+
+//##############################################################################
+//# Kernels for normal vector motion.
+//##############################################################################
 //------------------------------------------------------------------------------
 /// Applies a matrix movement to a set of particles.
 /// Aplica un movimiento matricial a un conjunto de particulas.
@@ -3031,6 +3036,22 @@ __global__ void KerComputeOutputPartsMk(unsigned n,unsigned pini
     }
   }
 }
+//==============================================================================
+/// Compute filter for particles.
+//==============================================================================
+void ComputeOutputPartsMk(byte resmask,bool cmband,bool inverse
+  ,typecode mkcode1,typecode mkcode2,unsigned n,unsigned pini
+  ,const typecode* code,byte* sel)
+{
+  if(n){
+    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
+    KerComputeOutputPartsMk <<<sgrid,SPHBSIZE>>> (n,pini,resmask,cmband,inverse
+      ,mkcode1,mkcode2,code,sel);
+  }
+}
+
+//<vs_outpaarts_end>
+
 
 //##############################################################################
 //# Kernels for gauge interaction.
@@ -3120,24 +3141,9 @@ void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
   }
 }
 
-//==============================================================================
-/// Compute filter for particles.
-//==============================================================================
-void ComputeOutputPartsMk(byte resmask,bool cmband,bool inverse
-  ,typecode mkcode1,typecode mkcode2,unsigned n,unsigned pini
-  ,const typecode* code,byte* sel)
-{
-  if(n){
-    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
-    KerComputeOutputPartsMk <<<sgrid,SPHBSIZE>>> (n,pini,resmask,cmband,inverse
-      ,mkcode1,mkcode2,code,sel);
-  }
-}
-
-//<vs_outpaarts_end>
-
 
 }
+
 
 //<vs_flexstruc_ini>
 //##############################################################################

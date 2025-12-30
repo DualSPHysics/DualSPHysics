@@ -20,11 +20,11 @@
 #include "JChronoObjects.h"
 #include "DSPHChronoLib.h"
 #include "JChronoData.h"
-#include "JAppInfo.h"
 #include "Functions.h"
 #include "FunGeo3d.h"
 #include "JLog2.h"
 #include "JXml.h"
+#include "JAppInfo.h"
 #include "JCaseParts.h"
 #include "JSaveCsv2.h"
 #include "JSpVtkShape.h"
@@ -32,6 +32,7 @@
 #include "JSphMk.h"
 #include "JLinearValue.h"
 #include "JChronoGeoObj.h"
+
 #include <cstring>
 #include <cfloat>
 #include <climits>
@@ -1311,4 +1312,6 @@ void JChronoObjects::SavePart(int part){
     }
   }
 }
+
 #endif
+

@@ -200,7 +200,6 @@ typedef struct StrInterParmsg{
 }StInterParmsg;
 
 
-
 /// Implements a set of functions and CUDA kernels for the particle interaction and system update.
 namespace cusph{
 
@@ -342,16 +341,14 @@ void ComputeOutputPartsType(byte resmask,bool cmband,bool inverse
 void ComputeOutputPartsMk(byte resmask,bool cmband,bool inverse
   ,typecode mkcode1,typecode mkcode2,unsigned n,unsigned pini
   ,const typecode* code,byte* sel);
-
 //<vs_outpaarts_end>
 
 void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
   ,double3 domposmin,double3 domposmax,float minkersum,const double2* posxy
   ,const double* posz,const typecode* code,const float4* velrhop,unsigned ncount
   ,const double3* npos,float3* ptvel);
+
 }
 
-
 #endif
-
 

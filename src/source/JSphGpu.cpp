@@ -78,7 +78,7 @@ JSphGpu::~JSphGpu(){
   delete Arrays_Gpu; Arrays_Gpu=NULL;
   delete GpuInfo;    GpuInfo=NULL;
   delete Timersg;    Timersg=NULL;
-  // cudaDeviceReset();
+  cudaDeviceReset();
 }
 
 //==============================================================================
@@ -151,6 +151,7 @@ void JSphGpu::InitVars(){
   AuxPos_c=NULL;
   AuxVel_c=NULL;
   AuxRho_c=NULL;
+
   FreeCpuMemoryParticles();
 
   Idp_g=NULL;
@@ -896,9 +897,7 @@ void JSphGpu::InitFloatingsGpu(float* ftomasspg,float4* ftodatag
 /// Inicializa vectores y variables para la ejecucion.
 //==============================================================================
 void JSphGpu::InitRunGpu(){
-  unsigned nfilter=0;
-  ParticlesDataDown(Np,0,false,false,NULL,NULL,nfilter);
-  InitRun(Np,Idp_c->cptr(),AuxPos_c->cptr());
+  InitRun();
   if(CaseNfloat)InitFloatingsGpu(FtoMasspg,FtoDatpg,FtoCenterg,DemDatag);
   if(TStep==STEP_Verlet)VelrhoM1_g->CuCopyFrom(Velrho_g,Np);
   if(TVisco==VISCO_LaminarSPS)SpsTauRho2_g->CuMemset(0,Np);
@@ -1299,6 +1298,7 @@ void JSphGpu::RunMotion(double stepdt){
   if(MotionVel_g){
     cusph::CopyMotionVelAce(CaseNmoving,stepdt,RidpMotg,Velrho_g->cptr()
       ,MotionVel_g->ptr(),MotionAce_g->ptr());
+    if(!Nstep)MotionAce_g->CuMemset(0,Np); //-Avoids wrong initial acceleration. 
   } //<vs_m2dbc_end>
   Timersg->TmStop(TMG_SuMotion,true);
 }

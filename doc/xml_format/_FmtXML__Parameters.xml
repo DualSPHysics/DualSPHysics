@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics v5.4.353 (11-12-2024) *** -->
+<!-- *** DualSPHysics v5.4.374 (29-12-2025) *** -->
 <!-- *** class: JSph (JSpaceEParms)  *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -9,6 +9,7 @@
 <execution>
 	<parameters>
 		<parameter key="SavePosDouble" value="0" comment="Saves particle position using double precision (default=0)" />
+		<parameter key="SaveExtraParts" value="0-100:10" comment="Part interval or list for saving extra data for restart option (default=0)" />
 		<parameter key="Boundary" value="2" comment="Boundary method 1:DBC, 2:mDBC (default=1)" />
 		<parameter key="SlipMode" value="1" comment="Slip mode for mDBC 1:DBC vel=0, 2:No-slip, 3:Free Slip (default=1)" />
 		<parameter key="NoPenetration" value="0" comment="Activate No-Penetration option for no-slip or free slip mDBC(SlipMode 2 or 3 only) 0:Off, 1:On (default=0)" />
@@ -20,6 +21,7 @@
 		<parameter key="ViscoBoundFactor" value="1" comment="Multiply viscosity value with boundary (default=1)" />
 		<parameter key="DensityDT" value="0" comment="Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=0)" />
 		<parameter key="DensityDTvalue" value="0.1" comment="DDT value (default=0.1)" />
+		<parameter key="DivCleanKp" value="20" comment="Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0)" />
 		<parameter key="Shifting" value="0" comment="Shifting mode 0:None, 1:Ignore bound, 2:Ignore fixed, 3:Full (default=0)" />
 		<parameter key="ShiftCoef" value="-2" comment="Coefficient for shifting computation (default=-2)" />
 		<parameter key="ShiftTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />

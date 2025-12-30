@@ -44,6 +44,7 @@
 
 #include "JObject.h"
 #include "DualSphDef.h"
+
 #include <string>
 #include <sstream>
 #include <iostream>
@@ -121,6 +122,7 @@ protected:
   double NextTime;
   double LastTimeOk;
 
+protected:
   unsigned CreateObjFiles(std::string idname,const std::vector<unsigned>& mkbounds
     ,std::string datadir,std::string mfile,byte normalmode,std::string diroutobj,std::string xmlrow);
 

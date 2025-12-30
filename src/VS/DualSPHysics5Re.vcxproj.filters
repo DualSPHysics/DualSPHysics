@@ -445,9 +445,6 @@
     <ClInclude Include="..\source\JDsDcellDef.h">
       <Filter>Source</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JDsExtraData.h">
-      <Filter>Source</Filter>
-    </ClInclude>
     <ClInclude Include="..\source\JDsTimers.h">
       <Filter>Source</Filter>
     </ClInclude>
@@ -587,6 +584,12 @@
       <Filter>Cuda</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JSphGpu_flexstruc_iker.h" />
+    <ClInclude Include="..\source\JDsRestartLoad.h">
+      <Filter>Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JDsRestartSave.h">
+      <Filter>Source</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\source\main.cpp">
@@ -850,9 +853,6 @@
     <ClCompile Include="..\source\JDsDcell.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClCompile Include="..\source\JDsExtraData.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClCompile Include="..\source\JDsTimers.cpp">
       <Filter>Source</Filter>
     </ClCompile>
@@ -954,6 +954,12 @@
     </ClCompile>
     <ClCompile Include="..\source\JSphCpu_flexstruc.cpp">
       <Filter>Cuda</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JDsRestartLoad.cpp">
+      <Filter>Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JDsRestartSave.cpp">
+      <Filter>Source</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

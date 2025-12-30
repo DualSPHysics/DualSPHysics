@@ -39,7 +39,7 @@ public:
   void SetTimeMod(double timemod){}
   word GetPaddleMkbound(unsigned cp)const{ return(0); }
   void InitPaddle(unsigned cp,double timemax,double timepart
-    ,const StWvgDimensions& wdims){}
+    ,const StWvgDimensions& wdims0,const StWvgDimensions& wdimsbeg){}
   bool PaddleUseAwas(unsigned cp)const{ return(false); }
   void PaddleGetAwasInfo(unsigned cp,double coefmassdef,double massfluid
     ,double& masslimit,double& tstart,double& gdp,tdouble3& point0,tdouble3& point2)const{}

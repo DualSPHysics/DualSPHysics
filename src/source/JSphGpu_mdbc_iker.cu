@@ -31,14 +31,14 @@ namespace cusph{
 /// Only for SlipMode==SLIP_Vel0 (DBC vel=0)
 //------------------------------------------------------------------------------
 template<TpKernel tker,bool sim2d>
-  __global__ void KerInteractionMdbcCorrection_Fast(unsigned n,unsigned nbound
+  __global__ void KerInteractionMdbcCorrection_Fast(unsigned ntot,unsigned nbound
   ,double3 mapposmin,float poscellsize,const float4* poscell
   ,int scelldiv,int4 nc,int3 cellzero,const int2* beginendcellfluid
   ,const double2* posxy,const double* posz,const typecode* code
   ,const unsigned* idp,const float3* boundnor,float4* velrho)
 {
   const unsigned p1=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
-  if(p1<n){
+  if(p1<ntot){
     const float determlimit=1e-3f;
     const float3 bnormalp1=boundnor[p1];
     if(bnormalp1.x!=0 || bnormalp1.y!=0 || bnormalp1.z!=0){
@@ -149,12 +149,11 @@ template<TpKernel tker,bool sim2d>
   }
 }
 
-
 //==============================================================================
 /// Calculates extrapolated data on boundary particles from fluid domain for mDBC.
 /// Calcula datos extrapolados en el contorno para mDBC.
 //==============================================================================
-template<TpKernel tker,bool sim2d> void Interaction_MdbcCorrectionT2(unsigned n
+template<TpKernel tker,bool sim2d> void Interaction_MdbcCorrectionT2(unsigned ntot
   ,unsigned nbound,const StDivDataGpu& dvd,const tdouble3& mapposmin
   ,const double2* posxy,const double* posz,const float4* poscell
   ,const typecode* code,const unsigned* idp,const float3* boundnor
@@ -162,11 +161,11 @@ template<TpKernel tker,bool sim2d> void Interaction_MdbcCorrectionT2(unsigned n
 {
   const int2* beginendcellfluid=dvd.beginendcell+dvd.cellfluid;
   //-Interaction GhostBoundaryNodes-Fluid.
-  if(n){
+  if(ntot){
     const unsigned bsbound=128;
-    dim3 sgridb=cusph::GetSimpleGridSize(n,bsbound);
+    dim3 sgridb=cusph::GetSimpleGridSize(ntot,bsbound);
     KerInteractionMdbcCorrection_Fast <tker,sim2d> <<<sgridb,bsbound,0,stm>>>
-      (n,nbound,Double3(mapposmin),dvd.poscellsize
+      (ntot,nbound,Double3(mapposmin),dvd.poscellsize
       ,poscell,dvd.scelldiv,dvd.nc,dvd.cellzero,beginendcellfluid
       ,posxy,posz,code,idp,boundnor,velrho);
   }
@@ -179,12 +178,12 @@ template<TpKernel tker> void Interaction_MdbcCorrectionT(bool simulate2d
   ,float4* velrho,cudaStream_t stm)
 {
   if(simulate2d){
-    Interaction_MdbcCorrectionT2 <tker,true > (n,nbound,dvd
-      ,mapposmin,posxy,posz,poscell,code,idp,boundnor,velrho,stm);
+    Interaction_MdbcCorrectionT2 <tker,true > (n,nbound
+      ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,velrho,stm);
   }
   else{
-    Interaction_MdbcCorrectionT2 <tker,false> (n,nbound,dvd
-      ,mapposmin,posxy,posz,poscell,code,idp,boundnor,velrho,stm);
+    Interaction_MdbcCorrectionT2 <tker,false> (n,nbound
+      ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,velrho,stm);
   }
 }
 //==============================================================================
@@ -288,7 +287,7 @@ __device__ float3 KerMdbc2TangenVel(const float3& boundnor,const float3& velfina
 //------------------------------------------------------------------------------
 template<TpKernel tker,bool sim2d,TpBSlipMode tslip,bool sp>
   __global__ void KerInteractionMdbc2Correction_Fast
-  (unsigned n,unsigned nbound,float3 gravity
+  (unsigned ntot,unsigned nbound,float3 gravity
   ,double3 mapposmin,float poscellsize,const float4* poscell
   ,int scelldiv,int4 nc,int3 cellzero,const int2* beginendcellfluid
   ,const double2* posxy,const double* posz,const typecode* code
@@ -296,7 +295,7 @@ template<TpKernel tker,bool sim2d,TpBSlipMode tslip,bool sp>
   ,const float3* motionace,float4* velrho,byte* boundmode,float3* tangenvel)
 {
   const unsigned p1=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
-  if(p1<n){
+  if(p1<ntot){
     const float3 bnormalp1=boundnor[p1];
     if(bnormalp1.x!=0 || bnormalp1.z!=0 || bnormalp1.y!=0){
       float rhofinal=FLT_MAX;
@@ -483,7 +482,7 @@ template<TpKernel tker,bool sim2d,TpBSlipMode tslip,bool sp>
 /// Compute: boundmode[], tangenvel[] (for no-slip and free-slip).
 //==============================================================================
 template<TpKernel tker,bool sim2d,TpBSlipMode tslip> void Interaction_Mdbc2CorrectionT2
-  (unsigned n,unsigned nbound,const tfloat3 gravity
+  (unsigned ntot,unsigned nbound,const tfloat3 gravity
   ,const StDivDataGpu& dvd,const tdouble3& mapposmin,const double2* posxy
   ,const double* posz,const float4* poscell,const typecode* code
   ,const unsigned* idp,const float3* boundnor,const float3* motionvel
@@ -492,12 +491,12 @@ template<TpKernel tker,bool sim2d,TpBSlipMode tslip> void Interaction_Mdbc2Corre
 {
   const int2* beginendcellfluid=dvd.beginendcell+dvd.cellfluid;
   //-Interaction GhostBoundaryNodes-Fluid.
-  if(n){
+  if(ntot){
     const unsigned bsbound=128;
-    dim3 sgridb=cusph::GetSimpleGridSize(n,bsbound);
+    dim3 sgridb=cusph::GetSimpleGridSize(ntot,bsbound);
     const bool usefloat=false;
     KerInteractionMdbc2Correction_Fast <tker,sim2d,tslip,usefloat> <<<sgridb,bsbound,0,stm>>>
-      (n,nbound,Float3(gravity),Double3(mapposmin),dvd.poscellsize
+      (ntot,nbound,Float3(gravity),Double3(mapposmin),dvd.poscellsize
       ,poscell,dvd.scelldiv,dvd.nc,dvd.cellzero,beginendcellfluid
       ,posxy,posz,code,idp,boundnor,motionvel,motionace
       ,velrho,boundmode,tangenvel);

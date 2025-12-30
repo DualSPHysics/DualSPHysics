@@ -469,7 +469,7 @@ void JSphCpu::ConfigRunMode(){
 /// Inicializa vectores y variables para la ejecucion.
 //==============================================================================
 void JSphCpu::InitRunCpu(){
-  InitRun(Np,Idp_c->cptr(),Pos_c->cptr());
+  InitRun();
   if(TStep==STEP_Verlet)VelrhoM1_c->CopyFrom(Velrho_c,Np);
   if(TVisco==VISCO_LaminarSPS)SpsTauRho2_c->Memset(0,Np);
   if(MotionVel_c)MotionVel_c->Memset(0,Np); //<vs_m2dbc>
@@ -516,7 +516,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   if(AC_CPTR(Delta_c))Delta_c->Memset(0,Np);                      //Deltac[]=0
   if(AC_CPTR(Sps2Strain_c))Sps2Strain_c->MemsetOffset(Npb,0,npf); //Sps2Strainc[]=(0)
   if(AC_CPTR(NoPenShift_c))NoPenShift_c->Memset(0,Np);            //NoPenShiftc[]=(0) //<vs_m2dbcNP>
-  
+
   //-Select particles for shifting.
   if(AC_CPTR(ShiftPosfs_c))Shifting->InitCpu(npf,Npb,Pos_c->cptr()
     ,ShiftPosfs_c->ptr());
@@ -1375,7 +1375,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     //-Computes tau for Laminar+SPS.
     if(tvisco==VISCO_LaminarSPS)
       ComputeSpsTau(t.npf,t.npb,t.velrho,t.sps2strain,t.spstaurho2);
-    
     //-Identify probably free-surface particles for advanced shifting.  //<vs_advshift>
     if(shiftadv && InterStep==INTERSTEP_SymCorrector)                   //<vs_advshift>
       ComputeFsType(t.npf,t.npb,Simulate2D,fstresh.cptr(),t.fstype);    //<vs_advshift>
@@ -1390,7 +1389,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
   if(DivCleaning)res.cspsiclean=cspsiclean;
   #endif                     //<vs_divclean_end>
 }
-
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
   ,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
@@ -1403,7 +1401,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,false>(t,res);
   #endif                     //<vs_divclean>
 }
-
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift> 
   void JSphCpu::Interaction_Forces_ct6(const stinterparmsc& t,StInterResultc& res)const
@@ -1526,7 +1523,6 @@ void JSphCpu::UpdatePos(tdouble3 rpos,double movx,double movy,double movz
     cell[p]=DCEL_Cell(DomCellCode,cx,cy,cz);
   }
 }
-
 
 //==============================================================================
 /// Calculate new values of position, velocity & density for fluid (using Verlet).
@@ -1837,7 +1833,6 @@ void JSphCpu::ComputeSymplecticPre(double dt){
   }
   //-Copy previous position of the boundary particles.
   Pos_c->CopyFrom(PosPre_c,Npb);
-
   //<vs_flexstruc_ini>
   //-Computes new position and velocity for flexible structures.
   if(CaseNflexstruc){
@@ -1849,7 +1844,6 @@ void JSphCpu::ComputeSymplecticPre(double dt){
     Timersc->TmStop(TMC_SuFlexStruc);
   }
   //<vs_flexstruc_end>
-
   Timersc->TmStop(TMC_SuComputeStep);
 }
 
@@ -2238,6 +2232,7 @@ void JSphCpu::RunMotion(double stepdt){
   if(MotionVel_c){
     CopyMotionVelAce(CaseNmoving,stepdt,RidpMot,Velrho_c->cptr()
       ,MotionVel_c->ptr(),MotionAce_c->ptr());
+    if(!Nstep)MotionAce_c->Memset(0,Np); //-Avoids wrong initial acceleration. 
   } //<vs_m2dbc_end>
   Timersc->TmStop(TMC_SuMotion);
 }

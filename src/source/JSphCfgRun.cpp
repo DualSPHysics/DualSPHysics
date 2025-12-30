@@ -105,7 +105,6 @@ void JSphCfgRun::Reset(){
     MRFastSingle=true;
     VResThreshold=-1;
   #endif         //<vs_vrres_end>
-
 }
 
 //==============================================================================
@@ -151,7 +150,7 @@ void JSphCfgRun::VisuInfo()const{
   printf("        full      Lowest and the least expensive in memory (by default)\n");
   printf("        half      Fastest and the most expensive in memory\n");
   printf("    -cellfixed:<0/1>  Cell domain is fixed according maximum domain size\n");
-  printf("                      (default=0)\n");
+  printf("                      (default=%d)\n",int(CellDomFixed));
   printf("\n");
 
   printf("  Formulation options:\n");
@@ -199,10 +198,9 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -dirdataout <dir>   Specifies the output subdirectory for binary data\n");
   printf("                        files (default=data) \n");
   printf("\n");
-  printf("    -partbegin:begin[:first] dir \n");
+  printf("    -partbegin:begin dir \n");
   printf("     Specifies the beginning of the simulation starting from a given PART\n");
-  printf("     (begin) and located in the directory (dir), (first) indicates the\n");
-  printf("     number of the first PART to be generated\n");
+  printf("     (begin) and located in the directory (dir)\n");
   printf("    -restartchrono:<0/1>    Allows restart with Chrono active (default=0)\n");
   printf("\n");
   printf("    -tmax:<float>   Maximum time of simulation\n");
@@ -469,7 +467,7 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         if(v1<0 || v2<0)ErrorParm(opt,c,lv,file);
         else{
           PartBegin=unsigned(v1);
-          PartBeginFirst=(txopt2.empty()? PartBegin: unsigned(v2));
+          PartBeginFirst=PartBegin;
         }
         PartBeginDir=optlis[c+1]; c++; 
       }

@@ -121,7 +121,7 @@ class JPartFloatInfoBi4Data : protected JObject
 
   llong GetAllocMemory()const;
 
-  void ResizeData(unsigned size);
+  void ResizeData(unsigned size,bool enablereduce=false);
 
   void SetCteData(unsigned cf,word mkbound,unsigned begin
     ,unsigned count,float mass,float massp,float radius);
@@ -138,7 +138,8 @@ class JPartFloatInfoBi4Data : protected JObject
   void SetTimeData0(int cpart,double timestep,unsigned step);
 
   void ClearData(){ PartCount=0; }
-  void AddData(const JPartFloatInfoBi4Data* ftdata);
+  void ClearFtData();
+  void AddData(const JPartFloatInfoBi4Data* ftdata,bool ignorefpt=false);
 
   unsigned GetFtCount()const{ return(FtCount); }
   unsigned GetPartCount()const{ return(PartCount); }
@@ -256,6 +257,8 @@ class JPartFloatInfoBi4Save : protected JObject
 
   void Config(bool mainfile,double timeout,const JPartFloatInfoBi4Data* ftdata);
   void SaveInitial();
+  void SaveInitialRestart(unsigned partbegin,const std::string& partbegindir
+    ,double partbegintimestep);
 
   void SavePart(int cpart,unsigned step,const JPartFloatInfoBi4Data* ftdata);
   

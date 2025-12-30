@@ -75,6 +75,9 @@ JDsPartMotionSave::~JDsPartMotionSave(){
 /// Initialisation of variables.
 //==============================================================================
 void JDsPartMotionSave::Reset(){
+  PartBegin=0;
+  PartBeginDir="";
+  PartBeginTimeStep=0;
   MkMovingCount=MkFloatCount=0;
   IdpBegin=0;
   IdpCount=0;
@@ -116,9 +119,7 @@ void JDsPartMotionSave::ConfigAddMk(bool floating,word mktype,unsigned begin
 //==============================================================================
 /// Configures reference position data of mk blocks.
 //==============================================================================
-void JDsPartMotionSave::ConfigMotionRefs(unsigned np,const tdouble3* pos
-  ,const unsigned* idp)
-{
+void JDsPartMotionSave::ConfigMotionRefs(unsigned np,const tdouble3* pos){
   //-Checks configuration.
   if(MkMovingCount+MkFloatCount!=MkCount || !MkCount)
     Run_Exceptioon("Number of defined mk blocks is invalid.");
@@ -140,7 +141,7 @@ void JDsPartMotionSave::ConfigMotionRefs(unsigned np,const tdouble3* pos
   //-Find reference points to compute motion.
   JComputeMotionRef computemotref;
   computemotref.AddMkBlocks(MkBoundFirst,MkCount,MkMotionData);
-  computemotref.ComputeRefPoints(IdpBegin,0,IdpCount,np,idp,pos,NULL,NULL);
+  computemotref.ComputeRefPointsSorted(IdpBegin,0,IdpCount,np,pos);
   computemotref.GetMotionRef(MkCount,MkMotionData);
   computemotref.Reset();
   //-Allocates auxiliary memory.
@@ -171,11 +172,28 @@ void JDsPartMotionSave::ConfigMotionRefs(unsigned np,const tdouble3* pos
 }
 
 //==============================================================================
+/// Configures restart mode.
+//==============================================================================
+void JDsPartMotionSave::ConfigRestart(unsigned partbegin
+  ,const std::string& partbegindir,double partbegintimestep)
+{
+  PartBegin=partbegin;
+  PartBeginDir=partbegindir;
+  PartBeginTimeStep=partbegintimestep;
+}
+
+//==============================================================================
 /// Initial files recording with info from Data.
 //==============================================================================
 void JDsPartMotionSave::SaveInitial(){
-  if(MotData1)MotData1->SaveInitial();
-  if(MotData2)MotData2->SaveInitial();
+  if(PartBegin){
+    if(MotData1)MotData1->SaveInitialRestart(PartBegin,PartBeginDir,PartBeginTimeStep);
+    if(MotData2)MotData2->SaveInitialRestart(PartBegin,PartBeginDir,PartBeginTimeStep);
+  }
+  else{
+    if(MotData1)MotData1->SaveInitial();
+    if(MotData2)MotData2->SaveInitial();
+  }
 }
 
 //==============================================================================

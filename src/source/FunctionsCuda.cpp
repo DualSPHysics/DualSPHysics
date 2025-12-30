@@ -391,7 +391,6 @@ size_t Malloc(double3** ptr,unsigned count){
   return(size);
 }
 
-//<vs_vrres_ini>
 //==============================================================================
 /// Allocates memory for bool on GPU.
 //==============================================================================
@@ -409,7 +408,6 @@ size_t Malloc(tmatrix4f** ptr,unsigned count){
   cudaMalloc((void**)ptr,size);
   return(size);
 }
-//<vs_vrres_end>
 
 
 //##############################################################################

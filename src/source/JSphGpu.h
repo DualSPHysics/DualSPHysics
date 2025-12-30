@@ -104,7 +104,6 @@ protected:
   acfloat3*   AuxVel_c; 
   acfloat*    AuxRho_c;
 
-
   unsigned GpuParticlesSize;  ///<Number of particles for which GPU memory was allocated. | Numero de particulas para las cuales se reservo memoria en gpu.
   llong MemGpuFixed;          ///<Allocated memory in AllocGpuMemoryFixed. | Memoria reservada en AllocGpuMemoryFixed. 
 

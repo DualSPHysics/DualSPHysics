@@ -51,7 +51,7 @@
 #include "JSphShifting.h"
 #include "JSphShiftingAdv.h" //<vs_advshift>
 #include "JDsPips.h"
-#include "JDsExtraData.h"
+#include "JDsRestartSave.h"
 #include "FunctionsCuda.h"
 #include "JDsOutputParts.h" //<vs_outpaarts>
 
@@ -176,27 +176,15 @@ void JSphGpuSingle::ConfigDomain(){
     else Log->PrintWarning(fun::PrintStr("No normal data for mDBC in the input file (%s)."
       ,PartsLoaded->GetFileLoaded().c_str()));
   }
-
-  //-Computes radius of floating bodies.
-  if(CaseNfloat && PeriActive!=0 && !PartBegin)
-    CalcFloatingRadius(Np,AuxPos_c->cptr(),Idp_c->cptr());
-
-  //-Configures Multi-Layer Pistons according to particles.
-  if(MLPistons)MLPistons->PreparePiston(Dp,Np,Idp_c->cptr(),AuxPos_c->cptr());
-
-  //-Loads Code of the particles.
+  //-Free memory of PartsLoaded.
+  delete PartsLoaded; PartsLoaded=NULL;
+  //-Computes code of particles.
   LoadCodeParticles(Np,Idp_c->cptr(),Code_c->ptr());
 
-  //-Creates PartsInit object with initial particle data for automatic configurations.
-  CreatePartsInit(Np,AuxPos_c->cptr(),Code_c->cptr());
-
   //-Runs initialization operations from XML.
-  RunInitialize(Np,Npb,AuxPos_c->cptr(),Idp_c->cptr(),Code_c->cptr()
+  if(!PartBegin)RunInitialize(Np,Npb,AuxPos_c->cptr(),Idp_c->cptr(),Code_c->cptr()
     ,Velrho_c->ptr(),boundnorc.ptr());
   if(UseNormals)ConfigBoundNormals(Np,Npb,AuxPos_c->cptr(),Idp_c->cptr(),boundnorc.ptr());
-
-  //-Computes MK domain for boundary and fluid particles.
-  MkInfo->ComputeMkDomains(Np,AuxPos_c->cptr(),Code_c->cptr());
 
   //-Sets local domain of the simulation within Map_Cells and computes DomCellCode.
   //-Establece dominio de simulacion local dentro de Map_Cells y calcula DomCellCode.
@@ -219,7 +207,6 @@ void JSphGpuSingle::ConfigDomain(){
   //-Uploads particle data on the GPU.
   Pos3ToPos21(Np,AuxPos_c->cptr(),Posxy_c->ptr(),Posz_c->ptr());
   ParticlesDataUp(Np,boundnorc.cptr());
-  boundnorc.Free();
 
   //-Uploads constants on the GPU.
   ConstantDataUp();
@@ -232,7 +219,8 @@ void JSphGpuSingle::ConfigDomain(){
   ConfigCellDiv((JCellDivGpu*)CellDivSingle);
 
   ConfigBlockSizes();
-  ConfigSaveData(0,1,"",Np,AuxPos_c->cptr(),Idp_c->cptr());
+  ConfigSaveData(0,1,"",Np,AuxPos_c->cptr(),Idp_c->cptr(),boundnorc.cptr());
+  boundnorc.Free();
 
   //-Reorders particles according to cells.
   BoundChanged=true;
@@ -861,7 +849,7 @@ void JSphGpuSingle::RunFloating(double dt,bool predictor){
   }
 
   //-Run floatings with Chrono library (change computed center, linear and angular velocity).
-  if(!ftpaused&& !predictor && ChronoObjects){
+  if(!ftpaused && !predictor && ChronoObjects){
     Timersg->TmStop(TMG_SuFloating,true);
     Timersg->TmStart(TMG_SuChrono,false);
     if(ChronoObjectsFEA)ComputeForcesFea(dt);//-Compute forces on FEA elements //<vs_chronofea>
@@ -923,8 +911,8 @@ void JSphGpuSingle::RunFloating(double dt,bool predictor){
   if(!predictor && ForcePoints){
     Timersg->TmStart(TMG_SuMoorings,false);
     ForcePoints->UpdatePoints(TimeStep,dt,ftpaused,FtObjs);
-    if(Moorings)Moorings->ComputeForcesGpu(Nstep,TimeStep,dt,Posxy_g->cptr(),Posz_g->cptr()
-                                           ,Code_g->cptr(),Velrho_g->cptr(),CSP,DivData,ForcePoints);
+    if(Moorings)Moorings->ComputeForcesGpu(Nstep,TimeStep,dt,Posxy_g->cptr()
+      ,Posz_g->cptr(),Code_g->cptr(),Velrho_g->cptr(),CSP,DivData,ForcePoints);
     ForcePoints->ComputeForcesSum();
     Timersg->TmStop(TMG_SuMoorings,true);
   }
@@ -1076,25 +1064,27 @@ void JSphGpuSingle::Run(std::string appname,const JSphCfgRun* cfg,JLog2* log){
 //==============================================================================
 void JSphGpuSingle::SaveData(){
   const bool save=(SvData!=SDAT_None && SvData!=SDAT_Info);
+  const bool svextra=(SvRestartData && SvRestartData->CheckSave(Part));
+  const bool svextranor=(svextra && SvRestartData->GetVarNorSize());
+  const bool usefilter=(save && !svextra && OutputParts && OutputParts->CheckFilters(Part));
+
   const unsigned npnormal=Np-NpbPer-NpfPer; //-Subtracts the periodic particles if they exist. | Resta las periodicas si las hubiera.
   unsigned npsave=npnormal;
   //-Retrieves particle data from the GPU. | Recupera datos de particulas en GPU.
+  acfloat3 svnor("svnor",Arrays_Cpu,svextranor);
   if(save){
     Timersg->TmStart(TMG_SuDownData,false);
-    //-Prepare filter for output particles data. //<vs_outpaarts>
-    agbyte filterg("filterg",Arrays_Gpu,false);
-    //<vs_outpaarts_ini>
-    const bool svextra=(SvExtraDataBi4 && SvExtraDataBi4->CheckSave(Part));
-    if(OutputParts && OutputParts->CheckFilters(Part) && !svextra){
-      filterg.Reserve();
+    //-Prepare filter for output particles data.
+    agbyte filterg("filterg",Arrays_Gpu,usefilter);
+    if(usefilter){
       OutputParts->UpdateFtPos(FtCount,FtObjs);
       OutputParts->ComputeFilterGpu(Np,Posxy_g->cptr(),Posz_g->cptr()
         ,Code_g->cptr(),filterg.ptr());
-    }//<vs_outpaarts_end>
+    }
     //-Obtain output particles data.
     unsigned npfilterdel=0;
     const unsigned npsel=ParticlesDataDown(Np,0,false,PeriActive!=0
-      ,NULL,filterg.ptr(),npfilterdel);
+      ,svnor.ptr(),filterg.ptr(),npfilterdel);
     if(npsel+npfilterdel!=npnormal)Run_Exceptioon("The number of particles is invalid.");
     npsave=npsel;
     Timersg->TmStop(TMG_SuDownData,true);
@@ -1140,32 +1130,9 @@ void JSphGpuSingle::SaveData(){
   //-Save VTK file with current boundary normals (for debug).
   if(UseNormals && SvNormals)SaveVtkNormalsGpu(DirVtkOut+"Normals.vtk",Part
     ,npsave,Npb,Posxy_g->cptr(),Posz_g->cptr(),Idp_g->cptr(),BoundNor_g->cptr());
-  //-Save extra data.
-  if(SvExtraDataBi4)SaveExtraData();
+  //-Save extra data for restart.
+  if(svextra)SaveRestartData(npsave,Idp_c->cptr(),svnor.cptr());
   Timersg->TmStop(TMG_SuSavePart,true);
-}
-
-//==============================================================================
-/// Displays and stores final summary of the execution.
-/// Muestra y graba resumen final de ejecucion.
-//==============================================================================
-void JSphGpuSingle::SaveExtraData(){
-  const bool svextra=(BoundNor_g!=NULL);
-  if(svextra && SvExtraDataBi4->CheckSave(Part)){
-    SvExtraDataBi4->InitPartData(Part,TimeStep,Nstep);
-    //-Saves normals of mDBC.
-    if(BoundNor_g){
-      acfloat3* nor_c=AuxVel_c;
-      const unsigned nsize=(UseNormalsFt? Np: Npb);
-      Idp_g->CuCopyToHost(Idp_c,nsize);
-      BoundNor_g->CuCopyToHost(nor_c,nsize);
-      if(PeriActive)Code_g->CuCopyToHost(Code_c,nsize);
-      SvExtraDataBi4->AddNormals(UseNormalsFt,Np,Npb,Idp_c->cptr()
-        ,(PeriActive? Code_c->cptr(): NULL),nor_c->cptr());
-    }
-    //-Saves file.
-    SvExtraDataBi4->SavePartData();
-  }
 }
 
 //==============================================================================

@@ -141,7 +141,7 @@ public:
   /// Prepares paddle movement.
   //==============================================================================
   void InitPaddle(unsigned cp,double timemax,double timepart
-    ,const StWvgDimensions& wdims);
+    ,const StWvgDimensions& wdims0,const StWvgDimensions& wdimsbeg);
 
   //==============================================================================
   /// Returns true when paddle uses AWAS.

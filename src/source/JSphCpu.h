@@ -381,7 +381,6 @@ protected:
   //------------------------------------------
   //<vs_advshift_end>
 
-
   void ComputeSpsTau(unsigned n,unsigned pini,const tfloat4* velrho
     ,const tsymatrix3f* sps2strain,tsymatrix3f* tau_rho2)const;
 

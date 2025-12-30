@@ -49,16 +49,25 @@ private:
   tdouble3* Pos;
   typecode* Code;
 
+private:
   void FreeParticleData();
-  void LoadParticleData(unsigned np,const tdouble3* pos,const typecode* code);
+  void LoadParticleData(unsigned np,const tdouble3* pos,const unsigned* idp);
 
 public:
-  const bool Simulate2D;         ///<Indicates 2D simulation.
-  const double Simulate2DPosY;   ///<Y value in 2D simulations.
-  const double Dp;               ///<Distance between particles.
+  const bool Simulate2D;        ///<Indicates 2D simulation.
+  const double Simulate2DPosY;  ///<Y value in 2D simulations.
+  const double Dp;              ///<Distance between particles.
+  const unsigned CaseNp;        ///<Number of total particles.  
+  const unsigned CaseNfixed;    ///<Number of fixed boundary particles. 
+  const unsigned CaseNmoving;   ///<Number of moving boundary particles. 
+  const unsigned CaseNfloat;    ///<Number of floating boundary particles. 
+  const unsigned CaseNbound;    ///<Total number of boundary particles. 
+  const unsigned CaseNfluid;    ///<Number of fluid particles. 
 
   JDsPartsInit(bool simulate2d,double simulate2dposy,double dp
-    ,const JSphMk* mkinfo,unsigned np,const tdouble3* pos,const typecode* code);
+    ,unsigned casenp,unsigned casenfixed,unsigned casenmoving
+    ,unsigned casenfloat,const JSphMk* mkinfo,unsigned np
+    ,const tdouble3* pos,const unsigned* idp);
   ~JDsPartsInit();
   void Reset();
 
@@ -70,5 +79,4 @@ public:
 
 
 #endif
-
 

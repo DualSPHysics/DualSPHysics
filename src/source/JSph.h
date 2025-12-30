@@ -82,7 +82,8 @@ class JDsPips;
 class JLinearValue;
 class JCaseEParms;
 class JDataArrays;
-class JDsExtraDataSave;
+class JDsRestartSave;
+class JDsRestartLoad;
 class JDsOutputParts;//<vs_outpaarts>
 
 //##############################################################################
@@ -279,7 +280,7 @@ protected:
   unsigned PartBegin;            ///<Indicates the start (0: no resumption).                 | Indica el PART de arranque (0:Sin reanudacion).
   unsigned PartBeginFirst;       ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
   double PartBeginTimeStep;      ///<Initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
-  ullong PartBeginTotalNp;       ///<Total number of simulated particles.
+  JDsRestartLoad* PartBeginData; ///<Initial data to restart simulation.
   bool RestartChrono;            ///<Allows restart with Chrono active (default=0).
 
   JDsPartsOut* PartsOut;        ///<Stores excluded particles until they are saved. | Almacena las particulas excluidas hasta su grabacion.
@@ -312,7 +313,7 @@ protected:
   JChronoObjects* ChronoObjects;  ///<Object for integration with Chrono Engine.
   //<vs_chronofea_ini>
   bool UseChronoFea;  ///<Use Chrono library for flexible body dynamics.
-  JChronoObjectsFEA* ChronoObjectsFEA;	///<Object to manage the Finite Element Analysis (FEA). //<vs_chronofea>
+  JChronoObjectsFEA* ChronoObjectsFEA;	///<Object to manage the Finite Element Analysis (FEA).
   //<vs_chronofea_end>
 
   //<vs_flexstruc_ini>
@@ -354,7 +355,7 @@ protected:
   JSphFlexStruc* FlexStruc; ///<Object for flexible structures. //<vs_flexstruc>
 
   std::string SvExtraParts;      ///<Part interval (or list) for saving extra data for restart option (default=empty=disabled).
-  JDsExtraDataSave* SvExtraDataBi4; ///<To store extra data for restart option (SvExtraParts).
+  JDsRestartSave* SvRestartData; ///<To store extra data for restart option (SvExtraParts).
 
   JDsOutputParts* OutputParts;   ///<Object for output particle filter. //<vs_outpaarts>
 
@@ -454,7 +455,7 @@ protected:
   void LoadConfigCommands(const JSphCfgRun* cfg);
   void LoadCaseConfig(const JSphCfgRun* cfg);
 
-  StDemData LoadDemData(bool checkdata,const JCasePartBlock* block)const;
+  StDemData LoadDemData(bool chronodata,const JCasePartBlock* block)const;
   void VisuDemCoefficients()const;
 
   void LoadCodeParticles(unsigned np,const unsigned* idp,typecode* code)const;
@@ -473,20 +474,23 @@ protected:
     ,unsigned* dcell)const;
   void RunInitialize(unsigned np,unsigned npb,const tdouble3* pos,const unsigned* idp
     ,const typecode* code,tfloat4* velrho,tfloat3* boundnor);
-  void CreatePartsInit(unsigned np,const tdouble3* pos,const typecode* code);
-  void FreePartsInit();
 
   void ConfigCellDivision();
   void SelecDomain(tuint3 celini,tuint3 celfin);
   void ConfigPosCellGpu();
-  void CalcFloatingRadius(unsigned np,const tdouble3* pos,const unsigned* idp);
+  void CalcFloatingRadius(unsigned np,const tdouble3* pos);
   tdouble3 UpdatePeriodicPos(tdouble3 ps)const;
 
-  void RestartCheckData(bool loadpsingle);
   void CheckRhoLimits();
+  void CreatePartsInit(const JSphMk* mkinfo,unsigned np,const tdouble3* pos
+    ,const unsigned* idp);
+  void FreePartsInit();
   void LoadCaseParticles();
-  void InitRun(unsigned np,const unsigned* idp,const tdouble3* pos);
-  void InitFloatingsRestart();
+
+  void RestartCheckData(bool loadpsingle);
+  void RestartLoadPart(JPartsLoad4* partsloaded);
+
+  void InitRun();
 
   void WavesInit(JGaugeSystem* gaugesystem,const JSphMk* mkinfo,double timemax
     ,double timepart);
@@ -512,7 +516,8 @@ protected:
   void PrintHeadPart();
 
   void ConfigSaveData(unsigned piece,unsigned pieces,std::string div
-    ,unsigned np,const tdouble3* pos,const unsigned* idp);
+    ,unsigned np,const tdouble3* pos,const unsigned* idp
+    ,const tfloat3* boundnor);
   void AddParticlesOut(unsigned nout,const unsigned* idp,const tdouble3* pos
     ,const tfloat3* vel,const float* rho,const typecode* code);
   void AbortBoundOut(JLog2* log,unsigned nout,const unsigned* idp
@@ -533,6 +538,7 @@ protected:
     ,unsigned ndom,const tdouble6* vdom,const StInfoPartPlus& infoplus);
   void SaveData(unsigned npsave,const JDataArrays& arrays,unsigned ndom
     ,const tdouble6* vdom,StInfoPartPlus infoplus);
+  void SaveRestartData(unsigned nsave,const unsigned* idp,const tfloat3* bnor);
 
   void CheckTermination();
   void TimeOutExtraUpdate(double timestep);
