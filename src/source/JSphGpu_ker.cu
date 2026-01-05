@@ -694,7 +694,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 #else                   //<vs_chges_end>
       if(boundp2 && mnopen && !ftp2){//<vs_m2dbcNP_ini>
 #endif                  //<vs_chges>
-        if(rr2<CTE.nopendp125p){ //-if fluid particle is less than 1.25dp from a boundary particle
+        if(rr2<CTE.nopendp125p && boundmode[p2]>=BMODE_MDBC2){ //-if fluid particle is less than 1.25dp from a boundary particle
           const float3 bnor=boundnor[p2];
           const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
           const float normx=bnor.x/norm,normy=bnor.y/norm,normz=bnor.z/norm;
@@ -729,9 +729,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       //===== Viscosity ===== 
       if(compute){
 #ifdef ENABLE_TANVEL_FT //<vs_chges_ini>
-        if(tmdbc2==MDBC2_NoSlipOrFree  && (boundp2 || ftp2)){ //<vs_m2dbc_ini>
+        if(tmdbc2==MDBC2_NoSlipOrFree  && (boundp2 || ftp2) && boundmode[p2]>=BMODE_MDBC2){ //<vs_m2dbc_ini>
 #else                   //<vs_chges_end>
-        if(tmdbc2==MDBC2_NoSlipOrFree && boundp2 && !ftp2){ //<vs_m2dbc_ini>
+        if(tmdbc2==MDBC2_NoSlipOrFree && boundp2 && !ftp2 && boundmode[p2]>=BMODE_MDBC2){ //<vs_m2dbc_ini>
 #endif                  //<vs_chges>
           const float3 tangentvelp2=tangenvel[p2];
           dvx=velrhop1.x-tangentvelp2.x;
