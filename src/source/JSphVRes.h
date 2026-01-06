@@ -242,10 +242,10 @@ public:
     ,const unsigned *idp,typecode *code,int *inoutpart,unsigned nzone);
   unsigned CreateListCpuInit(unsigned npf, unsigned pini,const tdouble3 *pos
     ,const unsigned *idp,typecode *code,int *inoutpart, unsigned nzone);
-  unsigned CheckNormals(TpBoundary tboundary,unsigned npf,unsigned pini
+  unsigned CheckNormals(TpBoundarx tboundary,unsigned npf,unsigned pini
     ,const tdouble2 *posxy,const double* posz,const unsigned *idp,typecode *code
     ,const tfloat3* boundnor,int *inoutpart,unsigned nzone);
-  void CheckNormals(TpBoundary tboundary,unsigned np,unsigned pini
+  void CheckNormals(TpBoundarx tboundary,unsigned np,unsigned pini
     ,const tdouble3* pos,const unsigned *idp,typecode *code
     ,const tfloat3* boundnor,unsigned vresid);
   unsigned ComputeStepCpu(unsigned bufferpartcount,int *bufferpart

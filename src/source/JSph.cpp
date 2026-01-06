@@ -1345,9 +1345,9 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
   if(FlexStruc){
     if(PartBegin) Run_Exceptioon("Simulation restart not allowed when flexible structures are used.");
     if(PeriActive)Run_Exceptioon("Flexible structures are not allowed with periodic conditions.");
-    if(TBoundary==BC_MDBC && SlipMode<BSLIP_NoSlip)
+    if(TBoundarx==BX_MDBC && SlipModes<BSLIX_NoSlip)
       Run_Exceptioon("Flexible structures are not allowed with original mDBC (SlipMode=1).");
-    if(TBoundary==BC_MDBC && TStep==STEP_Verlet)
+    if(TBoundarx==BX_MDBC && TStep==STEP_Verlet)
       Run_Exceptioon("Flexible structures with mDBC are not allowed with Verlet.");
   }
   //<vs_flexstruc_end>

@@ -373,7 +373,7 @@ void JSphCpu::CalcFlexStrucNormals()const
 void JSphCpu::UpdateFlexStrucGeometry()const{
   if(TKernel==KERNEL_Wendland)  CalcFlexStrucDefGrad_ct0<KERNEL_Wendland>();
   else if(TKernel==KERNEL_Cubic)CalcFlexStrucDefGrad_ct0<KERNEL_Cubic>   ();
-  if(CaseNflexstruc && SlipMode>=BSLIP_TanVel0)CalcFlexStrucNormals();
+  if(CaseNflexstruc && SlipModes>=BSLIX_TanVel0)CalcFlexStrucNormals();
 }
 
 //==============================================================================
@@ -411,11 +411,11 @@ inline tmatrix3f JSphCpu::CalcFlexStrucPK1Stress(const tmatrix3f& defgrad,const 
 /// Interaction forces for the flexible structure particles.
 /// Fuerzas de interaccion para las particulas de estructura flexible.
 //==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2>
+template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
   void JSphCpu::InteractionForcesFlexStruc(unsigned np,float visco
   ,StDivDataCpu divdata,const unsigned* dcell
   ,const tdouble3* pos,const tfloat4* velrhop,const float* press,const typecode* code
-  ,const byte* boundmode,const tfloat3* tangenvel
+  ,const byte* boundmodx,const tfloat3* tangenvel
   ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
   ,const tdouble3* pos0,const unsigned* numpairs,const unsigned* const* pairidx
   ,const tmatrix3f* kercorr,const tmatrix3f* defgrad
@@ -465,8 +465,8 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2>
 
       //-Modify values if using mDBC.
       float massp2=MassFluid;
-      if(tmdbc2==MDBC2_NoSlipOrFree){
-        if(boundmode[p1]==BMODE_MDBC2OFF)massp2=0;
+      if(tmdbc2x==MDBC2_NoSlipOrFree){
+        if(BCM_IsMassOff(boundmodx[p1]))massp2=0;
         const tfloat3 tangentvelp1=tangenvel[p1];
         velrhop1.x=tangentvelp1.x;
         velrhop1.y=tangentvelp1.y;
@@ -596,7 +596,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2>
     InteractionForcesFlexStruc<tker,tvisco,tmdbc2>
       (CaseNflexstruc,Visco*ViscoBoundFactor,DivData,Dcell_c->cptr()
       ,Pos_c->cptr(),Velrho_c->cptr(),Press_c->cptr(),Code_c->cptr()
-      ,AC_CPTR(BoundMode_c),AC_CPTR(TangenVel_c),FlexStrucDatac,FlexStrucRidpc
+      ,AC_CPTR(BoundModx_c),AC_CPTR(TangenVel_c),FlexStrucDatac,FlexStrucRidpc
       ,Pos0c,NumPairsc,PairIdxc,KerCorrc,DefGradc,flexstrucdtmax,Ace_c->ptr());
   }
 }
@@ -608,7 +608,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2>
 template<TpKernel tker,TpVisco tvisco> 
   void JSphCpu::Interaction_ForcesFlexStruc_ct1(float& flexstrucdtmax)const
 {
-  const TpMdbc2Mode tmdbc2=(SlipMode>=BSLIP_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
+  const TpMdbc2Mode tmdbc2=(SlipModes>=BSLIX_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
   if(tmdbc2==MDBC2_NoSlipOrFree)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_NoSlipOrFree>(flexstrucdtmax);
   else                          Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None        >(flexstrucdtmax);
 }
