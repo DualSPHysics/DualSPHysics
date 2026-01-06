@@ -1,5 +1,5 @@
 /*
- <DUALSPHYSICS>  Copyright (c) 2025, 
+ <DUALSPHYSICS>  Copyright (c) 2026, 
  Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo, 
  Dr Georgios Fourtakas, Prof. Benedict Rogers, 
  Dr Renato Vacondio, Dr Corrado Altomare, 
@@ -77,7 +77,7 @@ JAppInfo AppInfo("DualSPHysics5","v5.4.374","02-01-2026");
 //==============================================================================
 std::string getlicense_lgpl(const std::string& name,bool simple){
   std::string tx=(simple? "": "\n");
-  tx=tx+"\n <"+fun::StrUpper(name)+"> Copyright (c) 2025 by"; 
+  tx=tx+"\n <"+fun::StrUpper(name)+"> Copyright (c) 2026 by"; 
   tx=tx+"\n Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo,";
   tx=tx+"\n Dr Georgios Fourtakas, Prof. Benedict Rogers,";
   tx=tx+"\n Dr Renato Vacondio, Dr Corrado Altomare,";
