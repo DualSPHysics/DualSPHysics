@@ -197,7 +197,7 @@ unsigned BufferCreateListInit(bool stable,unsigned n,unsigned pini
 /// Creates list with current buffer particles and normal (no periodic) fluid in
 /// buffer zones (update its code).
 //------------------------------------------------------------------------------
-__global__ void KerBufferCheckNormals(TpBoundary tboundary,unsigned n,unsigned pini
+__global__ void KerBufferCheckNormals(TpBoundarx tboundary,unsigned n,unsigned pini
   ,const double3 boxlimitmininner,const double3 boxlimitmaxinner
   ,const double3 boxlimitminouter,const double3 boxlimitmaxouter
   ,const bool inner,const double2 *posxy,const double *posz,const float3* boundnor
@@ -219,7 +219,7 @@ __global__ void KerBufferCheckNormals(TpBoundary tboundary,unsigned n,unsigned p
       rxy=rxy_t; rz=rz_t;
     }
     if(KerBufferInZone(rxy,rz,boxlimitminouter,boxlimitmaxouter)&&!KerBufferInZone(rxy,rz,boxlimitmininner,boxlimitmaxinner)){
-      if(tboundary==BC_DBC)select=true;
+      if(tboundary==BX_DBC)select=true;
       else{
         const float3 bnormalp1=boundnor[p];
         if(bnormalp1.x==0 && bnormalp1.y==0 && bnormalp1.z==0){
@@ -245,7 +245,7 @@ __global__ void KerBufferCheckNormals(TpBoundary tboundary,unsigned n,unsigned p
 /// inlet/outlet zones (update its code).
 //==============================================================================
 
-unsigned BufferCheckNormals(TpBoundary tboundary,bool stable,unsigned n,unsigned pini
+unsigned BufferCheckNormals(TpBoundarx tboundary,bool stable,unsigned n,unsigned pini
   ,const tdouble3 boxlimitmininner,const tdouble3 boxlimitmaxinner
   ,const tdouble3 boxlimitminouter,const tdouble3 boxlimitmaxouter
   ,const bool inner,const double2 *posxy,const double *posz,const float3* boundnor

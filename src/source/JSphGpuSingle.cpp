@@ -637,11 +637,11 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Interaction flexible structure-flexible structure.
   if(FlexStruc){
     Timersg->TmStart(TMG_SuFlexStruc,false);
-    const TpMdbc2Mode tmdbc2=(SlipMode>=BSLIP_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
-    const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2
+    const TpMdbc2Mode tmdbc2x=(SlipModes>=BSLIX_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
+    const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2x
       ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
       ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()
-      ,AG_CPTR(BoundMode_g),AG_CPTR(TangenVel_g)
+      ,AG_CPTR(BoundModx_g),AG_CPTR(TangenVel_g)
       ,FlexStrucDatag,FlexStrucRidpg,PosCell0g,NumPairsg,PairIdxg,KerCorrg,BoundNor0g
       ,DefGradg,AG_PTR(BoundNor_g),FlexStrucDtg,Ace_g->ptr(),NULL);
     cusph::Interaction_ForcesFlexStruc(parmsfs);
@@ -1230,11 +1230,11 @@ void JSphGpuSingle::FlexStrucInit(){
   //-Set the indices for each particle pair.
   cusph::SetFlexStrucPairs(CaseNflexstruc,PosCell0g,PairIdxg);
   //-Interaction parameters.
-  const TpMdbc2Mode tmdbc2=(SlipMode>=BSLIP_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
-  const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2
+  const TpMdbc2Mode tmdbc2x=(SlipModes>=BSLIX_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
+  const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2x
     ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
     ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()
-    ,AG_CPTR(BoundMode_g),AG_CPTR(TangenVel_g)
+    ,AG_CPTR(BoundModx_g),AG_CPTR(TangenVel_g)
     ,FlexStrucDatag,FlexStrucRidpg,PosCell0g,NumPairsg,PairIdxg,KerCorrg,BoundNor0g
     ,DefGradg,AG_PTR(BoundNor_g),FlexStrucDtg,Ace_g->ptr(),NULL);
   //-Calculate kernel correction and update geometry.
@@ -1250,11 +1250,11 @@ void JSphGpuSingle::FlexStrucInit(){
 //==============================================================================
 void JSphGpuSingle::UpdateFlexStrucGeometry(){
   Timersg->TmStart(TMG_SuFlexStruc,false);
-  const TpMdbc2Mode tmdbc2=(SlipMode>=BSLIP_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
+  const TpMdbc2Mode tmdbc2=(SlipModes>=BSLIX_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
   const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2
     ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
     ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()
-    ,AG_CPTR(BoundMode_g),AG_CPTR(TangenVel_g)
+    ,AG_CPTR(BoundModx_g),AG_CPTR(TangenVel_g)
     ,FlexStrucDatag,FlexStrucRidpg,PosCell0g,NumPairsg,PairIdxg,KerCorrg,BoundNor0g
     ,DefGradg,AG_PTR(BoundNor_g),FlexStrucDtg,Ace_g->ptr(),NULL);
   cusph::UpdateFlexStrucGeometry(parmsfs);

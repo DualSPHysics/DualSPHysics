@@ -455,11 +455,11 @@ __device__ tmatrix3f KerCalcFlexStrucPK1Stress(const tmatrix3f& defgrad,const tm
 /// Interaction forces for the flexible structure particles.
 /// Fuerzas de interaccion para las particulas de estructura flexible.
 //==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2>
+template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
   __global__ void KerInteractionForcesFlexStruc(unsigned n,float visco
   ,int scelldiv,int4 nc,int3 cellzero,const int2* beginendcellfluid,const unsigned* dcell
   ,const float4* poscell,const float4* velrhop,const typecode* code
-  ,const byte* boundmode,const float3* tangenvel
+  ,const byte* boundmodx,const float3* tangenvel
   ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
   ,const float4* poscell0,const unsigned* numpairs,const unsigned* const* pairidx
   ,const tmatrix3f* kercorr,const tmatrix3f* defgrad
@@ -502,8 +502,8 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2>
 
       //-Modify values if using mDBC.
       float massp2=CTE.massf;
-      if(tmdbc2==MDBC2_NoSlipOrFree){
-        if(boundmode[p1]==BMODE_MDBC2OFF)massp2=0;
+      if(tmdbc2x==MDBC2_NoSlipOrFree){
+        if(BCM_IsMassOff(boundmodx[p1]))massp2=0;
         const float3 tangentvelp1=tangenvel[p1];
         velrhop1.x=tangentvelp1.x;
         velrhop1.y=tangentvelp1.y;
