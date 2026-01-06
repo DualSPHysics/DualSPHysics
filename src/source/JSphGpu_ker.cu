@@ -535,13 +535,13 @@ template<TpKernel tker,TpFtMode ftmode>
 /// Realiza la interaccion de una particula con un conjunto de ellas. (Fluid/Float-Fluid/Float/Bound)
 //------------------------------------------------------------------------------
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode tmdbc2,bool mnopen
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
   ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
   __device__ void KerInteractionForcesFluidBox
   (bool boundp2,unsigned p1,const unsigned& pini,const unsigned& pfin,float visco
   ,const float* ftomassp,const float2* tauff,const float3* dengradcorr
   ,const float4* poscell,const float4* velrho,const typecode* code,const unsigned* idp
-  ,const byte* boundmode,const float3* tangenvel     //<vs_m2dbc>
+  ,const byte* boundmodx,const float3* tangenvel     //<vs_m2dbc>
   ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
   ,float massp2,bool ftp1
   ,const float4& pscellp1,const float4& velrhop1,float pressp1
@@ -583,9 +583,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         if(ftp2 && shift && shiftmode==SHIFT_NoBound)shiftposfsp1.x=FLT_MAX; //-Cancels shifting with floating bodies. | Con floatings anula shifting.
         compute=!(USE_FTEXTERNAL && ftp1 && (boundp2 || ftp2)); //-Deactivated when DEM or Chrono is used and is float-float or float-bound. | Se desactiva cuando se usa DEM o Chrono y es float-float o float-bound.
       }
-      //-Changing the mass of boundary particle with boundmode. //<vs_m2dbc_ini>
-      if(tmdbc2>=MDBC2_TanVel0 && boundp2 && !ftp2){
-        if(boundmode[p2]==BMODE_MDBC2OFF)massp2=0;
+      //-Changing the mass of boundary particle with boundmodx. //<vs_m2dbc_ini>
+      if(tmdbc2x>=MDBC2_TanVel0 && boundp2 && !ftp2){
+        if(BCM_IsMassOff(boundmodx[p2]))massp2=0;
       } //<vs_m2dbc_end>
 
       const float4 velrhop2=velrho[p2];
@@ -667,7 +667,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         const float visc_densi=CTE.ddtkh*cbar*(rhop1over2-1.f)/(rr2+CTE.eta2);
         const float delta=visc_densi*dot3*(USE_FLOATING? ftmassp2: massp2);
         //deltap1=(boundp2? FLT_MAX: deltap1+delta);
-        deltap1=(boundp2 && CTE.tboundary==BC_DBC? FLT_MAX: deltap1+delta);
+        deltap1=(boundp2 && CTE.tboundary==BX_DBC? FLT_MAX: deltap1+delta);
       }
       //-Density Diffusion Term (Fourtakas et al 2019).
       if((tdensity==DDT_DDT2 || (tdensity==DDT_DDT2Full && !boundp2)) && deltap1!=FLT_MAX && !ftp2){
@@ -689,12 +689,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       }
 
       //-mDBC No-Penetration correction.
-#ifdef ENABLE_NOPEN_FT  //<vs_chges_ini>
-      if(mnopen && (boundp2 || ftp2)){//<vs_m2dbcNP_ini>
-#else                   //<vs_chges_end>
-      if(boundp2 && mnopen && !ftp2){//<vs_m2dbcNP_ini>
-#endif                  //<vs_chges>
-        if(rr2<CTE.nopendp125p && boundmode[p2]>=BMODE_MDBC2){ //-if fluid particle is less than 1.25dp from a boundary particle
+      if(bcnopen && (boundp2 || ftp2)){//<vs_m2dbcNP_ini>
+        if(rr2<CTE.nopendp125p && BCM_IsNoPen(boundmodx[p2])){ //-if fluid particle is less than 1.25dp from a boundary particle
           const float3 bnor=boundnor[p2];
           const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
           const float normx=bnor.x/norm,normy=bnor.y/norm,normz=bnor.z/norm;
@@ -728,11 +724,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
       //===== Viscosity ===== 
       if(compute){
-#ifdef ENABLE_TANVEL_FT //<vs_chges_ini>
-        if(tmdbc2==MDBC2_NoSlipOrFree  && (boundp2 || ftp2) && boundmode[p2]>=BMODE_MDBC2){ //<vs_m2dbc_ini>
-#else                   //<vs_chges_end>
-        if(tmdbc2==MDBC2_NoSlipOrFree && boundp2 && !ftp2 && boundmode[p2]>=BMODE_MDBC2){ //<vs_m2dbc_ini>
-#endif                  //<vs_chges>
+        if(tmdbc2x==MDBC2_NoSlipOrFree  && (boundp2 || ftp2) && BCM_IsMDBC2_NSFR(boundmodx[p2])){//<vs_m2dbc_ini>
           const float3 tangentvelp2=tangenvel[p2];
           dvx=velrhop1.x-tangentvelp2.x;
           dvy=velrhop1.y-tangentvelp2.y;
@@ -794,7 +786,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 /// Incluye visco artificial/laminar y floatings normales/dem.
 //------------------------------------------------------------------------------
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode tmdbc2,bool mnopen
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
   ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift> //<vs_divclean>
   __global__ void KerInteractionForcesFluid
   (unsigned n,unsigned pinit,float viscob,float viscof
@@ -802,7 +794,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,const unsigned* dcell,const float* ftomassp,const float2* tauff,float2* two_strain
   ,const float3* dengradcorr,const float4* poscell,const float4* velrho
   ,const typecode* code,const unsigned* idp
-  ,const byte* boundmode,const float3* tangenvel     //<vs_m2dbc>
+  ,const byte* boundmodx,const float3* tangenvel     //<vs_m2dbc>
   ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
   ,float* viscdt,float* ar,float3* ace,float* delta
   ,float4* nopenshift                                //<vs_m2dbcNP>
@@ -880,9 +872,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     for(int c3=ini3;c3<fin3;c3+=nc.w)for(int c2=ini2;c2<fin2;c2+=nc.x){
       unsigned pini,pfin=0;  cunsearch::ParticleRange(c2,c3,ini1,fin1,begincell,pini,pfin);
       if(pfin){
-        KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,shiftadv,aleform,ncpress,divclean>
+        KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>
           (false,p1,pini,pfin,viscof,ftomassp,tauff,dengradcorr,poscell,velrho,code,idp
-          ,boundmode,tangenvel,motionvel,boundnor //<vs_m2dbc>
+          ,boundmodx,tangenvel,motionvel,boundnor //<vs_m2dbc>
           ,CTE.massf,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
           ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
@@ -895,9 +887,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     for(int c3=ini3;c3<fin3;c3+=nc.w)for(int c2=ini2;c2<fin2;c2+=nc.x){
       unsigned pini,pfin=0;  cunsearch::ParticleRange(c2,c3,ini1,fin1,begincell,pini,pfin);
       if(pfin){
-        KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,shiftadv,aleform,ncpress,divclean>
+        KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>
           (true,p1,pini,pfin,viscob,ftomassp,tauff,NULL,poscell,velrho,code,idp
-          ,boundmode,tangenvel,motionvel,boundnor //<vs_m2dbc>
+          ,boundmodx,tangenvel,motionvel,boundnor //<vs_m2dbc>
           ,CTE.massb,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
           ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
@@ -971,7 +963,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     }
 
     //-mDBC No-Penetration correction.
-    if(mnopen){ //<vs_m2dbcNP_ini>
+    if(bcnopen){ //<vs_m2dbcNP_ini>
       if(nopencountp1.x || nopencountp1.y || nopencountp1.z){
         //-Average correction velocity over number of boundary particles
         if(nopencountp1.x)nopenshiftp1.x=nopenshiftp1.x/nopencountp1.x;
@@ -995,7 +987,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 /// Collects kernel information.
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode tmdbc2,bool mnopen
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
   ,bool shiftadv,bool aleform,bool ncpress,bool divclean> 
   void Interaction_ForcesT_KerInfo(StKerInfo* kerinfo)
 {
@@ -1012,7 +1004,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       ,TpShifting,float4*
       ,unsigned*,const float4*,bool,bool  //<vs_advshift>
       ,const float*,float*,float*,float); //<vs_divclean>
-    fun_ptr ptr=&KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,shiftadv,aleform,ncpress,divclean>;
+    fun_ptr ptr=&KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>;
     int qblocksize=0,mingridsize=0;
     cudaOccupancyMaxPotentialBlockSize(&mingridsize,&qblocksize,(void*)ptr,0,0);
     struct cudaFuncAttributes attr;
@@ -1042,13 +1034,13 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 /// Interaccion para el calculo de fuerzas.
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode tmdbc2,bool mnopen,bool shiftadv,bool aleform,bool ncpress,bool divclean> 
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen,bool shiftadv,bool aleform,bool ncpress,bool divclean> 
   void Interaction_ForcesGpuT(const StInterParmsg& t)
 {
   //-Collects kernel information.
 #ifndef DISABLE_BSMODES
   if(t.kerinfo){
-    Interaction_ForcesT_KerInfo<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,shiftadv,aleform,ncpress,divclean>(t.kerinfo);
+    Interaction_ForcesT_KerInfo<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>(t.kerinfo);
     return;
   }
 #endif
@@ -1056,10 +1048,10 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   //-Interaction Fluid-Fluid & Fluid-Bound.
   if(t.fluidnum){
     dim3 sgridf=GetSimpleGridSize(t.fluidnum,t.bsfluid);
-    KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,shiftadv,aleform,ncpress,divclean> <<<sgridf,t.bsfluid,0,t.stm>>> 
+    KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean> <<<sgridf,t.bsfluid,0,t.stm>>> 
       (t.fluidnum,t.fluidini,t.viscob,t.viscof,dvd.scelldiv,dvd.nc,dvd.cellzero,dvd.beginendcell,dvd.cellfluid,t.dcell
       ,t.ftomassp,(const float2*)t.spstaurho2,(float2*)t.sps2strain,t.dengradcorr,t.poscell,t.velrho,t.code,t.idp
-      ,t.boundmode,t.tangenvel,t.motionvel,t.boundnor       //<vs_m2dbc>
+      ,t.boundmodx,t.tangenvel,t.motionvel,t.boundnor       //<vs_m2dbc>
       ,t.viscdt,t.ar,t.ace,t.delta,t.nopenshift,t.shiftmode,t.shiftposfs
       ,t.fstype,t.shiftvel,t.corrector,t.simulate2d         //<vs_advshift>
       ,t.psiclean,t.psicleanrhs,t.cspsiclean,t.divcleankp); //<vs_divclean>
@@ -1077,50 +1069,50 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-  ,TpMdbc2Mode tmdbc2,bool mnopen,bool shiftadv,bool aleform,bool ncpress>
+  ,TpMdbc2Mode tmdbc2x,bool bcnopen,bool shiftadv,bool aleform,bool ncpress>
   void Interaction_Forces_dclean(const StInterParmsg& t)
 {
 #ifdef AVAILABLE_DIVCLEAN
-  if(t.divclean==true )Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,shiftadv,aleform,ncpress,true >(t);  else 
+  if(t.divclean==true )Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,true >(t);  else 
 #endif
-  if(t.divclean==false)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,shiftadv,aleform,ncpress,false>(t);  else 
+  if(t.divclean==false)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,false>(t);  else 
   throw "DIVCLEAN option not included in the compilation...";
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-  ,TpMdbc2Mode tmdbc2,bool mnopen>
+  ,TpMdbc2Mode tmdbc2x,bool bcnopen>
   void Interaction_Forces_shiftadv(const StInterParmsg& t)
 {
 #ifndef FAST_CUCOMPILE
   if(t.shiftadv==true){
     if(t.aleform){ const bool ale=true;
-      if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,true,ale,true >(t);
-      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,true,ale,false>(t);
+      if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,true >(t);
+      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,false>(t);
     }
     else{          const bool ale=false;
-      if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,true,ale,true >(t);
-      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,true,ale,false>(t);
+      if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,true >(t);
+      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,false>(t);
     }    
   }else
 #endif
-  if(t.shiftadv==false)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2,mnopen,false,false,false>(t);  else
+  if(t.shiftadv==false)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,false,false,false>(t);  else
   throw "SHIFTADV option not included in the compilation...";
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift>
   void Interaction_Forces_mdbc(const StInterParmsg& t)
 {
-  switch(t.tmdbc2){
-    case MDBC2_None:{         const TpMdbc2Mode tmdbc2=MDBC2_None;
-                  Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2,false>(t);
+  switch(t.tmdbc2x){
+    case MDBC2_None:{         const TpMdbc2Mode tmdbc2x=MDBC2_None;
+                   Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
-    case MDBC2_TanVel0:{      const TpMdbc2Mode tmdbc2=MDBC2_TanVel0;       //<vs_m2dbc>
-      if(t.mnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2,true >(t);
-      else        Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2,false>(t);
+    case MDBC2_TanVel0:{      const TpMdbc2Mode tmdbc2x=MDBC2_TanVel0;       //<vs_m2dbc>
+      if(t.bcnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
+      else         Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
-    case MDBC2_NoSlipOrFree:{ const TpMdbc2Mode tmdbc2=MDBC2_NoSlipOrFree;  //<vs_m2dbc>
-      if(t.mnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2,true >(t);
-      else        Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2,false>(t);
+    case MDBC2_NoSlipOrFree:{ const TpMdbc2Mode tmdbc2x=MDBC2_NoSlipOrFree;  //<vs_m2dbc>
+      if(t.bcnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
+      else         Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
     default: throw "MDBC option not included in the compilation...";
   }

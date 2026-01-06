@@ -424,7 +424,7 @@ void JSphGpuSingle::RunCellDivide(bool updateperiodic){
     SpsTauRho2_g->SwapPtr(&spstaug);
   }
   if(UseNormals){
-    if(SlipMode<BSLIP_TanVel0){
+    if(SlipModes<BSLIX_TanVel0){
       agfloat3 bnorg("-",Arrays_Gpu,true);
       CellDivSingle->SortDataArrays(BoundNor_g->cptr(),bnorg.ptr());
       BoundNor_g->SwapPtr(&bnorg);
@@ -593,9 +593,9 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   Timersg->TmStart(TMG_CfForces,true);
   const unsigned bsfluid=BlockSizes.forcesfluid;
   const unsigned bsbound=BlockSizes.forcesbound;
-  const TpMdbc2Mode tmdbc2=(SlipMode<BSLIP_TanVel0? MDBC2_None:
-    (SlipMode==BSLIP_TanVel0? MDBC2_TanVel0: MDBC2_NoSlipOrFree));    //<vs_m2dbc>
-  const bool mnopen=(MdbcNoPen && InterStep!=INTERSTEP_SymPredictor); //<vs_m2dbcNP>
+  const TpMdbc2Mode tmdbc2x=(SlipModes<BSLIX_TanVel0? MDBC2_None:
+    (SlipModes<=BSLIX_TanVel0? MDBC2_TanVel0: MDBC2_NoSlipOrFree));     //<vs_m2dbc>
+  const bool bcnopen=(Mdbc2NoPen && InterStep!=INTERSTEP_SymPredictor); //<vs_m2dbcNP>
 
   //<vs_advshift_ini>
   const bool shiftadv=(ShiftingAdv!=NULL);
@@ -607,14 +607,14 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Interaction of Fluid-Fluid/Bound & Bound-Fluid (forces).
   const StInterParmsg parms=StrInterParmsg(Simulate2D
     ,TKernel,FtMode
-    ,TVisco,TDensity,ShiftingMode,tmdbc2,mnopen  //<vs_m2dbcNP>
+    ,TVisco,TDensity,ShiftingMode,tmdbc2x,bcnopen  //<vs_m2dbcNP>
     ,shiftadv,corrector,aleform,ncpress          //<vs_advshift>
     ,Visco*ViscoBoundFactor,Visco
     ,bsbound,bsfluid,Np,Npb,NpbOk
     ,0,Nstep,DivData,Dcell_g->cptr()
     ,Posxy_g->cptr(),Posz_g->cptr(),PosCell_g->cptr()
     ,Velrho_g->cptr(),Idp_g->cptr(),Code_g->cptr()
-    ,AG_CPTR(BoundMode_g),AG_CPTR(TangenVel_g)   //<vs_m2dbc>
+    ,AG_CPTR(BoundModx_g),AG_CPTR(TangenVel_g)   //<vs_m2dbc>
     ,AG_CPTR(MotionVel_g),AG_CPTR(BoundNor_g)    //<vs_m2dbc>
     ,FtoMasspg,AG_CPTR(SpsTauRho2_g),dengradcorr
     ,ViscDt_g->ptr(),Ar_g->ptr(),Ace_g->ptr(),AG_PTR(Delta_g)
@@ -691,27 +691,36 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
 /// Calcula datos extrapolados en el contorno para mDBC.
 //==============================================================================
 void JSphGpuSingle::MdbcBoundCorrection(TpInterStep interstep){
-  const bool runmdbc=(TBoundary==BC_MDBC
-    && (MdbcCorrector || interstep!=INTERSTEP_SymCorrector));
-  if(runmdbc){
+  if(SlipModes>=BSLIX_OldVel0){
     Timersg->TmStart(TMG_CfPreMDBC,false);
-    if(SlipMode==BSLIP_OldVel0){
+    //-Initialise BoundModx_g according to Mk.
+    if(BoundModx_g){
+      const unsigned nb=(WithFloating? Np: Npb);
+      BoundModx_g->Reserve();      //-BoundModx_g is freed in PosInteraction_Forces().
+      BoundModx_g->CuMemset(0,nb); //-BoundModx_g[]=0=BCM_DBC
+      if(TBoundarx==BX_MIX)cusph::SetBoundModeMix(MixBModeDatag,nb,Code_g->cptr()
+        ,BoundNor_g->cptr(),BoundModx_g->ptr());
+      else cusph::SetBoundModeOne(TpBSlipType(SlipModes),Mdbc2NoPen,nb
+        ,Code_g->cptr(),BoundNor_g->cptr(),BoundModx_g->ptr());
+    }
+    //-Applies old mDBC.
+    if(SlipModes&BSLIX_OldVel0 && interstep!=INTERSTEP_SymCorrector){
       const unsigned n=(UseNormalsFt? Np: NpbOk);
       cusph::Interaction_MdbcCorrection(TKernel,Simulate2D,n,CaseNbound
         ,DivData,Map_PosMin,Posxy_g->cptr(),Posz_g->cptr(),PosCell_g->cptr()
-        ,Code_g->cptr(),Idp_g->cptr(),BoundNor_g->cptr(),Velrho_g->ptr());
+        ,Code_g->cptr(),Idp_g->cptr(),AG_CPTR(BoundModx_g),BoundNor_g->cptr()
+        ,Velrho_g->ptr());
     }
-    else{ //<vs_m2dbc_ini>
+    //-Applies mDBC2.
+    if(SlipModes>=BSLIX_TanVel0){ //<vs_m2dbc_ini>
       const unsigned n=(UseNormalsFt? Np: Npb);
-      BoundMode_g->Reserve();     //-BoundOnOff_g is freed in PosInteraction_Forces().
-      BoundMode_g->CuMemset(0,n); //-BoundMode_g[]=0=BMODE_DBC
       TangenVel_g->Reserve();     //-TangenVel_g is freed in PosInteraction_Forces().
       TangenVel_g->CuMemset(0,n); //-TangenVel_g[]=0
-      cusph::Interaction_Mdbc2Correction(TKernel,Simulate2D,SlipMode,n,CaseNbound
+      cusph::Interaction_Mdbc2Correction(TKernel,Simulate2D,n,CaseNbound
         ,Gravity,DivData,Map_PosMin,Posxy_g->cptr(),Posz_g->cptr()
         ,PosCell_g->cptr(),Code_g->cptr(),Idp_g->cptr(),BoundNor_g->cptr()
         ,MotionVel_g->cptr(),MotionAce_g->cptr(),Velrho_g->ptr()
-        ,BoundMode_g->ptr(),TangenVel_g->ptr());
+        ,BoundModx_g->ptr(),TangenVel_g->ptr());
     } //<vs_m2dbc_end>
     Timersg->TmStop(TMG_CfPreMDBC,true);
   }
@@ -724,7 +733,7 @@ void JSphGpuSingle::MdbcBoundCorrection(TpInterStep interstep){
 //==============================================================================
 double JSphGpuSingle::ComputeAceMax(float* auxmemg){
   const bool check=(PeriActive!=0 || InOut!=NULL);
-  const unsigned pini=(CaseNflexstruc? 0: Npb);
+  const unsigned pini=Npb;
   const unsigned n=Np-pini;
   float acemax=0;
   if(check)cusph::ComputeAceMod(n,Code_g->cptr()+pini,Ace_g->cptr()+pini,auxmemg);

@@ -46,8 +46,8 @@ typedef struct StrInterParmsg{
   TpVisco tvisco;
   TpDensity tdensity;
   TpShifting shiftmode;
-  TpMdbc2Mode tmdbc2;              //<vs_m2dbc>
-  bool mnopen;                     //<vs_m2dbcNP>
+  TpMdbc2Mode tmdbc2x;              //<vs_m2dbc>
+  bool bcnopen;                     //<vs_m2dbcNP>
   bool shiftadv;                   //<vs_advshift>
   bool corrector;                  //<vs_advshift>
   bool aleform;                    //<vs_advshift>
@@ -71,7 +71,7 @@ typedef struct StrInterParmsg{
   const float4*      velrho;
   const unsigned*    idp;
   const typecode*    code;
-  const byte*        boundmode;    //<vs_m2dbc>
+  const byte*        boundmodx;    //<vs_m2dbc>
   const float3*      tangenvel;    //<vs_m2dbc>
   const float3*      motionvel;    //<vs_m2dbc>
   const float3*      boundnor;     //<vs_m2dbcNP> 
@@ -105,8 +105,8 @@ typedef struct StrInterParmsg{
     ,TpVisco tvisco
     ,TpDensity tdensity
     ,TpShifting shiftmode
-    ,TpMdbc2Mode tmdbc2         //<vs_m2dbc>
-    ,bool mnopen                //<vs_m2dbcNP>
+    ,TpMdbc2Mode tmdbc2x         //<vs_m2dbc>
+    ,bool bcnopen                //<vs_m2dbcNP>
     ,bool shiftadv              //<vs_advshift>
     ,bool corrector             //<vs_advshift>
     ,bool aleform               //<vs_advshift>
@@ -120,7 +120,7 @@ typedef struct StrInterParmsg{
     ,const unsigned* dcell
     ,const double2* posxy,const double* posz,const float4* poscell
     ,const float4* velrho,const unsigned* idp,const typecode* code
-    ,const byte*   boundmode    //<vs_m2dbc>
+    ,const byte*   boundmodx    //<vs_m2dbc>
     ,const float3* tangenvel    //<vs_m2dbc>
     ,const float3* motionvel    //<vs_m2dbc>
     ,const float3* boundnor     //<vs_m2dbcNP> 
@@ -151,8 +151,8 @@ typedef struct StrInterParmsg{
     this->tvisco=tvisco;
     this->tdensity=tdensity;
     this->shiftmode=shiftmode;
-    this->tmdbc2=tmdbc2;        //<vs_m2dbc>
-    this->mnopen=mnopen;        //<vs_m2dbcNP>
+    this->tmdbc2x=tmdbc2x;        //<vs_m2dbc>
+    this->bcnopen=bcnopen;        //<vs_m2dbcNP>
     this->shiftadv=shiftadv;    //<vs_advshift>
     this->corrector=corrector;  //<vs_advshift>
     this->aleform=aleform;      //<vs_advshift>
@@ -170,7 +170,7 @@ typedef struct StrInterParmsg{
     this->dcell=dcell;
     this->posxy=posxy; this->posz=posz; this->poscell=poscell;
     this->velrho=velrho; this->idp=idp; this->code=code;
-    this->boundmode=boundmode;    //<vs_m2dbc>
+    this->boundmodx=boundmodx;    //<vs_m2dbc>
     this->tangenvel=tangenvel;    //<vs_m2dbc>
     this->motionvel=motionvel;    //<vs_m2dbc>
     this->boundnor=boundnor;      //<vs_m2dbcNP> 
