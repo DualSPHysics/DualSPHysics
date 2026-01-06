@@ -590,6 +590,9 @@
     <ClInclude Include="..\source\JDsRestartSave.h">
       <Filter>Source</Filter>
     </ClInclude>
+    <ClInclude Include="..\source\JDsMixBound.h">
+      <Filter>Source\Other</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\source\main.cpp">
@@ -960,6 +963,9 @@
     </ClCompile>
     <ClCompile Include="..\source\JDsRestartSave.cpp">
       <Filter>Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JDsMixBound.cpp">
+      <Filter>Source\Other</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

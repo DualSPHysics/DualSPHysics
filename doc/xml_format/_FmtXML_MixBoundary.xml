@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- *** DualSPHysics (05-01-2026) *** -->
+<!-- *** class: JDsMixBound *** -->
+<!------------------------------------------------------------------------------->
+<!------------------------------------------------------------------------------->
+<!-- *** Example for mixed boundary conditions *** -->
+<special>
+	<mixboundary>
+		<!-- *** boundtype: DBC, MDBC_V0 (Old mDBC), MDBC_T0 (mDBC2 tanvel=0),   *** -->
+		<!-- ***            MDBC_NS (mDBC2 No-slip), MDBC_FR (mDBC2 Free slip).  *** -->
+		<!-- *** nopenetration: 1/0 Activate No-Penetration option for TanVel=0, *** -->
+		<!-- ***            No-slip or Free-slip mDBC.                           *** -->
+		<!-- *** mkbound:   mkbound value or list of values (2,5,7-8).           *** -->
+		<default boundtype="MDBC_T0" nopenetration="0" />
+		<bcmk mkbound="0-1" boundtype="MDBC_NS" nopenetration="1" />
+		<bcmk mkbound="2,3" boundtype="MDBC_FR" nopenetration="1" />
+	</mixboundary>
+</special>
+<parameters>
+	<!-- *** Boundary value="3" is required to apply mixed boundary conditions   *** -->
+	<parameter key="Boundary" value="3" comment="Boundary method 1:DBC, 2:mDBC, 3:MixBC (default=1)" />
+</parameters>
+<!------------------------------------------------------------------------------------>
+<!------------------------------------------------------------------------------------>
+<!-- *** Attribute "active" in elements <mixboundary> and <bcmk> to enable *** --> 
+<!-- *** (using active="true" or active="1") or disable (using active="false"   *** -->
+<!-- *** or active="0"). It is an optional attribute and true by default.       *** -->
+<mixboundary active="true">
+	<bcmk active="true"/>
+</mixboundary>
+

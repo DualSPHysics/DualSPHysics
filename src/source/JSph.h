@@ -67,6 +67,7 @@ class JSphShifting;
 class JSphShiftingAdv;     //<vs_advshift>
 class JDsDamping;
 class JXml;
+class JDsMixBound;
 class JDsOutputTime;
 class JGaugeSystem;
 class JPartsLoad4;
@@ -181,11 +182,13 @@ protected:
   float ViscoBoundFactor;     ///<For boundary interaction use Visco*ViscoBoundFactor.
   JDsViscoInput* ViscoTime;   ///<Provides a viscosity value as a function of simulation time.
 
-  TpBoundary TBoundary;       ///<Boundary condition: DBC, M-DBC.
-  TpBSlipMode SlipMode;       ///<Slip mode for mDBC 0:None, 1:Old-mDBC DBC vel=0, 2:TanVel=0, 3:No-slip, 4:Free slip (default=1).
-  bool MdbcNoPen;             ///<No penetration algorithm for mDBC2. //<vs_m2dbcNP>
-  bool MdbcCorrector;         ///<mDBC correction is also applied in corrector of Symplectic (default=0).
+  TpBoundarx TBoundarx;       ///<Boundary condition: DBC, MDBC, MIXBC.
+  byte SlipModes;             ///<Combination of boundary conditions (TpBSlipModx) in use.
+  static const unsigned MixBoundModeSize=CODE_TYPE_FLUID;
+  byte* MixBModeData;         ///<Boundary condition mode according to TypeAndValue code. [MixBoundModeSize]
+  bool Mdbc2NoPen;            ///<No penetration algorithm for mDBC2. //<vs_m2dbcNP>
   bool UseNormals;            ///<Indicates use of normals for mDBC.
+
   bool UseNormalsFt;          ///<Indicates use of normals of floating bodies for mDBC.
   bool SvNormals;             ///<Saves normals VTK each PART (default=false).
   bool AbortNoNormals;        ///<Abort execution when no normals data for mDBC (default=true).
@@ -452,7 +455,7 @@ protected:
   void LoadKernelSelection(const JSphCfgRun* cfg,const JXml* cxml);
   void LoadConfigCtes(const JXml* cxml);
   void LoadConfigParameters(const JXml* cxml);
-  void LoadConfigCommands(const JSphCfgRun* cfg);
+  void LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds);
   void LoadCaseConfig(const JSphCfgRun* cfg);
 
   StDemData LoadDemData(bool chronodata,const JCasePartBlock* block)const;
@@ -567,8 +570,6 @@ public:
   static std::string GetFeatureList();
 
   static std::string GetStepName(TpStep tstep);
-  static std::string GetBoundName(TpBoundary tboundary);
-  static std::string GetSlipName(TpBSlipMode tslip);
   std::string GetDDTName(TpDensity tdensity)const;
 
   std::string GetDDTConfig()const;

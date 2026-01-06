@@ -631,6 +631,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
     </ClInclude>
+    <ClInclude Include="..\source\JDsMixBound.h" />
     <ClInclude Include="..\source\JDsMotionDef.h" />
     <ClInclude Include="..\source\JDsOutputParts.h" />
     <ClInclude Include="..\source\JDsPartFloatSave.h" />
@@ -889,6 +890,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="..\source\JDsMixBound.cpp" />
     <ClCompile Include="..\source\JDsOutputParts.cpp" />
     <ClCompile Include="..\source\JDsPartFloatSave.cpp" />
     <ClCompile Include="..\source\JDsPartMotionSave.cpp" />

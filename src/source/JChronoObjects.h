@@ -146,6 +146,7 @@ protected:
   void SetVarScaleForce(const double timestep);
   void ReadLinkCoeffs(JChLink* link,const JXml* sxml,TiXmlElement* ele,bool islinklock=false);
   void ReadScaleForces(const JXml* sxml,TiXmlElement* lis);
+
   //<vs_chronofea_ini>
   void ReadNodes(const JXml* sxml,TiXmlElement* lis)const;
   JChNodeFea* ReadSingleNode(const JXml* sxml,TiXmlElement* lis,const std::string xmlrow)const;

@@ -110,7 +110,7 @@ std::string JDebugSphCpu::PrepareVars(const std::string& vlist){
 std::string JDebugSphCpu::CheckVars(std::string vlist){
   string allvars= ",all,idp,seq,cell,code,vel,rho,ace,ar";
   allvars=allvars+",boundnor,motionvel,motionace";
-  allvars=allvars+",boundmode,tangenvel,";
+  allvars=allvars+",boundmodx,tangenvel,";
   allvars=allvars+",spstaurho2,sps2strain,";
   vlist=fun::StrLower(vlist);
   while(!vlist.empty()){
@@ -209,11 +209,11 @@ void JDebugSphCpu::LoadParticlesData(const JSphCpuSingle* cp,unsigned pini
     if(ptr)arrays->AddArray("MotionAce",n,JDataArrays::NewArrayCpyFloat3(n,ptr),true);
     else if(!all)Run_ExceptioonFileSta("The variable MotionAcec is NULL.",file);
   }
-  //-Loads boundmode.
-  if(all || FindVar("boundmode",vars)){
-    const byte* ptr=AC_CPTR(cp->BoundMode_c);
-    if(ptr)arrays->AddArray("BoundMode",n,JDataArrays::NewArrayCpyByte(n,ptr),true);
-    else if(!all)Run_ExceptioonFileSta("The variable BoundMode_c is NULL.",file);
+  //-Loads boundmodx.
+  if(all || FindVar("boundmodx",vars)){
+    const byte* ptr=AC_CPTR(cp->BoundModx_c);
+    if(ptr)arrays->AddArray("BoundModx",n,JDataArrays::NewArrayCpyByte(n,ptr),true);
+    else if(!all)Run_ExceptioonFileSta("The variable BoundModx_c is NULL.",file);
   }
   //-Loads tangenvel.
   if(all || FindVar("tangenvel",vars)){

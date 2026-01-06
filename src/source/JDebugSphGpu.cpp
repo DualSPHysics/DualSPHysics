@@ -182,7 +182,7 @@ std::string JDebugSphGpu::PrepareVars(const std::string& vlist){
 std::string JDebugSphGpu::CheckVars(std::string vlist){
   string allvars= ",all,idp,gid,seq,cell,code,vel,rho,ace,ar,viscdt,poscell";
   allvars=allvars+",boundnor,motionvel,motionace";
-  allvars=allvars+",boundmode,tangenvel,";
+  allvars=allvars+",boundmodx,tangenvel,";
   allvars=allvars+",spstaurho2,sps2strain,";
   vlist=fun::StrLower(vlist);
   while(!vlist.empty()){
@@ -300,11 +300,11 @@ void JDebugSphGpu::LoadParticlesData(const JSphGpuSingle* gp,unsigned pini
     if(ptrg)arrays->AddArray("MotionAce",n,fcuda::ToHostFloat3(pini,n,ptrg),true);
     else if(!all)Run_ExceptioonFileSta("The variable MotionAceg is NULL.",file);
   }
-  //-Loads boundmode.
-  if(all || FindVar("boundmode",vars)){
-    const byte* ptrg=AG_CPTR(gp->BoundMode_g);
-    if(ptrg)arrays->AddArray("BoundMode",n,fcuda::ToHostByte(pini,n,ptrg),true);
-    else if(!all)Run_ExceptioonFileSta("The variable BoundMode_g is NULL.",file);
+  //-Loads boundmodx.
+  if(all || FindVar("boundmodx",vars)){
+    const byte* ptrg=AG_CPTR(gp->BoundModx_g);
+    if(ptrg)arrays->AddArray("BoundModx",n,fcuda::ToHostByte(pini,n,ptrg),true);
+    else if(!all)Run_ExceptioonFileSta("The variable BoundModx_g is NULL.",file);
   }
   //-Loads tangenvel.
   if(all || FindVar("tangenvel",vars)){

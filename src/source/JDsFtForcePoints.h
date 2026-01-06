@@ -120,6 +120,7 @@ public:
   void Config(unsigned ftcount,const StFloatingData* ftdata,byte periactive
     ,bool perix,bool periy,bool periz,tdouble3 perixinc,tdouble3 periyinc,tdouble3 perizinc);
   void CheckPoints(const JSphMk* mkinfo,unsigned np,const tdouble3* pos);
+
   void VisuConfig(std::string txhead,std::string txfoot,unsigned ftcount,const StFloatingData* ftdata)const;
 
   void UpdatePoints(double timestep,double dt,bool ftpaused,const StFloatingData* ftdata);

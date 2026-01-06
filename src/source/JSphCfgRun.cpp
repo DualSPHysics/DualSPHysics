@@ -52,7 +52,7 @@ void JSphCfgRun::Reset(){
   SvTimers=true;
   CellMode=CELLMODE_Full;
   CellDomFixed=false;
-  TBoundary=-1;
+  TBoundarx=-1;
   SlipMode=-1;
   MdbcNoPen=false;
   DomainMode=0;
@@ -159,6 +159,7 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -mdbc_tanvel0[:nopen]   Modified Dynamic Boundary Condition mDBC (tanvel=0 mode)\n");
   printf("    -mdbc_noslip[:nopen]    Modified Dynamic Boundary Condition mDBC (no-slip mode)\n");
   printf("    -mdbc_freeslip[:nopen]  Modified Dynamic Boundary Condition mDBC (free-slip mode)\n");
+  printf("    -mixbc                  Mixed boundary conditions (defined by XML <mixboundary>)\n");
 /////////|---------1---------2---------3---------4---------5---------6---------7--------X8
   printf("\n");
   printf("    -symplectic      Symplectic algorithm as time step algorithm\n");
@@ -357,27 +358,31 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       }
       else if(txword=="CELLFIXED")CellDomFixed=OptIsEnabled(txoptfull);
       else if(txword=="DBC"){
-        TBoundary=int(BC_DBC);
-        SlipMode=int(BSLIP_None);
+        TBoundarx=int(BX_DBC);
+        SlipMode=int(BSLIX_DBCVel0);
       }
       else if(txword=="MDBC"){
-        TBoundary=int(BC_MDBC);
-        SlipMode=int(BSLIP_OldVel0);
+        TBoundarx=int(BX_MDBC);
+        SlipMode=int(BSLIX_OldVel0);
       }
       else if(txword=="MDBC_TANVEL0"){
-        TBoundary=int(BC_MDBC);
-        SlipMode=int(BSLIP_TanVel0);
+        TBoundarx=int(BX_MDBC);
+        SlipMode=int(BSLIX_TanVel0);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="MDBC_NOSLIP"){
-        TBoundary=int(BC_MDBC);
-        SlipMode=int(BSLIP_NoSlip);
+        TBoundarx=int(BX_MDBC);
+        SlipMode=int(BSLIX_NoSlip);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
       }
       else if(txword=="MDBC_FREESLIP"){
-        TBoundary=int(BC_MDBC);
-        SlipMode=int(BSLIP_FreeSlip);
+        TBoundarx=int(BX_MDBC);
+        SlipMode=int(BSLIX_FreeSlip);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
+      }
+      else if(txword=="MIXBC"){
+        TBoundarx=int(BX_MIX);
+        SlipMode=int(BSLIX_None);
       }
       else if(txword=="SYMPLECTIC")TStep=STEP_Symplectic;
       else if(txword=="VERLET"){
