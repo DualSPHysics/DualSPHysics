@@ -117,7 +117,7 @@ public:
   void Reserve(JArrayGpu* ar);
   void Free(JArrayGpu* ar);
   void SwapPtr(JArrayGpu* ar1,JArrayGpu* ar2);
-
+  void SwapPtrPart(JArrayGpu* ar1,JArrayGpu* ar2,unsigned start,unsigned end);
   void SaveDataArray(unsigned savesizedata);
   void RestoreDataArray(unsigned newsize);
 };
@@ -220,6 +220,7 @@ protected:
   void AssignReserve(void* ptr,unsigned ptrid);
   void ClearReserve();
   void PSwapPtr(JArrayGpu* ar);
+  void PSwapPtrPart(JArrayGpu* ar,unsigned start,unsigned end);
   void PMemsetOffset(void* ptr_offset,unsigned offset,byte value,size_t size);
   void PMemsetAsyncOffset(void* ptr_offset,unsigned offset,byte value,size_t size,cudaStream_t stm);
 
@@ -293,6 +294,11 @@ public:
     :JArrayGpu(name,ttype,tasize,head,reserve){};
   //----------------------------------------------------------------------------
   void SwapPtr(JArrayGpuT* ar){ PSwapPtr((JArrayGpu*)ar); }
+
+  //-Swap partial particle data (from start to end)
+  void SwapPtrPart(JArrayGpuT* ar,unsigned start,unsigned end) {
+      PSwapPtrPart((JArrayGpu*)ar,start,end);
+  }
   //----------------------------------------------------------------------------
   T* ptr(){ return((T*)Ptr); }
   //----------------------------------------------------------------------------

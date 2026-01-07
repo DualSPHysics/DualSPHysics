@@ -295,7 +295,14 @@ public:
     ,std::string head,const tfloat3* pos=NULL,const unsigned* idp=NULL
     ,const tfloat3* vel=NULL,const float* rho=NULL,const tfloat4* pospres=NULL
     ,const tfloat4* velrho=NULL);
-    
+  //<vs_staggerfsi_ini>
+  void ComputeSymplecticPre_Fluid(double dt);
+  void ComputeSymplecticCorr_Fluid(double dt);
+  void ComputeSymplecticPre_Structure(double dt);
+  void ComputeSymplecticCorr_Structure(double dt);
+  void ComputeVerlet_Fluid(double dt);
+  void ComputeVerlet_Structure(double dt);
+  //<vs_staggerfsi_end>
 #ifdef _WITHMR //<vs_vrres_ini>
   void DgSaveVtkParticlesGpuMultiRes(std::string filename,int numfile,unsigned pini,unsigned pfin,const double2 *posxyg
   ,const double *poszg,const typecode *codeg,const unsigned *idpg,const float4 *velrhopg, const double* rcond=NULL,const float4 *shiftposg=NULL)const;

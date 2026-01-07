@@ -466,6 +466,15 @@ protected:
   //------------------------------------------
   //<vs_flexstruc_end>
 
+  //<vs_staggerfsi_ini>
+  void ComputeVerlet_Fluid(double dt);
+  void ComputeVerlet_Structure(double dt);
+  void ComputeSymplecticPre_Fluid(double dt);
+  void ComputeSymplecticCorr_Fluid(double dt);
+  void ComputeSymplecticPre_Structure(double dt);
+  void ComputeSymplecticCorr_Structure(double dt);
+  //<vs_staggerfsi_end>
+
 public:
   JSphCpu(bool withmpi);
   ~JSphCpu();

@@ -68,6 +68,8 @@ protected:
   void ComputeUmbrellaRegion();                  //<vs_advshift>
 
   void Interaction_Forces(TpInterStep interstep);
+  void Interaction_Forces_Fluid(TpInterStep interstep);//<vs_staggerfsi>
+  void Interaction_Forces_Structure(TpInterStep interstep);//<vs_staggerfsi>
 
   double ComputeAceMax()const;
   template<bool checkcode> double ComputeAceMaxSeq(unsigned np,const tfloat3* ace,const typecode* code)const;
@@ -75,9 +77,12 @@ protected:
   
   void RunInitialDDTRamp(); //<vs_ddramp>
 
-  double ComputeStep(){ return(TStep==STEP_Verlet? ComputeStep_Ver(): ComputeStep_Sym()); }
+  double ComputeStep(){ return(StaggerDtFsi?ComputeStep_Stag():TStep==STEP_Verlet? ComputeStep_Ver(): ComputeStep_Sym()); }
   double ComputeStep_Ver();
   double ComputeStep_Sym();
+  double ComputeStep_Stag(){return(TStep==STEP_Verlet? ComputeStep_Ver_Stag(): ComputeStep_Sym_Stag());}//<vs_staggerfsi>
+  double ComputeStep_Ver_Stag();//<vs_staggerfsi>
+  double ComputeStep_Sym_Stag();//<vs_staggerfsi>
 
   void RunFloating(double dt,bool predictor);
   inline tfloat3 FtPeriodicDist(const tdouble3& pos
