@@ -9,6 +9,7 @@ USE_DSPH=YES
 EXECNAME=TestMoorDynPlus_linux64
 LIBNAME=libdsphmoordynplus_64.a
 
+EXECS_DIRECTORY=./
 LIBS_DIRECTORIES=-L./
 
 ifeq ($(GCC), 7)
@@ -36,13 +37,13 @@ ifeq ($(USE_DSPH), NO)
 endif
 
 DIRTOOLS=../
-CCFLAGS+=-I$(DIRTOOLS)
+CCFLAGS+= -I$(DIRTOOLS)
 
 #=============== Files to compile ===============
 
 OBJTOOLS=$(DIRTOOLS)Functions.o $(DIRTOOLS)FunGeo3d.o $(DIRTOOLS)JDataArrays.o $(DIRTOOLS)JException.o $(DIRTOOLS)JLog2.o $(DIRTOOLS)JObject.o $(DIRTOOLS)JSaveCsv2.o $(DIRTOOLS)JRangeFilter.o
 OBJXML=$(DIRTOOLS)JXml.o $(DIRTOOLS)tinystr.o $(DIRTOOLS)tinyxml.o $(DIRTOOLS)tinyxmlerror.o $(DIRTOOLS)tinyxmlparser.o
-OBJSMOORDYNPLUS=MoorDynPlus.o IBody.o IConnection.o ILine.o Misc.o kiss_fft.o IEnvironment.o DSphMoorDynPlus.o IOutput.o IQSlines.o FunMoorDynPlus.o
+OBJSMOORDYNPLUS=MoorDynPlus.o IBody.o IConnection.o ILine.o IWaves.o Misc.o kiss_fft.o IEnvironment.o DSphMoorDynPlus.o IOutput.o IQSlines.o FunMoorDynPlus.o
 OBJECTS=$(OBJSMOORDYNPLUS) $(OBJTOOLS) $(OBJXML)
 ifeq ($(USE_DSPH), NO)
 	OBJECTS+= $(DIRTOOLS)JSpVtkShape.o
@@ -61,6 +62,7 @@ else
 endif
 
 $(LIBS): $(OBJECTS)
+	mkdir -p $(dir $@)
 	ar -rv $@ $(OBJECTS) > /dev/null 2>&1
 
 $(EXECS_DIRECTORY)/$(EXECNAME): $(OBJECTS)
