@@ -764,9 +764,6 @@ void JSphGpu::GetKernelsInfo(StBlockSizes& blocksizes,StKerInfo& kerinfo)const{
           ,divdatag,NULL,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,&kerinfo);
       }
     #endif
-    //Log->Printf("====> bound -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesbound_rg,kerinfo.forcesbound_bs,kerinfo.forcesbound_bsmax); //<vs_dbgjar>
-    //Log->Printf("====> fluid -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesfluid_rg,kerinfo.forcesfluid_bs,kerinfo.forcesfluid_bsmax); //<vs_dbgjar>
-    //Log->Printf("====> dem   -> rg:%d  bs:%d  bsmax:%d",kerinfo.forcesdem_rg  ,kerinfo.forcesdem_bs  ,kerinfo.forcesdem_bsmax);   //<vs_dbgjar>
   }
   else Run_Exceptioon("CellMode unrecognised.");
 }

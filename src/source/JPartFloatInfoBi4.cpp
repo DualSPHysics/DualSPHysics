@@ -560,16 +560,8 @@ void JPartFloatInfoBi4Save::SaveInitialRestart(unsigned partbegin
     unsigned ntimes=0;
     for(unsigned cp=0;cp==ntimes && cp<ntimes0;cp++)
       if(ftdata0->GetPartTimeStep(cp)<partbegintimestep)ntimes++;
-    //printf("==-> ntimes0:%u  ntimes:%u\n",ntimes0,ntimes); //<vs_dbgjar>
-    //printf("==-> partbegintimestep:%g\n",partbegintimestep); //<vs_dbgjar>
-    //printf("==-> tstep[%u]:%g\n",ntimes-1,ftdata0->GetPartTimeStep(ntimes-1)); //<vs_dbgjar>
-    //printf("==-> tstep[%u]:%g\n",ntimes,ftdata0->GetPartTimeStep(ntimes)); //<vs_dbgjar>
-    //printf("==-> FtData:%p  GetPartCount():%u\n",FtData,FtData->GetPartCount()); //<vs_dbgjar>
     FtData->AddData(ftdata0,true);
-    //printf("==-> FtData2:%p  GetPartCount():%u\n",FtData,FtData->GetPartCount()); //<vs_dbgjar>
     FtData->ResizeData(ntimes,true);
-    //printf("==-> FtData3:%p  GetPartCount():%u\n",FtData,FtData->GetPartCount()); //<vs_dbgjar>
-    //printf("==-> FptCount:%u\n",FtData->FptCount); //<vs_dbgjar>
     SaveStoredData();
   }
 }

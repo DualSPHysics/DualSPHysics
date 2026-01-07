@@ -101,10 +101,10 @@
     <CodeAnalysisRules Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
     <CodeAnalysisRuleAssemblies Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
     <CodeAnalysisRuleAssemblies Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-    <TargetName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectName)5.4_win64</TargetName>
-    <TargetName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjectName)5.4_win64_debug</TargetName>
-    <TargetName Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">$(ProjectName)5.4CPU_win64</TargetName>
-    <TargetName Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">$(ProjectName)5.4CPU_win64_debug</TargetName>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectName)6.0_win64</TargetName>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjectName)6.0_win64_debug</TargetName>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">$(ProjectName)6.0CPU_win64</TargetName>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">$(ProjectName)6.0CPU_win64_debug</TargetName>
     <PreBuildEventUseInBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</PreBuildEventUseInBuild>
     <PreBuildEventUseInBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</PreBuildEventUseInBuild>
     <PreLinkEventUseInBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</PreLinkEventUseInBuild>
@@ -141,7 +141,7 @@
       </OmitFramePointers>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>$(CUDA_PATH_V12_8)/include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(CUDA_PATH_V12_8)/include;$(ProjectDir)..\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_WITHGPU;WIN32;_CONSOLE;_WITHMR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -156,7 +156,7 @@
       <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>cudart_static.lib;dsphchrono.lib;LibJWaveGen_$(PlatformName)_$(PlatformToolset)_$(Configuration).lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_$(Configuration).lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>cudart_static.lib;dsphchrono.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_$(Configuration).lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>$(TargetPath)</OutputFile>
       <AdditionalLibraryDirectories>$(CUDA_PATH_V12_8)/lib/$(PlatformName);../lib/vs2022;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>false</GenerateDebugInformation>
@@ -196,7 +196,7 @@
       </OmitFramePointers>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>$(CUDA_PATH_V12_8)/include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(CUDA_PATH_V12_8)/include;$(ProjectDir)..\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_WITHGPU;WIN32;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -213,7 +213,7 @@
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>cudart_static.lib;dsphchrono.lib;LibJWaveGen_$(PlatformName)_$(PlatformToolset)_$(Configuration).lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_$(Configuration).lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>cudart_static.lib;dsphchrono.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_$(Configuration).lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>$(TargetPath)</OutputFile>
       <AdditionalLibraryDirectories>$(CUDA_PATH_V12_8)/lib/$(PlatformName);../lib/vs2022;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -258,7 +258,7 @@
       </OmitFramePointers>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_CONSOLE;_WITHMR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <OpenMPSupport>true</OpenMPSupport>
@@ -279,7 +279,7 @@
       <SubSystem>Console</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>
       <EnableCOMDATFolding>false</EnableCOMDATFolding>
-      <AdditionalDependencies>dsphchrono.lib;LibJWaveGen_$(PlatformName)_$(PlatformToolset)_Release.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_Release.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>dsphchrono.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_Release.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <LinkStatus>
       </LinkStatus>
     </Link>
@@ -305,7 +305,7 @@
       </OmitFramePointers>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <OpenMPSupport>true</OpenMPSupport>
@@ -330,7 +330,7 @@
       </OptimizeReferences>
       <EnableCOMDATFolding>
       </EnableCOMDATFolding>
-      <AdditionalDependencies>dsphchrono.lib;LibJWaveGen_$(PlatformName)_$(PlatformToolset)_Debug.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_Debug.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>dsphchrono.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_Debug.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <LinkStatus>
       </LinkStatus>
       <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
@@ -694,6 +694,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClInclude Include="..\source\JPeriodicDef.h" />
     <ClInclude Include="..\source\JRadixSort.h" />
     <ClInclude Include="..\source\JRangeFilter.h" />
+    <ClInclude Include="..\source\JReadCsv.h" />
     <ClInclude Include="..\source\JReadDatafile.h" />
     <ClInclude Include="..\source\JReduSum_ker.h">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
@@ -814,6 +815,29 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClInclude Include="..\source\randomc.h" />
     <ClInclude Include="..\source\RunExceptionDef.h" />
     <ClInclude Include="..\source\RunExceptionGpuDef.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPiston1D.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPiston2D.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPistonData.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPistonDataXYZ.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPistonDataZsurf.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZone.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneDrift.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneExternal.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneUniform.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveAwasZsurf.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveDef.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveDiscretise.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveFile.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddle.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleFoc.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleReg.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddles.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleSol.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleSpe.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveRegular.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveSpectrum.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveSpeFocused.h" />
     <ClInclude Include="..\source\tinystr.h" />
     <ClInclude Include="..\source\tinyxml.h" />
     <ClInclude Include="..\source\TypesDef.h" />
@@ -928,6 +952,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClCompile Include="..\source\JPartsLoad4.cpp" />
     <ClCompile Include="..\source\JRadixSort.cpp" />
     <ClCompile Include="..\source\JRangeFilter.cpp" />
+    <ClCompile Include="..\source\JReadCsv.cpp" />
     <ClCompile Include="..\source\JReadDatafile.cpp" />
     <ClCompile Include="..\source\JRelaxZonesGpu.cpp" />
     <ClCompile Include="..\source\JSaveCsv2.cpp" />
@@ -993,6 +1018,31 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClCompile Include="..\source\JXml.cpp" />
     <ClCompile Include="..\source\main.cpp" />
     <ClCompile Include="..\source\randomc.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPiston1D.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPiston2D.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistonData.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistonDataXYZ.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistonDataZsurf.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistons.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZone.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneDrift.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneExternal.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZones.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneUniform.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveAwasZsurf.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveDiscretise.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveFile.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveGen.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddle.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleFoc.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleReg.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddles.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleSol.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleSpe.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveRegular.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveSpectrum.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveSpeFocused.cpp" />
     <ClCompile Include="..\source\tinystr.cpp" />
     <ClCompile Include="..\source\tinyxml.cpp" />
     <ClCompile Include="..\source\tinyxmlerror.cpp" />

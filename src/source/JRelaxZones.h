@@ -107,14 +107,12 @@ private:
   std::vector<JRelaxZone*> List;
   std::vector<JRelaxZoneExternal*> ListExternal; //-For external velocity (SWASH).
   std::vector<JRelaxZoneUniform* > ListUniform;  //-For uniform velocity.
-  std::vector<JRelaxZoneMeshdata*> ListMeshdata; //-For meshdata velocity.
 
   bool UseMeshdata;
 
   void ReadXml_RelaxZone(bool wavereg,const JXml* sxml,TiXmlElement* ele);
   void ReadXml_RelaxZoneExternal(bool onedim,const JXml* sxml,TiXmlElement* ele);
   void ReadXml_RelaxZoneUniform(const JXml* sxml,TiXmlElement* ele);
-  void ReadXml_RelaxZoneMeshdata(const JXml* sxml,TiXmlElement* ele);
   void ReadXml(const JXml* sxml,TiXmlElement* lis);
   void SaveDomainVtk(std::string fname,tdouble3 center,float width,double swl,double depth);
 
@@ -138,7 +136,6 @@ public:
   unsigned GetCount()const{ return(unsigned(List.size())); }
   unsigned GetCountExternal()const{ return(unsigned(ListExternal.size())); }
   unsigned GetCountUniform()const{ return(unsigned(ListUniform.size())); }
-  unsigned GetCountMeshdata()const{ return(unsigned(ListMeshdata.size())); }
 
   void SetFluidVel(double timestep,double dt,unsigned n,unsigned pini
     ,const tdouble3* pos,const unsigned* idp,tfloat4* velrhop
