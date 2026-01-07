@@ -1,5 +1,5 @@
 /*
- <DUALSPHYSICS>  Copyright (c) 2025, 
+ <DUALSPHYSICS>  Copyright (c) 2026, 
  Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo, 
  Dr Georgios Fourtakas, Prof. Benedict Rogers, 
  Dr Renato Vacondio, Dr Corrado Altomare, 
@@ -37,8 +37,8 @@ School of Mechanical, Aerospace and Civil Engineering, University of Manchester,
 \section compile_sec Project files
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
-\version 5.4.375
-\date 05-01-2026
+\version 6.0.02
+\date 06-01-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
 
@@ -69,15 +69,15 @@ Please download source files and documentation from <a href="http://dual.sphysic
 
 using namespace std;
 
-JAppInfo AppInfo("DualSPHysics5","v5.4.375","05-01-2026");
-//JAppInfo AppInfo("DualSPHysics5","v5.0.???","UserVersion","v1.0","??-??-????"); //-for user versions.
+JAppInfo AppInfo("DualSPHysics6","v6.0.02","06-01-2026");
+//JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================
 /// LGPL License.
 //==============================================================================
 std::string getlicense_lgpl(const std::string& name,bool simple){
   std::string tx=(simple? "": "\n");
-  tx=tx+"\n <"+fun::StrUpper(name)+"> Copyright (c) 2025 by"; 
+  tx=tx+"\n <"+fun::StrUpper(name)+"> Copyright (c) 2026 by"; 
   tx=tx+"\n Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo,";
   tx=tx+"\n Dr Georgios Fourtakas, Prof. Benedict Rogers,";
   tx=tx+"\n Dr Renato Vacondio, Dr Corrado Altomare,";

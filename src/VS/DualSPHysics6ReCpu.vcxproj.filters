@@ -26,9 +26,6 @@
     <Filter Include="Src_Chrono">
       <UniqueIdentifier>{43f581fe-d4d4-445e-b4aa-71d3f8920b43}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Src_JWave_MLP_RZ">
-      <UniqueIdentifier>{72be6522-7328-4bb5-9f5d-2dab35803c8a}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Src_Moorings">
       <UniqueIdentifier>{b27c9e66-9b04-4b69-8a55-8dc262bfa75b}</UniqueIdentifier>
     </Filter>
@@ -50,6 +47,9 @@
     <Filter Include="Source\VRes">
       <UniqueIdentifier>{6e810965-d093-4040-8a11-81231cc4f0dd}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Src_JWaveGen">
+      <UniqueIdentifier>{72be6522-7328-4bb5-9f5d-2dab35803c8a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\source\JCellDivGpu_ker.h">
@@ -66,9 +66,6 @@
     </ClInclude>
     <ClInclude Include="..\source\JPartOutBi4Save.h">
       <Filter>CommonDsph</Filter>
-    </ClInclude>
-    <ClInclude Include="..\source\JWaveGen.h">
-      <Filter>Libs</Filter>
     </ClInclude>
     <ClInclude Include="..\source\OmpDefs.h">
       <Filter>Source</Filter>
@@ -194,16 +191,16 @@
       <Filter>Src_Chrono</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JMLPistons.h">
-      <Filter>Src_JWave_MLP_RZ</Filter>
+      <Filter>Src_JWaveGen</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JMLPistonsGpu.h">
-      <Filter>Src_JWave_MLP_RZ</Filter>
+      <Filter>Src_JWaveGen</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JRelaxZones.h">
-      <Filter>Src_JWave_MLP_RZ</Filter>
+      <Filter>Src_JWaveGen</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JRelaxZonesGpu.h">
-      <Filter>Src_JWave_MLP_RZ</Filter>
+      <Filter>Src_JWaveGen</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JRelaxZone_ker.h">
       <Filter>Cuda</Filter>
@@ -216,9 +213,6 @@
     </ClInclude>
     <ClInclude Include="..\source\JOutputCsv.h">
       <Filter>Common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\source\JWaveGenUndef.h">
-      <Filter>Libs</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JChronoObjectsUndef.h">
       <Filter>Src_Chrono</Filter>
@@ -583,12 +577,95 @@
     <ClInclude Include="..\source\JChronoObjectsFEA_ker.h">
       <Filter>Cuda</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JSphGpu_flexstruc_iker.h" />
     <ClInclude Include="..\source\JDsRestartLoad.h">
       <Filter>Source</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JDsRestartSave.h">
       <Filter>Source</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JWaveGen.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JWaveGenUndef.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPiston1D.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPiston2D.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPistonData.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPistonDataXYZ.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPistonDataZsurf.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZone.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneDrift.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneExternal.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneUniform.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveAwasZsurf.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveDef.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveDiscretise.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveFile.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddle.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleFoc.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleReg.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddles.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleSol.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleSpe.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveRegular.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveSpectrum.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveSpeFocused.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JReadCsv.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_flexstruc_iker.h">
+      <Filter>Cuda</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JDsMixBound.h">
+      <Filter>Source\Other</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -686,10 +763,10 @@
       <Filter>Src_Chrono</Filter>
     </ClCompile>
     <ClCompile Include="..\source\JMLPistonsGpu.cpp">
-      <Filter>Src_JWave_MLP_RZ</Filter>
+      <Filter>Src_JWaveGen</Filter>
     </ClCompile>
     <ClCompile Include="..\source\JRelaxZonesGpu.cpp">
-      <Filter>Src_JWave_MLP_RZ</Filter>
+      <Filter>Src_JWaveGen</Filter>
     </ClCompile>
     <ClCompile Include="..\source\JDataArrays.cpp">
       <Filter>Common</Filter>
@@ -952,14 +1029,95 @@
     <ClCompile Include="..\source\JChronoObjectsFEA.cpp">
       <Filter>Src_Chrono</Filter>
     </ClCompile>
-    <ClCompile Include="..\source\JSphCpu_flexstruc.cpp">
-      <Filter>Cuda</Filter>
-    </ClCompile>
     <ClCompile Include="..\source\JDsRestartLoad.cpp">
       <Filter>Source</Filter>
     </ClCompile>
     <ClCompile Include="..\source\JDsRestartSave.cpp">
       <Filter>Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPiston1D.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPiston2D.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistonData.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistonDataXYZ.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistonDataZsurf.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistons.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZone.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneDrift.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneExternal.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZones.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneUniform.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveAwasZsurf.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveDiscretise.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveFile.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveGen.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddle.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleFoc.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleReg.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddles.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleSol.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleSpe.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveRegular.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveSpectrum.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveSpeFocused.cpp">
+      <Filter>Src_JWaveGen</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JReadCsv.cpp">
+      <Filter>Common</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JSphCpu_flexstruc.cpp">
+      <Filter>Source</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JDsMixBound.cpp">
+      <Filter>Source\Other</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
