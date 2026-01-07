@@ -41,8 +41,6 @@
 #include "JObject.h"
 #include <string>
 
-//#define DISABLE_WAVEGEN     ///<It allows compile without WaveGen library.
-
 class JXml;
 class JLog2;
 class JWavePaddles;
@@ -64,9 +62,6 @@ typedef struct{
 //##############################################################################
 /// \brief Implements wave generation for regular and irregular waves.
 
-#ifdef DISABLE_WAVEGEN
-#include "JWaveGenUndef.h"
-#else
 class JWaveGen : protected JObject
 {
 public:
@@ -211,7 +206,5 @@ public:
   bool WavesSolitary()const{ return(Waves_Solitary); } 
 
 };
-#endif
-
 #endif
 

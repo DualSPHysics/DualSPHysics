@@ -586,9 +586,6 @@
     <ClInclude Include="..\source\JWaveGen.h">
       <Filter>Src_JWaveGen</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JWaveGenUndef.h">
-      <Filter>Src_JWaveGen</Filter>
-    </ClInclude>
     <ClInclude Include="..\source\Source_JWaveGen\JMLPiston1D.h">
       <Filter>Src_JWaveGen</Filter>
     </ClInclude>
