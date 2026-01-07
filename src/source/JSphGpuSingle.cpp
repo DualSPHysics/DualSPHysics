@@ -424,7 +424,7 @@ void JSphGpuSingle::RunCellDivide(bool updateperiodic){
     SpsTauRho2_g->SwapPtr(&spstaug);
   }
   if(UseNormals){
-    if(SlipModes<BSLIX_TanVel0){
+    if(SlipModes<BSLIP_TanVel0){
       agfloat3 bnorg("-",Arrays_Gpu,true);
       CellDivSingle->SortDataArrays(BoundNor_g->cptr(),bnorg.ptr());
       BoundNor_g->SwapPtr(&bnorg);
@@ -593,8 +593,8 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   Timersg->TmStart(TMG_CfForces,true);
   const unsigned bsfluid=BlockSizes.forcesfluid;
   const unsigned bsbound=BlockSizes.forcesbound;
-  const TpMdbc2Mode tmdbc2x=(SlipModes<BSLIX_TanVel0? MDBC2_None:
-    (SlipModes<=BSLIX_TanVel0? MDBC2_TanVel0: MDBC2_NoSlipOrFree));     //<vs_m2dbc>
+  const TpMdbc2Mode tmdbc2x=(SlipModes<BSLIP_TanVel0? MDBC2_None:
+    (SlipModes<=BSLIP_TanVel0? MDBC2_TanVel0: MDBC2_NoSlipOrFree));     //<vs_m2dbc>
   const bool bcnopen=(Mdbc2NoPen && InterStep!=INTERSTEP_SymPredictor); //<vs_m2dbcNP>
 
   //<vs_advshift_ini>
@@ -637,7 +637,7 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Interaction flexible structure-flexible structure.
   if(FlexStruc){
     Timersg->TmStart(TMG_SuFlexStruc,false);
-    const TpMdbc2Mode tmdbc2x=(SlipModes>=BSLIX_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
+    const TpMdbc2Mode tmdbc2x=(SlipModes>=BSLIP_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
     const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2x
       ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
       ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()
@@ -691,20 +691,20 @@ void JSphGpuSingle::Interaction_Forces(TpInterStep interstep){
 /// Calcula datos extrapolados en el contorno para mDBC.
 //==============================================================================
 void JSphGpuSingle::MdbcBoundCorrection(TpInterStep interstep){
-  if(SlipModes>=BSLIX_OldVel0){
+  if(SlipModes>=BSLIP_OldVel0){
     Timersg->TmStart(TMG_CfPreMDBC,false);
     //-Initialise BoundModx_g according to Mk.
     if(BoundModx_g){
       const unsigned nb=(WithFloating? Np: Npb);
       BoundModx_g->Reserve();      //-BoundModx_g is freed in PosInteraction_Forces().
       BoundModx_g->CuMemset(0,nb); //-BoundModx_g[]=0=BCM_DBC
-      if(TBoundarx==BX_MIX)cusph::SetBoundModeMix(MixBModeDatag,nb,Code_g->cptr()
+      if(TBoundary==BC_MIX)cusph::SetBoundModeMix(MixBModeDatag,nb,Code_g->cptr()
         ,BoundNor_g->cptr(),BoundModx_g->ptr());
       else cusph::SetBoundModeOne(TpBSlipType(SlipModes),Mdbc2NoPen,nb
         ,Code_g->cptr(),BoundNor_g->cptr(),BoundModx_g->ptr());
     }
     //-Applies old mDBC.
-    if(SlipModes&BSLIX_OldVel0 && interstep!=INTERSTEP_SymCorrector){
+    if(SlipModes&BSLIP_OldVel0 && interstep!=INTERSTEP_SymCorrector){
       const unsigned n=(UseNormalsFt? Np: NpbOk);
       cusph::Interaction_MdbcCorrection(TKernel,Simulate2D,n,CaseNbound
         ,DivData,Map_PosMin,Posxy_g->cptr(),Posz_g->cptr(),PosCell_g->cptr()
@@ -712,7 +712,7 @@ void JSphGpuSingle::MdbcBoundCorrection(TpInterStep interstep){
         ,Velrho_g->ptr());
     }
     //-Applies mDBC2.
-    if(SlipModes>=BSLIX_TanVel0){ //<vs_m2dbc_ini>
+    if(SlipModes>=BSLIP_TanVel0){ //<vs_m2dbc_ini>
       const unsigned n=(UseNormalsFt? Np: Npb);
       TangenVel_g->Reserve();     //-TangenVel_g is freed in PosInteraction_Forces().
       TangenVel_g->CuMemset(0,n); //-TangenVel_g[]=0
@@ -1230,7 +1230,7 @@ void JSphGpuSingle::FlexStrucInit(){
   //-Set the indices for each particle pair.
   cusph::SetFlexStrucPairs(CaseNflexstruc,PosCell0g,PairIdxg);
   //-Interaction parameters.
-  const TpMdbc2Mode tmdbc2x=(SlipModes>=BSLIX_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
+  const TpMdbc2Mode tmdbc2x=(SlipModes>=BSLIP_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
   const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2x
     ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
     ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()
@@ -1250,7 +1250,7 @@ void JSphGpuSingle::FlexStrucInit(){
 //==============================================================================
 void JSphGpuSingle::UpdateFlexStrucGeometry(){
   Timersg->TmStart(TMG_SuFlexStruc,false);
-  const TpMdbc2Mode tmdbc2=(SlipModes>=BSLIX_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
+  const TpMdbc2Mode tmdbc2=(SlipModes>=BSLIP_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
   const StInterParmsFlexStrucg parmsfs=StrInterParmsFlexStrucg(Simulate2D,TKernel,TVisco,tmdbc2
     ,Visco*ViscoBoundFactor,CaseNflexstruc,DivData,Dcell_g->cptr()
     ,PosCell_g->cptr(),Velrho_g->cptr(),Code_g->cptr()

@@ -43,7 +43,7 @@ JDsMixBoundItem::JDsMixBoundItem(unsigned mkbound,std::string mkboundlist
   MkBoundList=mkboundlist;
   BoundType=btype;
   NoPen=nopen;
-  if(BoundType<BSLIX_TanVel0)NoPen=false;
+  if(BoundType<BSLIP_TanVel0)NoPen=false;
   //printf("==> JDsMixBoundItem> btype:%d  mkb:%u  nopen:%d\n",BoundType,MkBound,NoPen?1:0);
 }
 
@@ -53,7 +53,7 @@ JDsMixBoundItem::JDsMixBoundItem(unsigned mkbound,std::string mkboundlist
 void JDsMixBoundItem::Reset(){
   MkBound=UINT_MAX;
   MkBoundList="";
-  BoundType=BSLIX_None;
+  BoundType=BSLIP_None;
   NoPen=false;
 }
 
@@ -122,12 +122,12 @@ TpBSlipType JDsMixBound::ReadXmlBoundType(const JXml* sxml
   ,const TiXmlElement* ele)const
 {
   const string txbmode=fun::StrUpper(sxml->GetAttributeStr(ele,"boundtype",false));
-  TpBSlipType ret=BSLIX_None;
-  if(txbmode=="DBC")ret=BSLIX_DBCVel0;
-  else if(txbmode=="MDBC_V0")ret=BSLIX_OldVel0;
-  else if(txbmode=="MDBC_T0")ret=BSLIX_TanVel0;
-  else if(txbmode=="MDBC_NS")ret=BSLIX_NoSlip;
-  else if(txbmode=="MDBC_FR")ret=BSLIX_FreeSlip;
+  TpBSlipType ret=BSLIP_None;
+  if(txbmode=="DBC")ret=BSLIP_DBCVel0;
+  else if(txbmode=="MDBC_V0")ret=BSLIP_OldVel0;
+  else if(txbmode=="MDBC_T0")ret=BSLIP_TanVel0;
+  else if(txbmode=="MDBC_NS")ret=BSLIP_NoSlip;
+  else if(txbmode=="MDBC_FR")ret=BSLIP_FreeSlip;
   else sxml->ErrReadAtrib(ele,"boundtype",false,"boundtype value is unknown.");
   return(ret);
 }
@@ -171,7 +171,7 @@ void JDsMixBound::GetConfigByMkBound(unsigned mkbound,TpBSlipType& btype
   ,bool& nopen)const
 {
   bool ok=false;
-  btype=BSLIX_None;
+  btype=BSLIP_None;
   nopen=false;
   if(DefaultCfg){
     btype=DefaultCfg->GetBoundType();

@@ -134,8 +134,8 @@ void JSphGpuSingle_VRes::BufferInit(StInterParmsbg *parms){
 
   acfloat3* boundnormc=new acfloat3("-",Arrays_Cpu,false);
   boundnormc->Reserve();
-  if(TBoundarx==BX_MDBC)BoundNor_g->CuCopyToHost(boundnormc,Np);
-  VRes->CheckNormals(TBoundarx,Npb,0,AuxPos_c->cptr()
+  if(TBoundary==BC_MDBC)BoundNor_g->CuCopyToHost(boundnormc,Np);
+  VRes->CheckNormals(TBoundary,Npb,0,AuxPos_c->cptr()
     ,Idp_c->cptr(),Code_c->ptr(),AC_CPTR(boundnormc),VResId);
   boundnormc->Free();
 

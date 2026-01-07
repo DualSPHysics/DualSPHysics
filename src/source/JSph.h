@@ -182,7 +182,7 @@ protected:
   float ViscoBoundFactor;     ///<For boundary interaction use Visco*ViscoBoundFactor.
   JDsViscoInput* ViscoTime;   ///<Provides a viscosity value as a function of simulation time.
 
-  TpBoundarx TBoundarx;       ///<Boundary condition: DBC, MDBC, MIXBC.
+  TpBoundary TBoundary;       ///<Boundary condition: DBC, MDBC, MIXBC.
   byte SlipModes;             ///<Combination of boundary conditions (TpBSlipModx) in use.
   static const unsigned MixBoundModeSize=CODE_TYPE_FLUID;
   byte* MixBModeData;         ///<Boundary condition mode according to TypeAndValue code. [MixBoundModeSize]

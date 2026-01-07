@@ -498,39 +498,39 @@ typedef enum{
 
 ///Types of boundary conditions.
 typedef enum{ 
-  BX_DBC=1    ///<Dynamic Boundary Condition (DBC).
- ,BX_MDBC=2   ///<mDBC.
- ,BX_MIX=3    ///<Mix boundary conditions.
-}TpBoundarx;
+  BC_DBC=1    ///<Dynamic Boundary Condition (DBC).
+ ,BC_MDBC=2   ///<mDBC.
+ ,BC_MIX=3    ///<Mix boundary conditions.
+}TpBoundary;
 
 ///Returns the name of the boundary method in text format.
-inline const char* GetNameBoundary(TpBoundarx tboundary){
+inline const char* GetNameBoundary(TpBoundary tboundary){
   switch(tboundary){
-    case BX_DBC:  return("DBC");
-    case BX_MDBC: return("mDBC");
-    case BX_MIX:  return("MixBC");
+    case BC_DBC:  return("DBC");
+    case BC_MDBC: return("mDBC");
+    case BC_MIX:  return("MixBC");
   }
   return("???");
 }
 
 ///Boundary slip mode for DBC and mDBC. 
 typedef enum{ 
-  BSLIX_None=0      ///<Undefined.
- ,BSLIX_DBCVel0=1   ///<DBC.
- ,BSLIX_OldVel0=2   ///<Old mDBC: DBC vel=0
- ,BSLIX_TanVel0=4   ///<mDBC2 tanvel=0.
- ,BSLIX_NoSlip=8    ///<mDBC2 No-slip.
- ,BSLIX_FreeSlip=16 ///<mDBC2 Free slip.
+  BSLIP_None=0      ///<Undefined.
+ ,BSLIP_DBCVel0=1   ///<DBC.
+ ,BSLIP_OldVel0=2   ///<Old mDBC: DBC vel=0
+ ,BSLIP_TanVel0=4   ///<mDBC2 tanvel=0.
+ ,BSLIP_NoSlip=8    ///<mDBC2 No-slip.
+ ,BSLIP_FreeSlip=16 ///<mDBC2 Free slip.
 }TpBSlipType;
 
 ///Returns the name of the slip boundary method in text format.
 inline const char* GetNameBSlip(TpBSlipType btype){
   switch(btype){
-    case BSLIX_DBCVel0:  return("DBC vel=0");
-    case BSLIX_OldVel0:  return("Old-mDBC vel=0");
-    case BSLIX_TanVel0:  return("mDBC TanVel=0");
-    case BSLIX_NoSlip:   return("mDBC No-slip");
-    case BSLIX_FreeSlip: return("mDBC Free-slip");
+    case BSLIP_DBCVel0:  return("DBC vel=0");
+    case BSLIP_OldVel0:  return("Old-mDBC vel=0");
+    case BSLIP_TanVel0:  return("mDBC TanVel=0");
+    case BSLIP_NoSlip:   return("mDBC No-slip");
+    case BSLIP_FreeSlip: return("mDBC Free-slip");
   }
   return("???");
 }
@@ -566,12 +566,12 @@ typedef enum{
 #define BCM_IsMassOff(v)    (v&BCM_MASK_MDBC2_OFF)
 
 inline TpBSlipType BCM_GetBSlipType(byte bmode){
-  if(BCM_IsDBC(bmode))return(BSLIX_DBCVel0);
-  if(BCM_IsMDBC1(bmode))return(BSLIX_OldVel0);
-  if(BCM_IsMDBC2_T0(bmode))return(BSLIX_TanVel0);
-  if(BCM_IsMDBC2_NS(bmode))return(BSLIX_NoSlip);
-  if(BCM_IsMDBC2_FR(bmode))return(BSLIX_FreeSlip);
-  return(BSLIX_None);
+  if(BCM_IsDBC(bmode))return(BSLIP_DBCVel0);
+  if(BCM_IsMDBC1(bmode))return(BSLIP_OldVel0);
+  if(BCM_IsMDBC2_T0(bmode))return(BSLIP_TanVel0);
+  if(BCM_IsMDBC2_NS(bmode))return(BSLIP_NoSlip);
+  if(BCM_IsMDBC2_FR(bmode))return(BSLIP_FreeSlip);
+  return(BSLIP_None);
 }
 
 

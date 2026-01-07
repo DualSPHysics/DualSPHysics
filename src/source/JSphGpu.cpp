@@ -314,7 +314,7 @@ void JSphGpu::AllocGpuMemoryFixed(){
     cudaStreamCreate(StmFloatings+c);
   }
   //-Allocates memory for MixBC.
-  if(TBoundarx==BX_MIX){
+  if(TBoundary==BC_MIX){
     MemGpuFixed+=fcuda::Malloc(&MixBModeDatag,MixBoundModeSize);
   }
   //-Allocates memory for DEM coefficients.
@@ -446,7 +446,7 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
   //-Arrays for mDBC.
   if(UseNormals){
     BoundNor_g=new agfloat3("BoundNorg",Arrays_Gpu,true);
-    if(SlipModes>=BSLIX_TanVel0){ //<vs_m2dbc_ini>
+    if(SlipModes>=BSLIP_TanVel0){ //<vs_m2dbc_ini>
       MotionVel_g=new agfloat3("MotionVelg",Arrays_Gpu,true);
       MotionAce_g=new agfloat3("MotionAceg",Arrays_Gpu,true);
       BoundModx_g=new agbyte  ("BoundModeg",Arrays_Gpu,false); //-NO INITIAL MEMORY.
@@ -586,7 +586,7 @@ void JSphGpu::GetConstantData(StCteInteraction& ctes)const{
   //-Set values for DDT.
   SetCtegDdt(ctes,DDTkh,DDTgz);
   //-Set values on formulation options.
-  SetCtegOpts(ctes,unsigned(TBoundarx));
+  SetCtegOpts(ctes,unsigned(TBoundary));
   //-Set values for open periodic boundaries.
   SetCtegPeriodic(ctes,PeriActive,PeriXinc,PeriYinc,PeriZinc);
   //-Set values for map definition.
@@ -720,8 +720,8 @@ int JSphGpu::SelecDevice(int gpuid){
 void JSphGpu::GetKernelsInfo(StBlockSizes& blocksizes,StKerInfo& kerinfo)const{
   if(CellMode==CELLMODE_Full || CellMode==CELLMODE_Half){
     blocksizes.forcesbound=blocksizes.forcesfluid=blocksizes.forcesdem=BSIZE_FORCES;
-    const TpMdbc2Mode tmdbc2x=(SlipModes<BSLIX_TanVel0? MDBC2_None:
-      (SlipModes<=BSLIX_TanVel0? MDBC2_TanVel0: MDBC2_NoSlipOrFree));     //<vs_m2dbc>
+    const TpMdbc2Mode tmdbc2x=(SlipModes<BSLIP_TanVel0? MDBC2_None:
+      (SlipModes<=BSLIP_TanVel0? MDBC2_TanVel0: MDBC2_NoSlipOrFree));     //<vs_m2dbc>
     const bool bcnopen=(Mdbc2NoPen);                                      //<vs_m2dbcNP>
     //-Collects kernel information.
     kerinfo.Clear();
@@ -905,7 +905,7 @@ void JSphGpu::InitFloatingsGpu(float* ftomasspg,float4* ftodatag
 //==============================================================================
 void JSphGpu::InitRunGpu(){
   InitRun();
-  if(TBoundarx==BX_MIX)InitMixBCGpu(MixBModeDatag);
+  if(TBoundary==BC_MIX)InitMixBCGpu(MixBModeDatag);
   if(CaseNfloat)InitFloatingsGpu(FtoMasspg,FtoDatpg,FtoCenterg,DemDatag);
   if(TStep==STEP_Verlet)VelrhoM1_g->CuCopyFrom(Velrho_g,Np);
   if(TVisco==VISCO_LaminarSPS)SpsTauRho2_g->CuMemset(0,Np);
@@ -1015,7 +1015,7 @@ void JSphGpu::PosInteraction_Forces(){
 //==============================================================================
 void JSphGpu::ComputeVerlet(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
-  const bool mdbc2x=(SlipModes>=BSLIX_TanVel0);
+  const bool mdbc2x=(SlipModes>=BSLIP_TanVel0);
   const bool bcnopen=Mdbc2NoPen;
   const bool shift=(ShiftingMode!=SHIFT_None);
   const bool inout=(InOut!=NULL);
@@ -1075,7 +1075,7 @@ void JSphGpu::ComputeVerlet(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticPre(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
-  const bool mdbc2x=(SlipModes>=BSLIX_TanVel0); //<vs_m2dbc>
+  const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
   const bool inout=(InOut!=NULL);
   //-Assign memory to PRE variables.
@@ -1131,7 +1131,7 @@ void JSphGpu::ComputeSymplecticPre(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
-  const bool mdbc2x=(SlipModes>=BSLIX_TanVel0); //<vs_m2dbc>
+  const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(ShiftingMode!=SHIFT_None);
   const bool inout=(InOut!=NULL);
   const bool shiftadv=(ShiftingAdv!=NULL); //<vs_advshift>

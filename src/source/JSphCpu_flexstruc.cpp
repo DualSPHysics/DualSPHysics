@@ -373,7 +373,7 @@ void JSphCpu::CalcFlexStrucNormals()const
 void JSphCpu::UpdateFlexStrucGeometry()const{
   if(TKernel==KERNEL_Wendland)  CalcFlexStrucDefGrad_ct0<KERNEL_Wendland>();
   else if(TKernel==KERNEL_Cubic)CalcFlexStrucDefGrad_ct0<KERNEL_Cubic>   ();
-  if(CaseNflexstruc && SlipModes>=BSLIX_TanVel0)CalcFlexStrucNormals();
+  if(CaseNflexstruc && SlipModes>=BSLIP_TanVel0)CalcFlexStrucNormals();
 }
 
 //==============================================================================
@@ -608,7 +608,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2>
 template<TpKernel tker,TpVisco tvisco> 
   void JSphCpu::Interaction_ForcesFlexStruc_ct1(float& flexstrucdtmax)const
 {
-  const TpMdbc2Mode tmdbc2=(SlipModes>=BSLIX_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
+  const TpMdbc2Mode tmdbc2=(SlipModes>=BSLIP_NoSlip? MDBC2_NoSlipOrFree: MDBC2_None);
   if(tmdbc2==MDBC2_NoSlipOrFree)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_NoSlipOrFree>(flexstrucdtmax);
   else                          Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None        >(flexstrucdtmax);
 }

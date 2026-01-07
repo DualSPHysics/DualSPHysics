@@ -92,7 +92,7 @@ public:
 
   bool OnlyDefault()const{ return(Enabled && DefaultCfg && Items.empty()); }
   TpBSlipType GetDefaultBoundType()const{ 
-    return(DefaultCfg? DefaultCfg->GetBoundType(): BSLIX_None);
+    return(DefaultCfg? DefaultCfg->GetBoundType(): BSLIP_None);
   }
   bool GetDefaultNoPen()const{ 
     return(DefaultCfg? DefaultCfg->GetNoPen(): false);

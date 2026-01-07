@@ -596,7 +596,7 @@ unsigned JSphVRes::CreateListCpuInit(unsigned npf,unsigned pini,const tdouble3 *
 
 
 
-void JSphVRes::CheckNormals(TpBoundarx tboundary,unsigned np
+void JSphVRes::CheckNormals(TpBoundary tboundary,unsigned np
   ,unsigned pini,const tdouble3 *pos,const unsigned *idp,typecode *code
   ,const tfloat3* boundnor,unsigned vresid)
 {
@@ -611,7 +611,7 @@ void JSphVRes::CheckNormals(TpBoundarx tboundary,unsigned np
     for(unsigned zone=0;zone<nzone;zone++){
       if(Tracking[zone]) ps=MovePoint(ps,Matmov[zone].GetMatrix4d());
       if(List[zone]->InZoneBox(ps)){
-        if(tboundary==BX_DBC){
+        if(tboundary==BC_DBC){
           errpart[p]=1; nerr++;
         }else{
           if(boundnor[p]==TFloat3(0)){

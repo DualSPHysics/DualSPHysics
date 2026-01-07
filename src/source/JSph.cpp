@@ -201,8 +201,8 @@ void JSph::InitVars(){
   DDTRamp=TDouble3(0); //<vs_ddramp>
   ShiftingMode=(Shifting? Shifting->GetShiftMode(): SHIFT_None);
   Visco=0; ViscoBoundFactor=1;
-  TBoundarx=BX_DBC;
-  SlipModes=BSLIX_DBCVel0;
+  TBoundary=BC_DBC;
+  SlipModes=BSLIP_DBCVel0;
   delete[] MixBModeData; MixBModeData=NULL;
   Mdbc2NoPen=false;                //<vs_m2dbcNP>
   UseNormals=false;
@@ -711,22 +711,22 @@ void JSph::LoadConfigParameters(const JXml* cxml){
 
   //-Boundary configuration.
   switch(eparms.GetValueInt("Boundary",true,1)){
-    case 1:  TBoundarx=BX_DBC;  SlipModes=BSLIX_DBCVel0;  break;
-    case 2:  TBoundarx=BX_MDBC; SlipModes=BSLIX_OldVel0;  break;
-    case 3:  TBoundarx=BX_MIX;  SlipModes=BSLIX_None;     break;
+    case 1:  TBoundary=BC_DBC;  SlipModes=BSLIP_DBCVel0;  break;
+    case 2:  TBoundary=BC_MDBC; SlipModes=BSLIP_OldVel0;  break;
+    case 3:  TBoundary=BC_MIX;  SlipModes=BSLIP_None;     break;
     default: Run_Exceptioon("Boundary Condition method is not valid.");
   }
-  if(TBoundarx==BX_MDBC){
+  if(TBoundary==BC_MDBC){
     UseNormals=true;
     switch(eparms.GetValueInt("SlipMode",true,1)){
-      case 1:  SlipModes=BSLIX_OldVel0;   break;
-      case 11: SlipModes=BSLIX_TanVel0;   break;
-      case 2:  SlipModes=BSLIX_NoSlip;    break;
-      case 3:  SlipModes=BSLIX_FreeSlip;  break;
+      case 1:  SlipModes=BSLIP_OldVel0;   break;
+      case 11: SlipModes=BSLIP_TanVel0;   break;
+      case 2:  SlipModes=BSLIP_NoSlip;    break;
+      case 3:  SlipModes=BSLIP_FreeSlip;  break;
       default: Run_Exceptioon("Slip mode is not valid.");
     }
     //<vs_m2dbcNP_ini>
-    if(SlipModes>=BSLIX_TanVel0)Mdbc2NoPen=eparms.GetValueBool("NoPenetration",true,false);   
+    if(SlipModes>=BSLIP_TanVel0)Mdbc2NoPen=eparms.GetValueBool("NoPenetration",true,false);   
     //<vs_m2dbcNP_end>
   } 
 
@@ -890,46 +890,46 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
   if(cfg->SvExtraParts!="undefined")SvExtraParts=cfg->SvExtraParts;
 
   //-Applies mix boundary configuration when only default configuration is defined.
-  if(TBoundarx==BX_MIX && mixbounds->OnlyDefault()){
+  if(TBoundary==BC_MIX && mixbounds->OnlyDefault()){
     const TpBSlipType btype=mixbounds->GetDefaultBoundType();
     switch(btype){
-      case BSLIX_DBCVel0:  TBoundarx=BX_DBC;   SlipModes=btype;  break;
-      case BSLIX_OldVel0:  TBoundarx=BX_MDBC;  SlipModes=btype;  break;
-      case BSLIX_TanVel0:  TBoundarx=BX_MDBC;  SlipModes=btype;  break;
-      case BSLIX_NoSlip:   TBoundarx=BX_MDBC;  SlipModes=btype;  break;
-      case BSLIX_FreeSlip: TBoundarx=BX_MDBC;  SlipModes=btype;  break;
+      case BSLIP_DBCVel0:  TBoundary=BC_DBC;   SlipModes=btype;  break;
+      case BSLIP_OldVel0:  TBoundary=BC_MDBC;  SlipModes=btype;  break;
+      case BSLIP_TanVel0:  TBoundary=BC_MDBC;  SlipModes=btype;  break;
+      case BSLIP_NoSlip:   TBoundary=BC_MDBC;  SlipModes=btype;  break;
+      case BSLIP_FreeSlip: TBoundary=BC_MDBC;  SlipModes=btype;  break;
       default: Run_Exceptioon("Boundary method is not valid.");
     }
     Mdbc2NoPen=mixbounds->GetDefaultNoPen();
     mixbounds->Reset(); //-Removes mix boundary configuration.
   }
 
-  if(cfg->TBoundarx>=0){
-    TBoundarx=BX_DBC;
-    SlipModes=BSLIX_DBCVel0;
+  if(cfg->TBoundary>=0){
+    TBoundary=BC_DBC;
+    SlipModes=BSLIP_DBCVel0;
     Mdbc2NoPen=false;
-    switch(cfg->TBoundarx){
-      case 1:  TBoundarx=BX_DBC;  SlipModes=BSLIX_DBCVel0;  break;
-      case 2:  TBoundarx=BX_MDBC; SlipModes=BSLIX_OldVel0;  break;
-      case 3:  TBoundarx=BX_MIX;  SlipModes=BSLIX_None;     break;
+    switch(cfg->TBoundary){
+      case 1:  TBoundary=BC_DBC;  SlipModes=BSLIP_DBCVel0;  break;
+      case 2:  TBoundary=BC_MDBC; SlipModes=BSLIP_OldVel0;  break;
+      case 3:  TBoundary=BC_MIX;  SlipModes=BSLIP_None;     break;
       default: Run_Exceptioon("Boundary method is not valid.");
     }
-    if(TBoundarx==BX_MDBC){
+    if(TBoundary==BC_MDBC){
       switch(cfg->SlipMode){
-        case BSLIX_OldVel0:
-        case BSLIX_TanVel0: 
-        case BSLIX_NoSlip:  
-        case BSLIX_FreeSlip: SlipModes=TpBSlipType(cfg->SlipMode);  break;
+        case BSLIP_OldVel0:
+        case BSLIP_TanVel0: 
+        case BSLIP_NoSlip:  
+        case BSLIP_FreeSlip: SlipModes=TpBSlipType(cfg->SlipMode);  break;
         default: Run_Exceptioon("Slip mode for mDBC is not valid.");
       }
-      if(SlipModes>=BSLIX_TanVel0)Mdbc2NoPen=cfg->MdbcNoPen;
+      if(SlipModes>=BSLIP_TanVel0)Mdbc2NoPen=cfg->MdbcNoPen;
     }
-    if(TBoundarx!=BX_MIX)mixbounds->Reset(); //-Removes mix boundary configuration.
+    if(TBoundary!=BC_MIX)mixbounds->Reset(); //-Removes mix boundary configuration.
   }
-  UseNormals=(TBoundarx==BX_MDBC);
+  UseNormals=(TBoundary==BC_MDBC);
   //-Applies mix boundary configuration.
   if(mixbounds->IsEnabled()){
-    if(TBoundarx!=BX_MIX)Run_Exceptioon("The boundary condition settings in <parameters> do not match the settings in <special><mixboundary>. 'Boundary' in <parameters> must be 3 when <special><mixboundary> is defined.");
+    if(TBoundary!=BC_MIX)Run_Exceptioon("The boundary condition settings in <parameters> do not match the settings in <special><mixboundary>. 'Boundary' in <parameters> must be 3 when <special><mixboundary> is defined.");
     if(mixbounds->IsEmpty())Run_Exceptioon("The boundary condition settings in <special><mixboundary> is empty.");
   }
 
@@ -1076,14 +1076,14 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
   MkInfo->Config(&parts);
 
   //-Loads MIX boundary configuration according to Mk and set boundary configuration.
-  if(TBoundarx==BX_MIX){
+  if(TBoundary==BC_MIX){
     MixBModeData=new byte[MixBoundModeSize];
     memset(MixBModeData,0,sizeof(byte)*MixBoundModeSize);
-    SlipModes=BSLIX_None;
+    SlipModes=BSLIP_None;
     bool mixnopen=false;
     MkInfo->ConfigMixBounds(&mixbounds,MixBModeData,SlipModes,mixnopen);
     Mdbc2NoPen=mixnopen;
-    UseNormals=(SlipModes>=BSLIX_OldVel0);
+    UseNormals=(SlipModes>=BSLIP_OldVel0);
   }
   mixbounds.Reset();
 
@@ -1345,9 +1345,9 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
   if(FlexStruc){
     if(PartBegin) Run_Exceptioon("Simulation restart not allowed when flexible structures are used.");
     if(PeriActive)Run_Exceptioon("Flexible structures are not allowed with periodic conditions.");
-    if(TBoundarx==BX_MDBC && SlipModes<BSLIX_NoSlip)
+    if(TBoundary==BC_MDBC && SlipModes<BSLIP_NoSlip)
       Run_Exceptioon("Flexible structures are not allowed with original mDBC (SlipMode=1).");
-    if(TBoundarx==BX_MDBC && TStep==STEP_Verlet)
+    if(TBoundary==BC_MDBC && TStep==STEP_Verlet)
       Run_Exceptioon("Flexible structures with mDBC are not allowed with Verlet.");
   }
   //<vs_flexstruc_end>
@@ -1613,9 +1613,9 @@ void JSph::VisuConfig(){
   Log->Print(fun::VarStr("SvTimers",SvTimers));
   if(DsPips)Log->Print(fun::VarStr("PIPS-steps",DsPips->StepsNum));
   //-Boundary. 
-  Log->Print(fun::VarStr("Boundary",GetNameBoundary(TBoundarx)));
-  ConfigInfo=ConfigInfo+sep+GetNameBoundary(TBoundarx);
-  if(TBoundarx==BX_MDBC){
+  Log->Print(fun::VarStr("Boundary",GetNameBoundary(TBoundary)));
+  ConfigInfo=ConfigInfo+sep+GetNameBoundary(TBoundary);
+  if(TBoundary==BC_MDBC){
     Log->Print(fun::VarStr("  SlipMode",GetNameBSlip(TpBSlipType(SlipModes))));
     Log->Print(fun::VarStr("  mDBC-NoPenetration",Mdbc2NoPen));
     Log->Print(fun::VarStr("  mDBC-NoPenetrationFt",Mdbc2NoPen));
@@ -1624,7 +1624,7 @@ void JSph::VisuConfig(){
     if(Mdbc2NoPen)ConfigInfo=ConfigInfo+" - NoPen";
     ConfigInfo=ConfigInfo+")";
   }
-  if(TBoundarx==BX_MIX){
+  if(TBoundary==BC_MIX){
     JDsMixBoundInfo mixboundinfo;
     for(unsigned cmk=0;cmk<MkInfo->Size();cmk++){
       const JSphMkBlock* mkbk=MkInfo->Mkblock(cmk);
@@ -1653,7 +1653,7 @@ void JSph::VisuConfig(){
   Log->Print(fun::VarStr("Viscosity",GetViscoName(TVisco)));
   Log->Print(fun::VarStr("  Visco",Visco));
   Log->Print(fun::VarStr("  ViscoBoundFactor",ViscoBoundFactor));
-  if(ViscoBoundFactor!=1.f && SlipModes>=BSLIX_NoSlip)
+  if(ViscoBoundFactor!=1.f && SlipModes>=BSLIP_NoSlip)
     Log->PrintWarning("ViscoBoundFactor should be 1.0 when mDBC no-slip or free slip is used.");
   if(ViscoTime)Log->Print(fun::VarStr("ViscoTime",ViscoTime->GetFile()));
   ConfigInfo=ConfigInfo+sep+"Visco_"+GetViscoName(TVisco)+fun::PrintStr("(%gb%g)",Visco,ViscoBoundFactor);
@@ -1778,9 +1778,9 @@ void JSph::VisuRefs(){
   if(Mgpu)Log->Print("- New multi-GPU implementation for Smoothed Particle Hydrodynamics on heterogeneous clusters (Dominguez et al., 2013  https://doi.org/10.1016/j.cpc.2013.03.008)");
   Log->Print("- Optimised CPU multi-core and GPU implementation (Dominguez et al., 2013  https://doi.org/10.1016/j.cpc.2012.10.015)");
   //-Boundary conditions:
-  if(SlipModes&BSLIX_DBCVel0)Log->Print("- Dynamic boundary conditions (Crespo et al., 2007  https://doi.org/10.3970/cmc.2007.005.173)");
-  if(SlipModes>=BSLIX_OldVel0)Log->Print("- Modified Dynamic boundary conditions (English et al., 2021  https://doi.org/10.1007/s40571-021-00403-3)");
-  if(SlipModes>=BSLIX_TanVel0)Log->Print("- Improved Modified Dynamic boundary conditions (English et al., 2025  https://doi.org/10.1016/j.compfluid.2025.106870)");
+  if(SlipModes&BSLIP_DBCVel0)Log->Print("- Dynamic boundary conditions (Crespo et al., 2007  https://doi.org/10.3970/cmc.2007.005.173)");
+  if(SlipModes>=BSLIP_OldVel0)Log->Print("- Modified Dynamic boundary conditions (English et al., 2021  https://doi.org/10.1007/s40571-021-00403-3)");
+  if(SlipModes>=BSLIP_TanVel0)Log->Print("- Improved Modified Dynamic boundary conditions (English et al., 2025  https://doi.org/10.1016/j.compfluid.2025.106870)");
   //-Density diffusion Term:
   if(TDensity==DDT_DDT     )Log->Print("- Density diffusion Term: Molteni (Molteni and Colagrossi, 2009  https://doi.org/10.1016/j.cpc.2008.12.004)");
   if(TDensity==DDT_DDT2    )Log->Print("- Density diffusion Term: Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");

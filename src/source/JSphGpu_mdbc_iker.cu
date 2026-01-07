@@ -618,11 +618,11 @@ void SetBoundModeOne(TpBSlipType slipmode,bool bcnopen,unsigned nb
   //-Set bmode starting from slipmode.
   byte bmode=BCM_DBC;
   switch(slipmode){
-    case BSLIX_DBCVel0:  bmode=BCM_DBC;       break;    
-    case BSLIX_OldVel0:  bmode=BCM_MDBC1;     break;    
-    case BSLIX_TanVel0:  bmode=BCM_MDBC2_T0;  break;    
-    case BSLIX_NoSlip:   bmode=BCM_MDBC2_NS;  break;    
-    case BSLIX_FreeSlip: bmode=BCM_MDBC2_FR;  break;    
+    case BSLIP_DBCVel0:  bmode=BCM_DBC;       break;    
+    case BSLIP_OldVel0:  bmode=BCM_MDBC1;     break;    
+    case BSLIP_TanVel0:  bmode=BCM_MDBC2_T0;  break;    
+    case BSLIP_NoSlip:   bmode=BCM_MDBC2_NS;  break;    
+    case BSLIP_FreeSlip: bmode=BCM_MDBC2_FR;  break;    
     default: throw "Boundary method is not valid.";
   }
   if(bcnopen)bmode=(bmode|BCM_MASK_MDBC2_NOPEN);

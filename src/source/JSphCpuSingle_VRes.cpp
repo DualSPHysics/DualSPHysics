@@ -124,7 +124,7 @@ stinterparmscb JSphCpuSingle_VRes::GetVResParms(){
 /// Initial definition of buffer particles and reordering.
 //==============================================================================
 void JSphCpuSingle_VRes::BufferInit(stinterparmscb *parms){
-  VRes->CheckNormals(TBoundarx,Npb,0,Pos_c->cptr()
+  VRes->CheckNormals(TBoundary,Npb,0,Pos_c->cptr()
     ,Idp_c->cptr(),Code_c->ptr(),AC_CPTR(BoundNor_c),VResId);
   for(unsigned i=0;i<VRes->GetCount();i++){
     acint bufferpartc("-",Arrays_Cpu,true);

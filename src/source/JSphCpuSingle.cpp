@@ -747,25 +747,25 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
 /// Calcula datos extrapolados en el contorno para mDBC.
 //==============================================================================
 void JSphCpuSingle::MdbcBoundCorrection(TpInterStep interstep){
-  if(SlipModes>=BSLIX_OldVel0){
+  if(SlipModes>=BSLIP_OldVel0){
     Timersc->TmStart(TMC_CfPreMDBC);
     //-Initialise BoundModx_c according to Mk.
     if(BoundModx_c){
       const unsigned nb=(WithFloating? Np: Npb);
       BoundModx_c->Reserve();    //-BoundModx_c is freed in PosInteraction_Forces().
       BoundModx_c->Memset(0,nb); //-BoundModx_c[]=0=BCM_DBC
-      if(TBoundarx==BX_MIX)SetBoundModeMix(MixBModeData,nb,Code_c->cptr()
+      if(TBoundary==BC_MIX)SetBoundModeMix(MixBModeData,nb,Code_c->cptr()
         ,BoundNor_c->cptr(),BoundModx_c->ptr());
       else SetBoundModeOne(TpBSlipType(SlipModes),Mdbc2NoPen,nb,Code_c->cptr()
         ,BoundNor_c->cptr(),BoundModx_c->ptr());
     }
     //-Applies old mDBC.
-    if(SlipModes&BSLIX_OldVel0 && interstep!=INTERSTEP_SymCorrector){
+    if(SlipModes&BSLIP_OldVel0 && interstep!=INTERSTEP_SymCorrector){
       Interaction_MdbcCorrection(DivData,Pos_c->cptr(),Code_c->cptr()
         ,Idp_c->cptr(),AC_CPTR(BoundModx_c),BoundNor_c->cptr(),Velrho_c->ptr());
     }
     //-Applies mDBC2.
-    if(SlipModes>=BSLIX_TanVel0){ //<vs_m2dbc_ini>
+    if(SlipModes>=BSLIP_TanVel0){ //<vs_m2dbc_ini>
       const unsigned nb=(UseNormalsFt? Np: Npb);
       TangenVel_c->Reserve();    //-TangenVel_c is freed in PosInteraction_Forces().
       TangenVel_c->Memset(0,nb); //-TangenVel_c[]=0
@@ -1055,7 +1055,7 @@ void JSphCpuSingle::FtPartsUpdate(double dt,bool updatenormals
   ,tdouble3* posc,tfloat4* velrhoc,unsigned* dcellc,typecode* codec
   ,tfloat3* boundnorc,tfloat3* motionvelc,tfloat3* motionacec)const
 {
-  const bool mdbc2x=(SlipModes>=BSLIX_TanVel0); 
+  const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); 
   const int ftcount=int(FtCount);
   #ifdef OMP_USE
     #pragma omp parallel for schedule (guided)

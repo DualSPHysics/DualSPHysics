@@ -174,16 +174,16 @@ void JSphMk::ConfigMixBounds(const JDsMixBound* mixbounds,byte* vbounddata
   mixbounduse=0;
   nopenuse=false;
   for(unsigned c=0;c<MkListSize;c++)if(MkList[c]->Type<=TpPartFloating){
-    TpBSlipType btype=BSLIX_None;
+    TpBSlipType btype=BSLIP_None;
     bool nopen=false;
     mixbounds->GetConfigByMkBound(MkList[c]->MkType,btype,nopen);
     byte bmode=BCM_DBC;
     switch(btype){
-      case BSLIX_DBCVel0:  bmode=BCM_DBC;       break;    
-      case BSLIX_OldVel0:  bmode=BCM_MDBC1;     break;    
-      case BSLIX_TanVel0:  bmode=BCM_MDBC2_T0;  break;    
-      case BSLIX_NoSlip:   bmode=BCM_MDBC2_NS;  break;    
-      case BSLIX_FreeSlip: bmode=BCM_MDBC2_FR;  break;    
+      case BSLIP_DBCVel0:  bmode=BCM_DBC;       break;    
+      case BSLIP_OldVel0:  bmode=BCM_MDBC1;     break;    
+      case BSLIP_TanVel0:  bmode=BCM_MDBC2_T0;  break;    
+      case BSLIP_NoSlip:   bmode=BCM_MDBC2_NS;  break;    
+      case BSLIP_FreeSlip: bmode=BCM_MDBC2_FR;  break;    
       default: Run_Exceptioon("Boundary method is not valid.");
     }
     if(nopen)bmode=bmode|BCM_MASK_MDBC2_NOPEN;
