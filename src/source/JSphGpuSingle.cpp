@@ -1010,7 +1010,7 @@ double JSphGpuSingle::ComputeStep_Ver_Stag(){
 
     //-Calculate the number of sub-iterations and remaining time
     const double dt_flex=CFLnumber*(FlexStrucDtMax?double(KernelH)/FlexStrucDtMax:dt);
-    const int nloop=std::floor(dt/dt_flex);
+    const int nloop=int(std::floor(dt/dt_flex));
     const double dt_last=dt-nloop*dt_flex;
 
     //-Structure part
@@ -1047,8 +1047,8 @@ double JSphGpuSingle::ComputeStep_Sym_Stag() {
     //-Calculate the number of sub-iterations and remaining time
 	const double dt_flex = CFLnumber*(FlexStrucDtMax?double(KernelH)/FlexStrucDtMax:SymplecticDtPre);
 	const double dt=SymplecticDtPre;
-	const int nloop=std::floor(dt/dt_flex);
-	const float dt_last=dt-nloop*dt_flex;
+	const int nloop=int(std::floor(dt/dt_flex));
+	const double dt_last=dt-nloop*dt_flex;
     //-Fluid part
     //----------------------
 	if (CaseNmoving)CalcMotion(dt);          //-Calculate motion for moving bodies.
