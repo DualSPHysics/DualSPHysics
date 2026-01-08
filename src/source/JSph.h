@@ -323,6 +323,7 @@ protected:
   //-Variables for flexible structures.
   unsigned FlexStrucCount;      ///<Number of flexible structure bodies.
   double FlexStrucCs0;          ///<Maximum initial speed of sound across all flexible structures.
+  bool StaggerDtFsi;            ///<Use staggered time step for FSI with flexible structures.
   //<vs_flexstruc_end>
 
   //<vs_divclean_ini>

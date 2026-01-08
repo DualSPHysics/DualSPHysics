@@ -937,6 +937,252 @@ double JSphCpuSingle::ComputeStep_Sym(){
   return(dt);
 }
 
+//<vs_staggerfsi_ini>
+//==============================================================================
+/// Interaction for structure particle force computation.
+/// Interacción para el cálculo de fuerzas de partículas de estructura.
+//==============================================================================
+void JSphCpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
+  tfloat3* dengradcorr=NULL;
+
+  Timersc->TmStart(TMC_CfForces);
+
+  //<vs_flexstruc_ini>
+  //-Interaction flexible structure-flexible structure.
+  if(FlexStruc){
+    Timersc->TmStart(TMC_SuFlexStruc);
+    Interaction_ForcesFlexStruc(FlexStrucDtMax);
+    Timersc->TmStop(TMC_SuFlexStruc);
+  }
+  //<vs_flexstruc_end>
+
+  //-For 2-D simulations zero the 2nd component.
+  if(Simulate2D){
+    tfloat3* acec=Ace_c->ptr();
+    const int ini=int(Npb),fin=int(Np),npf=int(Np-Npb);
+    #ifdef OMP_USE
+      #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTELIGHT)
+    #endif
+    for(int p=ini;p<fin;p++)acec[p].y=0;
+  }
+
+  //-Calculates maximum value of Ace (periodic particles are ignored).
+  AceMax=ComputeAceMax();
+
+  InterNum++;
+  Timersc->TmStop(TMC_CfForces);
+}
+
+//==============================================================================
+/// Interaction for fluid particle force computation.
+/// Interacción para el cálculo de fuerzas de partículas de fluido.
+//==============================================================================
+void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
+  tfloat3* dengradcorr=NULL;
+
+  Timersc->TmStart(TMC_CfForces);
+  //-Interaction of Fluid-Fluid/Bound & Bound-Fluid (forces and DEM).
+  const stinterparmsc parms=StInterparmsc(Np,Npb,NpbOk
+    ,DivData,Dcell_c->cptr()
+    ,Pos_c->cptr(),Velrho_c->cptr(),Idp_c->cptr(),Code_c->cptr(),Press_c->cptr()
+    ,AC_CPTR(BoundModx_c),AC_CPTR(TangenVel_c)  //<vs_m2dbc>
+    ,AC_CPTR(MotionVel_c),AC_CPTR(BoundNor_c)   //<vs_m2dbcNP>
+    ,dengradcorr
+    ,Ar_c->ptr(),Ace_c->ptr(),AC_PTR(Delta_c)
+    ,AC_PTR(NoPenShift_c)                       //<vs_m2dbcNP>
+    ,ShiftingMode,AC_PTR(ShiftPosfs_c)
+    ,AC_PTR(SpsTauRho2_c),AC_PTR(Sps2Strain_c)
+    ,AC_PTR(FSType_c),AC_PTR(ShiftVel_c)        //<vs_advshift>
+    ,AC_CPTR(PsiClean_c),AC_PTR(PsiCleanRhs_c)  //<vs_divclean>
+    ,DivCleanKp,DivCleaning                     //<vs_divclean>
+  );
+  StInterResultc res;
+  res.viscdt=0;
+  JSphCpu::Interaction_Forces_ct(parms,res);
+
+  //<vs_flexstruc_ini>
+  //-Interaction flexible structure-flexible structure. (Keep this part to compute AceMax of structure)
+  if(FlexStruc){
+    Timersc->TmStart(TMC_SuFlexStruc);
+    Interaction_ForcesFlexStruc(FlexStrucDtMax);
+    Timersc->TmStop(TMC_SuFlexStruc);
+  }
+  //<vs_flexstruc_end>
+
+  //-For 2-D simulations zero the 2nd component.
+  if(Simulate2D){
+    tfloat3* acec=Ace_c->ptr();
+    const int ini=int(Npb),fin=int(Np),npf=int(Np-Npb);
+    #ifdef OMP_USE
+      #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTELIGHT)
+    #endif
+    for(int p=ini;p<fin;p++)acec[p].y=0;
+  }
+
+  //-Add Delta-SPH correction to Ar_c[].
+  if(AC_CPTR(Delta_c)){
+    const float* deltac=Delta_c->cptr();
+    float* arc=Ar_c->ptr();
+    const int ini=int(Npb),fin=int(Np),npf=int(Np-Npb);
+    #ifdef OMP_USE
+      #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTELIGHT)
+    #endif
+    for(int p=ini;p<fin;p++)if(deltac[p]!=FLT_MAX)arc[p]+=deltac[p];
+  }
+
+  //-Calculates maximum value of ViscDt.
+  ViscDtMax=res.viscdt;
+
+  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+  CsPsiCleanMax=res.cspsiclean;
+  #endif                     //<vs_divclean_end>
+  //-Calculates maximum value of Ace (periodic particles are ignored).
+  AceMax=ComputeAceMax();
+
+  InterNum++;
+  Timersc->TmStop(TMC_CfForces);
+}
+
+//==============================================================================
+/// Perform interactions and updates of particles according to forces 
+/// calculated in the interaction using Verlet.
+///
+/// Realiza interaccion y actualizacion de particulas segun las fuerzas 
+/// calculadas en la interaccion usando Verlet.
+//==============================================================================
+double JSphCpuSingle::ComputeStep_Ver_Stag(){
+  //-Fluid part
+  //----------------------
+  InterStep=INTERSTEP_Verlet;
+  MdbcBoundCorrection(InterStep);        //-mDBC correction
+  PreInteraction_Forces(InterStep);      //-Allocating temporary arrays.
+  Interaction_Forces(InterStep);         //-Interaction.
+  const double dt=DtVariable(true);      //-Calculate new dt.
+  if(CaseNmoving)CalcMotion(dt);         //-Calculate motion for moving bodies.
+  DemDtForce=dt;                         //-For DEM interaction.
+  if(Shifting)RunShifting(dt);           //-Shifting.
+  ComputeVerlet_Fluid(dt);               //-Update particles using Verlet.
+  if(CaseNfloat)RunFloating(dt,false);   //-Control of floating bodies.
+  if(ChronoObjectsFEA)RunMotionFea(dt);  //-Updates particles of FEA elements //<vs_chronofea>
+  PosInteraction_Forces();               //-Free memory used for interaction.
+  if(Damping)RunDamping(dt);             //-Applies Damping.
+  if(RelaxZones)RunRelaxZone(dt);        //-Generate waves using RZ.
+  
+  //-Calculate the number of sub-iterations and remaining time
+  const double dt_flex=CFLnumber*(FlexStrucDtMax?double(KernelH)/FlexStrucDtMax:dt);
+  const int nloop=int(std::floor(dt/dt_flex));
+  const double dt_last=dt-nloop*dt_flex;
+
+  //-Structure part
+  //----------------------
+  for (int i = 0; i<nloop; i++)
+  {
+	  RunCellDivide(true);
+      if (FlexStruc)UpdateFlexStrucGeometry();        //-Update the geometric information for each flexible structure particle.
+	  PreInteraction_Forces(INTERSTEP_Verlet);        //-Allocating temporary arrays.
+	  Interaction_Forces_Structure(INTERSTEP_Verlet); //-Interaction.
+	  ComputeVerlet_Structure(dt_flex);               //-Update particles using Verlet.
+	  PosInteraction_Forces();                        //-Free memory used for interaction.      
+  }
+  if (dt_last>FLT_MIN)
+  {
+	  RunCellDivide(true);
+      if (FlexStruc)UpdateFlexStrucGeometry();        //-Update the geometric information for each flexible structure particle.
+	  PreInteraction_Forces(INTERSTEP_Verlet);        //-Allocating temporary arrays.
+	  Interaction_Forces_Structure(INTERSTEP_Verlet); //-Interaction.
+	  ComputeVerlet_Structure(dt_last);               //-Update particles using Verlet.
+	  PosInteraction_Forces();                        //-Free memory used for interaction.      
+  }
+  return(dt);
+}
+
+//==============================================================================
+/// Perform interactions and updates of particles according to forces 
+/// calculated in the interaction using Symplectic.
+///
+/// Realiza interaccion y actualizacion de particulas segun las fuerzas 
+/// calculadas en la interaccion usando Symplectic.
+//==============================================================================
+double JSphCpuSingle::ComputeStep_Sym_Stag(){
+  //-Calculate the number of sub-iterations and remaining time
+  const double dt_flex = CFLnumber*(FlexStrucDtMax?double(KernelH)/FlexStrucDtMax:SymplecticDtPre);
+  const double dt=SymplecticDtPre;
+  const int nloop=int(std::floor(dt/dt_flex));
+  const double dt_last=dt-nloop*dt_flex;
+  //-Fluid part
+  //----------------------
+  if(CaseNmoving)CalcMotion(dt);          //-Calculate motion for moving bodies.
+  //-Predictor
+  //-----------
+  InterStep=INTERSTEP_SymPredictor;
+  DemDtForce=dt*0.5f;                     //-For DEM interaction.
+  MdbcBoundCorrection(InterStep);         //-mDBC correction
+  PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
+  PreLoopProcedure(InterStep);            //-Pre-calculation for advanced shifting and other formulations. //<vs_advshift>
+  Interaction_Forces_Fluid(InterStep);    //-Interaction.
+  const double dt_p=DtVariable(false);    //-Calculate dt of predictor step.
+  if(Shifting)RunShifting(dt*.5);         //-Standard shifting.
+  ComputeSymplecticPre_Fluid(dt);         //-Apply Symplectic-Predictor to particles (periodic particles become invalid).
+  if(CaseNfloat)RunFloating(dt*.5,true);  //-Control of floating bodies.
+  PosInteraction_Forces();                //-Free memory used for interaction.
+  //-Corrector
+  //-----------
+  InterStep=INTERSTEP_SymCorrector;
+  DemDtForce=dt;                          //-For DEM interaction.
+  RunCellDivide(true);                    //-Rearrange particles in cells.
+  if(FlexStruc)UpdateFlexStrucGeometry(); //-Update the geometric information for each flexible structure particle. //<vs_flexstruc>
+  MdbcBoundCorrection(InterStep);         //-mDBC correction.
+  PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
+  PreLoopProcedure(InterStep);            //-Pre-calculation for advanced shifting and other formulations. //<vs_advshift>
+  Interaction_Forces_Fluid(InterStep);    //-Interaction.
+  const double dt_c=DtVariable(true);     //-Calculate dt of corrector step.
+  if(Shifting)RunShifting(dt);            //-Standard shifting.
+  ComputeSymplecticCorr_Fluid(dt);        //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
+  if(CaseNfloat)RunFloating(dt,false);    //-Control of floating bodies.
+  if(ChronoObjectsFEA)RunMotionFea(dt);   //-Updates particles of FEA elements //<vs_chronofea>
+  PosInteraction_Forces();                //-Free memory used for interaction.
+  if(Damping)RunDamping(dt);              //-Applies Damping.
+  if(RelaxZones)RunRelaxZone(dt);         //-Generate waves using RZ.
+  SymplecticDtPre=min(dt_p,dt_c);         //-Calculate dt for next ComputeStep.
+
+  //-Structure part
+  //----------------------
+  for (int i = 0; i < nloop; i++)
+  {
+      //-Predictor
+      RunCellDivide(true);
+      PreInteraction_Forces(INTERSTEP_SymPredictor);         //-Allocating temporary arrays.
+      Interaction_Forces_Structure(INTERSTEP_SymPredictor);  //-Interaction.
+      ComputeSymplecticPre_Structure(dt_flex);               //-Apply Symplectic-Predictor to particles (periodic particles become invalid).
+      PosInteraction_Forces();                               //-Free memory used for interaction.
+      //-Corrector
+      RunCellDivide(true);
+      if (FlexStruc)UpdateFlexStrucGeometry();               //-Update the geometric information for each flexible structure particle.
+      PreInteraction_Forces(INTERSTEP_SymCorrector);         //-Allocating temporary arrays.
+      Interaction_Forces_Structure(INTERSTEP_SymCorrector);  //-Interaction.
+      ComputeSymplecticCorr_Structure(dt_flex);              //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
+      PosInteraction_Forces();                               //-Free memory used for interaction.      
+  }
+  if (dt_last > FLT_MIN)
+  {
+      //-Predictor
+      RunCellDivide(true);
+      PreInteraction_Forces(INTERSTEP_SymPredictor);         //-Allocating temporary arrays.
+      Interaction_Forces_Structure(INTERSTEP_SymPredictor);  //-Interaction.
+      ComputeSymplecticPre_Structure(dt_last);               //-Apply Symplectic-Predictor to particles (periodic particles become invalid).
+      PosInteraction_Forces();                               //-Free memory used for interaction.
+      //-Corrector
+      RunCellDivide(true);
+      if(FlexStruc)UpdateFlexStrucGeometry();                //-Update the geometric information for each flexible structure particle.
+      PreInteraction_Forces(INTERSTEP_SymCorrector);         //-Allocating temporary arrays.
+      Interaction_Forces_Structure(INTERSTEP_SymCorrector);  //-Interaction.
+      ComputeSymplecticCorr_Structure(dt_last);              //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
+      PosInteraction_Forces();                               //-Free memory used for interaction.      
+  }
+
+  return(dt);
+}
+
 //==============================================================================
 /// Process floating objects
 /// Procesa floating objects.

@@ -257,6 +257,39 @@ void JArraysCpuList::SwapPtr(JArrayCpu* ar1,JArrayCpu* ar2){
 }
 
 //==============================================================================
+/// Swap particle data in a specified range between two arrays
+/// Particles outside the range [start, end) remain unchanged
+/// Particles in range [start, end) are swapped
+//==============================================================================
+void JArraysCpuList::SwapPtrPart(JArrayCpu* ar1, JArrayCpu* ar2, 
+                                  unsigned start, unsigned end) {
+  // Get element size
+  size_t elemSize=ValueSize;
+  
+  // Calculate offset and size for the specified range
+  size_t offsetBytes=start*elemSize;           // Bytes offset to start position
+  size_t rangeSizeBytes=(end-start)*elemSize; // Bytes for the range
+  
+  // Get pointers
+  char* ptr1=(char*)ar1->Ptr;
+  char* ptr2=(char*)ar2->Ptr;
+  
+  // Swap only the specified range of particle data
+  if(ptr1&&ptr2&&rangeSizeBytes>0){
+    // Allocate temporary buffer
+    char* temp = new char[rangeSizeBytes];
+    
+    // Three-way copy to perform swap
+    memcpy(temp,ptr1+offsetBytes,rangeSizeBytes);           // temp = ar1[start:end]
+    memcpy(ptr1+offsetBytes,ptr2+offsetBytes,rangeSizeBytes); // ar1[start:end] = ar2[start:end]
+    memcpy(ptr2+offsetBytes,temp,rangeSizeBytes);           // ar2[start:end] = temp
+    
+    // Free temporary buffer
+    delete[] temp;
+  }
+}
+
+//==============================================================================
 /// Changes the number of elements in the arrays keeping the data  after resize
 /// of CPU memory.
 //==============================================================================
@@ -479,6 +512,22 @@ void JArrayCpu::PSwapPtr(JArrayCpu* ar){
       Run_Exceptioon(fun::PrintStr("Swap between Array_%uB \'%s\' and Array_%uB \'%s\' is invalid because they belong to different array lists."
         ,ArraysList->ValueSize,Name.c_str(),ar->ArraysList->ValueSize,ar->Name.c_str()));
     ArraysList->SwapPtr(this,ar);
+  }
+}
+
+//==============================================================================
+/// Swap Ptr data for a range of particles (from start to end)
+//==============================================================================
+void JArrayCpu::PSwapPtrPart(JArrayCpu* ar, unsigned start, unsigned end) {
+  if(this != ar) {
+    if(ar == NULL)
+      Run_Exceptioon("Invalid array for swap.");
+    if(ArraysList != ar->ArraysList)
+      Run_Exceptioon(fun::PrintStr(
+        "Swap between Array_%uB \'%s\' and Array_%uB \'%s\' is invalid because they belong to different array lists."
+        , ArraysList->ValueSize, Name.c_str(), ar->ArraysList->ValueSize, ar->Name.c_str()));
+    
+    ArraysList->SwapPtrPart(this, ar, start, end);
   }
 }
 //==============================================================================
