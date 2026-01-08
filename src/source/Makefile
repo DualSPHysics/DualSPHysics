@@ -14,7 +14,7 @@ else
   LIBS_DIRECTORIES:=$(LIBS_DIRECTORIES) -L../lib/linux_gcc
 endif
 
-EXECNAME=DualSPHysics5.4_linux64
+EXECNAME=DualSPHysics6.0_linux64
 EXECS_DIRECTORY=../../bin/linux
 
 ifeq ($(GCC), 7)
@@ -263,7 +263,7 @@ JChronoObjectsFEA_ker.o: JChronoObjectsFEA_ker.cu
 
 clean:
 ifeq ($(COMPILE_MOORDYNPLUS), YES)
-	#$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus clean $(MAKEFLAGS)
+	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus clean $(MAKEFLAGS)
 endif
 	rm -rf *.o $(WAVEGEN_DIR)/*.o
 	rm -rf $(EXECS_DIRECTORY)/$(EXECNAME) $(EXECS_DIRECTORY)/$(EXECNAME)_debug
