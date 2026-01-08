@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -102,8 +102,7 @@ protected:
 
   void AllocMemory(unsigned count,unsigned boundcount);
   template<typename T> T* SortParticles(const unsigned* vsort,unsigned count,T* v)const;
-  void CheckSortParticles();
-  void SortParticles();
+  void SortParticlesBound();
   void CalculateCasePos();
 
 public:
@@ -111,7 +110,12 @@ public:
   ~JPartsLoad4();
   void Reset();
 
-  void LoadParticles(const std::string& casedir,const std::string& casename,unsigned partbegin,const std::string& casedirbegin);
+  void LoadParticlesInit(const std::string& casedir,const std::string& casename);
+  void LoadParticles(const std::string& casedir,const std::string& casename
+    ,unsigned partbegin,const std::string& casedirbegin);
+
+  tfloat3* SetBoundNor(unsigned count);
+
   void CheckConfig(ullong casenp,ullong casenfixed,ullong casenmoving
     ,ullong casenfloat,ullong casenfluid,bool simulate2d,double simulate2dposy
     ,TpPeri tperi)const;

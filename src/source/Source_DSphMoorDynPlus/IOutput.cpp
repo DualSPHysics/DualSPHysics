@@ -1,5 +1,6 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025
+<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 

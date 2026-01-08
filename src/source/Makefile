@@ -1,4 +1,4 @@
-#DualSPHysics GPU/CPU v5.4.366 08-09-2025
+#DualSPHysics GPU/CPU v5.4.374 29-12-2025
 
 #=============== Compilation Options (YES/NO) ===============
 USE_DEBUG=NO
@@ -115,7 +115,7 @@ ifeq ($(CUDAVER),11)
   GENCODE:=$(GENCODE) -gencode=arch=compute_86,code=\"sm_86,compute_86\"
 endif
 ifeq ($(CUDAVER),12)
-  # module load cuda/11.7
+  # module load cuda/12.8
   # GENCODE:=$(GENCODE) -gencode=arch=compute_30,code=\"sm_30,compute_30\"
   # GENCODE:=$(GENCODE) -gencode=arch=compute_35,code=\"sm_35,compute_35\"
   # GENCODE:=$(GENCODE) -gencode=arch=compute_50,code=\"sm_50,compute_50\"
@@ -136,7 +136,8 @@ OBCOMMONDSPH=JDsphConfig.o JDsPips.o JPartDataBi4.o JPartDataHead.o JDsPartFloat
 OBCOMMONDSPH:=$(OBCOMMONDSPH) JPartFloatInfoBi4.o JPartMotRefBi4Save.o JPartOutBi4Save.o JCaseCtes.o
 OBCOMMONDSPH:=$(OBCOMMONDSPH) JCaseEParms.o JCaseParts.o JCaseProperties.o
 OBSPH=JArraysCpu.o JCellDivCpu.o JDebugSphCpu.o JSphCfgRun.o JComputeMotionRef.o JDsDcell.o JDsDamping.o
-OBSPH:=$(OBSPH) JDsExtraData.o JDsGaugeItem.o JDsGaugeSystem.o JDsPartsOut.o JDsSaveDt.o JSphShifting.o
+OBSPH:=$(OBSPH) JDsGaugeItem.o JDsGaugeSystem.o JDsPartsOut.o
+OBSPH:=$(OBSPH) JDsRestartLoad.o JDsRestartSave.o JDsSaveDt.o JSphShifting.o
 OBSPH:=$(OBSPH) JSphShiftingAdv.o JSph.o JDsAccInput.o JSphCpu.o JSphCpu_mdbc.o JSphCpu_preloop.o
 OBSPH:=$(OBSPH) JDsInitialize.o JSphMk.o JDsOutputParts.o JDsPartsInit.o JDsFixedDt.o JDsViscoInput.o
 OBSPH:=$(OBSPH) JDsOutputTime.o JDsTimers.o JWaveSpectrumGpu.o main.o

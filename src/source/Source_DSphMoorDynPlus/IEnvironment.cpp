@@ -1,7 +1,7 @@
 /*===================================================================================
 <MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -117,9 +117,10 @@ void IEnvironment::ReadXml(JXml* sxml,TiXmlElement* lis) {
 		ICTmax=sxml->ReadElementDouble(ele,"tmaxIC","value",true,0); // max time for IC generation
 		ICthresh=sxml->ReadElementDouble(ele,"threshIC","value",true,0.001); // threshold for relative change in tensions to call it converged
 		FreeSurface=sxml->ReadElementDouble(ele,"freesurface","value",true,0.0);// Water free surface
-		DtM0=sxml->ReadElementDouble(ele,"dtM","value",true,0.0001);  // default value for desired mooring model time step		
+		DtM0=sxml->ReadElementDouble(ele,"dtM","value",true,0.0001);  // default value for desired mooring model time step
 		if(sxml->ExistsElement(ele,"dtM"))DtMauto=sxml->GetAttributeBool(ele->FirstChildElement("dtM"),"auto",true,true);
 		WaveKin=sxml->ReadElementInt(ele,"waveKin","value",true,0); // Default=0
+        if(WaveKin)Log->PrintfWarning("Option \'<waveKin>\' is deprecated. Use section <waves> instead to add wave kinematics.");
 		ele=ele->NextSiblingElement();
 	}
 }

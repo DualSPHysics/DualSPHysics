@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -105,7 +105,6 @@ void JSphCfgRun::Reset(){
     MRFastSingle=true;
     VResThreshold=-1;
   #endif         //<vs_vrres_end>
-
 }
 
 //==============================================================================
@@ -151,7 +150,7 @@ void JSphCfgRun::VisuInfo()const{
   printf("        full      Lowest and the least expensive in memory (by default)\n");
   printf("        half      Fastest and the most expensive in memory\n");
   printf("    -cellfixed:<0/1>  Cell domain is fixed according maximum domain size\n");
-  printf("                      (default=0)\n");
+  printf("                      (default=%d)\n",int(CellDomFixed));
   printf("\n");
 
   printf("  Formulation options:\n");
@@ -160,6 +159,7 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -mdbc_tanvel0[:nopen]   Modified Dynamic Boundary Condition mDBC (tanvel=0 mode)\n");
   printf("    -mdbc_noslip[:nopen]    Modified Dynamic Boundary Condition mDBC (no-slip mode)\n");
   printf("    -mdbc_freeslip[:nopen]  Modified Dynamic Boundary Condition mDBC (free-slip mode)\n");
+  printf("    -mixbc                  Mixed boundary conditions (defined by XML <mixboundary>)\n");
 /////////|---------1---------2---------3---------4---------5---------6---------7--------X8
   printf("\n");
   printf("    -symplectic      Symplectic algorithm as time step algorithm\n");
@@ -199,10 +199,9 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -dirdataout <dir>   Specifies the output subdirectory for binary data\n");
   printf("                        files (default=data) \n");
   printf("\n");
-  printf("    -partbegin:begin[:first] dir \n");
+  printf("    -partbegin:begin dir \n");
   printf("     Specifies the beginning of the simulation starting from a given PART\n");
-  printf("     (begin) and located in the directory (dir), (first) indicates the\n");
-  printf("     number of the first PART to be generated\n");
+  printf("     (begin) and located in the directory (dir)\n");
   printf("    -restartchrono:<0/1>    Allows restart with Chrono active (default=0)\n");
   printf("\n");
   printf("    -tmax:<float>   Maximum time of simulation\n");
@@ -360,7 +359,7 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       else if(txword=="CELLFIXED")CellDomFixed=OptIsEnabled(txoptfull);
       else if(txword=="DBC"){
         TBoundary=int(BC_DBC);
-        SlipMode=int(BSLIP_None);
+        SlipMode=int(BSLIP_DBCVel0);
       }
       else if(txword=="MDBC"){
         TBoundary=int(BC_MDBC);
@@ -380,6 +379,10 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         TBoundary=int(BC_MDBC);
         SlipMode=int(BSLIP_FreeSlip);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
+      }
+      else if(txword=="MIXBC"){
+        TBoundary=int(BC_MIX);
+        SlipMode=int(BSLIP_None);
       }
       else if(txword=="SYMPLECTIC")TStep=STEP_Symplectic;
       else if(txword=="VERLET"){
@@ -469,7 +472,7 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         if(v1<0 || v2<0)ErrorParm(opt,c,lv,file);
         else{
           PartBegin=unsigned(v1);
-          PartBeginFirst=(txopt2.empty()? PartBegin: unsigned(v2));
+          PartBeginFirst=PartBegin;
         }
         PartBeginDir=optlis[c+1]; c++; 
       }

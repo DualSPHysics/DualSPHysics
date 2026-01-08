@@ -1,7 +1,7 @@
 /*===================================================================================
 <MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -68,7 +68,6 @@ void IConnection::Reset() {
   Rd=TDouble3(0);   Rd_ves=TDouble3(0);	
   Fnet=TDouble3(0); Fnet_i=TDouble3(0);
   Q=TDouble3(0);    RHS=TDouble3(0);    
-
   M=M_i=S=TMatrix3d(0);
 
   Attached.clear(); Top.clear();
@@ -77,7 +76,7 @@ void IConnection::Reset() {
 //==============================================================================
 /// Loads initial conditions of XML object.
 //==============================================================================
-void IConnection::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* elec,const int id) {
+void IConnection::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* elec,int id) {
 	std::string function="LoadXml";
 	//TiXmlNode* node=sxml->GetNode(place,false);
 	//if(!node)Run_Exceptioon("Cannot find the element \'"+place+"\'.");
@@ -88,7 +87,7 @@ void IConnection::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* elec
 //==============================================================================
 /// Reads list of initial conditions in the XML node.
 //==============================================================================
-void IConnection::ReadXml(JXml* sxml,TiXmlElement* eleConn,const int id) {
+void IConnection::ReadXml(JXml* sxml,TiXmlElement* eleConn,int id) {
 	std::string function="ReadXml";
 	//-Loads connections zones.
 	std::string value=eleConn->Value(); // Text of connection tag
@@ -259,7 +258,7 @@ void IConnection::CalculateMassVol(){
 //==============================================================================
 /// This is the function that updates the States. Also includes hydrodynamic forces
 //==============================================================================
-void IConnection::DoRHS(const double* X,double* Xd,const double time) {
+void IConnection::DoRHS(const double* X,double* Xd,double time) {
 	std::string function="DoRHS";
 
 	TimeStep=time;

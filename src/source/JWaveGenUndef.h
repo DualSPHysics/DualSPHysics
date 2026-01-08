@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -39,7 +39,7 @@ public:
   void SetTimeMod(double timemod){}
   word GetPaddleMkbound(unsigned cp)const{ return(0); }
   void InitPaddle(unsigned cp,double timemax,double timepart
-    ,const StWvgDimensions& wdims){}
+    ,const StWvgDimensions& wdims0,const StWvgDimensions& wdimsbeg){}
   bool PaddleUseAwas(unsigned cp)const{ return(false); }
   void PaddleGetAwasInfo(unsigned cp,double coefmassdef,double massfluid
     ,double& masslimit,double& tstart,double& gdp,tdouble3& point0,tdouble3& point2)const{}

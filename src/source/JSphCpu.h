@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -40,7 +40,7 @@ typedef struct{
   const unsigned* idp;
   const typecode* code;
   const float*    press;
-  const byte*     boundmode;    //<vs_m2dbc>
+  const byte*     boundmodx;    //<vs_m2dbc>
   const tfloat3*  tangenvel;    //<vs_m2dbc>
   const tfloat3*  motionvel;    //<vs_m2dbc>
   const tfloat3*  boundnor;     //<vs_m2dbcNP> 
@@ -67,7 +67,7 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
   ,StDivDataCpu divdata,const unsigned* dcell
   ,const tdouble3* pos,const tfloat4* velrho,const unsigned* idp
   ,const typecode* code,const float* press
-  ,const byte*    boundmode    //<vs_m2dbc>
+  ,const byte*    boundmodx    //<vs_m2dbc>
   ,const tfloat3* tangenvel    //<vs_m2dbc>
   ,const tfloat3* motionvel    //<vs_m2dbc>
   ,const tfloat3* boundnor     //<vs_m2dbcNP> 
@@ -85,7 +85,7 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
     ,divdata,dcell
     ,pos,velrho,idp
     ,code,press
-    ,boundmode,tangenvel     //<vs_m2dbc>
+    ,boundmodx,tangenvel     //<vs_m2dbc>
     ,motionvel,boundnor      //<vs_m2dbcNP> 
     ,dengradcorr
     ,ar,ace,delta
@@ -162,7 +162,7 @@ protected:
   acfloat3*   BoundNor_c;   ///<Normal (x,y,z) pointing from boundary particles to ghost nodes (Opt).
   acfloat3*   MotionVel_c;  ///<Velocity of a moving boundary particle (Opt).                  //<vs_m2dbc>
   acfloat3*   MotionAce_c;  ///<Acceleration of a moving boundary (Opt).                       //<vs_m2dbc>
-  acbyte*     BoundMode_c;  ///<Boundary particle on off switch to multiply massp2 (Opt,Null). //<vs_m2dbc>
+  acbyte*     BoundModx_c;  ///<BC configuration for boundary particles (Opt,Null).            //<vs_m2dbc>
   acfloat3*   TangenVel_c;  ///<Velocity tangent to boundary (Opt,Null).                       //<vs_m2dbc>
     
   //-Variables for compute step VERLET (Opt).
@@ -259,7 +259,7 @@ protected:
   template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
     ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
     void InteractionForcesFluid
-    (unsigned n,unsigned pinit,bool boundp2,TpMdbc2Mode tmdbc2,bool mnopen
+    (unsigned n,unsigned pinit,bool boundp2,TpMdbc2Mode tmdbc2x,bool bcnopen
     ,float visco,StDivDataCpu divdata,const unsigned* dcell
     ,const tsymatrix3f* tau,tsymatrix3f* gradvel
     ,const tdouble3* pos,const tfloat4* velrho,const typecode* code
@@ -302,13 +302,18 @@ protected:
   //------------------------------------------
   template<TpKernel tker,bool sim2d> void InteractionMdbcCorrectionT2(unsigned n
     ,StDivDataCpu divdata,const tdouble3* pos,const typecode* code
-    ,const unsigned* idp,const tfloat3* boundnor,tfloat4* velrho);
+    ,const unsigned* idp,const byte* boundmodx,const tfloat3* boundnor
+    ,tfloat4* velrho);
   template<TpKernel tker> void Interaction_MdbcCorrectionT(const StDivDataCpu& divdata
     ,const tdouble3* pos,const typecode* code,const unsigned* idp
-    ,const tfloat3* boundnor,tfloat4* velrho);
+    ,const byte* boundmodx,const tfloat3* boundnor,tfloat4* velrho);
   void Interaction_MdbcCorrection(const StDivDataCpu& divdata
     ,const tdouble3* pos,const typecode* code,const unsigned* idp
-    ,const tfloat3* boundnor,tfloat4* velrho);
+    ,const byte* boundmodx,const tfloat3* boundnor,tfloat4* velrho);
+  void SetBoundModeMix(const byte* mixbmodedata,unsigned nb
+    ,const typecode* code,const tfloat3* boundnor,byte* boundmodx);
+  void SetBoundModeOne(TpBSlipType slipmode,bool bcnopen,unsigned nb
+    ,const typecode* code,const tfloat3* boundnor,byte* boundmodx);
   //------------------------------------------
 
   //<vs_m2dbc_ini>
@@ -323,15 +328,15 @@ protected:
   template<TpKernel tker,bool sim2d> void InteractionMdbc2CorrectionT2
     (unsigned n,const StDivDataCpu &divdata,const tdouble3* pos,const typecode* code
     ,const unsigned* idp,const tfloat3* boundnor,const tfloat3* motionvel
-    ,const tfloat3* motionace,tfloat4* velrho,byte* boundmode,tfloat3* tangenvel);
+    ,const tfloat3* motionace,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel);
   template<TpKernel tker> void Interaction_Mdbc2CorrectionT
     (const StDivDataCpu &divdata,const tdouble3* pos,const typecode* code
     ,const unsigned* idp,const tfloat3* boundnor,const tfloat3* motionvel
-    ,const tfloat3* motionace,tfloat4* velrho,byte* boundmode,tfloat3* tangenvel);
+    ,const tfloat3* motionace,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel);
   void Interaction_Mdbc2Correction(const StDivDataCpu& divdata
     ,const tdouble3* pos,const typecode* code,const unsigned* idp
     ,const tfloat3* boundnor,const tfloat3* motionvel,const tfloat3* motionace
-    ,tfloat4* velrho,byte* boundmode,tfloat3* tangenvel);
+    ,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel);
   void CopyMotionVelAce(unsigned nmoving,double dt,const unsigned* ridpmot
     ,const tfloat4* velrho,tfloat3* motionvel,tfloat3* motionace)const;
   //------------------------------------------
@@ -381,16 +386,15 @@ protected:
   //------------------------------------------
   //<vs_advshift_end>
 
-
   void ComputeSpsTau(unsigned n,unsigned pini,const tfloat4* velrho
     ,const tsymatrix3f* sps2strain,tsymatrix3f* tau_rho2)const;
 
   void ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
-    ,const tfloat4* velrho1,const tfloat4* velrho2,const byte* boundmode
+    ,const tfloat4* velrho1,const tfloat4* velrho2,const byte* boundmodx
     ,double dt,double dt2,const float* ar,const tfloat3* ace
     ,const tfloat4* shiftposfs,const tfloat4* nopenshift
     ,tdouble3* pos,unsigned* cell,typecode* code,tfloat4* velrhonew)const;
-  void ComputeVelrhoBound(const tfloat4* velrhoold,const byte* boundmode
+  void ComputeVelrhoBound(const tfloat4* velrhoold,const byte* boundmodx
     ,const float* ar,double armul,tfloat4* velrhonew)const;
   void ComputeVerlet(double dt);
 

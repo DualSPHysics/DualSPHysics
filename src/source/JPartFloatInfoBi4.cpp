@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -73,7 +73,7 @@ void JPartFloatInfoBi4Data::Reset(){
 //==============================================================================
 /// Resizes memory space for data items.
 //==============================================================================
-void JPartFloatInfoBi4Data::ResizeData(unsigned size){
+void JPartFloatInfoBi4Data::ResizeData(unsigned size,bool enablereduce){
   //-Free memory.
   if(!size){
     PartSize=PartCount=0;
@@ -100,6 +100,7 @@ void JPartFloatInfoBi4Data::ResizeData(unsigned size){
     delete[] FptForce;    FptForce=NULL;
   }
   else{
+    if(enablereduce && PartCount>size)PartCount=size;
     if(PartCount>size)Run_Exceptioon("No memory available for stored data.");
     PartSize=size;
     try{
@@ -289,9 +290,15 @@ void JPartFloatInfoBi4Data::SetTimeData0(int cpart,double timestep,unsigned step
 //==============================================================================
 /// Load floating data from ftdata object.
 //==============================================================================
-void JPartFloatInfoBi4Data::AddData(const JPartFloatInfoBi4Data* ftdata){
-  if(ftdata->FtCount!=FtCount)Run_Exceptioon("Number of floating bodies does not match.");
-  if(ftdata->FptCount!=FptCount)Run_Exceptioon("Number of force points does not match.");
+void JPartFloatInfoBi4Data::AddData(const JPartFloatInfoBi4Data* ftdata
+  ,bool ignorefpt)
+{
+  if(ftdata->FtCount!=FtCount)
+    Run_Exceptioon("Number of floating bodies does not match.");
+  if(ignorefpt && FptCount!=0)
+    Run_Exceptioon("Number of force points data is required.");
+  if(!ignorefpt && ftdata->FptCount!=FptCount)
+    Run_Exceptioon("Number of force points does not match.");
   const unsigned count2=ftdata->PartCount;
   if(count2){
     if(PartCount+count2>PartSize)ResizeData(max(PartCount+count2,max(PartSize*2,10u)));
@@ -315,11 +322,13 @@ void JPartFloatInfoBi4Data::AddData(const JPartFloatInfoBi4Data* ftdata){
     memcpy(PartPreAceLin  +fcount1,ftdata->PartPreAceLin  ,sizeof(tfloat3)*fcount2);
     memcpy(PartPreAceAng  +fcount1,ftdata->PartPreAceAng  ,sizeof(tfloat3)*fcount2);
     //-Data of force points
-    const unsigned pcount1=PartCount*FptCount;
-    const unsigned pcount2=ftdata->PartCount*FptCount;
-    memcpy(FptMkbound+pcount1,ftdata->FptMkbound,sizeof(word)    *pcount2);
-    memcpy(FptPos    +pcount1,ftdata->FptPos    ,sizeof(tdouble3)*pcount2);
-    memcpy(FptForce  +pcount1,ftdata->FptForce  ,sizeof(tfloat3) *pcount2);
+    if(!ignorefpt){
+      const unsigned pcount1=PartCount*FptCount;
+      const unsigned pcount2=ftdata->PartCount*FptCount;
+      memcpy(FptMkbound+pcount1,ftdata->FptMkbound,sizeof(word)    *pcount2);
+      memcpy(FptPos    +pcount1,ftdata->FptPos    ,sizeof(tdouble3)*pcount2);
+      memcpy(FptForce  +pcount1,ftdata->FptForce  ,sizeof(tfloat3) *pcount2);
+    }
     PartCount+=ftdata->PartCount;
   }
 }
@@ -511,6 +520,49 @@ void JPartFloatInfoBi4Save::SaveInitial(){
   if(!InitialSaved){
     BdData->SaveFile(FileFull,true,false);
     InitialSaved=true;
+  }
+}
+
+//==============================================================================
+/// Grabacion inicial de fichero con info de Data (para reinicio).
+/// Initial file recording with info from Data (to restart).
+//==============================================================================
+void JPartFloatInfoBi4Save::SaveInitialRestart(unsigned partbegin
+  ,const std::string& partbegindir,double partbegintimestep)
+{
+  if(!InitialSaved){
+    //-Loads data from partbegindir.
+    const string filebegin=partbegindir+"data/"+GetFileNameDef(MainFile);
+    //printf("==->[%s] partbegintimestep:%g\n",filebegin.c_str(),partbegintimestep);
+    //-Load and check header numbers.
+    JPartFloatInfoBi4Load ftload0;
+    ftload0.LoadFile(filebegin);
+    const JPartFloatInfoBi4Data* ftdata0=ftload0.GetFtData();
+    const unsigned ftcount0=ftdata0->FtCount;
+    //-Check main data.
+    {
+      if(ftcount0!=BdData->GetvUint("FtCount"))
+        Run_ExceptioonFile("FtCount value does not match.",filebegin);
+      const word*     pmkb=BdData->GetArrayDataPtrUshort("MkBound");
+      const unsigned* pbeg=BdData->GetArrayDataPtrUint("Beginp");
+      const unsigned* pnp =BdData->GetArrayDataPtrUint("Countp");
+      for(unsigned cf=0;cf<ftcount0;cf++)if(pmkb[cf]!=ftdata0->GetHeadMkbound(cf))
+        Run_ExceptioonFile("MkBound values does not match.",filebegin);
+      for(unsigned cf=0;cf<ftcount0;cf++)if(pbeg[cf]!=ftdata0->GetHeadBegin(cf))
+        Run_ExceptioonFile("Beginp values does not match.",filebegin);
+      for(unsigned cf=0;cf<ftcount0;cf++)if(pnp[cf]!=ftdata0->GetHeadCount(cf))
+        Run_ExceptioonFile("Countp values does not match.",filebegin);
+    }
+    //-Saves initial file.
+    SaveInitial();
+    //-Copy previous data.
+    const unsigned ntimes0=unsigned(ftdata0->GetPartCount());
+    unsigned ntimes=0;
+    for(unsigned cp=0;cp==ntimes && cp<ntimes0;cp++)
+      if(ftdata0->GetPartTimeStep(cp)<partbegintimestep)ntimes++;
+    FtData->AddData(ftdata0,true);
+    FtData->ResizeData(ntimes,true);
+    SaveStoredData();
   }
 }
 
@@ -786,15 +838,20 @@ void JPartFloatInfoBi4Load::LoadFile(std::string filename){
   //-Check PARTs and total data items.
   const unsigned nitems=unsigned(bd->GetItemsCount());
   unsigned ndata=0;
-  unsigned cpart0=0;
+  unsigned cpart0=0,count0=0;
   for(unsigned cp=1;cp<nitems;cp++){
     JBinaryData* item=bd->GetItem(cp);
     const unsigned cpart=item->GetvUint("Cpart");
-    if(cp>1 && cpart0+1!=cpart)Run_ExceptioonFile("Loaded data is corrupted. The data could have been modified by several simultaneous executions.",FileData);
+    const unsigned count=item->GetvUint("Count",true,1);
+    //printf("==-> cp:%u  cpart0:%u  cpart:%u  cpart0+count0:%u\n",cp,cpart0,cpart,cpart0+count0);
+    //if(cp>1 && cpart0+1!=cpart)Run_ExceptioonFile("Loaded data is corrupted. The data could have been modified by several simultaneous executions.",FileData);
+    if(false && cp>1 && cpart0+1!=cpart && cpart0+count0!=cpart)
+      Run_ExceptioonFile("Loaded data is corrupted. The data could have been modified by several simultaneous executions.",FileData);
     cpart0=cpart;
+    count0=count;
     //const string tname=fun::PrintStr("LS%04u_PART_%04u",cp,cp-1);
     //if(item->GetName()!=tname)Run_ExceptioonFile("Name of item is invalid.",FileData);
-    ndata+=item->GetvUint("Count",true,1);
+    ndata+=count;
   }
   //-Loads PARTs with total data items.
   FtData->ResizeData(ndata);

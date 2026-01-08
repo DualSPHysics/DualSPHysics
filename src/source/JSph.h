@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -67,6 +67,7 @@ class JSphShifting;
 class JSphShiftingAdv;     //<vs_advshift>
 class JDsDamping;
 class JXml;
+class JDsMixBound;
 class JDsOutputTime;
 class JGaugeSystem;
 class JPartsLoad4;
@@ -82,7 +83,8 @@ class JDsPips;
 class JLinearValue;
 class JCaseEParms;
 class JDataArrays;
-class JDsExtraDataSave;
+class JDsRestartSave;
+class JDsRestartLoad;
 class JDsOutputParts;//<vs_outpaarts>
 
 //##############################################################################
@@ -180,11 +182,13 @@ protected:
   float ViscoBoundFactor;     ///<For boundary interaction use Visco*ViscoBoundFactor.
   JDsViscoInput* ViscoTime;   ///<Provides a viscosity value as a function of simulation time.
 
-  TpBoundary TBoundary;       ///<Boundary condition: DBC, M-DBC.
-  TpBSlipMode SlipMode;       ///<Slip mode for mDBC 0:None, 1:Old-mDBC DBC vel=0, 2:TanVel=0, 3:No-slip, 4:Free slip (default=1).
-  bool MdbcNoPen;             ///<No penetration algorithm for mDBC2. //<vs_m2dbcNP>
-  bool MdbcCorrector;         ///<mDBC correction is also applied in corrector of Symplectic (default=0).
+  TpBoundary TBoundary;       ///<Boundary condition: DBC, MDBC, MIXBC.
+  byte SlipModes;             ///<Combination of boundary conditions (TpBSlipModx) in use.
+  static const unsigned MixBoundModeSize=CODE_TYPE_FLUID;
+  byte* MixBModeData;         ///<Boundary condition mode according to TypeAndValue code. [MixBoundModeSize]
+  bool Mdbc2NoPen;            ///<No penetration algorithm for mDBC2. //<vs_m2dbcNP>
   bool UseNormals;            ///<Indicates use of normals for mDBC.
+
   bool UseNormalsFt;          ///<Indicates use of normals of floating bodies for mDBC.
   bool SvNormals;             ///<Saves normals VTK each PART (default=false).
   bool AbortNoNormals;        ///<Abort execution when no normals data for mDBC (default=true).
@@ -279,7 +283,7 @@ protected:
   unsigned PartBegin;            ///<Indicates the start (0: no resumption).                 | Indica el PART de arranque (0:Sin reanudacion).
   unsigned PartBeginFirst;       ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
   double PartBeginTimeStep;      ///<Initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
-  ullong PartBeginTotalNp;       ///<Total number of simulated particles.
+  JDsRestartLoad* PartBeginData; ///<Initial data to restart simulation.
   bool RestartChrono;            ///<Allows restart with Chrono active (default=0).
 
   JDsPartsOut* PartsOut;        ///<Stores excluded particles until they are saved. | Almacena las particulas excluidas hasta su grabacion.
@@ -312,7 +316,7 @@ protected:
   JChronoObjects* ChronoObjects;  ///<Object for integration with Chrono Engine.
   //<vs_chronofea_ini>
   bool UseChronoFea;  ///<Use Chrono library for flexible body dynamics.
-  JChronoObjectsFEA* ChronoObjectsFEA;	///<Object to manage the Finite Element Analysis (FEA). //<vs_chronofea>
+  JChronoObjectsFEA* ChronoObjectsFEA;	///<Object to manage the Finite Element Analysis (FEA).
   //<vs_chronofea_end>
 
   //<vs_flexstruc_ini>
@@ -355,7 +359,7 @@ protected:
   JSphFlexStruc* FlexStruc; ///<Object for flexible structures. //<vs_flexstruc>
 
   std::string SvExtraParts;      ///<Part interval (or list) for saving extra data for restart option (default=empty=disabled).
-  JDsExtraDataSave* SvExtraDataBi4; ///<To store extra data for restart option (SvExtraParts).
+  JDsRestartSave* SvRestartData; ///<To store extra data for restart option (SvExtraParts).
 
   JDsOutputParts* OutputParts;   ///<Object for output particle filter. //<vs_outpaarts>
 
@@ -452,10 +456,10 @@ protected:
   void LoadKernelSelection(const JSphCfgRun* cfg,const JXml* cxml);
   void LoadConfigCtes(const JXml* cxml);
   void LoadConfigParameters(const JXml* cxml);
-  void LoadConfigCommands(const JSphCfgRun* cfg);
+  void LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds);
   void LoadCaseConfig(const JSphCfgRun* cfg);
 
-  StDemData LoadDemData(bool checkdata,const JCasePartBlock* block)const;
+  StDemData LoadDemData(bool chronodata,const JCasePartBlock* block)const;
   void VisuDemCoefficients()const;
 
   void LoadCodeParticles(unsigned np,const unsigned* idp,typecode* code)const;
@@ -474,20 +478,23 @@ protected:
     ,unsigned* dcell)const;
   void RunInitialize(unsigned np,unsigned npb,const tdouble3* pos,const unsigned* idp
     ,const typecode* code,tfloat4* velrho,tfloat3* boundnor);
-  void CreatePartsInit(unsigned np,const tdouble3* pos,const typecode* code);
-  void FreePartsInit();
 
   void ConfigCellDivision();
   void SelecDomain(tuint3 celini,tuint3 celfin);
   void ConfigPosCellGpu();
-  void CalcFloatingRadius(unsigned np,const tdouble3* pos,const unsigned* idp);
+  void CalcFloatingRadius(unsigned np,const tdouble3* pos);
   tdouble3 UpdatePeriodicPos(tdouble3 ps)const;
 
-  void RestartCheckData(bool loadpsingle);
   void CheckRhoLimits();
+  void CreatePartsInit(const JSphMk* mkinfo,unsigned np,const tdouble3* pos
+    ,const unsigned* idp);
+  void FreePartsInit();
   void LoadCaseParticles();
-  void InitRun(unsigned np,const unsigned* idp,const tdouble3* pos);
-  void InitFloatingsRestart();
+
+  void RestartCheckData(bool loadpsingle);
+  void RestartLoadPart(JPartsLoad4* partsloaded);
+
+  void InitRun();
 
   void WavesInit(JGaugeSystem* gaugesystem,const JSphMk* mkinfo,double timemax
     ,double timepart);
@@ -513,7 +520,8 @@ protected:
   void PrintHeadPart();
 
   void ConfigSaveData(unsigned piece,unsigned pieces,std::string div
-    ,unsigned np,const tdouble3* pos,const unsigned* idp);
+    ,unsigned np,const tdouble3* pos,const unsigned* idp
+    ,const tfloat3* boundnor);
   void AddParticlesOut(unsigned nout,const unsigned* idp,const tdouble3* pos
     ,const tfloat3* vel,const float* rho,const typecode* code);
   void AbortBoundOut(JLog2* log,unsigned nout,const unsigned* idp
@@ -534,6 +542,7 @@ protected:
     ,unsigned ndom,const tdouble6* vdom,const StInfoPartPlus& infoplus);
   void SaveData(unsigned npsave,const JDataArrays& arrays,unsigned ndom
     ,const tdouble6* vdom,StInfoPartPlus infoplus);
+  void SaveRestartData(unsigned nsave,const unsigned* idp,const tfloat3* bnor);
 
   void CheckTermination();
   void TimeOutExtraUpdate(double timestep);
@@ -562,8 +571,6 @@ public:
   static std::string GetFeatureList();
 
   static std::string GetStepName(TpStep tstep);
-  static std::string GetBoundName(TpBoundary tboundary);
-  static std::string GetSlipName(TpBSlipMode tslip);
   std::string GetDDTName(TpDensity tdensity)const;
 
   std::string GetDDTConfig()const;
