@@ -42,7 +42,7 @@
 #define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 #define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
 
-#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclan. //<vs_divclean>
+#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclean. //<vs_divclean>
 
 //#define DISABLE_TIMERS     ///<Compiles without timers. | Compilado sin timers.
 //#define DISABLE_BSMODES    ///<compiles without advanced BlockSize modes.
@@ -51,7 +51,6 @@
 //-Removes dependencies from precompiled libraries.
 //#define DISABLE_CHRONO     ///<It allows compile without ChronoLib library (dsphchrono.dll, ChronoEngine.dll and ChronoEngine_parallel.dll).
 #define DISABLE_CHRONO_OMP   ///<It allows compile without parallel module of Chrono (ignores ChronoEngine_parallel.dll).
-//#define DISABLE_WAVEGEN    ///<It allows compile without Wave-Paddles, Multi-Layer Pistons and Relaxation Zones libraries.
 //#define DISABLE_MOORDYNPLUS    ///<It allows compile without LibDSphMoorDynPlus library.
 
 
@@ -69,15 +68,6 @@
   #else
     #define AVAILABLE_CHRONO_OMP true
   #endif  
-#endif
-
-//-Defines AVAILABLE_WAVEGEN when this feature is compiled.
-#ifdef DISABLE_WAVEGEN
-  #define AVAILABLE_WAVEGEN false
-  #define DISABLE_MLPISTONS
-  #define DISABLE_RZ
-#else
-  #define AVAILABLE_WAVEGEN true
 #endif
 
 //-Defines AVAILABLE_MOORDYNPLUS when this feature is compiled.

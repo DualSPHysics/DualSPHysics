@@ -34,9 +34,9 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include "JLog2.h"
 #include "FunMoorDynPlus.h"
 #include "IApi.h"
-#ifdef DDISABLE_DSPH
+#ifdef DISABLE_DSPH
 #include "JSpVtkShape.h"
-#endif // DDISABLE_DSPH
+#endif // DISABLE_DSPH
 #include "FunGeo3d.h"
 
 #include <string>

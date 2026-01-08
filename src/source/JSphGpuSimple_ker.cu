@@ -316,7 +316,7 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
         //-Restore data of vres buffer particles.            //<vs_vrres>
         if(CODE_IsFluidBuffer(rcode)) rvelrhonew=rvelrhopre; //<vs_vrres>
         #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-        if(divclean)rpsicleannew=rpsicleanpre+psicleanrhs[p]*dtm;
+        if(divclean)rpsicleannew=float(double(rpsicleanpre)+double(psicleanrhs[p])*dtm);
         #endif                     //<vs_divclean_end>
 
         //-Restore data of inout particles.
@@ -438,7 +438,7 @@ template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerC
         //-Restore data of vres buffer particles.           //<vs_vrres>
         if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrho[p]; //<vs_vrres>
         #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-        if(divclean)rpsicleannew=rpsicleanpre+psicleanrhs[p]*dt;
+        if(divclean)rpsicleannew=float(double(rpsicleanpre)+double(psicleanrhs[p])*dt);
         #endif                     //<vs_divclean_end>
         //-Calculate displacement. | Calcula desplazamiento.
         double dx=(double(rvelrhopre.x)+double(rvelrhonew.x)) * dtm;

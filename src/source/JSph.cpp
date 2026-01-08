@@ -542,7 +542,6 @@ std::string JSph::GetFeatureList(){
   string list;
   if(AVAILABLE_CHRONO     )list=list+", Project Chrono coupling";
   if(AVAILABLE_MOORDYNPLUS)list=list+", MoorDynPlus coupling";
-  if(AVAILABLE_WAVEGEN    )list=list+", Wave generation";
   if(AVAILABLE_FLEXSTRUC  )list=list+", FlexStruc";    //<vs_flexstruc>
                            list=list+", mDBC no-slip"; //<vs_m2dbc>
   #ifdef CODE_SIZE4
