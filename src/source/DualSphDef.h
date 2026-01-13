@@ -39,8 +39,8 @@
 
 
 //-Enable/Disable compilation of formulations.
-#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
-#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
+//#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
+//#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
 
 #define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclean. //<vs_divclean>
 
