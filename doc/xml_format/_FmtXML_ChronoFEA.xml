@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics [ChronoFea] v5.4 (15-03-2025) *** -->
+<!-- *** DualSPHysics [ChronoFea] v6.0 (15-01-2026) *** -->
 <!-- *** class: JChronoObjectsFEA *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -48,7 +48,6 @@
 				<savedata value="0.01" comment="Saves CSV with node positions and node forces (0=all steps)" >
 					<start value="0" comment="Start time to save data. (default=0)" />
 					<finish value="10" comment="End time to save data. (default=#TimeMax)" />
-					<precision value="8" comment="Number of digits to save in CSV. (default=6)" />
 				<savedata/>
 				
 				<savevtk value="true" comment="Saves vtk with nodes and force points (default=false)" />
@@ -86,30 +85,10 @@
 					<angularvelini x="0.2" y="0.4" z="0.6" units_comment="rad/s" />
 				</floating>
 			</configfea>
-			
-			<!-- Uses OpenMP to run the Chrono solver and to solve the Eigen Matrix -->
-			<ompthreads value="1" comment="Number of threads by host for parallel execution. 0:Multi-Core, 1:Single-Core (default=1)" />
-							
-			<!-- Enable collisions for chrono -->
-			<collision activate="true">
-				<distancedp value="0.5" comment="Allowed collision overlap according Dp (default=0.5)" />
-				<!-- Use of Smooth Contacts with FEA -->
-				<contactmethod value="1" comment="Contact method type. 0:NSC (Non Smooth Contacts), 1:SMC (SMooth Contacts). (default=0)" />
-				<!-- Collisions for FEA bodies -->
-				<feacollision value="0" comment="Collision mode. 0:FEA vs Rigid bodies,1: FEA vs FEA. (default=0)"/>
-			</collision>
+					
 			<!-- Disable collisions for chrono -->
 			<collision activate="false" />
 			
-			<!-- Solvers and timesteppers -->
-			<timestepper value="0" comment="Chrono time stepper. 0:EulerImplicitLinearized, 1:HHT. (default=0)."/>
-			<timestepper value="1" alpha="-0.2" comment="Chrono time stepper. 0:EulerImplicitLinearized, 1:HHT. (default=0)."/> 
-			<timestepper value="1" comment="Chrono time stepper. 0:EulerImplicitLinearized, 1:HHT. (default=0)" >
-				<alpha value="-0.3" comment="HHT method parameter for dissipation. (default=-0.2)" />
-				<mode value="0" comment="HHT formulation. 0:Position,1:Acceleration. (default=1)"/>
-				<modNewton value="false" comment="Enable/Disable the Newton Rapson matrix evaulation. (default=false)"/> %For HHT: modNewton=false, the Newton Matrix is evaluated every time step (more accurate, but slower)
-				<stepcontrol value="true" comment="Enable/Disable the step size control. h=dt when it is disabled (default=true)"/>
-			</timestepper>		
 			<!-- Enable/Disable the gravity in Chrono for FEA. It is applied as linear loads along the segments -->
 			<gravity value="true" comment="Use of gravity acceleration. (default=true)"/>
 			<!-- Node section -->
@@ -176,15 +155,6 @@
 					</section>
 				</beamEuler>
 			</feafloating>
-			<!-- Links between one FEA node and a rigid body -->
-			<!--*** idbody1 should be a rigid body   ***-->
-			<!--*** noderef should be a FEA node     ***-->
-			<link_pointframe idbody1="cylinder1" noderef="0">
-			    <!-- Point to attach the body to the node -->
-				<rotpoint x="0" y="0" z="0" />
-			</link_pointframe>
-            <!-- Without <rotpoint> it takes the node position-->
-            <link_pointframe idbody1="cylinder2" noderef="1" />
 			...
 		</chrono>
 	</special>
@@ -195,11 +165,6 @@
 <!------------------------------------------------------------------------------->
 <!--*** Types of beams                                                      ***-->
 <!------------------------------------------------------------------------------->
-<!-- IGA beam-->
-<beamIGA segments="10" order="3" comment="Number of nodes=#segments+order">
-	...
-</beamIGA>
-<!-- Euler-Bernoulli beam-->
 <beamEuler segments="10" comment="Number of nodes= Segments+1. Euler beams use Linear order (Order=1)">
 	...
 </beamEuler>
@@ -222,27 +187,6 @@
 <!------------------------------------------------------------------------------->
 <!-- Automatic using ChBuilder. Define a number of segments, pointA and PointB -->
 <beamEuler segments="10" comment="Number of nodes= Segments+1. Euler beams use Linear order (Order=1)">
-	<pointA fixed="true" x="0" y="0" z="0" comment="Start of beam"/>
-	<pointB fixed="false" x="0.35" y="0" z="0" comment="End of beam"/>
-	...
-</beamEuler>
-
-<!-- Semi-Automatic using a set of nodes. Define the position of the nodes    -->
-<!-- NOTE: You should define the nodes sorted in the selected direction       -->
-<beamEuler>
-	<direction x="0" y="0" z="1" comment="Direction vector of the beam"/>
-	<nodes>
-		<node mass="0.0" fixed="false" x="0.1075"  y="0.0"  z="0.005" /> %Start of the beam
-		<node mass="0.0" fixed="false" x="0.1075"  y="0.0"  z="0.015" />
-		...
-		<node mass="0.0" fixed="false" x="0.1075"  y="0.0"  z="0.075" />
-		<node mass="0.0" fixed="true"  x="0.1075"  y="0.0"  z="0.085" /> %End of the beam
-	</nodes>
-</beamEuler>
-	
-<!-- Manually. Define pointA and PointB and segments=0. This mode creates nodes -->
-<!-- from pointA until pointB each Dp of distance                               --> 
-<beamEuler segments="0">
 	<pointA fixed="true" x="0" y="0" z="0" comment="Start of beam"/>
 	<pointB fixed="false" x="0.35" y="0" z="0" comment="End of beam"/>
 	...
