@@ -56,6 +56,7 @@
 //:# - Nuevos metodos CreateArrayTYPE() para facilitar un uso eficiente. (23-07-2023)
 //:# - Nuevos metodos GetArrayType() y GetArrayTpSize() para obtener arrays comprobados. (28-07-2023)
 //:# - Nuevos metodos GetArrayDataPtrXXX(). (08-05-2025)
+//:# - Parametro fsi64 en SaveFile() para ficheros App de grandes dimensiones. (11-02-2026)
 //:#############################################################################
 
 /// \file JBinaryData.h \brief Declares the class \ref JBinaryData.
@@ -318,7 +319,7 @@ class JBinaryData : protected JObject
   void CheckHead(const std::string& file,const StHeadFmtBin& head,const std::string& filecode)const;
   size_t CheckFileHead(const std::string& file,std::ifstream* pf,const std::string& filecode,bool& file_si64)const;
   size_t CheckFileListHead(const std::string& file,std::fstream* pf,const std::string& filecode,bool& file_si64)const;
-  bool SaveFileData(std::fstream* pf,bool head,const std::string& filecode,bool memory,bool all)const;
+  bool SaveFileData(std::fstream* pf,bool head,const std::string& filecode,bool memory,bool all,bool fsi64)const;
 
   void WriteFileXmlArray(const std::string& tabs,std::ofstream* pf,bool svarrays,const JBinaryDataArray* ar)const;
 
@@ -354,11 +355,14 @@ class JBinaryData : protected JObject
   size_t SaveData(bool si64,size_t size,byte* ptr,bool all);
   void LoadData(bool si64,size_t size,const byte* ptr);
 
-  void SaveFile(const std::string& file,bool memory=false,bool all=true);
+  void SaveFile(const std::string& file,bool memory=false,bool all=true,bool fsi64=false);
   void LoadFile(const std::string& file,const std::string& filecode="",bool memory=false);
 
   void SaveFileListApp(const std::string& file,const std::string& filecode,bool memory=false,bool all=true);
   void LoadFileListApp(const std::string& file,const std::string& filecode,bool memory=false);
+
+  size_t LoadFileHead(const std::string& file,std::string& titu,bool& bigendian
+    ,bool& si64)const;
   
   void OpenFileStructure(const std::string& file,const std::string& filecode="");
   void CloseFileStructure();

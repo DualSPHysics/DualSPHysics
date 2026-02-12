@@ -157,7 +157,8 @@ void JMeshTDatasSave::SaveInitial(){
       Data->SetvInt (fun::PrintStr("DataTag_%02u" ,c),dd.tag);
     }
     DataTime->SetHide(true);
-    Data->SaveFile(SaveFile,true,false);
+    const bool fsi64=true;
+    Data->SaveFile(SaveFile,true,false,fsi64);
     InitialSaved=true;
   }
 }

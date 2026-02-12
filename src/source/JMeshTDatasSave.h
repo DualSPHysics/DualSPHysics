@@ -22,6 +22,7 @@
 //:# Clase para grabar malla de datos.
 //:# - Implementacion. (09-08-2020)
 //:# - Permite grabar ficheros mbi4 en formato multidata. (24-10-2021)
+//:# - Graba ficheros mbi4 con fsi64=true para grandes ficheros. (11-02-2026)
 //:#############################################################################
 
 /// \file JMeshTDatasSave.h \brief Declares the class \ref JMeshTDatasSave.
