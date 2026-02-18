@@ -2931,38 +2931,52 @@ void JSph::AbortBoundOut(JLog2* log,unsigned nout,const unsigned* idp
   //-Prepares data of excluded boundary particles.
   byte* type=new byte[nout];
   byte* motive=new byte[nout];
-  unsigned outfixed=0,outmoving=0,outfloat=0;
-  unsigned outpos=0,outrho=0,outmov=0;
-  bool outxmin=false,outymin=false,outzmin=false;
-  bool outxmax=false,outymax=false,outzmax=false;
+  unsigned noutfixed=0,noutmoving=0,noutfloat=0;
+  unsigned noutpos=0,noutrho=0,noutmov=0;
+  unsigned noutposnan=0,noutposinf=0;
+  unsigned noutvarnan=0,noutvarinf=0;
+  tuint3 noutmin=TUint3(0),noutmax=TUint3(0);
   for(unsigned p=0;p<nout;p++){
     //-Checks type of particle.
     switch(CODE_GetType(code[p])){
-      case CODE_TYPE_FIXED:     type[p]=0;  outfixed++;   break;
-      case CODE_TYPE_MOVING:    type[p]=1;  outmoving++;  break; 
-      case CODE_TYPE_FLOATING:  type[p]=2;  outfloat++;   break; 
-      default:                  type[p]=99;               break; 
+      case CODE_TYPE_FIXED:     type[p]=0;  noutfixed++;   break;
+      case CODE_TYPE_MOVING:    type[p]=1;  noutmoving++;  break; 
+      case CODE_TYPE_FLOATING:  type[p]=2;  noutfloat++;   break; 
+      default:                  type[p]=99;                break; 
     }
     //-Checks reason for exclusion.
     switch(CODE_GetSpecialValue(code[p])){
-      case CODE_OUTPOS:  motive[p]=1; outpos++;  break;
-      case CODE_OUTRHO:  motive[p]=2; outrho++;  break; 
-      case CODE_OUTMOV:  motive[p]=3; outmov++;  break; 
-      default:           motive[p]=0;            break; 
+      case CODE_OUTPOS:  motive[p]=1; noutpos++;  break;
+      case CODE_OUTRHO:  motive[p]=2; noutrho++;  break; 
+      case CODE_OUTMOV:  motive[p]=3; noutmov++;  break; 
+      default:           motive[p]=0;             break; 
     }
     //-Checks out-position limits.
     if(CODE_GetSpecialValue(code[p])==CODE_OUTPOS){
       const tdouble3 rpos=pos[p];
-      //-Check limits of real domain. | Comprueba limites del dominio reales.
-      const double dx=rpos.x-MapRealPosMin.x;
-      const double dy=rpos.y-MapRealPosMin.y;
-      const double dz=rpos.z-MapRealPosMin.z;
-      if(!PeriX && dx<0)outxmin=true;
-      if(!PeriX && dx>=MapRealSize.x)outxmax=true;
-      if(!PeriY && dy<0)outymin=true;
-      if(!PeriY && dy>=MapRealSize.y)outymax=true;
-      if(!PeriZ && dz<0)outzmin=true;
-      if(!PeriZ && dz>=MapRealSize.z)outzmax=true;
+      if(isfinite(rpos.x) && isfinite(rpos.y) && isfinite(rpos.z)){
+        //-Check limits of real domain. | Comprueba limites del dominio reales.
+        const double dx=rpos.x-MapRealPosMin.x;
+        const double dy=rpos.y-MapRealPosMin.y;
+        const double dz=rpos.z-MapRealPosMin.z;
+        if(!PeriX && dx<0)noutmin.x++;
+        if(!PeriX && dx>=MapRealSize.x)noutmax.x++;
+        if(!PeriY && dy<0)noutmin.y++;
+        if(!PeriY && dy>=MapRealSize.y)noutmax.y++;
+        if(!PeriZ && dz<0)noutmin.z++;
+        if(!PeriZ && dz>=MapRealSize.z)noutmax.z++;
+      }
+      else{//-Checks NaN or infinity values in position.
+        if(fun::IsNAN(rpos.x) || fun::IsNAN(rpos.y) || fun::IsNAN(rpos.z))noutposnan++;
+        else noutposinf++;
+      }
+    }
+    {//-Checks NaN or infinity values in velocity or density.
+      const tfloat3 v=vel[p];
+      if(!isfinite(v.x) || !isfinite(v.y) || !isfinite(v.z) || !isfinite(rho[p])){
+        if(fun::IsNAN(v.x) || fun::IsNAN(v.y) || fun::IsNAN(v.z) || fun::IsNAN(rho[p]))noutvarnan++;
+        else noutvarinf++;
+      }
     }
   }
   //-Shows excluded particles information.
@@ -2970,20 +2984,63 @@ void JSph::AbortBoundOut(JLog2* log,unsigned nout,const unsigned* idp
   log->Print("*** ERROR: Some boundary particle was excluded. ***");
   if(UseChrono && PeriActive!=0)log->Print("*** Maybe some Chrono object went beyond the periodic limits. Be careful when combining the use of Chrono with periodic limits.");
   log->Printf("TimeStep: %f  (Nstep: %u)",TimeStep,Nstep);
-  unsigned npunknown=nout-outfixed-outmoving-outfloat;
-  if(!npunknown)log->Printf("Total boundary: %u  (fixed=%u  moving=%u  floating=%u)",nout,outfixed,outmoving,outfloat);
-  else log->Printf("Total boundary: %u  (fixed=%u  moving=%u  floating=%u  UNKNOWN=%u)",nout,outfixed,outmoving,outfloat,npunknown);
-  npunknown=nout-outpos-outrho-outmov;
-  if(!npunknown)log->Printf("Excluded for: position=%u  rho=%u  velocity=%u",outpos,outrho,outmov);
-  else log->Printf("Excluded for: position=%u  rho=%u  velocity=%u  UNKNOWN=%u",outpos,outrho,outmov,npunknown);
-  if(outxmin)log->Print("Some boundary particle exceeded the -X limit (left limit) of the simulation domain.");
-  if(outxmax)log->Print("Some boundary particle exceeded the +X limit (right limit) of the simulation domain.");
-  if(outymin)log->Print("Some boundary particle exceeded the -Y limit (front limit) of the simulation domain.");
-  if(outymax)log->Print("Some boundary particle exceeded the +Y limit (back limit) of the simulation domain.");
-  if(outzmin)log->Print("Some boundary particle exceeded the -Z limit (bottom limit) of the simulation domain.");
-  if(outzmax)log->Print("Some boundary particle exceeded the +Z limit (top limit) of the simulation domain.");
+  //-Shows number of excluded particles according to to particle type.
+  const unsigned npunknown=nout-noutfixed-noutmoving-noutfloat;
+  if(!npunknown)log->Printf("Total excluded boundary: %u  (fixed=%u  moving=%u  floating=%u)",nout,noutfixed,noutmoving,noutfloat);
+  else log->Printf("Total excluded boundary: %u  (fixed=%u  moving=%u  floating=%u  UNKNOWN=%u)",nout,noutfixed,noutmoving,noutfloat,npunknown);
+  //-Shows number of excluded particles by cause of exclusion.
+  const unsigned ntunknown=nout-noutpos-noutrho-noutmov;
+  if(!ntunknown)log->Printf("Excluded for: position=%u  rho=%u  velocity=%u",noutpos,noutrho,noutmov);
+  else log->Printf("Excluded for: position=%u  rho=%u  velocity=%u  UNKNOWN=%u",noutpos,noutrho,noutmov,npunknown);
+  if(noutposnan || noutposinf || noutvarnan || noutvarinf){
+    log->Print("\nNaN or infinity values in excluded particles:");
+    if(noutposnan)log->Printf("  %s boundary particles with NaN values in position.",KINT(noutposnan));
+    if(noutposinf)log->Printf("  %s boundary particles with +/-infinity values in position.",KINT(noutposinf));
+    if(noutvarnan)log->Printf("  %s boundary particles with NaN values in velocity or density.",KINT(noutvarnan));
+    if(noutvarinf)log->Printf("  %s boundary particles with +/-infinity values in velocity or density.",KINT(noutvarinf));
+  }
+  if(noutmin!=TUint3(0) || noutmax!=TUint3(0)){
+    log->Print("\nParticles position outside the domain limits:");
+    if(noutmin.x)log->Printf("  %s boundary particle exceeded the -X limit (left limit) of the simulation domain."  ,KINT(noutmin.x));
+    if(noutmax.x)log->Printf("  %s boundary particle exceeded the +X limit (right limit) of the simulation domain." ,KINT(noutmax.x));
+    if(noutmin.y)log->Printf("  %s boundary particle exceeded the -Y limit (front limit) of the simulation domain." ,KINT(noutmin.y));
+    if(noutmax.y)log->Printf("  %s boundary particle exceeded the +Y limit (back limit) of the simulation domain."  ,KINT(noutmax.y));
+    if(noutmin.z)log->Printf("  %s boundary particle exceeded the -Z limit (bottom limit) of the simulation domain.",KINT(noutmin.z));
+    if(noutmax.z)log->Printf("  %s boundary particle exceeded the +Z limit (top limit) of the simulation domain."   ,KINT(noutmax.z));
+  }
   log->Print(" ");
-  //-Creates VTK file.
+  //-Creates VTK and CSV files.
+  {
+    JDataArrays arrays;
+    arrays.AddArray("Pos"   ,nout,pos   ,false);
+    arrays.AddArray("Idp"   ,nout,idp   ,false);
+    arrays.AddArray("Vel"   ,nout,vel   ,false);
+    arrays.AddArray("Rho"   ,nout,rho   ,false);
+    arrays.AddArray("Type"  ,nout,type  ,false);
+    arrays.AddArray("Motive",nout,motive,false);
+    //-Creates VTK file.
+    const string filev=DirOut+"Error_BoundaryOut.vtk";
+    log->AddFileInfo(filev,"Saves the excluded boundary particles.");
+    JSpVtkData::Save(filev,arrays,"Pos");
+    //-Creates CSV file.
+    const string filec=DirOut+"Error_BoundaryOut.csv";
+    log->AddFileInfo(filec,"Saves the excluded boundary particles.");
+    JOutputCsv ocsv(AppInfo.GetCsvSepComa());
+    const unsigned nmax=1000000;
+    if(nout<=nmax)ocsv.SaveCsv(filec,arrays);
+    else{
+      unsigned pini=0,pfin=nmax;
+      ocsv.SaveCsv(filec,arrays,pini,pfin);
+      pini=pfin; pfin=pini+nmax;
+      for(unsigned c=1;c<10 && pini<nout;c++){
+        const string file2=DirOut+fun::FileNameSec("Error_BoundaryOut.csv",c);
+        ocsv.SaveCsv(file2,arrays,pini,pfin);
+        pini=pfin;
+        pfin=(pini+nmax<=nout? pini+nmax: nout);
+      }
+    }
+  }
+  //-Creates CSV file.
   {
     JDataArrays arrays;
     arrays.AddArray("Pos"   ,nout,pos   ,false);
@@ -2997,7 +3054,7 @@ void JSph::AbortBoundOut(JLog2* log,unsigned nout,const unsigned* idp
     JSpVtkData::Save(file,arrays,"Pos");
   }
   //-Aborts execution.
-  Run_Exceptioon("Fixed, moving or floating particles were excluded. Check VTK file Error_BoundaryOut.vtk with excluded particles.");
+  Run_Exceptioon("Fixed, moving or floating particles were excluded. Check CSV or VTK file Error_BoundaryOut.vtk with excluded particles.");
 }
 
 //==============================================================================

@@ -2157,13 +2157,13 @@ tdouble3* NewToTDouble3(const tfloat3* data,unsigned ndata){
 /// Returns length of vector.
 //==============================================================================
 float Length(const tfloat3& v){
- return(sqrt(v.x*v.x+v.y*v.y+v.z*v.z));
+  return(sqrt(v.x*v.x+v.y*v.y+v.z*v.z));
 }
 //==============================================================================
 /// Returns length of vector.
 //==============================================================================
 double Length(const tdouble3& v){
- return(sqrt(v.x*v.x+v.y*v.y+v.z*v.z));
+  return(sqrt(v.x*v.x+v.y*v.y+v.z*v.z));
 }
 
 
@@ -2171,32 +2171,32 @@ double Length(const tdouble3& v){
 /// Returns if float value is + or - infinity.
 //==============================================================================
 bool IsInfinity(float v){
- return(std::numeric_limits<float>::has_infinity
-   && (v==std::numeric_limits<float>::infinity() || v==-std::numeric_limits<float>::infinity()));
- //return(v > FLT_MAX || v < -FLT_MAX); //-Otra opcion mas sencilla.
+  return(std::numeric_limits<float>::has_infinity
+    && (v==std::numeric_limits<float>::infinity() || v==-std::numeric_limits<float>::infinity()));
+  //return(v > FLT_MAX || v < -FLT_MAX); //-Otra opcion mas sencilla.
 }
 
 //==============================================================================
 /// Returns if double value is + or - infinity.
 //==============================================================================
 bool IsInfinity(double v){
- return(std::numeric_limits<float>::has_infinity
-   && (v==std::numeric_limits<float>::infinity() || v==-std::numeric_limits<float>::infinity()));
- //return(v > DBL_MAX || v < -DBL_MAX); //-Otra opcion mas sencilla.
+  return(std::numeric_limits<float>::has_infinity
+    && (v==std::numeric_limits<float>::infinity() || v==-std::numeric_limits<float>::infinity()));
+  //return(v > DBL_MAX || v < -DBL_MAX); //-Otra opcion mas sencilla.
 }
 
 //==============================================================================
-/// Returns if float value is + or - infinity.
+/// Returns true when float value is Not a Number (NaN).
 //==============================================================================
 bool IsNAN(float v){
- return(v!=v);
+  return(v!=v);
 }
 
 //==============================================================================
-/// Returns if double value is + or - infinity.
+/// Returns true when float value is Not a Number (NaN).
 //==============================================================================
 bool IsNAN(double v){
- return(v!=v);
+  return(v!=v);
 }
 
 //==============================================================================
