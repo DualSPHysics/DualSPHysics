@@ -112,14 +112,13 @@ ifeq ($(CUDAVER),11)
 endif
 ifeq ($(CUDAVER),12)
   # module load cuda/12.8
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_30,code=\"sm_30,compute_30\"
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_35,code=\"sm_35,compute_35\"
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_50,code=\"sm_50,compute_50\"
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_52,code=\"sm_52,compute_52\"
-
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_61,code=\"sm_61,compute_61\"
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_70,code=\"sm_70,compute_70\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_60,code=\"sm_60,compute_60\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_70,code=\"sm_70,compute_70\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_80,code=\"sm_80,compute_80\"
   GENCODE:=$(GENCODE) -gencode=arch=compute_86,code=\"sm_86,compute_86\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_89,code=\"sm_89,compute_89\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_90,code=\"sm_90,compute_90\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_120,code=\"sm_120,compute_120\"
 endif
 
 #=============== Files to compile ===============

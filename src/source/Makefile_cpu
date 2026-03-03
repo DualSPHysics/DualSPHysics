@@ -1,4 +1,4 @@
-#DualSPHysics CPU v6.0.03 07-01-2026
+#DualSPHysics CPU v6.0.03 16-01-2026
 
 #=============== Compilation Options (YES/NO) ===============
 USE_DEBUG=NO
@@ -85,6 +85,7 @@ OBCHRONOFEA=JChronoObjectsFEA.o JBeamPoints.o
 OBJECTS=$(OBJXML) $(OBJSPHMOTION) $(OBCOMMON) $(OBCOMMONDSPH) $(OBSPH) $(OBSPHSINGLE)
 OBJECTS:=$(OBJECTS) $(OBWAVEGEN) $(OBWAVERZ) $(OBCHRONO) $(OBMOORDYNPLUS) $(OBINOUT) $(OBMESH)
 OBJECTS:=$(OBJECTS) $(OBVRES) $(OBFLEXSTRUC) $(OBCHRONOFEA)
+
 
 #=============== DualSPHysics libs to be included ===============
 JLIBS=${LIBS_DIRECTORIES}
