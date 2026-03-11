@@ -35,8 +35,17 @@ namespace fsph{
 /// Returns pressure starting from density using equation of state 
 /// based on [Monaghan, 1994].
 //==============================================================================
-inline float ComputePressMonaghan(float rho,float rho0,float b,float gamma){ 
-  return(b*(pow(rho/rho0,gamma)-1.0f));
+inline float ComputePressMonaghan(float rho,float rho0,float b,float gamma){
+  //return(b*(pow(rho/rho0,gamma)-1.0f));
+  //-With -ffast-math, precision is improved without affecting performance.
+  //-Without -ffast-math, performance is improved (8%-15%) without affecting precision.
+  rho/=rho0;
+  if(int(gamma)==7){ 
+    const float r2=rho*rho;
+    rho*=(r2*r2*r2);
+    return(b*(rho-1.0f));
+  }
+  return(b*(pow(rho,gamma)-1.0f));
 }
 //==============================================================================
 /// Returns pressure starting from density using equation of state 
