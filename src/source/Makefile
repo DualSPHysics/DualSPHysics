@@ -1,4 +1,4 @@
-#DualSPHysics GPU/CPU v6.0.03 07-01-2026
+#DualSPHysics GPU/CPU v6.0.08 12-01-2026
 
 #=============== Compilation Options (YES/NO) ===============
 USE_DEBUG=NO
