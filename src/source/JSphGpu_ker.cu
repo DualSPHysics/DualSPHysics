@@ -700,7 +700,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           if(normdist<0.75f*norm && norm<CTE.nopendp175){//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
             const float3 movvelp2=motionvel[p2];
             //-Decompose the normal and apply correction in each direction separately.
-            if(abs(drx*normz)<0.75f*abs(normx) && abs(normx)>0.001f*CTE.dp)
+            if(abs(drx*normx)<0.75f*abs(normx) && abs(normx)>0.001f*CTE.dp)
               cusph::ComputeNoPenVel(velrhop1.x-movvelp2.x,normx,drx,nopencount.x,nopenshift.x);
             if(abs(dry*normy)<0.75f*abs(normy) && abs(normy)>0.001f*CTE.dp)
               cusph::ComputeNoPenVel(velrhop1.y-movvelp2.y,normy,dry,nopencount.y,nopenshift.y);
