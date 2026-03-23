@@ -430,7 +430,9 @@ __device__ void ComputeNoPenVel(const float dv,const float norm,const float dr
 {
   if(dv*norm<0.f){//-Fluid particle moving towards boundary?
     const float ratio=max(abs(dr/norm),0.25f);
-    const float factor=-4.f*ratio+3.f;
+    //const float factor=-4.f*ratio+3.f; // Linear
+    //const float factor = 8.f * ratio * ratio - 12.f * ratio + 4.5f; // Quadratic
+    const float factor=32.f*ratio*ratio*ratio-48.f*ratio*ratio+18.f*ratio; // Cubic 
     nopenshift-=factor*dv*norm*norm; //-delta v = sum uij dot (nj cross nj)
     nopencount++; //-boundary particle counter for average
   }
@@ -698,11 +700,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           if(normdist<0.75f*norm && norm<CTE.nopendp175){//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
             const float3 movvelp2=motionvel[p2];
             //-Decompose the normal and apply correction in each direction separately.
-            if(abs(drx)<0.75f && abs(normx)>0.001f*CTE.dp)
+            if(abs(drx*normz)<0.75f*abs(normx) && abs(normx)>0.001f*CTE.dp)
               cusph::ComputeNoPenVel(velrhop1.x-movvelp2.x,normx,drx,nopencount.x,nopenshift.x);
-            if(abs(dry)<0.75f && abs(normy)>0.001f*CTE.dp)
+            if(abs(dry*normy)<0.75f*abs(normy) && abs(normy)>0.001f*CTE.dp)
               cusph::ComputeNoPenVel(velrhop1.y-movvelp2.y,normy,dry,nopencount.y,nopenshift.y);
-            if(abs(drz)<0.75f && abs(normz)>0.001f*CTE.dp)
+            if(abs(drz*normz)<0.75f*abs(normz) && abs(normz)>0.001f*CTE.dp)
               cusph::ComputeNoPenVel(velrhop1.z-movvelp2.z,normz,drz,nopencount.z,nopenshift.z);
           }
         }

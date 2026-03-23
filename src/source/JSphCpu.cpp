@@ -716,7 +716,9 @@ void ComputeNoPenVel(const float dv,const float norm,const float dr
 {
   if(dv*norm<0.f){//-Fluid particle moving towards boundary?
     const float ratio=max(abs(dr/norm),0.25f);
-    const float factor=-4.f*ratio+3.f;
+    //const float factor=-4.f*ratio+3.f; // Linear
+    //const float factor = 8.f * ratio * ratio - 12.f * ratio + 4.5f; // Quadratic
+    const float factor=32.f*ratio*ratio*ratio-48.f*ratio*ratio+18.f*ratio; // Cubic 
     nopenshift-=factor*dv*norm*norm; //-delta v = sum uij dot (nj cross nj)
     nopencount++; //-boundary particle counter for average
   }
@@ -968,11 +970,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
                 const tfloat3 movvelp2=motionvel[p2];
                 //-Decompose the normal and apply correction in each direction separately.
                 const float dp001=0.001f*float(Dp);
-                if(abs(drx)<0.75f && abs(normx)>dp001)
+                if(abs(drx*normx)<0.75f*abs(normx) && abs(normx)>dp001)
                   ComputeNoPenVel(velp1.x-movvelp2.x,normx,drx,nopencountp1.x,nopenshiftp1.x);
-                if(abs(dry)<0.75f && abs(normy)>dp001)
+                if(abs(dry*normy)<0.75f*abs(normy) && abs(normy)>dp001)
                   ComputeNoPenVel(velp1.y-movvelp2.y,normy,dry,nopencountp1.y,nopenshiftp1.y);
-                if(abs(drz)<0.75f && abs(normz)>dp001)
+                if(abs(drz*normz)<0.75f*abs(normz) && abs(normz)>dp001)
                   ComputeNoPenVel(velp1.z-movvelp2.z,normz,drz,nopencountp1.z,nopenshiftp1.z);
               }
             }
