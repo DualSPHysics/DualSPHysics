@@ -429,7 +429,7 @@ __device__ void ComputeNoPenVel(const float dv,const float norm,const float dr
   ,byte& nopencount,float& nopenshift)
 {
   if(dv*norm<0.f){//-Fluid particle moving towards boundary?
-    const float ratio=max(abs(dr/norm),0.25f);
+    const float ratio=max(min(abs(dr),0.75f),0.25f);
     //const float factor=-4.f*ratio+3.f; // Linear
     //const float factor = 8.f * ratio * ratio - 12.f * ratio + 4.5f; // Quadratic
     const float factor=32.f*ratio*ratio*ratio-48.f*ratio*ratio+18.f*ratio; // Cubic 
@@ -696,16 +696,16 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           const float3 bnor=boundnor[p2];
           const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
           const float normx=bnor.x/norm,normy=bnor.y/norm,normz=bnor.z/norm;
-          const float normdist=(normx*drx + normy*dry + normz*drz);
+          const float normdist=abs(normx*drx + normy*dry + normz*drz);
           if(normdist<0.75f*norm && norm<CTE.nopendp175){//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
             const float3 movvelp2=motionvel[p2];
             //-Decompose the normal and apply correction in each direction separately.
-            if(abs(drx*normx)<0.75f*abs(normx) && abs(normx)>0.001f*CTE.dp)
-              cusph::ComputeNoPenVel(velrhop1.x-movvelp2.x,normx,drx,nopencount.x,nopenshift.x);
-            if(abs(dry*normy)<0.75f*abs(normy) && abs(normy)>0.001f*CTE.dp)
-              cusph::ComputeNoPenVel(velrhop1.y-movvelp2.y,normy,dry,nopencount.y,nopenshift.y);
-            if(abs(drz*normz)<0.75f*abs(normz) && abs(normz)>0.001f*CTE.dp)
-              cusph::ComputeNoPenVel(velrhop1.z-movvelp2.z,normz,drz,nopencount.z,nopenshift.z);
+            if(abs(drx*normx)<0.75f*abs(bnor.x) && abs(bnor.x)>0.001f*CTE.dp)
+              cusph::ComputeNoPenVel(velrhop1.x-movvelp2.x,normx,drx/bnor.x,nopencount.x,nopenshift.x);
+            if(abs(dry*normy)<0.75f*abs(bnor.y) && abs(bnor.y)>0.001f*CTE.dp)
+              cusph::ComputeNoPenVel(velrhop1.y-movvelp2.y,normy,dry/bnor.y,nopencount.y,nopenshift.y);
+            if(abs(drz*normz)<0.75f*abs(bnor.z) && abs(bnor.z)>0.001f*CTE.dp)
+              cusph::ComputeNoPenVel(velrhop1.z-movvelp2.z,normz,drz/bnor.z,nopencount.z,nopenshift.z);
           }
         }
       }//<vs_m2dbcNP_end>

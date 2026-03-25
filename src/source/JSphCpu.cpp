@@ -715,7 +715,7 @@ void ComputeNoPenVel(const float dv,const float norm,const float dr
   ,unsigned& nopencount,float& nopenshift)
 {
   if(dv*norm<0.f){//-Fluid particle moving towards boundary?
-    const float ratio=max(abs(dr/norm),0.25f);
+    const float ratio=max(min(abs(dr),0.75f),0.25f);
     //const float factor=-4.f*ratio+3.f; // Linear
     //const float factor = 8.f * ratio * ratio - 12.f * ratio + 4.5f; // Quadratic
     const float factor=32.f*ratio*ratio*ratio-48.f*ratio*ratio+18.f*ratio; // Cubic 
@@ -965,17 +965,17 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
               const tfloat3 bnor=boundnor[p2];
               const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
               const float normx=bnor.x/norm,normy=bnor.y/norm,normz=bnor.z/norm;
-              const float normdist=(normx*drx + normy*dry + normz*drz);
+              const float normdist=abs(normx*drx + normy*dry + normz*drz);
               if(normdist<0.75f*norm && norm<nopendp175){//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
                 const tfloat3 movvelp2=motionvel[p2];
                 //-Decompose the normal and apply correction in each direction separately.
                 const float dp001=0.001f*float(Dp);
-                if(abs(drx*normx)<0.75f*abs(normx) && abs(normx)>dp001)
-                  ComputeNoPenVel(velp1.x-movvelp2.x,normx,drx,nopencountp1.x,nopenshiftp1.x);
-                if(abs(dry*normy)<0.75f*abs(normy) && abs(normy)>dp001)
-                  ComputeNoPenVel(velp1.y-movvelp2.y,normy,dry,nopencountp1.y,nopenshiftp1.y);
-                if(abs(drz*normz)<0.75f*abs(normz) && abs(normz)>dp001)
-                  ComputeNoPenVel(velp1.z-movvelp2.z,normz,drz,nopencountp1.z,nopenshiftp1.z);
+                if(abs(drx*normx)<0.75f*abs(bnor.x) && abs(bnor.x)>dp001)
+                  ComputeNoPenVel(velp1.x-movvelp2.x,normx,drx/bnor.x,nopencountp1.x,nopenshiftp1.x);
+                if(abs(dry*normy)<0.75f*abs(bnor.y) && abs(bnor.y)>dp001)
+                  ComputeNoPenVel(velp1.y-movvelp2.y,normy,dry/bnor.y,nopencountp1.y,nopenshiftp1.y);
+                if(abs(drz*normz)<0.75f*abs(bnor.z) && abs(bnor.z)>dp001)
+                  ComputeNoPenVel(velp1.z-movvelp2.z,normz,drz/bnor.z,nopencountp1.z,nopenshiftp1.z);
               }
             }
           }//<vs_m2dbcNP_end>
