@@ -25,6 +25,7 @@
 #include "FunGeo3d.h"
 #include "FunSphKernelsCfg.h"
 #include "FunSphKernel.h"
+#include "FunSphEos.h"
 #include "JPartDataHead.h"
 #include "JSphMk.h"
 #include "JDsPartsInit.h"
@@ -728,6 +729,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
     //<vs_m2dbcNP_ini>
     if(SlipModes>=BSLIP_TanVel0)Mdbc2NoPen=eparms.GetValueBool("NoPenetration",true,false);   
     //<vs_m2dbcNP_end>
+
   } 
 
   //-Density Diffusion Term configuration.
@@ -1617,9 +1619,11 @@ void JSph::VisuConfig(){
   ConfigInfo=ConfigInfo+sep+GetNameBoundary(TBoundary);
   if(TBoundary==BC_MDBC){
     Log->Print(fun::VarStr("  SlipMode",GetNameBSlip(TpBSlipType(SlipModes))));
-    Log->Print(fun::VarStr("  mDBC-NoPenetration",Mdbc2NoPen));
-    Log->Print(fun::VarStr("  mDBC-NoPenetrationFt",Mdbc2NoPen));
-    Log->Print(fun::VarStr("  mDBC-TanVelFt",true));
+    if(SlipModes>=BSLIP_TanVel0){
+      Log->Print(fun::VarStr("  mDBC-NoPenetration",Mdbc2NoPen));
+      Log->Print(fun::VarStr("  mDBC-NoPenetrationFt",Mdbc2NoPen));
+      Log->Print(fun::VarStr("  mDBC-TanVelFt",true));
+    }
     ConfigInfo=ConfigInfo+"("+GetNameBSlip(TpBSlipType(SlipModes));
     if(Mdbc2NoPen)ConfigInfo=ConfigInfo+" - NoPen";
     ConfigInfo=ConfigInfo+")";
@@ -1724,7 +1728,8 @@ void JSph::VisuConfig(){
   if(kernelk!=2.f)Log->Print(fun::VarStr("KernelK",kernelk));
   Log->Print(fun::VarStr("KernelSize",KernelSize));
   Log->Print(fun::VarStr("CteB",CteB));
-  Log->Print(fun::VarStr("Gamma",Gamma));
+  if(fsph::ComputePressUseGamma7(Gamma))Log->Printf("Gamma=%g (gamma7)",Gamma);
+  else Log->Print(fun::VarStr("Gamma",Gamma));
   Log->Print(fun::VarStr("RhopZero",RhopZero));
   Log->Print(fun::VarStr("Cs0",Cs0));
   Log->Print(fun::VarStr("CFLnumber",CFLnumber));
@@ -1742,7 +1747,6 @@ void JSph::VisuConfig(){
     Log->Print(fun::VarStr("SpsBlin",SpsBlin));
   }
   if(UseDEM)VisuDemCoefficients();
-  if(CaseNfloat)Log->Print(fun::VarStr("FtPause",FtPause));
   Log->Printf("TimeMax=%g",TimeMax);
   Log->Printf("TimePart=%g",TimePart);
   if(TimePartExtra>=0)Log->Printf("TimePartExtra=%g",TimePartExtra);
@@ -2733,7 +2737,6 @@ void JSph::FtComputeAceVel(double dt,bool predictor,bool saveftvalues
           ApplyConstraints(fobj.constraints,acelin,aceang);
           ApplyConstraints(fobj.constraints,fvel,fomega);
         }
-
         //-Store data to update floating.
         fto_acelinang[cf]=TFloat6(acelin,aceang);
         fto_vellinang[cf]=TFloat6(fvel,fomega);
@@ -3319,6 +3322,11 @@ void JSph::SavePartData(unsigned npsave,unsigned nout,const JDataArrays& arrays
     arrays2.MoveArray(arrays2.Count()-1,0);
     arrays2.AddArray("Type",npsave,type);
     arrays2.MoveArray(arrays2.Count()-1,4);
+    //-Adds pressure array.
+    const float* rho=arrays2.GetArrayFloat("Rho");
+    float* press=arrays2.CreateArrayPtrFloat("Press",npsave);
+    //-Computes pressure starting from density. 
+    for(unsigned p=0;p<npsave;p++)press[p]=fsph::ComputePress(rho[p],CSP);
     //-Defines fields to be stored.
     if(SvData&SDAT_Vtk){
       JSpVtkData::Save(DirVtkOut+fun::FileNameSec("PartVtk.vtk",Part),arrays2,"Pos");

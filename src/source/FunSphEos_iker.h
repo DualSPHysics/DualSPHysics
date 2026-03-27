@@ -39,7 +39,7 @@ __device__ float ComputePressMonaghanCte(float rho){
   //-With -use_fast_math, precision is improved without affecting performance.
   //-Without -use_fast_math, performance is improved (8%-15%) without affecting precision.
   rho*=CTE.ovrhopzero;
-  if(int(CTE.gamma)==7){
+  if(CTE.gamma==7.f){
     const float r2=rho*rho;
     rho*=(r2*r2*r2);
     return(CTE.cteb*(rho-1.0f));
@@ -56,7 +56,7 @@ __device__ float ComputePressMonaghan(float rho,float rho0,float b,float gamma){
   //-With -use_fast_math, precision is improved without affecting performance.
   //-Without -use_fast_math, performance is improved (8%-15%) without affecting precision.
   rho/=rho0;
-  if(int(gamma)==7){ 
+  if(gamma==7.f){ 
     const float r2=rho*rho;
     rho*=(r2*r2*r2);
     return(b*(rho-1.0f));

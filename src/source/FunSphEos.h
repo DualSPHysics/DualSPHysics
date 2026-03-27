@@ -32,6 +32,12 @@ namespace fsph{
 //# Equation of State - Monaghan, 1994
 //##############################################################################
 //==============================================================================
+/// Returns true when gamma=7 simplification is available.
+//==============================================================================
+inline bool ComputePressUseGamma7(float gamma){
+  return(gamma==7.f);
+}
+//==============================================================================
 /// Returns pressure starting from density using equation of state 
 /// based on [Monaghan, 1994].
 //==============================================================================
@@ -40,7 +46,7 @@ inline float ComputePressMonaghan(float rho,float rho0,float b,float gamma){
   //-With -ffast-math, precision is improved without affecting performance.
   //-Without -ffast-math, performance is improved (8%-15%) without affecting precision.
   rho/=rho0;
-  if(int(gamma)==7){ 
+  if(gamma==7.f){ 
     const float r2=rho*rho;
     rho*=(r2*r2*r2);
     return(b*(rho-1.0f));
