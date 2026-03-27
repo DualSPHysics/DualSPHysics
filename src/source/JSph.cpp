@@ -2356,7 +2356,7 @@ void JSph::InitRun(){
   xml.LoadFile(FileXml);
 
   //-Configuration of GaugeSystem.
-  GaugeSystem->ConfigCtes(CSP,TimeMax,TimePart,Scell,ScellDiv
+  GaugeSystem->ConfigCtes(CSP,DBL_MAX,TimePart,Scell,ScellDiv
     ,Map_PosMin,Map_PosMin,Map_PosMax);
   if(xml.GetNodeSimple("case.execution.special.gauges",true))
     GaugeSystem->LoadXml(&xml,"case.execution.special.gauges",MkInfo);
