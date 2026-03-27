@@ -23,6 +23,8 @@
 //:# - Implementacion. (09-08-2020)
 //:# - Permite grabar ficheros mbi4 en formato multidata. (24-10-2021)
 //:# - Graba ficheros mbi4 con fsi64=true para grandes ficheros. (11-02-2026)
+//:# - Metodo SaveCsvPress() para grabar presion a partir de densidad. (25-03-2026)
+//:# - Permite incluir array de presion en ficheros VTK. (25-03-2026)
 //:#############################################################################
 
 /// \file JMeshTDatasSave.h \brief Declares the class \ref JMeshTDatasSave.
@@ -99,8 +101,16 @@ class JMeshTDatasSave : protected JObject
   static void SaveCsvHead(const StMeshPts& m,std::string name,std::string tunits
     ,TpTypeData type,bool data12,jcsv::JSaveCsv2& scsv);
   static void SaveCsv(const JMeshData* mdat,unsigned cdata,jcsv::JSaveCsv2& scsv,bool svhead);
+  static void SaveCsvPress(const JMeshData* mdat,unsigned cdata
+    ,jcsv::JSaveCsv2& scsv,bool svhead,float rho0,float gamma,float cteb);
   
-  static void SaveVtk(std::string file,int fnum,const JMeshData* mdat,bool svdata12);
+  static void SaveVtkPress(std::string file,int fnum,const JMeshData* mdat
+    ,bool svdata12,bool svrho,bool svpress,float rho0,float gamma,float cteb);
+  static void SaveVtkBasic(std::string file,int fnum,const JMeshData* mdat
+    ,bool svdata12)
+  {
+    SaveVtkPress(file,fnum,mdat,svdata12,true,false,0,0,0);
+  }
 
   static void SaveVtkScheme(std::string file,StMeshPts m);
 

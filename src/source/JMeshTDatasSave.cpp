@@ -366,10 +366,60 @@ void JMeshTDatasSave::SaveCsv(const JMeshData* mdat,unsigned cdata
 }
 
 //==============================================================================
-/// Saves VTK with data.
+/// Saves pressure CSV computed starting from density (Rhop array).
 //==============================================================================
-void JMeshTDatasSave::SaveVtk(std::string file,int fnum,const JMeshData* mdat
-  ,bool svdata12)
+void JMeshTDatasSave::SaveCsvPress(const JMeshData* mdat,unsigned cdata
+  ,jcsv::JSaveCsv2& scsv,bool svhead,float rho0,float gamma,float cteb)
+{
+  if(cdata>=mdat->GetArrays()->Count())
+    Run_ExceptioonFileSta("Selected array does not exists.",scsv.GetFileName());
+  const StMeshPts m=mdat->GetMeshPt();
+  const JDataArrays::StDataArray& ar=mdat->GetArrays()->GetArrayCte(cdata);
+  const bool data12=(ar.tag==JMeshData::TAGDATA12);
+  //-Output format configuration.
+  if(1){//-Full string format.
+    scsv << jcsv::Fmt(jcsv::TpFloat1,"%15.7E") << jcsv::Fmt(jcsv::TpFloat3,"%15.7E;%15.7E;%15.7E");
+    scsv << jcsv::Fmt(jcsv::TpDouble1,"%20.12E") << jcsv::Fmt(jcsv::TpDouble3,"%20.12E;%20.12E;%20.12E");
+  }
+  else scsv << jcsv::Fmt(jcsv::TpFloat1,"%g") << jcsv::Fmt(jcsv::TpFloat3,"%g;%g;%g");
+  //-Saves head data.
+  if(ar.keyname!="Rhop")Run_ExceptioonFileSta("Selected array to compute pressure is wrong.",scsv.GetFileName());
+  const string keyname="Press";
+  if(svhead)SaveCsvHead(m,keyname," [Pa]"
+    ,ar.type,data12,scsv);
+  //-Saves current data.
+  scsv.SetData();
+  scsv << mdat->GetTimeStep();
+  const unsigned npt1=m.npt1;
+  const unsigned npt2=m.npt2;
+  const unsigned npt3=(data12? 1: m.npt3);
+  const bool gamma7=(gamma==7.f);
+  switch(ar.type){
+    case TypeFloat:{
+      const float* pdat=(float*)ar.ptr;
+      for(unsigned c3=0;c3<npt3;c3++)for(unsigned c2=0;c2<npt2;c2++)for(unsigned c1=0;c1<npt1;c1++){
+        const float rhop=*(pdat++);
+        //-Compute pressure starting from density [Monaghan, 1994].
+        float rho=rhop/rho0;
+        if(gamma7){ 
+          const float r2=rho*rho;
+          rho*=(r2*r2*r2);
+          scsv << (cteb*(rho-1.0f));
+        }
+        else scsv << (cteb*(pow(rho,gamma)-1.0f));
+      }
+    }break;
+    default: Run_ExceptioonFileSta(fun::PrintStr("No data or type of pointer \'%s\' is invalid."
+      ,TypeToStr(ar.type)),scsv.GetFileName());
+  }
+  scsv << jcsv::Endl();
+}
+
+//==============================================================================
+/// Saves VTK with data (supports press array calculation).
+//==============================================================================
+void JMeshTDatasSave::SaveVtkPress(std::string file,int fnum,const JMeshData* mdat
+  ,bool svdata12,bool svrho,bool svpress,float rho0,float gamma,float cteb)
 {
   if(fun::GetExtension(file).empty())file=fun::AddExtension(file,"vtk");
   if(fnum>=0)file=fun::FileNameSec(file,fnum);
@@ -385,7 +435,26 @@ void JMeshTDatasSave::SaveVtk(std::string file,int fnum,const JMeshData* mdat
     const JDataArrays::StDataArray& ar=ars->GetArrayCte(ca);
     if(svdata12==(ar.tag==JMeshData::TAGDATA12)){
       if(ar.count!=np)Run_ExceptioonFileSta(fun::PrintStr("Size of array \'%s\' is invalid.",ar.keyname.c_str()),file);
-      arrays.AddArray(ar.keyname,ar.type,ar.count,ar.ptr,false);
+      if(ar.keyname=="Rhop" && svpress){
+        const float* vrhop=(const float*)ar.ptr;
+        float* press=arrays.CreateArrayPtrFloat("Press",ar.count);
+        //-Compute pressure starting from density [Monaghan, 1994].
+        const bool gamma7=(gamma==7.f);
+        for(unsigned p=0;p<np;p++){
+          float rho=vrhop[p]/rho0;
+          if(gamma7){ 
+            const float r2=rho*rho;
+            rho*=(r2*r2*r2);
+            press[p]=(cteb*(rho-1.0f));
+          }
+          else press[p]=(cteb*(pow(rho,gamma)-1.0f));
+        }
+      }
+      //-Creates other arrays.
+      if(ar.keyname!="Rhop" || svrho){
+        string kname=(ar.keyname!="Rhop"? ar.keyname: "Rho");
+        arrays.AddArray(kname,ar.type,ar.count,ar.ptr,false);
+      }
     }
   }
   //-Loads positions.

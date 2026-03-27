@@ -625,7 +625,8 @@ protected:
   std::string OutDataList;   ///<Output data selection.
   bool ComputeVelxyz;        ///<Stores velocity in X, Y, Z.
   bool ComputeVeldir;        ///<Stores velocity in requested direction.
-  bool ComputeRhop;          ///<Stores density.
+  bool ComputeRho;           ///<Stores density.
+  bool ComputePress;         ///<Compute pressure starting from density.
   bool ComputeZsurf;         ///<Stores Z surface water.
   bool SaveCsv;              ///<Saves data in CSV file.
   bool SaveBin;              ///<Saves data in binary file.
