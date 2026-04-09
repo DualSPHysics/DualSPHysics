@@ -2773,6 +2773,41 @@ void JSph::FtComputeChrono(double dt,bool predictor
 }
 
 //==============================================================================
+/// Checks NaN values for floating body update.
+//==============================================================================
+void JSph::FtCheckValues(double dt,bool predictor,bool chrono
+  ,const tfloat6* fto_acelinang,const tfloat6* fto_vellinang
+  ,const tdouble3* fto_center)
+{
+  bool err=false;
+  for(unsigned cf=0;cf<FtCount;cf++){
+    const tfloat3  alin=fto_acelinang[cf].getlo();
+    const tfloat3  aang=fto_acelinang[cf].gethi();
+    const tfloat3  vlin=fto_vellinang[cf].getlo();
+    const tfloat3  vang=fto_vellinang[cf].gethi();
+    const tdouble3 fcen=fto_center[cf];
+    if(fun::IsNAN(alin) || fun::IsNAN(aang) || fun::IsNAN(vlin) 
+      || fun::IsNAN(vang) || fun::IsNAN(fcen))
+    {
+      if(!err){
+        Log->Print(" ");
+        Log->Print("*** ERROR: Some of the values for floating body calculation is NaN. ***");
+        Log->Printf("TimeStep: %f  (Nstep: %u)  predictor-step:%s  **%s**"
+          ,TimeStep,Nstep,BOOLCHR(predictor),(chrono? "Chrono calculation": "SPH calculation"));
+        err=true;
+      }
+      Log->Printf("Floating %u (mkbound:%u):",cf,FtObjs[cf].mkbound);
+      Log->Printf("  Acceleration:  linear:(%g,%g,%g)  angular:(%g,%g,%g)"
+        ,alin.x,alin.y,alin.z,aang.x,aang.y,aang.z);
+      Log->Printf("  Velocity....:  linear:(%g,%g,%g)  angular:(%g,%g,%g)"
+        ,vlin.x,vlin.y,vlin.z,vang.x,vang.y,vang.z);
+      Log->Printf("  Center......: (%g,%g,%g)",fcen.x,fcen.y,fcen.z);
+    }
+  }
+  if(err)Run_Exceptioon("NaN values in floating body calculation.");
+}
+
+//==============================================================================
 /// Update floating data (FtObjs[]) for next step according to new velocity 
 /// and new center. 
 //==============================================================================

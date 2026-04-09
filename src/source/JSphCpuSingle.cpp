@@ -1198,6 +1198,8 @@ void JSphCpuSingle::RunFloating(double dt,bool predictor){
     FtPartsSumAce(Pos_c->cptr(),Ace_c->cptr(),RidpMot,Fto_AceLinAng);
     //-Compute new linear and angular acceleration, velocity and center to update floatings.
     FtComputeAceVel(dt,predictor,saveftvalues,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
+    //-Checks NaN values for floating body update from SPH.
+    FtCheckValues(dt,predictor,false,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
   }
 
   //-Run floatings with Chrono library (change computed center, linear and angular velocity).
@@ -1206,6 +1208,8 @@ void JSphCpuSingle::RunFloating(double dt,bool predictor){
     Timersc->TmStart(TMC_SuChrono);
     if(ChronoObjectsFEA)ComputeForcesFea(dt);//-Compute forces on FEA elements //<vs_chronofea>
     FtComputeChrono(dt,predictor,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
+    //-Checks NaN values for floating body update from Chrono.
+    FtCheckValues(dt,predictor,true,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
     Timersc->TmStop(TMC_SuChrono);
     Timersc->TmStart(TMC_SuFloating);
   }

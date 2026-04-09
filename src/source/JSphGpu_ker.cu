@@ -1640,12 +1640,16 @@ __global__ void KerLoadPosRef(unsigned pscount,unsigned casenfixed,unsigned np
 {
   unsigned cp=blockIdx.x*blockDim.x + threadIdx.x;
   if(cp<pscount){
-    const unsigned iref=idpref[cp]-casenfixed;
-    const unsigned p=ridpmot[iref];
-    if(p<np){
-      const double2 rxy=posxy[p];
-      const double rz=posz[p];
-      posref[cp]=make_double3(rxy.x,rxy.y,rz);
+    const unsigned iref0=idpref[cp]; //-When object.nid<3 idpref[cp]=UINT_MAX.
+    if(iref0<UINT_MAX){
+      const unsigned iref=iref0-casenfixed;
+      const unsigned p=ridpmot[iref];
+      if(p<np){
+        const double2 rxy=posxy[p];
+        const double rz=posz[p];
+        posref[cp]=make_double3(rxy.x,rxy.y,rz);
+      }
+      else posref[cp]=make_double3(DBL_MAX,DBL_MAX,DBL_MAX);
     }
     else posref[cp]=make_double3(DBL_MAX,DBL_MAX,DBL_MAX);
   }

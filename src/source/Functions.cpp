@@ -2189,14 +2189,32 @@ bool IsInfinity(double v){
 /// Returns true when float value is Not a Number (NaN).
 //==============================================================================
 bool IsNAN(float v){
-  return(v!=v);
+  return(std::isnan(v));
+  //return(v!=v);  //-Faster but unreliable according to the compiler when using -ffast-math.
 }
 
 //==============================================================================
-/// Returns true when float value is Not a Number (NaN).
+/// Returns true when double value is Not a Number (NaN).
 //==============================================================================
 bool IsNAN(double v){
-  return(v!=v);
+  return(std::isnan(v));
+  //return(v!=v);  //-Faster but unreliable according to the compiler when using -ffast-math.
+}
+
+//==============================================================================
+/// Returns true when some float value is Not a Number (NaN).
+//==============================================================================
+bool IsNAN(const tfloat3& v){
+  return(std::isnan(v.x) || std::isnan(v.y) || std::isnan(v.z));
+  //return(v.x!=v.x || v.y!=v.y || v.z!=v.z); //-Faster but unreliable using -ffast-math.
+}
+
+//==============================================================================
+/// Returns true when some double value is Not a Number (NaN).
+//==============================================================================
+bool IsNAN(const tdouble3& v){
+  return(std::isnan(v.x) || std::isnan(v.y) || std::isnan(v.z));
+  //return(v.x!=v.x || v.y!=v.y || v.z!=v.z); //-Faster but unreliable using -ffast-math.
 }
 
 //==============================================================================

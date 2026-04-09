@@ -109,6 +109,7 @@
 //:# - Nuevas funcion GetParentPath(). (27-01-2024)
 //:# - Nuevo parametro de activacion en funciones KnumStr(),KintStr(). (12-04-2024)
 //:# - Error corregido en uso de vsnprintf(). (24-07-2024)
+//:# - Revision de funciones isNAN(). (09-04-2026)
 //:#############################################################################
 
 /// \file Functions.h \brief Declares basic/general functions for the entire application.
@@ -441,6 +442,8 @@ bool IsInfinity(float v);
 bool IsInfinity(double v);
 bool IsNAN(float v);
 bool IsNAN(double v);
+bool IsNAN(const tfloat3& v);
+bool IsNAN(const tdouble3& v);
 
 bool IsEqual(float  v1,float  v2,float  tolerance);
 bool IsEqual(double v1,double v2,double tolerance);

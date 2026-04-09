@@ -1140,6 +1140,8 @@ void JSphGpuSingle::RunFloating(double dt,bool predictor){
     cudaMemcpy(Fto_AceLinAng,FtoAceg,sizeof(tfloat6)*FtCount,cudaMemcpyDeviceToHost);
     //-Compute new linear and angular acceleration, velocity and center to update floatings.
     FtComputeAceVel(dt,predictor,saveftvalues,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
+    //-Checks NaN values for floating body update from SPH.
+    FtCheckValues(dt,predictor,false,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
   }
 
   //-Run floatings with Chrono library (change computed center, linear and angular velocity).
@@ -1148,6 +1150,8 @@ void JSphGpuSingle::RunFloating(double dt,bool predictor){
     Timersg->TmStart(TMG_SuChrono,false);
     if(ChronoObjectsFEA)ComputeForcesFea(dt);//-Compute forces on FEA elements //<vs_chronofea>
     FtComputeChrono(dt,predictor,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
+    //-Checks NaN values for floating body update from Chrono.
+    FtCheckValues(dt,predictor,true,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
     Timersg->TmStop(TMG_SuChrono,false);
     Timersg->TmStart(TMG_SuFloating,false);
   }

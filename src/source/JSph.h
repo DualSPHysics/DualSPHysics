@@ -513,6 +513,8 @@ protected:
     ,tfloat6* fto_acelinang,tfloat6* fto_vellinang,tdouble3* fto_center);
   void FtComputeChrono(double dt,bool predictor,const tfloat6* fto_acelinang
     ,tfloat6* fto_vellinang,tdouble3* fto_center);
+  void FtCheckValues(double dt,bool predictor,bool chrono,const tfloat6* fto_acelinang
+    ,const tfloat6* fto_vellinang,const tdouble3* fto_center);
   void FtUpdateFloatings(double dt,const tfloat6* fto_vellinang
     ,const tdouble3* fto_center);
 
