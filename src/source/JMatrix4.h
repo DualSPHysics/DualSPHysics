@@ -44,7 +44,6 @@
 #include "TypesDef.h"
 #include <cstdio>
 #include <cmath>
-#include <string>
 
 //==============================================================================
 //##############################################################################
@@ -567,18 +566,6 @@ public:
     //printf("\n ppz2:%f  angx1:%f \n",ppz2,angx1); // fflush(stdout);
 
     rot.x=angx1; rot.y=angy1; rot.z=angz1;
-  }
-
-//==============================================================================
-/// Return the content of the matrix as string.
-//==============================================================================
-  std::string ToStr(const char* text,const char* fmt="[%8.5f,%8.5f,%8.5f,%8.5f]\n")const{
-    string tx=string(text)+"\n";
-    tx=tx+fun::PrintStr(fmt,a11,a12,a13,a14);
-    tx=tx+fun::PrintStr(fmt,a21,a22,a23,a24);
-    tx=tx+fun::PrintStr(fmt,a31,a32,a33,a34);
-    tx=tx+fun::PrintStr(fmt,a41,a42,a43,a44);
-    return(tx);
   }
 
 //==============================================================================
