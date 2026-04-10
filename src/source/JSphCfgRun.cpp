@@ -214,7 +214,6 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -domain_fixed:xmin:ymin:zmin:xmax:ymax:zmax    The domain is fixed\n");
   printf("     with the specified values\n");
   printf("\n");
-
   printf("  Output options:\n");
   printf("    -sv:[formats,...] Specifies the output formats.\n");
   printf("        none    No particles files are generated\n");

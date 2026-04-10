@@ -2502,8 +2502,8 @@ __device__ double KerPointPlane(const double4& pla,const double3& pt)
 }
 
 //------------------------------------------------------------------------------
-/// Applies Damping.
-/// Aplica Damping.
+/// Applies Damping plane.
+/// Aplica Damping plane.
 //------------------------------------------------------------------------------
 __global__ void KerComputeDampingPlane(unsigned n,unsigned pini
   ,double dt,double4 plane,float dist,float over,float3 factorxyz,float redumax
@@ -2537,8 +2537,8 @@ __global__ void KerComputeDampingPlane(unsigned n,unsigned pini
   }
 }
 //==============================================================================
-/// Applies Damping.
-/// Aplica Damping.
+/// Applies Damping plane.
+/// Aplica Damping plane.
 //==============================================================================
 void ComputeDampingPlane(double dt,double4 plane,float dist,float over
   ,float3 factorxyz,float redumax,unsigned n,unsigned pini

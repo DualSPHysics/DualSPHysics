@@ -54,6 +54,7 @@
 #include "JDsRestartSave.h"
 #include "FunctionsCuda.h"
 #include "JDsOutputParts.h" //<vs_outpaarts>
+#include "JSpVtkData.h"
 
 #include <climits>
 
@@ -776,19 +777,20 @@ void JSphGpuSingle::RunInitialDDTRamp(){
 //==============================================================================
 double JSphGpuSingle::ComputeStep_Ver(){
   InterStep=INTERSTEP_Verlet;
-  MdbcBoundCorrection(InterStep);        //-mDBC correction.
-  PreInteraction_Forces(InterStep);      //-Allocating temporary arrays.
-  Interaction_Forces(InterStep);         //-Interaction.
-  const double dt=DtVariable(true);      //-Calculate new dt.
-  if(CaseNmoving)CalcMotion(dt);         //-Calculate motion for moving bodies.
-  DemDtForce=dt;                         //-For DEM interaction.
-  if(Shifting)RunShifting(dt);           //-Shifting.
-  ComputeVerlet(dt);                     //-Update particles using Verlet (periodic particles become invalid).
-  if(CaseNfloat)RunFloating(dt,false);   //-Control of floating bodies.
-  if(ChronoObjectsFEA)RunMotionFea(dt);  //-Updates particles of FEA elements //<vs_chronofea>
-  PosInteraction_Forces();               //-Free memory used for interaction.
-  if(Damping)RunDamping(dt);             //-Aplies Damping.
-  if(RelaxZones)RunRelaxZone(dt);        //-Generate waves using RZ.
+  MdbcBoundCorrection(InterStep);         //-mDBC correction.
+  PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
+  Interaction_Forces(InterStep);          //-Interaction.
+  const double dt=DtVariable(true);       //-Calculate new dt.
+  SvPartNext=(TimeStep+dt>=TimePartNext); //-Check next PART to save.
+  if(CaseNmoving)CalcMotion(dt);          //-Calculate motion for moving bodies.
+  DemDtForce=dt;                          //-For DEM interaction.
+  if(Shifting)RunShifting(dt);            //-Shifting.
+  ComputeVerlet(dt);                      //-Update particles using Verlet (periodic particles become invalid).
+  if(CaseNfloat)RunFloating(dt,false);    //-Control of floating bodies.
+  if(ChronoObjectsFEA)RunMotionFea(dt);   //-Updates particles of FEA elements //<vs_chronofea>
+  PosInteraction_Forces();                //-Free memory used for interaction.
+  if(Damping)RunDamping(dt);              //-Aplies Damping.
+  if(RelaxZones)RunRelaxZone(dt);         //-Generate waves using RZ.
   return(dt);
 }
 
@@ -801,6 +803,7 @@ double JSphGpuSingle::ComputeStep_Ver(){
 //==============================================================================
 double JSphGpuSingle::ComputeStep_Sym(){
   const double dt=SymplecticDtPre;
+  SvPartNext=(TimeStep+dt>=TimePartNext); //-Check next PART to save.
   if(CaseNmoving)CalcMotion(dt);          //-Calculate motion for moving bodies.
   //-Predictor
   //-----------
@@ -842,7 +845,7 @@ double JSphGpuSingle::ComputeStep_Sym(){
 //<vs_staggerfsi_ini>
 //==============================================================================
 /// Interaction for structure particle force computation.
-/// Interacción para el cálculo de fuerzas de partículas de estructura.
+/// Interaccion para el calculo de fuerzas de particulas de estructura.
 //==============================================================================
 void JSphGpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
   float3* dengradcorr=NULL;
@@ -881,7 +884,7 @@ void JSphGpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
 
 //==============================================================================
 /// Interaction for fluid particle force computation.
-/// Interacción para el cálculo de fuerzas de partículas de fluido.
+/// Interaccion para el calculo de fuerzas de particulas de fluido.
 //==============================================================================
 void JSphGpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
   float3* dengradcorr=NULL;
@@ -1160,6 +1163,7 @@ void JSphGpuSingle::RunFloating(double dt,bool predictor){
     //-Apply displacement and new velocity to floating particles.
     const bool updatenormals=(!predictor && UseNormalsFt);
     tmatrix4d matc=TMatrix4d();
+
     for(unsigned cf=0;cf<FtCount;cf++){
       //-Get Floating object values.
       const StFloatingData fobj=FtObjs[cf];
@@ -1309,7 +1313,7 @@ void JSphGpuSingle::Run(std::string appname,const JSphCfgRun* cfg,JLog2* log){
     InterStep=(TStep==STEP_Symplectic? INTERSTEP_SymPredictor: INTERSTEP_Verlet);
     if(ViscoTime)Visco=ViscoTime->GetVisco(float(TimeStep));
     if(DDTRamp.x)RunInitialDDTRamp(); //<vs_ddramp>
-	const double stepdt=ComputeStep();
+    const double stepdt=ComputeStep();
     RunGaugeSystem(TimeStep+stepdt);
     if(CaseNmoving)RunMotion(stepdt);
     if(InOut)InOutComputeStep(stepdt);
@@ -1339,6 +1343,7 @@ void JSphGpuSingle::Run(std::string appname,const JSphCfgRun* cfg,JLog2* log){
       PartNstep=Nstep;
       TimeStepM1=TimeStep;
       TimePartNext=(SvAllSteps? TimeStep: OutputTime->GetNextTime(TimeStep));
+      SvPartNext=false;
       TimerPart.Start();
     }
     UpdateMaxValues();
@@ -1375,9 +1380,10 @@ void JSphGpuSingle::SaveData(){
     //-Prepare filter for output particles data.
     agbyte filterg("filterg",Arrays_Gpu,usefilter);
     if(usefilter){
+      const byte* bfilter=NULL;
       OutputParts->UpdateFtPos(FtCount,FtObjs);
       OutputParts->ComputeFilterGpu(Np,Posxy_g->cptr(),Posz_g->cptr()
-        ,Code_g->cptr(),filterg.ptr());
+        ,Code_g->cptr(),bfilter,filterg.ptr());
     }
     //-Obtain output particles data.
     unsigned npfilterdel=0;

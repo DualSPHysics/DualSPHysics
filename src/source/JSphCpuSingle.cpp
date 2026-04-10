@@ -49,6 +49,7 @@
 #include "JDsPips.h"
 #include "JDsRestartSave.h"
 #include "JDsOutputParts.h" //<vs_outpaarts>
+#include "JSpVtkData.h"
 
 #include <climits>
 
@@ -876,19 +877,20 @@ void JSphCpuSingle::RunInitialDDTRamp(){
 //==============================================================================
 double JSphCpuSingle::ComputeStep_Ver(){
   InterStep=INTERSTEP_Verlet;
-  MdbcBoundCorrection(InterStep);        //-mDBC correction
-  PreInteraction_Forces(InterStep);      //-Allocating temporary arrays.
-  Interaction_Forces(InterStep);         //-Interaction.
-  const double dt=DtVariable(true);      //-Calculate new dt.
-  if(CaseNmoving)CalcMotion(dt);         //-Calculate motion for moving bodies.
-  DemDtForce=dt;                         //-For DEM interaction.
-  if(Shifting)RunShifting(dt);           //-Shifting.
-  ComputeVerlet(dt);                     //-Update particles using Verlet.
-  if(CaseNfloat)RunFloating(dt,false);   //-Control of floating bodies.
-  if(ChronoObjectsFEA)RunMotionFea(dt);  //-Updates particles of FEA elements //<vs_chronofea>
-  PosInteraction_Forces();               //-Free memory used for interaction.
-  if(Damping)RunDamping(dt);             //-Applies Damping.
-  if(RelaxZones)RunRelaxZone(dt);        //-Generate waves using RZ.
+  MdbcBoundCorrection(InterStep);         //-mDBC correction
+  PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
+  Interaction_Forces(InterStep);          //-Interaction.
+  const double dt=DtVariable(true);       //-Calculate new dt.
+  SvPartNext=(TimeStep+dt>=TimePartNext); //-Check next PART to save.
+  if(CaseNmoving)CalcMotion(dt);          //-Calculate motion for moving bodies.
+  DemDtForce=dt;                          //-For DEM interaction.
+  if(Shifting)RunShifting(dt);            //-Shifting.
+  ComputeVerlet(dt);                      //-Update particles using Verlet.
+  if(CaseNfloat)RunFloating(dt,false);    //-Control of floating bodies.
+  if(ChronoObjectsFEA)RunMotionFea(dt);   //-Updates particles of FEA elements //<vs_chronofea>
+  PosInteraction_Forces();                //-Free memory used for interaction.
+  if(Damping)RunDamping(dt);              //-Applies Damping.
+  if(RelaxZones)RunRelaxZone(dt);         //-Generate waves using RZ.
   return(dt);
 }
 
@@ -901,6 +903,7 @@ double JSphCpuSingle::ComputeStep_Ver(){
 //==============================================================================
 double JSphCpuSingle::ComputeStep_Sym(){
   const double dt=SymplecticDtPre;
+  SvPartNext=(TimeStep+dt>=TimePartNext); //-Check next PART to save.
   if(CaseNmoving)CalcMotion(dt);          //-Calculate motion for moving bodies.
   //-Predictor
   //-----------
@@ -940,7 +943,7 @@ double JSphCpuSingle::ComputeStep_Sym(){
 //<vs_staggerfsi_ini>
 //==============================================================================
 /// Interaction for structure particle force computation.
-/// Interacción para el cálculo de fuerzas de partículas de estructura.
+/// Interaccion para el calculo de fuerzas de particulas de estructura.
 //==============================================================================
 void JSphCpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
   tfloat3* dengradcorr=NULL;
@@ -975,7 +978,7 @@ void JSphCpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
 
 //==============================================================================
 /// Interaction for fluid particle force computation.
-/// Interacción para el cálculo de fuerzas de partículas de fluido.
+/// Interaccion para el calculo de fuerzas de particulas de fluido.
 //==============================================================================
 void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
   tfloat3* dengradcorr=NULL;
@@ -1478,6 +1481,7 @@ void JSphCpuSingle::Run(std::string appname,const JSphCfgRun* cfg,JLog2* log){
       PartNstep=Nstep;
       TimeStepM1=TimeStep;
       TimePartNext=(SvAllSteps? TimeStep: OutputTime->GetNextTime(TimeStep));
+      SvPartNext=false;
       TimerPart.Start();
     }
     UpdateMaxValues();
@@ -1518,9 +1522,10 @@ void JSphCpuSingle::SaveData(){
     //-Prepare filter for output particles data.
     acbyte filter("filter",Arrays_Cpu,usefilter);
     if(usefilter){
+      const byte* bfilter=NULL;
       OutputParts->UpdateFtPos(FtCount,FtObjs);
       OutputParts->ComputeFilterCpu(Np,Idp_c->cptr(),Pos_c->cptr()
-        ,Code_c->cptr(),filter.ptr());
+        ,Code_c->cptr(),bfilter,filter.ptr());
     }
     //-Obtain output particles data.
     unsigned npfilterdel=0;
@@ -1530,6 +1535,7 @@ void JSphCpuSingle::SaveData(){
     if(npsel+npfilterdel!=npnormal)Run_Exceptioon("The number of particles is invalid.");
     npsave=npsel;
   }
+
   //-Saves main motion reference data from particles (moving and floating bodies).
   if(PartMotionSave){
     PartMotionSave->SaveDataMainCpu(Part,TimeStep,Nstep,Np,Pos_c->cptr()

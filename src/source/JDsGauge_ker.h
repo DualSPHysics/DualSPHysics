@@ -64,7 +64,6 @@ void Interaction_GaugeForce(const StCteSph& CSP,const StDivDataGpu& dvd
   ,const typecode* code,const unsigned* idp,const float4* velrhop
   ,float3* partace);
 
-
 }
 
 

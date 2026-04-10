@@ -315,6 +315,7 @@ void JSph::InitVars(){
   TimeStepIni=0;
   TimeStep=TimeStepM1=0;
   TimePartNext=0;
+  SvPartNext=false;
   LastDt=0;
 
   VerletStep=0;
@@ -1332,7 +1333,7 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
 
   //-Configuration of OutputParts object. //<vs_outpaarts_ini>
   if(xml.GetNodeSimple("case.execution.special.outputparts",true)){
-    OutputParts=new JDsOutputParts(Cpu,Dp*10);
+    OutputParts=new JDsOutputParts(Cpu,Simulate2D,Dp,KernelSize,Dp*10);
     OutputParts->LoadXml(&xml,"case.execution.special.outputparts"
       ,MkInfo,FtCount,FtObjs);
   } //<vs_outpaarts_end>
@@ -1623,6 +1624,9 @@ void JSph::VisuConfig(){
       Log->Print(fun::VarStr("  mDBC-NoPenetration",Mdbc2NoPen));
       Log->Print(fun::VarStr("  mDBC-NoPenetrationFt",Mdbc2NoPen));
       Log->Print(fun::VarStr("  mDBC-TanVelFt",true));
+    }
+    if(SlipModes==BSLIP_OldVel0){
+      Log->Printf("  mDBC-NoPenetration=%s",BOOLCHR(false));
     }
     ConfigInfo=ConfigInfo+"("+GetNameBSlip(TpBSlipType(SlipModes));
     if(Mdbc2NoPen)ConfigInfo=ConfigInfo+" - NoPen";
@@ -2473,6 +2477,7 @@ void JSph::InitRun(){
   TimeStep=TimeStepIni;
   TimeStepM1=TimeStep;
   TimePartNext=(SvAllSteps? TimeStep: OutputTime->GetNextTime(TimeStep));
+  SvPartNext=false;
 }
 
 //==============================================================================

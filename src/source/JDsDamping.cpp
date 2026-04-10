@@ -35,6 +35,7 @@
 
 using namespace std;
 
+
 //##############################################################################
 //# JDsDampingOp_Plane
 //##############################################################################
@@ -182,8 +183,9 @@ void JDsDampingOp_Plane::GetConfig(std::vector<std::string>& lines)const{
 //==============================================================================
 /// Applies Damping to particles within the domain configuration on CPU.
 //==============================================================================
-void JDsDampingOp_Plane::ComputeDampingCpu(double dt,unsigned n,unsigned pini
-  ,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const
+void JDsDampingOp_Plane::ComputeDampingCpu(double timestep,double dt,unsigned n
+  ,unsigned pini,float rmax,const tdouble3* pos,const typecode* code
+  ,tfloat4* velrhop)const
 {
   const bool usedomain=UseDomain;
   const double zmin=DomzMin;
@@ -196,7 +198,7 @@ void JDsDampingOp_Plane::ComputeDampingCpu(double dt,unsigned n,unsigned pini
   const float dist=Dist;
   const float over=OverLimit;
   const tfloat3 factorxyz=Factorxyz;
-  const float redumax=ReduMax;
+  const float redumax=rmax;
   const int inp=int(n);
   #ifdef OMP_USE
     #pragma omp parallel for schedule (static) if(inp>OMP_LIMIT_COMPUTEMEDIUM)
@@ -235,17 +237,18 @@ void JDsDampingOp_Plane::ComputeDampingCpu(double dt,unsigned n,unsigned pini
 //==============================================================================
 /// Applies Damping to particles within the domain configuration on GPU.
 //==============================================================================
-void JDsDampingOp_Plane::ComputeDampingGpu(double dt,unsigned n,unsigned pini
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrhop
-  ,cudaStream_t stm)const
+void JDsDampingOp_Plane::ComputeDampingGpu(double timestep,double dt,unsigned n
+  ,unsigned pini,float rmax,const double2* posxy,const double* posz
+  ,const typecode* code,float4* velrhop,cudaStream_t stm)const
 {
   const float dist=Dist;
   const float over=OverLimit;
   const float3 factorxyz=Float3(Factorxyz);
-  const float redumax=ReduMax;
+  const float redumax=rmax;
   const double4 plane=Double4(Plane);
   if(!UseDomain){
-    cusph::ComputeDampingPlane(dt,plane,dist,over,factorxyz,redumax,n,pini,posxy,posz,code,velrhop,stm);
+    cusph::ComputeDampingPlane(dt,plane,dist,over,factorxyz,redumax,n,pini
+      ,posxy,posz,code,velrhop,stm);
   }
   else{
     const double zmin=DomzMin;
@@ -444,11 +447,12 @@ void JDsDampingOp_Box::GetConfig(std::vector<std::string>& lines)const{
 //==============================================================================
 /// Applies Damping to particles within the domain configuration on CPU.
 //==============================================================================
-void JDsDampingOp_Box::ComputeDampingCpu(double dt,unsigned n,unsigned pini
-  ,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const
+void JDsDampingOp_Box::ComputeDampingCpu(double timestep,double dt,unsigned n
+  ,unsigned pini,float rmax,const tdouble3* pos,const typecode* code
+  ,tfloat4* velrhop)const
 {
   const tfloat3 factorxyz=Factorxyz;
-  const float redumax=ReduMax;
+  const float redumax=rmax;
   const int inp=int(n);
   #ifdef OMP_USE
     #pragma omp parallel for schedule (static) if(inp>OMP_LIMIT_COMPUTEMEDIUM)
@@ -495,11 +499,11 @@ void JDsDampingOp_Box::ComputeDampingCpu(double dt,unsigned n,unsigned pini
 //==============================================================================
 /// Applies Damping to particles within the domain configuration on GPU.
 //==============================================================================
-void JDsDampingOp_Box::ComputeDampingGpu(double dt,unsigned n,unsigned pini
-  ,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrhop,cudaStream_t stm)const
+void JDsDampingOp_Box::ComputeDampingGpu(double timestep,double dt,unsigned n
+  ,unsigned pini,float rmax,const double2* posxy,const double* posz
+  ,const typecode* code,float4* velrhop,cudaStream_t stm)const
 {
-  cusph::ComputeDampingBox(n,pini,dt,Float3(Factorxyz),ReduMax
+  cusph::ComputeDampingBox(n,pini,dt,Float3(Factorxyz),rmax
     ,Double3(LimitMin1),Double3(LimitMin2),Double3(LimitMax1),Double3(LimitMax2)
     ,Double3(LimitOver1),Double3(LimitOver2),Double3(BoxSize1),Double3(BoxSize2)
     ,posxy,posz,code,velrhop,stm);
@@ -567,9 +571,11 @@ void JDsDampingOp_Cylinder::GetConfig(std::vector<std::string>& lines)const{
 //==============================================================================
 /// Applies Damping to particles within the domain configuration on CPU.
 //==============================================================================
-void JDsDampingOp_Cylinder::ComputeDampingCpu(double dt,unsigned n,unsigned pini
-  ,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const
+void JDsDampingOp_Cylinder::ComputeDampingCpu(double timestep,double dt
+  ,unsigned n,unsigned pini,float rmax,const tdouble3* pos,const typecode* code
+  ,tfloat4* velrhop)const
 {
+  const float redumax=rmax;
   const float dist=float(LimitMax-LimitMin);
   const bool isvertical=(Point1.x==Point2.x && Point1.y==Point2.y);
   const int inp=int(n);
@@ -592,7 +598,7 @@ void JDsDampingOp_Cylinder::ComputeDampingCpu(double dt,unsigned n,unsigned pini
         ) - LimitMin;
       if(0<vdis && vdis<=dist+OverLimit){
         const double fdis=(vdis>=dist? 1.: vdis/dist);
-        const double redudt=dt*(fdis*fdis)*ReduMax;
+        const double redudt=dt*(fdis*fdis)*redumax;
         double redudtx=(1.-redudt*Factorxyz.x);
         double redudty=(1.-redudt*Factorxyz.y);
         double redudtz=(1.-redudt*Factorxyz.z);
@@ -611,13 +617,13 @@ void JDsDampingOp_Cylinder::ComputeDampingCpu(double dt,unsigned n,unsigned pini
 //==============================================================================
 /// Applies Damping to particles within the domain configuration on GPU.
 //==============================================================================
-void JDsDampingOp_Cylinder::ComputeDampingGpu(double dt,unsigned n,unsigned pini
-  ,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrhop,cudaStream_t stm)const
+void JDsDampingOp_Cylinder::ComputeDampingGpu(double timestep,double dt
+  ,unsigned n,unsigned pini,float rmax,const double2* posxy,const double* posz
+  ,const typecode* code,float4* velrhop,cudaStream_t stm)const
 {
   const float dist=float(LimitMax-LimitMin);
   cusph::ComputeDampingCylinder(n,pini,dt,Double3(Point1),Double3(Point2),LimitMin
-    ,dist,OverLimit,Float3(Factorxyz),ReduMax,posxy,posz,code,velrhop,stm);
+    ,dist,OverLimit,Float3(Factorxyz),rmax,posxy,posz,code,velrhop,stm);
 }
 #endif
 
@@ -712,10 +718,13 @@ void JDsDamping::SaveVtkConfig(double dp)const{
 //==============================================================================
 //:#include "JSaveCsv.h"
 void JDsDamping::ComputeDampingCpu(double timestep,double dt,unsigned n
-  ,unsigned pini,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const
+  ,unsigned pini,const tdouble3* pos,const typecode* code,tfloat4* velrhop
+  ,int fnum)const
 {
+  //-Applies damping configuration.
   for(unsigned c=0;c<Count();c++){
-    List[c]->ComputeDampingCpu(dt,n,pini,pos,code,velrhop);
+    const float rmax=List[c]->GetRedumax();
+    List[c]->ComputeDampingCpu(timestep,dt,n,pini,rmax,pos,code,velrhop);
   }
 }
 
@@ -725,10 +734,12 @@ void JDsDamping::ComputeDampingCpu(double timestep,double dt,unsigned n
 //==============================================================================
 void JDsDamping::ComputeDampingGpu(double timestep,double dt,unsigned n
   ,unsigned pini,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrhop,cudaStream_t stm)const
+  ,float4* velrhop,cudaStream_t stm,int fnum)const
 {
+  //-Applies damping configuration.
   for(unsigned c=0;c<Count();c++){
-    List[c]->ComputeDampingGpu(dt,n,pini,posxy,posz,code,velrhop,stm);
+    const float rmax=List[c]->GetRedumax();
+    List[c]->ComputeDampingGpu(timestep,dt,n,pini,rmax,posxy,posz,code,velrhop,stm);
   }
 }
 #endif

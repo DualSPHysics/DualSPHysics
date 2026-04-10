@@ -64,8 +64,6 @@ public:
   void LoadFileXml(const std::string& filexml,const std::string& place){}
   void LoadXml(const JXml* sxml,const std::string& place){}
 
-  bool Use_Meshdata()const{ return(false); }
-
   void Init(std::string dircase,double timemax,double dp){}
 
   void VisuConfig(std::string txhead,std::string txfoot){}
@@ -101,8 +99,6 @@ private:
   std::vector<JRelaxZoneExternal*> ListExternal; //-For external velocity (SWASH).
   std::vector<JRelaxZoneUniform* > ListUniform;  //-For uniform velocity.
 
-  bool UseMeshdata;
-
   void ReadXml_RelaxZone(bool wavereg,const JXml* sxml,TiXmlElement* ele);
   void ReadXml_RelaxZoneExternal(bool onedim,const JXml* sxml,TiXmlElement* ele);
   void ReadXml_RelaxZoneUniform(const JXml* sxml,TiXmlElement* ele);
@@ -119,8 +115,6 @@ public:
 
   void LoadFileXml(const std::string& filexml,const std::string& place);
   void LoadXml(const JXml* sxml,const std::string& place);
-
-  bool Use_Meshdata()const{ return(UseMeshdata); }
 
   void Init(std::string dircase,double timemax,double dp);
 
