@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -34,8 +34,17 @@ namespace cufsph{
 /// Returns pressure starting from density using equation of state 
 /// based on [Monaghan, 1994].
 //------------------------------------------------------------------------------
-__device__ float ComputePressMonaghanCte(float rho){ 
-  return(CTE.cteb*(pow(rho*CTE.ovrhopzero,CTE.gamma)-1.0f));
+__device__ float ComputePressMonaghanCte(float rho){
+  //return(CTE.cteb*(pow(rho*CTE.ovrhopzero,CTE.gamma)-1.0f));
+  //-With -use_fast_math, precision is improved without affecting performance.
+  //-Without -use_fast_math, performance is improved (8%-15%) without affecting precision.
+  rho*=CTE.ovrhopzero;
+  if(CTE.gamma==7.f){
+    const float r2=rho*rho;
+    rho*=(r2*r2*r2);
+    return(CTE.cteb*(rho-1.0f));
+  }
+  return(CTE.cteb*(pow(rho,CTE.gamma)-1.0f));
 }
 #endif
 //------------------------------------------------------------------------------
@@ -43,7 +52,16 @@ __device__ float ComputePressMonaghanCte(float rho){
 /// based on [Monaghan, 1994].
 //------------------------------------------------------------------------------
 __device__ float ComputePressMonaghan(float rho,float rho0,float b,float gamma){ 
-  return(b*(pow(rho/rho0,gamma)-1.0f));
+  //return(b*(pow(rho/rho0,gamma)-1.0f)); 
+  //-With -use_fast_math, precision is improved without affecting performance.
+  //-Without -use_fast_math, performance is improved (8%-15%) without affecting precision.
+  rho/=rho0;
+  if(gamma==7.f){ 
+    const float r2=rho*rho;
+    rho*=(r2*r2*r2);
+    return(b*(rho-1.0f));
+  }
+  return(b*(pow(rho,gamma)-1.0f));
 }
 
 

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -1209,7 +1209,7 @@ JGaugeMesh::~JGaugeMesh(){
 //==============================================================================
 void JGaugeMesh::Reset(){
   OutDataList="";
-  ComputeRhop=ComputeVelxyz=ComputeVeldir=ComputeZsurf=false;
+  ComputeRho=ComputePress=ComputeVelxyz=ComputeVeldir=ComputeZsurf=false;
   SaveCsv=SaveBin=false;
   memset(&MeshBas,0,sizeof(jmsh::StMeshBasic));
   memset(&MeshPts,0,sizeof(jmsh::StMeshPts));
@@ -1279,7 +1279,10 @@ std::string JGaugeMesh::CorrectDataList(std::string datalist){
   for(unsigned c=0;c<nstr && !err;c++){
          if(vstr[c]=="vel"   )ret=ret+(ret.empty()? "": ",")+"Vel";
     else if(vstr[c]=="veldir")ret=ret+(ret.empty()? "": ",")+"VelDir";
-    else if(vstr[c]=="rhop"  )ret=ret+(ret.empty()? "": ",")+"Rhop";
+    else if(vstr[c]=="rhop" || vstr[c]=="rho"){
+      if(int(ret.find("Rhop"))<0)ret=ret+(ret.empty()? "": ",")+"Rhop";
+    }
+    else if(vstr[c]=="press" )ret=ret+(ret.empty()? "": ",")+"Press";
     else if(vstr[c]=="zsurf" )ret=ret+(ret.empty()? "": ",")+"Zsurf";
     else err=true;
   }
@@ -1290,14 +1293,15 @@ std::string JGaugeMesh::CorrectDataList(std::string datalist){
 /// Configure the output data selection.
 //==============================================================================
 void JGaugeMesh::ConfigDataList(std::string datalist){
-  ComputeRhop=ComputeVelxyz=ComputeVeldir=ComputeZsurf=false;
+  ComputeRho=ComputePress=ComputeVelxyz=ComputeVeldir=ComputeZsurf=false;
   datalist=fun::StrLower(fun::StrWithoutChar(datalist,' '));
   vector<string> vstr;
   unsigned nstr=fun::VectorSplitStr(",",datalist,vstr);
   for(unsigned c=0;c<nstr;c++){
          if(vstr[c]=="vel"   )ComputeVelxyz=true;
     else if(vstr[c]=="veldir")ComputeVeldir=true;
-    else if(vstr[c]=="rhop"  )ComputeRhop=true;
+    else if(vstr[c]=="rhop"  )ComputeRho=true;
+    else if(vstr[c]=="press" )ComputePress=true;
     else if(vstr[c]=="zsurf" )ComputeZsurf=true;
     else Run_Exceptioon("Output data name is unknown.");
   }
@@ -1311,7 +1315,8 @@ std::string JGaugeMesh::GetDataList()const{
   string ret;
   if(ComputeVelxyz)ret=ret+(ret.empty()? "": ",")+"Vel";
   if(ComputeVeldir)ret=ret+(ret.empty()? "": ",")+"VelDir";
-  if(ComputeRhop  )ret=ret+(ret.empty()? "": ",")+"Rhop";
+  if(ComputeRho   )ret=ret+(ret.empty()? "": ",")+"Rhop";
+  if(ComputePress )ret=ret+(ret.empty()? "": ",")+"Press";
   if(ComputeZsurf )ret=ret+(ret.empty()? "": ",")+"Zsurf";
   return(ret);
 }
@@ -1394,10 +1399,23 @@ void JGaugeMesh::SaveResults(){
       const unsigned na=arr->Count();
       for(unsigned ca=0;ca<na;ca++){
         const JDataArrays::StDataArray& ar=arr->GetArrayCte(ca);
-        string file=GetResultsFileCsv(string("_")+ar.keyname);
-        jcsv::JSaveCsv2 scsv(file,!first,AppInfo.GetCsvSepComa());
-        for(unsigned c=0;c<OutCount;c++){
-          jmsh::JMeshTDatasSave::SaveCsv(OutBuff[c].meshdat,ca,scsv,first && !c);
+        string kname=ar.keyname;
+        //-Creates extra CSV file with pressure.
+        if(kname=="Rhop" && ComputePress){
+          string file=GetResultsFileCsv(string("_")+"Press");
+          jcsv::JSaveCsv2 scsv(file,!first,AppInfo.GetCsvSepComa());
+          for(unsigned c=0;c<OutCount;c++){
+            jmsh::JMeshTDatasSave::SaveCsvPress(OutBuff[c].meshdat,ca,scsv
+              ,(first && !c),CSP.rhopzero,CSP.gamma,CSP.cteb);
+          }
+        }
+        //-Creates other CSV files.
+        if(kname!="Rhop" || ComputeRho){
+          string file=GetResultsFileCsv(string("_")+ar.keyname);
+          jcsv::JSaveCsv2 scsv(file,!first,AppInfo.GetCsvSepComa());
+          for(unsigned c=0;c<OutCount;c++){
+            jmsh::JMeshTDatasSave::SaveCsv(OutBuff[c].meshdat,ca,scsv,first && !c);
+          }
         }
       }
     }
@@ -1431,11 +1449,12 @@ void JGaugeMesh::SaveResults(){
 void JGaugeMesh::SaveVtkResult(unsigned cpart){
   //-Saves VTK with npt size data.
   Log->AddFileInfo(fun::FileNameSec(GetResultsFileVtk(),UINT_MAX),FileInfo);
-  jmsh::JMeshTDatasSave::SaveVtk(GetResultsFileVtk(),int(cpart),MeshDat,false);
+  jmsh::JMeshTDatasSave::SaveVtkPress(GetResultsFileVtk(),int(cpart),MeshDat,false
+    ,ComputeRho,ComputePress,CSP.rhopzero,CSP.gamma,CSP.cteb);
   //-Saves VTK with zsurf data.
   if(ComputeZsurf){
     Log->AddFileInfo(fun::FileNameSec(GetResultsFileVtk("_Zsurf"),UINT_MAX),FileInfo);
-    jmsh::JMeshTDatasSave::SaveVtk(GetResultsFileVtk("_Zsurf"),int(cpart),MeshDat,true);
+    jmsh::JMeshTDatasSave::SaveVtkBasic(GetResultsFileVtk("_Zsurf"),int(cpart),MeshDat,true);
   }
 }
 
@@ -1642,7 +1661,7 @@ void JGaugeMesh::AllocGpuMemory(int id){
   //fcuda::Malloc(&aug.Resultg,1);
   const unsigned npt12=MeshPts.npt1*MeshPts.npt2;
   const unsigned npt  =MeshPts.npt;
-  if(ComputeRhop  )fcuda::Malloc(&aug.DataRhopg ,npt);
+  if(ComputeRho || ComputePress)fcuda::Malloc(&aug.DataRhopg ,npt);
   if(ComputeVelxyz)fcuda::Malloc(&aug.DataVxyzg ,npt);
   if(ComputeVeldir)fcuda::Malloc(&aug.DataVdirg ,npt);
   if(ComputeZsurf )fcuda::Malloc(&aug.DataZsurfg,npt12);
@@ -2001,4 +2020,6 @@ void JGaugeForce::CalculeGpu(const StDataGpu& datagpu){
 }
 
 #endif
+
+
 

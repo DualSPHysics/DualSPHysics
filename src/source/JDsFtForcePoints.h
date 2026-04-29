@@ -1,6 +1,6 @@
 //HEAD_DSTOOLS
 /* 
- <DualSPHysics codes>  Copyright (c) 2025 by Dr Jose M. Dominguez
+ <DualSPHysics codes>  Copyright (c) 2026 by Dr Jose M. Dominguez
  All rights reserved.
 
  DualSPHysics is an international collaboration between:
@@ -98,6 +98,7 @@ private:
   tfloat3*  SelFtForceLin; ///<Total sum of linear forces of each selected floating [SelFtCount].
   tfloat3*  SelFtForceAng; ///<Total sum of angular forces of each selected floating [SelFtCount].
 
+private:
   void AllocMemoryFt(word ftcount);
   void AllocMemorySelFt(word selftcount);
   void ResizeMemoryPt(word ptcount);
@@ -118,7 +119,8 @@ public:
 
   void Config(unsigned ftcount,const StFloatingData* ftdata,byte periactive
     ,bool perix,bool periy,bool periz,tdouble3 perixinc,tdouble3 periyinc,tdouble3 perizinc);
-  void CheckPoints(const JSphMk* mkinfo,unsigned np,const unsigned* idp,const tdouble3* pos);
+  void CheckPoints(const JSphMk* mkinfo,unsigned np,const tdouble3* pos);
+
   void VisuConfig(std::string txhead,std::string txfoot,unsigned ftcount,const StFloatingData* ftdata)const;
 
   void UpdatePoints(double timestep,double dt,bool ftpaused,const StFloatingData* ftdata);

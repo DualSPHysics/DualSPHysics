@@ -1,6 +1,6 @@
 ﻿//HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -66,6 +66,10 @@ private:
   const unsigned FtCount;    ///<Number of floating bodies.
   unsigned FptCount;         ///<Number of force points.
 
+  unsigned PartBegin;         ///<Indicates PART number to restart (0=disabled).
+  std::string PartBeginDir;   ///<Searches directory for starting PART.
+  double PartBeginTimeStep;   ///<Initial instant of the simulation.
+
   JPartFloatInfoBi4Data* FtData; ///Store last floating data.
   
   JPartFloatInfoBi4Save* FtFile1; ///Main object to save floating data according to TimeOut as file ibi4.
@@ -78,6 +82,8 @@ public:
   void Reset();
 
   void ConfigFtData(unsigned ftcount,const StFloatingData* ftobjs);
+  void ConfigRestart(unsigned partbegin,const std::string& partbegindir
+    ,double partbegintimestep);
   void ReconfigForcePoints(const JDsFtForcePoints* forcepoints);
 
   void SaveInitial();

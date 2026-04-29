@@ -146,7 +146,7 @@ void JSphCpuSingle_VRes::BufferExtrapolateData(stinterparmscb *parms){
 		
     //-Compute list of buffer particles.	
     acint bufferpartc("-",Arrays_Cpu,true);
-    unsigned buffercountpre=VRes->CreateListCpuInit(Np,0,Pos_c->cptr()
+    unsigned buffercountpre=VRes->CreateListCpu(Np,0,Pos_c->cptr()
       ,Idp_c->cptr(),Code_c->ptr(),bufferpartc.ptr(),i);
 
     //-Update constant memory and perform interpolation.  

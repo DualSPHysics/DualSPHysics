@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -47,7 +47,7 @@ public:
 
   TpCellMode CellMode;  ///<Cell division mode.
   bool CellDomFixed;    ///<The Cell domain is fixed according maximum domain size (default=false).
-  int TBoundary;        ///<Boundary method: -1:None, 1:DBC (by default), 2:mDBC (SlipMode: 1:DBC vel=0)
+  int TBoundary;        ///<Boundary method: -1:None, 1:DBC (by default), 2:mDBC (SlipMode: 1:DBC vel=0), 3:MixBC.
   int SlipMode;         ///<Slip mode for mDBC 0:None, 1:Old-mDBC DBC vel=0, 2:TanVel=0, 3:No-slip, 4:Free slip (default=1).
   bool MdbcNoPen;       ///<No Penetration mode for mDBC2.
 
@@ -83,7 +83,7 @@ public:
   std::string PartBeginDir;
   unsigned PartBegin,PartBeginFirst;
   bool RestartChrono;             ///<Allows restart with Chrono active (default=0).
-  float FtPause;
+  float FtPause;                  ///<Time to start floating bodies movement (default=0).
   bool RhopOutModif;              ///<Indicates whether \ref RhopOutMin or RhopOutMax is changed.
   float RhopOutMin,RhopOutMax;    ///<Limits for \ref RhopOut density correction.
 

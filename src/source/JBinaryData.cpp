@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -1323,6 +1323,37 @@ size_t JBinaryData::GetFileHead(std::ifstream* pf
 }
 
 //==============================================================================
+/// Devuelve tamanho de fichero y su cabecera.
+/// Si el fichero no contiene una cabecera devuelve 0.
+/// Returns file size and its header.
+/// If the file does not contain a header returns 0.
+//==============================================================================
+size_t JBinaryData::LoadFileHead(const std::string& file,std::string& titu
+  ,bool& bigendian,bool& si64)const
+{
+  titu="";
+  bigendian=false;
+  si64=false;
+  size_t fsize64=0;
+  ifstream pf;
+  pf.open(file.c_str(),ios::binary|ios::in);
+  if(pf){
+    StHeadFmtBin head;
+    fsize64=GetFileHead(&pf,head);
+    pf.close();
+    //-Set return data.
+    head.titu[59]=0;
+    for(unsigned c=0;c<59;c++)if(head.titu[c]=='\n')head.titu[c]=' ';
+    titu=fun::StrTrimEnd(head.titu);
+    const byte fbyteorder=(head.si64? head.byteorder-10: head.byteorder);
+    bigendian=(fbyteorder>0);
+    si64=(head.si64>0);
+  }
+  else Run_ExceptioonFile("Cannot open the file.",file);
+  return(fsize64);
+}
+
+//==============================================================================
 /// Comprueba formato de cabecera con filecode y bitorder.
 /// Genera excepcion en caso de error.
 /// Check the format of the file header and bitorder.
@@ -1389,6 +1420,7 @@ size_t JBinaryData::CheckFileHead(const std::string& file,std::ifstream* pf
 size_t JBinaryData::CheckFileListHead(const std::string& file,std::fstream* pf
   ,const std::string& filecode,bool& file_si64)const
 {
+  file_si64=false;
   //-Obtiene size del fichero.
   //-Gets file size.
   pf->seekg(0,ios::end);
@@ -1624,11 +1656,15 @@ void JBinaryData::LoadData(bool si64,size_t size,const byte* ptr){
 /// Returns true when 64-bit size was used.
 //==============================================================================
 bool JBinaryData::SaveFileData(std::fstream* pf,bool head
-  ,const std::string& filecode,bool memory,bool all)const
+  ,const std::string& filecode,bool memory,bool all,bool fsi64)const
 {
-  const size_t sbuf32=GetSizeDataConst(false,all);
-  const bool si64=(JBinaryDataDef::ForceSi64 || (sbuf32>=MaxSizeSi32));
-  //printf("Bd> sbuf32:%llu (overmax:%llu)  %s\n",sbuf32,(sbuf32>=MaxSizeSi32? sbuf32-MaxSizeSi32: 0),(si64? "si64=True": "si64=false"));
+  bool use_si64=(JBinaryDataDef::ForceSi64 || fsi64); 
+  if(!use_si64){
+    const size_t sbuf32=GetSizeDataConst(false,all);
+    use_si64=(sbuf32>=MaxSizeSi32);
+    //printf("Bd> sbuf32:%llu (overmax:%llu)  %s\n",sbuf32,(sbuf32>=MaxSizeSi32? sbuf32-MaxSizeSi32: 0),(si64? "si64=True": "si64=false"));
+  }
+  const bool si64=use_si64;
   if(head){//-Graba cabecera basica.
     StHeadFmtBin head=MakeFileHead(si64,filecode); 
     pf->write((char*)&head,sizeof(StHeadFmtBin));
@@ -1668,12 +1704,14 @@ bool JBinaryData::SaveFileData(std::fstream* pf,bool head
 /// It is faster if there are large arrays.
 /// With bool "all" true  the hidden items are also included.
 //==============================================================================
-void JBinaryData::SaveFile(const std::string& file,bool memory,bool all){
+void JBinaryData::SaveFile(const std::string& file,bool memory,bool all
+  ,bool fsi64)
+{
   ValuesCachePrepare(true);
   fstream pf;
   pf.open(file.c_str(),ios::binary|ios::out);
   if(pf){
-    SaveFileData(&pf,true,Name,memory,all);
+    SaveFileData(&pf,true,Name,memory,all,fsi64);
     if(pf.fail())Run_ExceptioonFile("File writing failure.",file);
     pf.close();
   }
@@ -1746,10 +1784,10 @@ void JBinaryData::SaveFileListApp(const std::string& file
     pf.seekp(0,pf.end);
     //-Graba datos de parent. Save parent data.
     if(!fsize){
-      file_si64=Parent->SaveFileData(&pf,true,filecode,memory,all);
+      file_si64=Parent->SaveFileData(&pf,true,filecode,memory,all,file_si64);
     }
     //-Graba datos de item. Save item data.
-    const bool item_si64=SaveFileData(&pf,false,filecode,memory,all);
+    const bool item_si64=SaveFileData(&pf,false,filecode,memory,all,file_si64);
     if(file_si64!=item_si64)Run_ExceptioonFile("64-bit size mode of appended item does not match header.",file);
     if(pf.fail())Run_ExceptioonFile("File writing failure.",file);
     pf.close();

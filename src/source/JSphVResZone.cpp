@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -83,7 +83,7 @@ void JSphVResZone::Config(){
       ,mat.a12,mat.a22,mat.a32,0,mat.a13,mat.a23,mat.a33,0,0,0,0,1);
     JMatrix4d matrot= JMatrix4d(mat_inv);
     Mat.MulArray(Ntot,Points.data());
-    Mat.MulArray(Ntot,Normals.data());        
+    for(int i=0;i<Ntot;i++)Normals[i]=Mat.MulNormal(Normals[i]);        
   }    
 }
 

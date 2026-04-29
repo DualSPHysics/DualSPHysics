@@ -50,7 +50,8 @@ private:
   float YoungMod;                   ///<Young's modulus.
   float PoissRatio;                 ///<Poisson ratio.
   TpConstitModel ConstitModel;      ///<Constitutive model.
-  float HgFactor;                   ///<Hourglass correction factor.
+  float HgFactor;                   ///<Hourglass correction factor. 
+  bool  StaggerDtFSI;				///<Staggered timestep for fluid and structure. //<vs_staggerfsi>
 
   tmatrix6f ConstitMatrix;          ///<Constitutive matrix.
 
@@ -61,7 +62,7 @@ public:
   const word MkBound;                 ///<MkBound of flexible structure.
   const std::vector<word> MkClamp;    ///<MkBounds of clamps.
 
-  JSphFlexStrucBody(unsigned idbody,word mkbound,const std::vector<word>& mkclamp,float particlevolume,float density,double youngmod,double poissratio,TpConstitModel constitmodel,float hgfactor);
+  JSphFlexStrucBody(unsigned idbody,word mkbound,const std::vector<word>& mkclamp,float particlevolume,float density,double youngmod,double poissratio,TpConstitModel constitmodel,float hgfactor,bool staggerdtfsi);
   ~JSphFlexStrucBody();
 
   void ConfigBoundCode(typecode boundcode);
@@ -77,6 +78,7 @@ public:
   float GetYoungMod()const{ return YoungMod; };
   float GetPoissRatio()const{ return PoissRatio; };
   float GetHgFactor()const{ return HgFactor; };
+  bool  UseStaggerDtFSI()const{return StaggerDtFSI;};//<vs_staggerfsi>
 
   float GetParticleMass()const{ return GetParticleVolume()*GetDensity(); };
   tmatrix6f GetConstitMatrix()const{ return ConstitMatrix; };

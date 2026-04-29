@@ -627,6 +627,17 @@ void JDsMooredFloatings::ComputeForcesCpu(unsigned nstep,double timestep,double 
 }
 
 //==============================================================================
+/// Calcula acelaracion y momento angular para aplicar al floating (on CPU).
+//==============================================================================
+void JDsMooredFloatings::ComputeForcesCpu(unsigned nstep,double timestep
+  ,double dt,JDsFtForcePoints* forcepoints)
+{
+  if(SphFluidVel)Run_Exceptioon("Error: SphFluidVel option is enabled.");
+  //-Computes forces.
+  ComputeForces(nstep,timestep,dt,forcepoints);
+}
+
+//==============================================================================
 /// Calculates velocity at indicated points (on CPU).
 //==============================================================================
 template<TpKernel tker> void JDsMooredFloatings::ComputeVelCpu(const tdouble3* pos

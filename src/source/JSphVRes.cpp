@@ -546,15 +546,19 @@ unsigned JSphVRes::CreateListCpu(unsigned npf,unsigned pini,const tdouble3 *pos
     const typecode rcode=code[p];
     if(CODE_IsNormal(rcode) && CODE_IsFluid(rcode)){//-It includes only normal fluid particles (no periodic).
       if(CODE_IsFluidBuffer(rcode)){//-Particles already selected as Buffer.
-        inoutpart[count]=p; count++;
+        const unsigned izone0=unsigned(CODE_GetIzoneFluidBuffer(rcode));
+    	  const unsigned izone=(izone0&CODE_TYPE_FLUID_INOUT015MASK);
+        if(izone ==(nzone)) {
+          inoutpart[count]=p; count++;
+        }
       }
       else{//-Fluid particles no buffer.
         tdouble3 ps=pos[p];
         if(Tracking[nzone]) ps=MovePoint(ps,Matmov[nzone].GetMatrix4d());
         byte zone=255;
-        if(List[nzone]->InZoneBox(ps))zone=byte(0);
+        if(List[nzone]->InZoneBox(ps))zone=byte(nzone);
           if(zone!=255){//-Particulas fluid que pasan a in/out.
-            code[p]=CODE_ToFluidBuffer(rcode,zone)|CODE_TYPE_FLUID_BUFFERNUM; //-Adds 16 to indicate new particle in zone.
+            code[p]=CODE_ToFluidBuffer(rcode,nzone)|CODE_TYPE_FLUID_BUFFERNUM; //-Adds 16 to indicate new particle in zone.
             inoutpart[count]=p; count++;
           }
          // if(List[nzone]->is_Out(pos[p]))code[p]=CODE_SetOutIgnore(rcode);
@@ -574,20 +578,24 @@ unsigned JSphVRes::CreateListCpuInit(unsigned npf,unsigned pini,const tdouble3 *
     const typecode rcode=code[p];
     if(CODE_IsNormal(rcode) && CODE_IsFluid(rcode)){//-It includes only normal fluid particles (no periodic).
       if(CODE_IsFluidBuffer(rcode)){//-Particles already selected as Buffer.
-        inoutpart[count]=p; count++;
+        const unsigned izone0=unsigned(CODE_GetIzoneFluidBuffer(rcode));
+    	  const unsigned izone=(izone0&CODE_TYPE_FLUID_INOUT015MASK);
+        if(izone ==(nzone)) {
+          inoutpart[count]=p; count++;
+        }
       }else{//-Fluid particles no buffer.
         tdouble3 ps=pos[p];
         if(Tracking[nzone]) ps=MovePoint(ps,Matmov[nzone].GetMatrix4d());
         byte zone=255;
-        if(List[nzone]->InZoneBox(ps))zone=byte(0);
+        if(List[nzone]->InZoneBox(ps))zone=byte(nzone);
         if(zone!=255){//-Particulas fluid que pasan a in/out.
-          code[p]=CODE_ToFluidBuffer(rcode,zone)|CODE_TYPE_FLUID_BUFFERNUM; //-Adds 16 to indicate new particle in zone.
+          code[p]=CODE_ToFluidBuffer(rcode,nzone)|CODE_TYPE_FLUID_BUFFERNUM; //-Adds 16 to indicate new particle in zone.
           inoutpart[count]=p; count++;
         }
-        if(List[nzone]->is_Out(ps)){
-          if(!List[nzone]->InZoneBoxMid(ps))code[p]=CODE_TYPE_FLUID_FIXED;
-          else code[p]=CODE_SetOutIgnore(rcode);
-        }
+        // if(List[nzone]->is_Out(ps)){
+        //   if(!List[nzone]->InZoneBoxMid(ps))code[p]=CODE_TYPE_FLUID_FIXED;
+        //   else code[p]=CODE_SetOutIgnore(rcode);
+        // }
       }
     }
   }
@@ -739,7 +747,7 @@ unsigned JSphVRes::ComputeStepCpu(unsigned bufferpartcount,int *bufferpart
 	unsigned newcp=0;
   const unsigned nini=NIni[nzone];
   const unsigned npoints=NPoints[nzone];
-  for(unsigned i=nini;i<npoints;i++){
+  for(unsigned i=nini;i<nini+npoints;i++){
     float mass=PtMass[i];
     if(mass>CSP.massfluid) newcp++;
   }
@@ -754,7 +762,7 @@ void JSphVRes::CreateNewPart(const unsigned idnext,unsigned *dcell,typecode *cod
   unsigned newcp=0;
   const unsigned nini=NIni[nzone];
   const unsigned npoints=NPoints[nzone];
-  for(unsigned i=nini;i<npoints;i++){
+  for(unsigned i=nini;i<nini+npoints;i++){
 	  float mass=PtMass[i];
     if(mass>CSP.massfluid){
       tdouble3 rpos=PtPoints[i];

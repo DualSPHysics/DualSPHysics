@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -60,14 +60,20 @@ void JOutputCsv::Reset(){
 //==============================================================================
 /// Stores data in CSV format.
 //==============================================================================
-void JOutputCsv::SaveCsv(std::string fname,const JDataArrays& arrays
-  ,std::string head)
+void JOutputCsv::Save_Csv(std::string fname,const JDataArrays& arrays
+  ,std::string head,unsigned pini,unsigned pfin)
 {
   if(fun::GetExtension(fname).empty())FileName=fname=fun::AddExtension(fname,"csv");
   const char csvsep=(CsvSepComa? ',': ';');
   const unsigned nf=arrays.Count();
   const unsigned nv=arrays.GetDataCount(true);
-  if(nv!=arrays.GetDataCount(false))Run_ExceptioonFile("The number of values in arrays is not the same.",fname);
+  if(nv!=arrays.GetDataCount(false))Run_ExceptioonFile(
+    "The number of values in arrays is not the same.",fname);
+  if(pfin==UINT_MAX)pfin=nv;
+  if(pini && pini>=nv)Run_ExceptioonFile(
+    "The initial selection is greater than the number of items.",fname);
+  if(pini && pfin>nv)Run_ExceptioonFile(
+    "The selection is outside the limits of the items.",fname);
   if(CreatPath)fun::MkdirPath(fun::GetDirParent(fname));
   ofstream pf;
   pf.open(fname.c_str());
@@ -80,8 +86,10 @@ void JOutputCsv::SaveCsv(std::string fname,const JDataArrays& arrays
       const string units=arrays.GetArrayUnits(cf);
       const int dim=arrays.GetArrayDim(cf);
       if(dim==1)pf << keyname << units << csvsep;
-      else if(dim==3)for(unsigned c=0;c<3;c++)pf << keyname << (c? (c==2? ".z": ".y"): ".x") << units << csvsep;
-      else Run_ExceptioonFile(fun::PrintStr("Dimension %d of array \'%s\' is invalid.",dim,keyname.c_str()),fname);
+      else if(dim==3)for(unsigned c=0;c<3;c++)
+        pf << keyname << (c? (c==2? ".z": ".y"): ".x") << units << csvsep;
+      else Run_ExceptioonFile(fun::PrintStr(
+        "Dimension %d of array \'%s\' is invalid.",dim,keyname.c_str()),fname);
     }
     pf << endl;
     //-Creates vector with output format of arrays.
@@ -90,11 +98,12 @@ void JOutputCsv::SaveCsv(std::string fname,const JDataArrays& arrays
       string fmt=arrays.GetArrayFmt(cf);
       const int dim=arrays.GetArrayDim(cf);
       if(dim==3)fmt=fmt+csvsep+fmt+csvsep+fmt;
-      else if(dim!=1)Run_ExceptioonFile(fun::PrintStr("Dimension %d of array \'%s\' is invalid.",dim,arrays.GetArrayCte(cf).keyname.c_str()),fname);
+      else if(dim!=1)Run_ExceptioonFile(fun::PrintStr(
+        "Dimension %d of array \'%s\' is invalid.",dim,arrays.GetArrayCte(cf).keyname.c_str()),fname);
       outfmt.push_back(fmt);
     }
     //-Saves data.
-    for(unsigned cv=0;cv<nv;cv++){
+    for(unsigned cv=pini;cv<pfin;cv++){
       for(unsigned cf=0;cf<nf;cf++){
         const JDataArrays::StDataArray& ar=arrays.GetArrayCte(cf);
         string fmt=outfmt[cf];
@@ -118,6 +127,24 @@ void JOutputCsv::SaveCsv(std::string fname,const JDataArrays& arrays
     pf.close();
   }
   else Run_ExceptioonFile("Cannot open the file.",fname);
+}
+
+//==============================================================================
+/// Stores data in CSV format.
+//==============================================================================
+void JOutputCsv::SaveCsv(const std::string& fname,const JDataArrays& arrays
+  ,std::string head)
+{
+  Save_Csv(fname,arrays,head,0,UINT_MAX);
+}
+
+//==============================================================================
+/// Stores data in CSV format.
+//==============================================================================
+void JOutputCsv::SaveCsv(const std::string& fname,const JDataArrays& arrays
+  ,unsigned pini,unsigned pfin,std::string head)
+{
+  Save_Csv(fname,arrays,head,pini,pfin);
 }
 
 //==============================================================================

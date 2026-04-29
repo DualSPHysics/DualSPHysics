@@ -1,5 +1,5 @@
 /*
- <DUALSPHYSICS>  Copyright (c) 2025, 
+ <DUALSPHYSICS>  Copyright (c) 2026, 
  Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo, 
  Dr Georgios Fourtakas, Prof. Benedict Rogers, 
  Dr Renato Vacondio, Dr Corrado Altomare, 
@@ -37,8 +37,8 @@ School of Mechanical, Aerospace and Civil Engineering, University of Manchester,
 \section compile_sec Project files
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
-\version 5.4.372
-\date 22-12-2025
+\version 6.0.12 beta
+\date 10-04-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
 
@@ -57,28 +57,27 @@ Please download source files and documentation from <a href="http://dual.sphysic
 #ifdef _WITHGPU
   #include "JSphGpuSingle.h"
 #endif
-#ifdef _WITHMR
+#ifdef _WITHMR  //<vs_vrres_ini>
   #include "JSphVResDriver.h"
   #include "JSphCpuSingle_VRes.h"
   #ifdef _WITHGPU
     #include "JSphGpuSingle_VRes.h"
   #endif
-#endif
+#endif          //<vs_vrres_end>
 
 #pragma warning(disable : 4996) //Cancels sprintf() deprecated.
 
 using namespace std;
 
-JAppInfo AppInfo("DualSPHysics5","v5.4.372","23-12-2025");
-//JAppInfo AppInfo("DualSPHysics5","v5.4.353","ShiftAdv","v0.32","11-12-2024"); //-for user versions.
-//JAppInfo AppInfo("DualSPHysics5","v5.0.???","UserVersion","v1.0","??-??-????"); //-for user versions.
+JAppInfo AppInfo("DualSPHysics6","v6.0.12 beta","10-04-2026");
+//JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================
 /// LGPL License.
 //==============================================================================
 std::string getlicense_lgpl(const std::string& name,bool simple){
   std::string tx=(simple? "": "\n");
-  tx=tx+"\n <"+fun::StrUpper(name)+"> Copyright (c) 2025 by"; 
+  tx=tx+"\n <"+fun::StrUpper(name)+"> Copyright (c) 2026 by"; 
   tx=tx+"\n Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo,";
   tx=tx+"\n Dr Georgios Fourtakas, Prof. Benedict Rogers,";
   tx=tx+"\n Dr Renato Vacondio, Dr Corrado Altomare,";
@@ -127,7 +126,7 @@ bool ShowsVersionInfo(int argc,char** argv,bool show=true){
     features.push_back(fun::JSONProperty("MultiGPU",AVAILABLE_MGPU));
     features.push_back(fun::JSONProperty("CHRONO_Coupling",AVAILABLE_CHRONO));
     features.push_back(fun::JSONProperty("MoorDynPlus_Coupling",AVAILABLE_MOORDYNPLUS));
-    features.push_back(fun::JSONProperty("WaveGen",AVAILABLE_WAVEGEN));
+    features.push_back(fun::JSONProperty("WaveGen",true));
     features.push_back(fun::JSONProperty("FlexStruc",AVAILABLE_FLEXSTRUC)); //<vs_flexstruc>
     features.push_back(fun::JSONProperty("DDT_Fourtakas",true));
     //-Defines main information about the version program.
@@ -192,34 +191,28 @@ int main(int argc, char** argv){
       #ifndef _WITHGPU
         cfg.Cpu=true;
       #endif
-      if(cfg.Cpu){
-        #if defined(_WITHMR)               //<vs_vrres_ini>
-        if(cfg.VRes){
-          JSphVResDriver<JSphCpuSingle_VRes, stinterparmscb> sph;
+      #if defined(_WITHMR)      //<vs_vrres_ini>
+      if(cfg.VRes){
+        if(cfg.Cpu){
+          JSphVResDriver<JSphCpuSingle_VRes,stinterparmscb> sph;
           sph.Run(appname,&cfg,log);
         }else{
-          JSphCpuSingle sph;
-          sph.Run(appname,&cfg,log);        //<vs_vrres_end>
-        }
-        #else
-          JSphCpuSingle sph;
+          #if defined(_WITHGPU)
+          JSphVResDriver<JSphGpuSingle_VRes,StInterParmsbg> sph;
           sph.Run(appname,&cfg,log);
-        #endif
-      }else{
-      #if defined(_WITHGPU) && defined(_WITHMR)               //<vs_vrres_ini>
-      if(cfg.VRes){                             
-        JSphVResDriver<JSphGpuSingle_VRes, StInterParmsbg> sph;
-        sph.Run(appname,&cfg,log);
-      }else{
-        JSphGpuSingle sph;
+          #endif //_WITHGPU
+        }
+      }else
+      #endif //_WITHMR          //<vs_vrres_end>
+      if(cfg.Cpu){
+        JSphCpuSingle sph;
         sph.Run(appname,&cfg,log);
       }
-      #elif defined(_WITHGPU)                                 //<vs_vrres_end>
       else{
+        #if defined(_WITHGPU)
         JSphGpuSingle sph;
         sph.Run(appname,&cfg,log);
-      }
-      #endif
+        #endif //_WITHGPU
       }
     }
     errcode=0;
