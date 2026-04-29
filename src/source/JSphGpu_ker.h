@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -46,8 +46,8 @@ typedef struct StrInterParmsg{
   TpVisco tvisco;
   TpDensity tdensity;
   TpShifting shiftmode;
-  TpMdbc2Mode tmdbc2;              //<vs_m2dbc>
-  bool mnopen;                     //<vs_m2dbcNP>
+  TpMdbc2Mode tmdbc2x;              //<vs_m2dbc>
+  bool bcnopen;                     //<vs_m2dbcNP>
   bool shiftadv;                   //<vs_advshift>
   bool corrector;                  //<vs_advshift>
   bool aleform;                    //<vs_advshift>
@@ -71,7 +71,7 @@ typedef struct StrInterParmsg{
   const float4*      velrho;
   const unsigned*    idp;
   const typecode*    code;
-  const byte*        boundmode;    //<vs_m2dbc>
+  const byte*        boundmodx;    //<vs_m2dbc>
   const float3*      tangenvel;    //<vs_m2dbc>
   const float3*      motionvel;    //<vs_m2dbc>
   const float3*      boundnor;     //<vs_m2dbcNP> 
@@ -105,8 +105,8 @@ typedef struct StrInterParmsg{
     ,TpVisco tvisco
     ,TpDensity tdensity
     ,TpShifting shiftmode
-    ,TpMdbc2Mode tmdbc2         //<vs_m2dbc>
-    ,bool mnopen                //<vs_m2dbcNP>
+    ,TpMdbc2Mode tmdbc2x         //<vs_m2dbc>
+    ,bool bcnopen                //<vs_m2dbcNP>
     ,bool shiftadv              //<vs_advshift>
     ,bool corrector             //<vs_advshift>
     ,bool aleform               //<vs_advshift>
@@ -120,7 +120,7 @@ typedef struct StrInterParmsg{
     ,const unsigned* dcell
     ,const double2* posxy,const double* posz,const float4* poscell
     ,const float4* velrho,const unsigned* idp,const typecode* code
-    ,const byte*   boundmode    //<vs_m2dbc>
+    ,const byte*   boundmodx    //<vs_m2dbc>
     ,const float3* tangenvel    //<vs_m2dbc>
     ,const float3* motionvel    //<vs_m2dbc>
     ,const float3* boundnor     //<vs_m2dbcNP> 
@@ -151,8 +151,8 @@ typedef struct StrInterParmsg{
     this->tvisco=tvisco;
     this->tdensity=tdensity;
     this->shiftmode=shiftmode;
-    this->tmdbc2=tmdbc2;        //<vs_m2dbc>
-    this->mnopen=mnopen;        //<vs_m2dbcNP>
+    this->tmdbc2x=tmdbc2x;        //<vs_m2dbc>
+    this->bcnopen=bcnopen;        //<vs_m2dbcNP>
     this->shiftadv=shiftadv;    //<vs_advshift>
     this->corrector=corrector;  //<vs_advshift>
     this->aleform=aleform;      //<vs_advshift>
@@ -170,7 +170,7 @@ typedef struct StrInterParmsg{
     this->dcell=dcell;
     this->posxy=posxy; this->posz=posz; this->poscell=poscell;
     this->velrho=velrho; this->idp=idp; this->code=code;
-    this->boundmode=boundmode;    //<vs_m2dbc>
+    this->boundmodx=boundmodx;    //<vs_m2dbc>
     this->tangenvel=tangenvel;    //<vs_m2dbc>
     this->motionvel=motionvel;    //<vs_m2dbc>
     this->boundnor=boundnor;      //<vs_m2dbcNP> 
@@ -198,7 +198,6 @@ typedef struct StrInterParmsg{
   }
 
 }StInterParmsg;
-
 
 
 /// Implements a set of functions and CUDA kernels for the particle interaction and system update.
@@ -342,12 +341,14 @@ void ComputeOutputPartsType(byte resmask,bool cmband,bool inverse
 void ComputeOutputPartsMk(byte resmask,bool cmband,bool inverse
   ,typecode mkcode1,typecode mkcode2,unsigned n,unsigned pini
   ,const typecode* code,byte* sel);
-
 //<vs_outpaarts_end>
+
+void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
+  ,double3 domposmin,double3 domposmax,float minkersum,const double2* posxy
+  ,const double* posz,const typecode* code,const float4* velrhop,unsigned ncount
+  ,const double3* npos,float3* ptvel);
 
 }
 
-
 #endif
-
 

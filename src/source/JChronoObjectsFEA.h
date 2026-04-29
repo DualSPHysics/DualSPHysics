@@ -100,7 +100,7 @@ class JChronoObjectsFEA : protected JObject
 private:
   static JChronoData* ChronoDataXml; ///<Chrono data loaded from XML. | Datos de Chrono cargados del XML.
 
-  JLog2* Log;							   ///<Shows the information in the console and in Run.out file. | Muestra la información en la consola y en el fichero Run.out.
+  JLog2* Log;							   ///<Shows the information in the console and in Run.out file. | Muestra la informacion en la consola y en el fichero Run.out.
   //-Const attributes
   const bool Cpu;            ///<Indicates the execution only on CPU. | Indica la ejecucion solo en CPU.
   const bool Simulate2D;	   ///<Indicates if the domain is 2D (true) or 3D (false). | Indica si el dominio es 2D (true) o 3D (false).
@@ -172,7 +172,7 @@ private:
   double DtOut;             ///<Save frequency. | Frecuencia de guardado.
   unsigned Precision;       ///<Number of digits to save (default=6). | Numero de digitos a guardar (default=6).
   
-  JLog2* Log;                ///<Shows the information in the console and in Run.out file. | Muestra la información en la consola y en el fichero Run.out.
+  JLog2* Log;                ///<Shows the information in the console and in Run.out file. | Muestra la informacion en la consola y en el fichero Run.out.
 
   //-Const attributes
   const bool Debug;          ///<To give extra information by console and saving it in csv files. | Para dar informacion extra por consola y guardandola en ficheros csv.
@@ -189,7 +189,7 @@ private:
   double Yref;               ///<The Y-Position of the beam for 2D cases. | Posicion Y de la viga en casos 2D.
   bool Backward;             ///<Indicates if the first node is the higher of the beam. | Indica si el primer nodo de la viga es el mas alto.
   bool UseGravity;           ///<Indicates if the gravity will be computed by each beam particle. | Indica si se computara la gravedad en cada particula de la viga.
-  bool UseLinLoads;          ///<Indicates if the forces will be applied as linear loads along the beam, otherwise the forces will be applied on the nodes. | Indica si las fuerzas se aplicarán como cargas lineales a lo largo de la viga, de lo contrario, las fuerzas se aplicarán en los nodos.
+  bool UseLinLoads;          ///<Indicates if the forces will be applied as linear loads along the beam, otherwise the forces will be applied on the nodes. | Indica si las fuerzas se aplicaran como cargas lineales a lo largo de la viga, de lo contrario, las fuerzas se aplicaran en los nodos.
   bool ComputeStress;        ///<Indicates if the stress is calculated or not. | Indica si se calcula el stress o no.
 
   //-Pointer to from other classes

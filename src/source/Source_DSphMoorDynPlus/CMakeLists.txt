@@ -15,8 +15,8 @@ endif()
 # --------------------------
 # 1. Source files
 # --------------------------
-set(SRC DSphMoorDynPlus.cpp FunMoorDynPlus.cpp IBody.cpp IConnection.cpp IEnvironment.cpp ILine.cpp IQSlines.cpp IOutput.cpp Misc.cpp MoorDynPlus.cpp )
-set(HEADER FunMoorDynPlus.h IApi.h IBody.h IConnection.h IEnvironment.h ILine.h IQSlines.h IOutput.h TypesMoorDynPlus.h Misc.h MoorDynPlus.h )
+set(SRC DSphMoorDynPlus.cpp FunMoorDynPlus.cpp IBody.cpp IConnection.cpp IEnvironment.cpp ILine.cpp IQSlines.cpp IOutput.cpp IWaves.cpp Misc.cpp MoorDynPlus.cpp )
+set(HEADER FunMoorDynPlus.h IApi.h IBody.h IConnection.h IEnvironment.h ILine.h IQSlines.h IOutput.h IWaves.h TypesMoorDynPlus.h Misc.h MoorDynPlus.h )
 set(SRC_EXTRA kiss_fft.c)
 set(HEADER_EXTRA _kiss_fft_guts.h kiss_fft.h kissfft.hh)
 set(DSPH_SRC ../Functions.cpp ../FunGeo3d.cpp ../JDataArrays.cpp ../JException.cpp ../JLog2.cpp ../JObject.cpp ../JSaveCsv2.cpp ../JSpVtkShape.cpp ../JRangeFilter.cpp ../JXml.cpp ../tinystr.cpp ../tinyxml.cpp ../tinyxmlerror.cpp ../tinyxmlparser.cpp )

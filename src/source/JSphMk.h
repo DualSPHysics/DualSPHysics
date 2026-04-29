@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -37,6 +37,7 @@
 
 class JCaseParts;
 class JPartDataHead;
+class JDsMixBound;
 
 //##############################################################################
 //# JSphMkBlock
@@ -45,6 +46,7 @@ class JPartDataHead;
 class JSphMkBlock : public JObject
 {
 private:
+  byte BoundMode;
   bool PosDefined;
   tdouble3 PosMin;
   tdouble3 PosMax;
@@ -69,6 +71,8 @@ public:
   void SetPosMinMax(const tdouble3& pmin,const tdouble3& pmax){ 
     PosDefined=true; PosMin=pmin; PosMax=pmax;
   }
+  void SetBoundMode(byte boundmode){ BoundMode=boundmode; }
+  byte GetBoundMode()const{ return(BoundMode); }
 };
 
 
@@ -103,6 +107,8 @@ public:
   ~JSphMk();
   void Reset();
   void Config(const JCaseParts* parts);
+  void ConfigMixBounds(const JDsMixBound* mixbounds,byte* vbounddata
+    ,byte& mixbounduse,bool& nopenuse);
 
   unsigned Size()const{ return(MkListSize); }
   const JSphMkBlock* Mkblock(unsigned c)const{ return(MkList[c]); }

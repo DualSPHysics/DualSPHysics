@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -40,6 +40,7 @@ class JXml;
 class TiXmlElement;
 class JSpVtkShape;
 class JSphMk;
+class JDsOutputParts;
 
 //##############################################################################
 //# XML format in _FmtXML_OutputParts.xml.
@@ -48,7 +49,7 @@ class JSphMk;
 //##############################################################################
 //# JDsOutputPartsOp
 //##############################################################################
-/// \brief Base clase for filter configurations.
+/// \brief Base class for filter configurations.
 class JDsOutputPartsOp : public JObject
 {
 public:
@@ -80,6 +81,7 @@ public:
   }
 
 public:
+  const JDsOutputParts* Head;
   const unsigned Id;
   const TpOutputParts Type;
   const bool Inverse;       ///<Inverse selection.
@@ -92,10 +94,10 @@ public:
   const tdouble3 FtFollowCen0; ///<Initial center of floating to follow.
 
 public:
-  JDsOutputPartsOp(unsigned id,TpOutputParts type
+  JDsOutputPartsOp(const JDsOutputParts* head,unsigned id,TpOutputParts type
     ,bool inverse,bool cmband,byte bitres,byte bitprev
     ,unsigned ftid,unsigned ftmkb=UINT_MAX,tdouble3 ftcen=TDouble3(0))
-    :Id(id),Type(type),Inverse(inverse),CombineAnd(cmband)
+    :Head(head),Id(id),Type(type),Inverse(inverse),CombineAnd(cmband)
     ,BitResult(bitres),BitResultPrev(bitprev)
     ,FtFollowId(ftid),FtFollowMkb(ftmkb),FtFollowCen0(ftcen)
   { 
@@ -108,10 +110,12 @@ public:
   virtual void SaveVtkConfig(double size,JSpVtkShape* ss)const{ };
 
   virtual void ComputeFilterCpu(unsigned np,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const=0;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const=0;
 #ifdef _WITHGPU
   virtual void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const=0;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const=0;
 #endif
 };
 
@@ -119,16 +123,16 @@ public:
 //##############################################################################
 //# JDsOutputPartsOp_Init
 //##############################################################################
-/// \brief Base clase for filter configurations.
+/// \brief Base class for filter configurations.
 class JDsOutputPartsOp_Init : public JDsOutputPartsOp
 {
 protected:
   const bool SelAll;
 
 public:
-  JDsOutputPartsOp_Init(unsigned id,bool selall,byte bitres
-    ,const JXml* sxml,const TiXmlElement* ele)
-    :JDsOutputPartsOp(id,OPA_Init,false,false,bitres,0,UINT_MAX)
+  JDsOutputPartsOp_Init(const JDsOutputParts* head,unsigned id,bool selall
+    ,byte bitres,const JXml* sxml,const TiXmlElement* ele)
+    :JDsOutputPartsOp(head,id,OPA_Init,false,false,bitres,0,UINT_MAX)
     ,SelAll(selall)
   { ReadXmlExtra(sxml,ele); } 
   void Reset(){}
@@ -137,10 +141,12 @@ public:
   void GetConfig(std::vector<std::string>& lines)const;
 
   void ComputeFilterCpu(unsigned np,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #ifdef _WITHGPU
   void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #endif
 };
 
@@ -148,17 +154,17 @@ public:
 //##############################################################################
 //# JDsOutputPartsOp_GroupFin
 //##############################################################################
-/// \brief Base clase for filter configurations.
+/// \brief Base class for filter configurations.
 class JDsOutputPartsOp_GroupFin : public JDsOutputPartsOp
 {
 protected:
   const bool SelAll;
 
 public:
-  JDsOutputPartsOp_GroupFin(unsigned id,bool selall
+  JDsOutputPartsOp_GroupFin(const JDsOutputParts* head,unsigned id,bool selall
     ,bool inverse,bool cmband,byte bitres,byte bitprev
     ,const JXml* sxml,const TiXmlElement* ele)
-    :JDsOutputPartsOp(id,OPA_GroupFin,inverse,cmband,bitres,bitprev,UINT_MAX)
+    :JDsOutputPartsOp(head,id,OPA_GroupFin,inverse,cmband,bitres,bitprev,UINT_MAX)
     ,SelAll(selall)
   { ReadXmlExtra(sxml,ele); } 
   void Reset(){}
@@ -167,10 +173,12 @@ public:
   void GetConfig(std::vector<std::string>& lines)const;
 
   void ComputeFilterCpu(unsigned np,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #ifdef _WITHGPU
   void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #endif
 };
 
@@ -178,7 +186,7 @@ public:
 //##############################################################################
 //# JDsOutputPartsOp_Pos
 //##############################################################################
-/// \brief Base clase for filter configurations.
+/// \brief Base class for filter configurations.
 class JDsOutputPartsOp_Pos : public JDsOutputPartsOp
 {
 protected:
@@ -188,10 +196,10 @@ protected:
   tdouble3 PosMax;
 
 public:
-  JDsOutputPartsOp_Pos(unsigned id,bool inverse,bool cmband
-    ,byte bitres,unsigned ftid,unsigned ftmkb,tdouble3 ftcen
+  JDsOutputPartsOp_Pos(const JDsOutputParts* head,unsigned id,bool inverse
+    ,bool cmband,byte bitres,unsigned ftid,unsigned ftmkb,tdouble3 ftcen
     ,const JXml* sxml,const TiXmlElement* ele)
-    :JDsOutputPartsOp(id,OPA_Pos,inverse,cmband,bitres,0
+    :JDsOutputPartsOp(head,id,OPA_Pos,inverse,cmband,bitres,0
       ,ftid,ftmkb,ftcen)
   { ReadXmlExtra(sxml,ele); } 
   void Reset();
@@ -201,10 +209,12 @@ public:
   void SaveVtkConfig(double size,JSpVtkShape* ss)const;
 
   void ComputeFilterCpu(unsigned np,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #ifdef _WITHGPU
   void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #endif
 };
 
@@ -212,7 +222,7 @@ public:
 //##############################################################################
 //# JDsOutputPartsOp_Plane
 //##############################################################################
-/// \brief Base clase for filter configurations.
+/// \brief Base class for filter configurations.
 class JDsOutputPartsOp_Plane: public JDsOutputPartsOp
 {
 protected:
@@ -223,10 +233,10 @@ protected:
   tplane3d Plane;
 
 public:
-  JDsOutputPartsOp_Plane(unsigned id,bool inverse,bool cmband
-    ,byte bitres,unsigned ftid,unsigned ftmkb,tdouble3 ftcen
+  JDsOutputPartsOp_Plane(const JDsOutputParts* head,unsigned id,bool inverse
+    ,bool cmband,byte bitres,unsigned ftid,unsigned ftmkb,tdouble3 ftcen
     ,const JXml* sxml,const TiXmlElement* ele)
-    :JDsOutputPartsOp(id,OPA_Plane,inverse,cmband,bitres,0
+    :JDsOutputPartsOp(head,id,OPA_Plane,inverse,cmband,bitres,0
       ,ftid,ftmkb,ftcen)
   { ReadXmlExtra(sxml,ele); } 
   void Reset();
@@ -236,10 +246,12 @@ public:
   void SaveVtkConfig(double size,JSpVtkShape* ss)const;
 
   void ComputeFilterCpu(unsigned np,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #ifdef _WITHGPU
   void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #endif
 };
 
@@ -247,7 +259,7 @@ public:
 //##############################################################################
 //# JDsOutputPartsOp_Sphere
 //##############################################################################
-/// \brief Base clase for filter configurations.
+/// \brief Base class for filter configurations.
 class JDsOutputPartsOp_Sphere: public JDsOutputPartsOp
 {
 protected:
@@ -256,10 +268,10 @@ protected:
   double Radius;
 
 public:
-  JDsOutputPartsOp_Sphere(unsigned id,bool inverse,bool cmband
-    ,byte bitres,unsigned ftid,unsigned ftmkb,tdouble3 ftcen
+  JDsOutputPartsOp_Sphere(const JDsOutputParts* head,unsigned id,bool inverse
+    ,bool cmband,byte bitres,unsigned ftid,unsigned ftmkb,tdouble3 ftcen
     ,const JXml* sxml,const TiXmlElement* ele)
-    :JDsOutputPartsOp(id,OPA_Sphere,inverse,cmband,bitres,0
+    :JDsOutputPartsOp(head,id,OPA_Sphere,inverse,cmband,bitres,0
       ,ftid,ftmkb,ftcen)
   { ReadXmlExtra(sxml,ele); } 
   void Reset();
@@ -269,10 +281,12 @@ public:
   void SaveVtkConfig(double size,JSpVtkShape* ss)const;
 
   void ComputeFilterCpu(unsigned np,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #ifdef _WITHGPU
   void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #endif
 };
 
@@ -280,7 +294,7 @@ public:
 //##############################################################################
 //# JDsOutputPartsOp_Cylinder
 //##############################################################################
-/// \brief Base clase for filter configurations.
+/// \brief Base class for filter configurations.
 class JDsOutputPartsOp_Cylinder: public JDsOutputPartsOp
 {
 protected:
@@ -293,10 +307,10 @@ protected:
   double Distance;
 
 public:
-  JDsOutputPartsOp_Cylinder(unsigned id,bool inverse,bool cmband
-    ,byte bitres,unsigned ftid,unsigned ftmkb,tdouble3 ftcen
+  JDsOutputPartsOp_Cylinder(const JDsOutputParts* head,unsigned id,bool inverse
+    ,bool cmband,byte bitres,unsigned ftid,unsigned ftmkb,tdouble3 ftcen
     ,const JXml* sxml,const TiXmlElement* ele)
-    :JDsOutputPartsOp(id,OPA_Cylinder,inverse,cmband,bitres,0
+    :JDsOutputPartsOp(head,id,OPA_Cylinder,inverse,cmband,bitres,0
       ,ftid,ftmkb,ftcen)
   { ReadXmlExtra(sxml,ele); } 
   void Reset();
@@ -306,10 +320,12 @@ public:
   void SaveVtkConfig(double size,JSpVtkShape* ss)const;
 
   void ComputeFilterCpu(unsigned np,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #ifdef _WITHGPU
   void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #endif
 };
 
@@ -317,16 +333,16 @@ public:
 //##############################################################################
 //# JDsOutputPartsOp_Type
 //##############################################################################
-/// \brief Base clase for filter configurations.
+/// \brief Base class for filter configurations.
 class JDsOutputPartsOp_Type : public JDsOutputPartsOp
 {
 protected:
   byte Types;
 
 public:
-  JDsOutputPartsOp_Type(unsigned id,bool inverse,bool cmband
-    ,byte bitres,const JXml* sxml,const TiXmlElement* ele)
-    :JDsOutputPartsOp(id,OPA_Type,inverse,cmband,bitres,0,UINT_MAX)
+  JDsOutputPartsOp_Type(const JDsOutputParts* head,unsigned id,bool inverse
+    ,bool cmband,byte bitres,const JXml* sxml,const TiXmlElement* ele)
+    :JDsOutputPartsOp(head,id,OPA_Type,inverse,cmband,bitres,0,UINT_MAX)
   { ReadXmlExtra(sxml,ele); } 
   void Reset();
   void ReadXmlExtra(const JXml* sxml,const TiXmlElement* ele);
@@ -334,10 +350,12 @@ public:
   void GetConfig(std::vector<std::string>& lines)const;
 
   void ComputeFilterCpu(unsigned np,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #ifdef _WITHGPU
   void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #endif
 };
 
@@ -345,7 +363,7 @@ public:
 //##############################################################################
 //# JDsOutputPartsOp_Mk
 //##############################################################################
-/// \brief Base clase for filter configurations.
+/// \brief Base class for filter configurations.
 class JDsOutputPartsOp_Mk : public JDsOutputPartsOp
 {
 protected:
@@ -355,10 +373,10 @@ protected:
   const JSphMk* MkInfo;
 
 public:
-  JDsOutputPartsOp_Mk(unsigned id,bool inverse,bool cmband
-    ,byte bitres,const JXml* sxml,const TiXmlElement* ele
+  JDsOutputPartsOp_Mk(const JDsOutputParts* head,unsigned id,bool inverse
+    ,bool cmband,byte bitres,const JXml* sxml,const TiXmlElement* ele
     ,const JSphMk* mkinfo)
-    :JDsOutputPartsOp(id,OPA_Mk,inverse,cmband,bitres,0,UINT_MAX),MkInfo(mkinfo)
+    :JDsOutputPartsOp(head,id,OPA_Mk,inverse,cmband,bitres,0,UINT_MAX),MkInfo(mkinfo)
   { ReadXmlExtra(sxml,ele); } 
   void Reset();
   void ReadXmlExtra(const JXml* sxml,const TiXmlElement* ele);
@@ -366,10 +384,12 @@ public:
   void GetConfig(std::vector<std::string>& lines)const;
 
   void ComputeFilterCpu(unsigned np,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #ifdef _WITHGPU
   void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #endif
 };
 
@@ -380,20 +400,24 @@ public:
 /// \brief Manage the filter to save particles in files PART_XXXX.
 class JDsOutputParts : protected JObject
 {
-private:
-  const bool Cpu;
+public:
+  const bool   Cpu;
+  const bool   Simulate2D;  ///<Toggles 2D simulation (cancels forces in Y axis).
+  const double Dp;          ///<Initial distance between particles [m].
+  const float  KernelSize;  ///<Maximum interaction distance between particles (KernelK*KernelH).
   const double VtkSize;
-  int Nparts;  ///<Ignore filters every nparts output files (default=0).
+
+private:
+  int Nparts;               ///<Ignore filters every nparts output files (default=0).
 
   std::vector<JDsOutputPartsOp*> List;
-
+  
   void ReadXml(const JXml* sxml,const TiXmlElement* ele,byte level
     ,const JSphMk* mkinfo,unsigned ftcount,const StFloatingData* ftobjs);
   void SaveVtkConfig(double size)const;
 
 public:
-  JDsOutputParts(bool cpu,double vtksize);
-
+  JDsOutputParts(bool cpu,bool sim2d,double dp,float kernelsize,double vtksize);
   ~JDsOutputParts();
   void Reset();
 
@@ -408,10 +432,12 @@ public:
   void UpdateFtPos(unsigned ftcount,const StFloatingData* ftobjs);
 
   void ComputeFilterCpu(unsigned n,const unsigned* idp
-    ,const tdouble3* pos,const typecode* code,byte* sel)const;
+    ,const tdouble3* pos,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #ifdef _WITHGPU
   void ComputeFilterGpu(unsigned np,const double2* posxy
-    ,const double*posz,const typecode* code,byte*sel)const;
+    ,const double* posz,const typecode* code,const byte* bfilter
+    ,byte* sel)const;
 #endif
 
 };

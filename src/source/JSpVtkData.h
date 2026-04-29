@@ -1,6 +1,6 @@
 ﻿//HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -24,6 +24,7 @@
 #include "TypesDef.h"
 #include "JObject.h"
 #include <string>
+#include <vector>
 
 class JDataArrays;
 
@@ -38,7 +39,11 @@ public:
   JSpVtkData();
   ~JSpVtkData();
   void SaveVtk(std::string file,const JDataArrays& arrays,std::string posfield);
+  void SaveVtkLines(std::string file,const JDataArrays& arrays,std::string posfield
+    ,const std::vector<unsigned>* nodesline,const JDataArrays* datasegs=NULL);
   static void Save(std::string file,const JDataArrays& arrays,std::string posfield);
+  static void SaveLines(std::string file,const JDataArrays& arrays,std::string posfield
+    ,const std::vector<unsigned>* nodesline,const JDataArrays* datasegs=NULL);
 };
 
 #endif

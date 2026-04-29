@@ -44,6 +44,7 @@
 
 #include "JObject.h"
 #include "DualSphDef.h"
+
 #include <string>
 #include <sstream>
 #include <iostream>
@@ -121,6 +122,7 @@ protected:
   double NextTime;
   double LastTimeOk;
 
+protected:
   unsigned CreateObjFiles(std::string idname,const std::vector<unsigned>& mkbounds
     ,std::string datadir,std::string mfile,byte normalmode,std::string diroutobj,std::string xmlrow);
 
@@ -144,6 +146,7 @@ protected:
   void SetVarScaleForce(const double timestep);
   void ReadLinkCoeffs(JChLink* link,const JXml* sxml,TiXmlElement* ele,bool islinklock=false);
   void ReadScaleForces(const JXml* sxml,TiXmlElement* lis);
+
   //<vs_chronofea_ini>
   void ReadNodes(const JXml* sxml,TiXmlElement* lis)const;
   JChNodeFea* ReadSingleNode(const JXml* sxml,TiXmlElement* lis,const std::string xmlrow)const;

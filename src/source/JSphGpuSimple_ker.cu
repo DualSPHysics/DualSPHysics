@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -130,20 +130,21 @@ void Resety(unsigned n,unsigned ini,float3* v,cudaStream_t stm){
 /// El valor de Vel para bound siempre se pone a cero.
 //------------------------------------------------------------------------------
 template<bool floating,bool shift,bool inout> __global__ void KerComputeStepVerlet
-  (unsigned n,unsigned npb,bool mdbc2,bool mnopen,float rhopzero,float rhopoutmin
-  ,float rhopoutmax,const float4* velrho1,const float4* velrho2,const byte* boundmode
+  (unsigned n,unsigned npb,bool mdbc2x,bool bcnopen,float rhopzero,float rhopoutmin
+  ,float rhopoutmax,float4* velrho1,float4* velrho2,const byte* boundmodx
   ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel
   ,const float4* nopenshift,double dt,double dt205,double dt2,float3 gravity
-  ,double2* movxy,double* movz,typecode* code,float4* velrhonew)
+  ,double2* movxy,double* movz,typecode* code,float4* velrhonew,bool staggerfsi)//<vs_staggerfsi>
 {
   unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
   if(p<n){
     if(p<npb){ //-Particles: Fixed & Moving.
-      if(mdbc2 && boundmode[p]>=BMODE_MDBC2)velrhonew[p]=velrho2[p]; //-For mDBC2. //<vs_m2dbc>
-      else{ //-For DBC and mDBC (BSLIP_OldVel0).
+      if(mdbc2x && boundmodx[p]>=BCM_MDBC2_T0)velrhonew[p]=velrho2[p]; //-For mDBC2. //<vs_m2dbc>
+      else{//-For some particles using DBC and mDBC (BSLIP_OldVel0).
         float rrho=float(double(velrho2[p].w)+dt2*ar[p]);
         rrho=(rrho<rhopzero? rhopzero: rrho); //-To prevent absorption of fluid particles by boundaries. | Evita q las boundary absorvan a las fluidas.
         velrhonew[p]=make_float4(0,0,0,rrho);
+        if(staggerfsi)velrho1[p].w=rrho;//-To keep rho in Velrho and VelrhoM1_g to be the same (during structure updates)
       }
     }
     else{ //-Particles: Floating & Fluid.
@@ -175,7 +176,7 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepVerl
           float(double(rvelrho2.z) + acegrz*dt2),
           rhonew);
         //-Adding no-penetration correction velocity for mDBC.
-        if(mnopen){//<vs_m2dbcNP_ini>
+        if(bcnopen){//<vs_m2dbcNP_ini>
           const float4 rnopen=nopenshift[p];
           if(rnopen.w>5.f){ //-Check if correction should be applied or not.
             if(rnopen.x!=0){
@@ -218,7 +219,7 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepVerl
         velrhonew[p]=rvelrhonew;
       }
       else{ //-Particles: Floating.
-        if(!mdbc2 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
+        if(!boundmodx || boundmodx[p]<BCM_MDBC2_T0) //-For DBC or mDBC1. //<vs_m2dbc>
           rvel1.w=(rhonew<rhopzero? rhopzero: rhonew); //-To prevent absorption of fluid particles by boundaries. | Evita q las floating absorvan a las fluidas.
         velrhonew[p]=rvel1;
       }
@@ -229,32 +230,32 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepVerl
 /// Updates particles according to forces and dt using Verlet. 
 /// Actualizacion de particulas segun fuerzas y dt usando Verlet.
 //==============================================================================
-void ComputeStepVerlet(bool floating,bool shift,bool inout,bool mdbc2,bool mnopen
-  ,unsigned np,unsigned npb,const float4* velrho1,const float4* velrho2
-  ,const byte* boundmode,const float* ar,const float3* ace
+void ComputeStepVerlet(bool floating,bool shift,bool inout,bool mdbc2x,bool bcnopen
+  ,unsigned np,unsigned npb,float4* velrho1,float4* velrho2
+  ,const byte* boundmodx,const float* ar,const float3* ace
   ,const float4* shiftposfs,const float3* indirvel,const float4* nopenshift,double dt,double dt2
   ,float rhopzero,float rhopoutmin,float rhopoutmax,tfloat3 gravity
-  ,typecode* code,double2* movxy,double* movz,float4* velrhonew,cudaStream_t stm)
+  ,typecode* code,double2* movxy,double* movz,float4* velrhonew,bool staggerfsi,cudaStream_t stm) //<vs_staggerfsi>
 {
   double dt205=(0.5*dt*dt);
   if(np){
     dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
     if(inout){      const bool tinout=true;
       if(shift){    const bool shift=true;
-        if(floating)KerComputeStepVerlet<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew);
-        else        KerComputeStepVerlet<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew);
+        if(floating)KerComputeStepVerlet<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew,staggerfsi);//<vs_staggerfsi>
+        else        KerComputeStepVerlet<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew,staggerfsi);//<vs_staggerfsi>
       }else{        const bool shift=false;
-        if(floating)KerComputeStepVerlet<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew);
-        else        KerComputeStepVerlet<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew);
+        if(floating)KerComputeStepVerlet<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew,staggerfsi);//<vs_staggerfsi>
+        else        KerComputeStepVerlet<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew,staggerfsi);//<vs_staggerfsi>
       }
     }
     else{           const bool tinout=false;
       if(shift){    const bool shift=true;
-        if(floating)KerComputeStepVerlet<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew);
-        else        KerComputeStepVerlet<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew);
+        if(floating)KerComputeStepVerlet<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew,staggerfsi);//<vs_staggerfsi>
+        else        KerComputeStepVerlet<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew,staggerfsi);//<vs_staggerfsi>
       }else{        const bool shift=false;
-        if(floating)KerComputeStepVerlet<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew);
-        else        KerComputeStepVerlet<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew);
+        if(floating)KerComputeStepVerlet<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew,staggerfsi);//<vs_staggerfsi>
+        else        KerComputeStepVerlet<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,rhopzero,rhopoutmin,rhopoutmax,velrho1,velrho2,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,dt,dt205,dt2,Float3(gravity),movxy,movz,code,velrhonew,staggerfsi);//<vs_staggerfsi>
       }
     }
   }
@@ -265,7 +266,7 @@ void ComputeStepVerlet(bool floating,bool shift,bool inout,bool mdbc2,bool mnope
 /// Calcula los nuevos valores de Pos, Vel y Rhop (usando para Symplectic-Predictor).
 //------------------------------------------------------------------------------
 template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymplecticPre
-  (unsigned n,unsigned npb,bool mdbc2,const float4* velrhopre,const byte* boundmode
+  (unsigned n,unsigned npb,bool mdbc2x,const float4* velrhopre,const byte* boundmodx
   ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel
   ,double dtm,float rhopzero,float rhopoutmin,float rhopoutmax,float3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
@@ -275,7 +276,7 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
   if(p<n){
     if(p<npb){ //-Particles: Fixed & Moving.
       float4 vr=velrhopre[p];
-      if(!mdbc2 || boundmode[p]<BMODE_MDBC2){ //-For DBC or mDBC1 //<vs_m2dbc>
+      if(!mdbc2x || boundmodx[p]<BCM_MDBC2_T0){ //-For DBC or mDBC1 //<vs_m2dbc>
         vr.w=float(double(vr.w)+dtm*ar[p]);
         vr.w=(vr.w<rhopzero? rhopzero: vr.w); //-To prevent absorption of fluid particles by boundaries. | Evita que las boundary absorvan a las fluidas.
       }
@@ -315,7 +316,7 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
         //-Restore data of vres buffer particles.            //<vs_vrres>
         if(CODE_IsFluidBuffer(rcode)) rvelrhonew=rvelrhopre; //<vs_vrres>
         #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-        if(divclean)rpsicleannew=rpsicleanpre+psicleanrhs[p]*dtm;
+        if(divclean)rpsicleannew=float(double(rpsicleanpre)+double(psicleanrhs[p])*dtm);
         #endif                     //<vs_divclean_end>
 
         //-Restore data of inout particles.
@@ -338,7 +339,7 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
         }
       }
       else{ //-Particles: Floating.
-        if(!mdbc2 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
+        if(!mdbc2x || boundmodx[p]<BCM_MDBC2_T0) //<vs_m2dbc>
           rvelrhonew.w=(rvelrhonew.w<rhopzero? rhopzero: rvelrhonew.w); //-To prevent absorption of fluid particles by boundaries. | Evita q las floating absorvan a las fluidas.
       }
       //-Stores new velocity and density.
@@ -354,8 +355,8 @@ template<bool floating,bool shift,bool inout> __global__ void KerComputeStepSymp
 /// Updates particles using Symplectic-Predictor.
 /// Actualizacion de particulas usando Symplectic-Predictor.
 //==============================================================================   
-void ComputeStepSymplecticPre(bool floating,bool shift,bool inout,bool mdbc2
-  ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmode
+void ComputeStepSymplecticPre(bool floating,bool shift,bool inout,bool mdbc2x
+  ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmodx
   ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel
   ,double dtm,float rhopzero,float rhopoutmin,float rhopoutmax,tfloat3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
@@ -366,20 +367,20 @@ void ComputeStepSymplecticPre(bool floating,bool shift,bool inout,bool mdbc2
     dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
     if(inout){      const bool tinout=true;
       if(shift){    const bool shift=true;
-        if(floating)KerComputeStepSymplecticPre<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
-        else        KerComputeStepSymplecticPre<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        if(floating)KerComputeStepSymplecticPre<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        else        KerComputeStepSymplecticPre<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
       }else{        const bool shift=false;
-        if(floating)KerComputeStepSymplecticPre<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
-        else        KerComputeStepSymplecticPre<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        if(floating)KerComputeStepSymplecticPre<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        else        KerComputeStepSymplecticPre<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
       }
     }
     else{           const bool tinout=false;
       if(shift){    const bool shift=true;
-        if(floating)KerComputeStepSymplecticPre<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
-        else        KerComputeStepSymplecticPre<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        if(floating)KerComputeStepSymplecticPre<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        else        KerComputeStepSymplecticPre<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
       }else{        const bool shift=false;
-        if(floating)KerComputeStepSymplecticPre<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
-        else        KerComputeStepSymplecticPre<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        if(floating)KerComputeStepSymplecticPre<true ,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        else        KerComputeStepSymplecticPre<false,shift,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,dtm,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
       }
     }
   }
@@ -393,22 +394,23 @@ void ComputeStepSymplecticPre(bool floating,bool shift,bool inout,bool mdbc2
 /// Pone vel de contorno a cero.
 //------------------------------------------------------------------------------
 template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerComputeStepSymplecticCor
-  (unsigned n,unsigned npb,bool mdbc2,bool mnopen,const float4* velrhopre,const byte* boundmode
+  (unsigned n,unsigned npb,bool mdbc2x,bool bcnopen,const float4* velrhopre,const byte* boundmodx
   ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel
   ,const float4* nopenshift
   ,const float4* shiftvel //<vs_advshift>
   ,double dtm,double dt,float rhopzero,float rhopoutmin,float rhopoutmax,float3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
-  ,float* psiclean,const float* psicleanpre,const float* psicleanrhs,bool divclean)  //<vs_divclean>
+  ,float* psiclean,const float* psicleanpre,const float* psicleanrhs,bool divclean //<vs_divclean>
+  ,bool staggerfsi) //<vs_staggerfsi>
 {
   unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
   if(p<n){
     if(p<npb){ //-Particles: Fixed & Moving.
-      if(!mdbc2 || boundmode[p]<BMODE_MDBC2){
+      if(!mdbc2x || boundmodx[p]<BCM_MDBC2_T0){
         const double epsilon_rdot=(-double(ar[p])/double(velrho[p].w))*dt;
         float rrho=float(double(velrhopre[p].w) * (2.-epsilon_rdot)/(2.+epsilon_rdot));
         rrho=(rrho<rhopzero? rhopzero: rrho); //-To prevent absorption of fluid particles by boundaries. | Evita q las boundary absorvan a las fluidas.
-        velrho[p]=make_float4(0,0,0,rrho);
+        velrho[p]=staggerfsi?make_float4(velrhopre[p].x,velrhopre[p].y,velrhopre[p].z,rrho):make_float4(0,0,0,rrho);
       }
       else velrho[p]=velrhopre[p]; //-For mDBC2. //<vs_m2dbc>
     }
@@ -436,14 +438,14 @@ template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerC
         //-Restore data of vres buffer particles.           //<vs_vrres>
         if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrho[p]; //<vs_vrres>
         #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-        if(divclean)rpsicleannew=rpsicleanpre+psicleanrhs[p]*dt;
+        if(divclean)rpsicleannew=float(double(rpsicleanpre)+double(psicleanrhs[p])*dt);
         #endif                     //<vs_divclean_end>
         //-Calculate displacement. | Calcula desplazamiento.
         double dx=(double(rvelrhopre.x)+double(rvelrhonew.x)) * dtm;
         double dy=(double(rvelrhopre.y)+double(rvelrhonew.y)) * dtm;
         double dz=(double(rvelrhopre.z)+double(rvelrhonew.z)) * dtm;
         //-Adding no-penetration correction velocity for mDBC.
-        if(mnopen){//<vs_m2dbcNP_ini>
+        if(bcnopen){//<vs_m2dbcNP_ini>
           const float4 rnopen=nopenshift[p];
           if(rnopen.w>5.f){ //-Check if correction should be applied or not.
             if(rnopen.x!=0){
@@ -499,7 +501,7 @@ template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerC
         }
       }
       else{ //-Particles: Floating.
-        if(!mdbc2 || boundmode[p]<BMODE_MDBC2) //<vs_m2dbc>
+        if(!mdbc2x || boundmodx[p]<BCM_MDBC2_T0) //<vs_m2dbc>
           rvelrhonew.w=(rvelrhonew.w<rhopzero? rhopzero: rvelrhonew.w); //-To prevent absorption of fluid particles by boundaries. | Evita q las floating absorvan a las fluidas.
       }
       //-Stores new velocity and density.
@@ -516,8 +518,8 @@ template<bool floating,bool shift,bool shiftadv,bool inout> __global__ void KerC
 /// Actualizacion de particulas usando Symplectic-Corrector.
 //==============================================================================   
 void ComputeStepSymplecticCor(bool floating,bool shift,bool shiftadv,bool inout
-  ,bool mdbc2,bool mnopen
-  ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmode
+  ,bool mdbc2x,bool bcnopen
+  ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmodx
   ,const float* ar,const float3* ace,const float4* shiftposfs
   ,const float3* indirvel,const float4* nopenshift
   ,const float4* shiftvel
@@ -525,32 +527,33 @@ void ComputeStepSymplecticCor(bool floating,bool shift,bool shiftadv,bool inout
   ,float rhopoutmin,float rhopoutmax,tfloat3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
   ,float* psiclean,const float* psicleanpre,const float* psicleanrhs,bool divclean  //<vs_divclean>
+  ,bool staggerfsi //<vs_staggerfsi>
   ,cudaStream_t stm)
 {
   if(np){
     dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
     if(inout){      const bool tinout=true;
       if(shift){    const bool shift=true;  const bool shiftadv=false;
-        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
-        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi>
+        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi>
       }else if(shiftadv){ const bool shift=false; const bool shiftadv=true; //<vs_advshift>
-        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean); //<vs_advshift>
-        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean); //<vs_advshift>
+        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi> //<vs_advshift>
+        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi> //<vs_advshift>
       }else{        const bool shift=false; const bool shiftadv=false;
-        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
-        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi>
+        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi>
       }
     }
     else{           const bool tinout=false;
       if(shift){    const bool shift=true;  const bool shiftadv=false;
-        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
-        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi>
+        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi>
       }else if(shiftadv){        const bool shift=false; const bool shiftadv=true; //<vs_advshift>
-        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean); //<vs_advshift>
-        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean); //<vs_advshift>
+        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi> //<vs_advshift>
+        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi> //<vs_advshift>
       }else{        const bool shift=false; const bool shiftadv=false;
-        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
-        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2,mnopen,velrhopre,boundmode,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean);
+        if(floating)KerComputeStepSymplecticCor<true ,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi>
+        else        KerComputeStepSymplecticCor<false,shift,shiftadv,tinout> <<<sgrid,SPHBSIZE,0,stm>>> (np,npb,mdbc2x,bcnopen,velrhopre,boundmodx,ar,ace,shiftposfs,indirvel,nopenshift,shiftvel,dtm,dt,rhopzero,rhopoutmin,rhopoutmax,Float3(gravity),code,movxy,movz,velrho,psiclean,psicleanpre,psicleanrhs,divclean,staggerfsi);//<vs_staggerfsi>
       }
     }
   }

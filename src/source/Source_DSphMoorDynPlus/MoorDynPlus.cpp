@@ -34,9 +34,9 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include "JLog2.h"
 #include "FunMoorDynPlus.h"
 #include "IApi.h"
-#ifdef DDISABLE_DSPH
+#ifdef DISABLE_DSPH
 #include "JSpVtkShape.h"
-#endif // DDISABLE_DSPH
+#endif // DISABLE_DSPH
 #include "FunGeo3d.h"
 
 #include <string>
@@ -50,7 +50,7 @@ MoorDynPlus::MoorDynPlus() {
   NStateVariables=6;
   FileIN="moordynplus.xml";
   RootNodeXml="moordynplus";
-  Env=NULL; OutP=NULL;
+  Waves=NULL;   Env=NULL; OutP=NULL;
   LineDef=NULL; Log=NULL;
   Coupled=true; DsphLog=false;
   Part=0;
@@ -81,6 +81,7 @@ MoorDynPlus::~MoorDynPlus() {
 //==============================================================================
 void MoorDynPlus::Reset() {
   delete Env;     Env=NULL;
+  delete Waves;   Waves=NULL;
   delete OutP;    OutP=NULL;
   delete LineDef; LineDef=NULL;
   if(!DsphLog) delete Log;
@@ -226,6 +227,16 @@ void MoorDynPlus::ReadXml(JXml* sxml) {
     //PRINT: look when reads solverOptions tag
     if(Debug) Log->PrintfDbg("(%s)-Environment\n",function.c_str());
   }else Run_Exceptioon("Section <solverOptions> is missing.");
+
+  //-Configuration of IWaves
+  place=RootNodeXml+".waves";
+  if(sxml->GetNode(place,false)) {
+    UseWaves=true;
+    Waves=new IWaves(Log);
+    Waves->LoadXml(sxml,RootNodeXml);
+    //PRINT: look when reads solverOptions tag
+    if(Debug) Log->PrintfDbg("(%s)-Waves\n",function.c_str());
+  }
 
   //-Configuration of Bodies
   place=RootNodeXml+".bodies";
@@ -568,13 +579,16 @@ void MoorDynPlus::Setup() {
   //-Setup of Connections
   for(unsigned c=0;c<ConnectionCount;c++)if(Connections[c])Connections[c]->Setup();
 
+  //-Setup of Waves
+  if(UseWaves && Waves)Waves->Setup(Env->GetG());
+
   //-Setup of lines
   for(unsigned l=0; l<LineCount; l++) {
     ILine* line=Lines[l]; //current line    
     if(Debug) Log->PrintfDbg("\tLine: %d\n",l);
     IBody* body=NULL;
     if(line->GetUseFair())body=GetBody(line); //-Gets its body
-    line->Setup(Dirout,Env,body);
+    line->Setup(Dirout,Env,UseWaves?Waves:NULL,body);
     line->SetupWaves(ucurr,0.0);
     for(unsigned c=0; c<line->GetNConnections(); c++) {
       IConnection* conn=line->GetConnections()[c]; //current IConnection
@@ -682,9 +696,9 @@ void MoorDynPlus::InitializeSystem(double X[],double XD[]) {
 void MoorDynPlus::DoDynamicRelaxIC() {
   Log->Printf("\nFinalizing ICs using dynamic relaxation( %.2f X normal drag ).",Env->GetICDfac());
 
-  for(unsigned l=0; l<LineCount; l++) { Lines[l]->ScaleDrag(Env->GetICDfac()); } // boost drag coefficient
+  for(unsigned l=0; l<LineCount; l++) Lines[l]->ScaleDrag(Env->GetICDfac()); // boost drag coefficient
 
-  int niic=(int)round(Env->GetICTmax()/Env->GetICdt());  // max Number of IC gen time steps
+  int niic=int(round(Env->GetICTmax()/Env->GetICdt()));  // max Number of IC gen time steps
   tdouble3 ffair; // array to temporarily store fairlead force components
   double* tensions=fmdp::GetArray(FairCount*  3*  niic);  // pointer to double for store tensions for analyzing convergence
   double* fairTens=fmdp::GetArray(FairCount); // pointer to double for store tensions for analyzing convergence
@@ -697,8 +711,8 @@ void MoorDynPlus::DoDynamicRelaxIC() {
   double t=0.0; // Convergence current time
   unsigned exp=0; // Exponent to round the Percent
   // round to get appropriate mooring model time step
-  const int NdtM=(int)(ceil(Env->GetICdt()/Env->GetDtM0())); // Number of mooring model time steps per outer time step(10%) to acelerate
-  unsigned step=(unsigned)(NdtM >= 1e6 ? NdtM*1e-1: NdtM*25e-2); //Adjust the step to print progress during the loop for IC generation
+  const int NdtM=int(ceil(Env->GetICdt()/Env->GetDtM0())); // Number of mooring model time steps per outer time step(10%) to acelerate
+  unsigned step=unsigned(NdtM>=1e6?NdtM*1e-1:NdtM*25e-2); //Adjust the step to print progress during the loop for IC generation
   const double dtM=Env->GetICdt()/NdtM;  // mooring model time step size (s)
   int iic; //Main loop iterator
   std::vector< std::vector<double>> fairTension; //Store [time,FairTension] for each step
@@ -707,13 +721,9 @@ void MoorDynPlus::DoDynamicRelaxIC() {
     progress=iic*100/niic;  // Get current generation progress
     IApi::ShowProgressBar(progress);    // Show progress by console
     t=iic*Env->GetICdt();// IC gen time(s).  << is this a robust way to handle time progression?
-    //#ifdef _OPENMP
-    //#pragma omp parallel for schedule(static)
-    //#endif
-    // loop through line integration time steps
     for(int its=0; its<NdtM; its++) {
       if(its%step==0) IApi::ShowProgressBar((unsigned)(progress+((its*(100.f/niic)/float(NdtM)))));
-      Rk2(&t,dtM);// call RK2 time integrator (which calls the model)  
+      Rk2(&t,dtM,true);// call RK2 time integrator (which calls the model)  
     }   
 
     // store previous fairlead tensions for comparison
@@ -739,7 +749,7 @@ void MoorDynPlus::DoDynamicRelaxIC() {
       for(lf=0; lf<FairCount; lf++)if((abs(fairTens[lf]/fairTensLast[lf]-1.0)>Env->GetICthresh()) ||(abs(fairTens[lf]/fairTensLast2[lf]-1.0)>Env->GetICthresh()))break;
       if(lf==FairCount) {  // if we made it with all cases satisfying the threshold
         percent=float((100.0f*Env->GetICthresh())); 
-        exp=(unsigned)(round(log10(percent)));
+        exp=unsigned(round(log10(percent)));
         break; // break out of the time stepping loop
       }
     }
@@ -750,7 +760,9 @@ void MoorDynPlus::DoDynamicRelaxIC() {
     Lines[l]->ScaleDrag(1.0/Env->GetICDfac()); // restore drag coefficients
     Lines[l]->SetTime(0.0);    // reset time to zero so first output line doesn't start at>0 s
   }
-  for(int i=0; i<static_cast<int>(fairTension.size()); i++) Log->Printf("  t=%.f s,tension at first fairlead is %.4f N.",fairTension[i][0],fairTension[i][1]);   // write status update and send cursor back to start of line
+  //for(int i=0; i<static_cast<int>(fairTension.size()); i++)  to start of line
+  int size=static_cast<int>(fairTension.size());
+  if(size>0)Log->Printf("  t=%.f s,tension at first fairlead is %.4f N.",fairTension[size-1][0],fairTension[size-1][1]);   // write status update and send cursor back
 
   // @mth: new approach to be implemented
   //  // ------------------------- calculate wave time series if needed -------------------
@@ -759,7 +771,8 @@ void MoorDynPlus::DoDynamicRelaxIC() {
   //    for(unsigned l=0; l<LineCount; l++) 
   //      LineList[l].makeWaveKinematics( 0.0 );
   //  }
-  AllOutput(0,dtM);   // writes outputs for t=0
+
+  AllOutput(0,dtM,true);   // writes outputs for t=0
 
   //Free and clear vectors
   fairTension.clear();
@@ -770,18 +783,18 @@ void MoorDynPlus::DoDynamicRelaxIC() {
 //==============================================================================
 /// Runge-Kutta 2 integration routine (integrates X0 and time)
 //==============================================================================
-void MoorDynPlus::Rk2(double* t0,const double dt){
+void MoorDynPlus::Rk2(double* t0,double dt,bool icgen){
   std::string function="Rk2";
   std::string textExc="NaN value detected in MoorDynPlus state at dynamic relaxation time";
   unsigned step;
   //-Gets derivatives at t0. F0=f( t0,x0 );
-  step=1;RHSmaster(X0,F0,*t0,dt);         
+  step=1;RHSmaster(X0,F0,*t0,dt,icgen);         
   //-Check for Not-A-Number
   if(fmdp::CheckForNan(X0,NX)) Run_Exceptioon(fun::PrintStr("%d %s %g s.",step,textExc.c_str(),*t0));
   //-Integrates to t0 +dt/2. x1=x0+dt*F0/2.0;
   for(unsigned i=0; i<NX; i++) Xt[i]=X0[i]+0.5*dt*F0[i];  
   //-Gets derivatives at t0 +dt/2.  F1=f( t1,x1 );
-  step=2;RHSmaster(Xt,F1,*t0+0.5*dt,dt);
+  step=2;RHSmaster(Xt,F1,*t0+0.5*dt,dt,icgen);
   //-Integrates X0 to t0+dt
   for(unsigned i=0; i<NX; i++) X0[i]=X0[i]+dt*F1[i]; 
   //-Check for Not-A-Number
@@ -793,7 +806,7 @@ void MoorDynPlus::Rk2(double* t0,const double dt){
 //==============================================================================
 /// Master function to handle time stepping (updated in v1.0.1 to follow MoorDynPlus F)
 //==============================================================================
-void MoorDynPlus::RHSmaster(const double X[],double Xd[],const double t,const double dt){
+void MoorDynPlus::RHSmaster(const double X[],double Xd[],double t,double dt,bool icgen){
   //std::vector<IConnection*> connAnch=GetConnections(TpConnection::fixed  ); ///<Anchors connections //This kind of connection doesn't used here
   std::vector<IConnection*> connFairs=GetConnections (TpConnection::vessel ); ///<Fairs connections
   std::vector<IConnection*> connConns=GetConnections (TpConnection::connect); ///<Connects connections
@@ -807,7 +820,7 @@ void MoorDynPlus::RHSmaster(const double X[],double Xd[],const double t,const do
   // calculate line dynamics
   for(unsigned l=0; l<LineCount; l++) {
     ILine* line=Lines[l];
-    if(!line->GetDisabled())line->DoRHS((X+line->GetIndex()),(Xd+line->GetIndex()),t,dt);
+    if(!line->GetDisabled())line->DoRHS((X+line->GetIndex()),(Xd+line->GetIndex()),t,dt,icgen);
   }
 }
 
@@ -816,10 +829,8 @@ void MoorDynPlus::RHSmaster(const double X[],double Xd[],const double t,const do
 /// Used by external software coupling
 //==================================================================================
 int MoorDynPlus::LinesInit(double X[],double XD[],const std::string filexml
-    ,const std::string nodexml,const char* dir
-    ,const tfloat3 gravity,const double tmax
-    ,const double dtout,const unsigned ftmkbound[]
-    ,const unsigned numFts) {
+  ,const std::string nodexml,const char* dir,const tfloat3 gravity,const double tmax
+  ,const double dtout,const unsigned ftmkbound[],const unsigned numFts) {
   std::string function="LinesInit";
   std::string dir_in=dir;
   if((numFts==0) || (!ftmkbound)) Run_Exceptioon("The number of driven-object floatings cannot be 0."); 
@@ -868,13 +879,13 @@ int MoorDynPlus::FairleadsCalc(const unsigned numFts,double*** rFairIn,double***
       }
     }
     // round to get appropriate mooring model time step
-    const int NdtM=(int)ceil(dtC/Env->GetDtM0());   // Number of mooring model time steps per outer time step
+    const int NdtM=int(ceil(dtC/Env->GetDtM0()));   // Number of mooring model time steps per outer time step
     if(NdtM<1) Run_Exceptioon(fun::PrintStr("The coupling time step is lower than dtM. (%g<%g).",dtC,Env->GetDtM0()));
 
     const double dtM=dtC/NdtM;// mooring model time step size (s)
 
     // loop through line integration time steps (integrate solution forward by dtC)
-    for(int its=0; its<NdtM; its++) { Rk2(&t,dtM); } // call RK2 time integrator (which calls the model)
+    for(int its=0; its<NdtM; its++) Rk2(&t,dtM,false); // call RK2 time integrator (which calls the model)
     //for(unsigned nl=0;nl<LineCount;nl++){ if(!Lines[nl]->GetDisabled()&&Lines[nl]->GetBreakTension())Lines[nl]->CheckTension();}                         
     for(unsigned b=0; b<numFts; b++){
       // go through connections to get fairlead forces  
@@ -964,6 +975,20 @@ unsigned MoorDynPlus::GetSegsCount(const unsigned ftid,const unsigned lineid)con
   return numSeg;
 }
 
+
+//==================================================================================
+/// Returns the Number of segments
+//==================================================================================
+unsigned MoorDynPlus::GetSegsCount()const {
+  std::string function="GetSegsCount";
+  unsigned numSeg=0;
+  for(unsigned cl=0;cl<LineCount;cl++){
+    const ILine* line=Lines[cl]; 
+    numSeg+=line->GetN();
+  }
+  return numSeg;
+}
+
 //==================================================================================
 /// Returns the Tension of the Fair Selected
 //==================================================================================
@@ -997,6 +1022,16 @@ tdouble3 MoorDynPlus::GetNodePos(const unsigned lineid,const int nodeid)const {
   CheckLine(lineid);
   const ILine* line=Lines[lineid]; 
   return line->GetNodePos(nodeid);  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Returns the position of Node selected
+//==================================================================================
+std::vector<tdouble3> MoorDynPlus::GetNodePos(const unsigned lineid)const {
+  std::string function="GetNodePos";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid];
+  return line->GetNodePos();  // call line member function to fill in coordinates of the node of interest 
 }
 
 //==================================================================================
@@ -1036,10 +1071,111 @@ unsigned MoorDynPlus::GetBodyReference(const unsigned ftid)const {
   const unsigned ref=body?body->GetRef():UINT_MAX;
   return ref;
 }
+
+//==================================================================================
+/// Returns the velocity of Node selected
+//==================================================================================
+tdouble3 MoorDynPlus::GetNodeVel(const unsigned lineid,const int nodeid)const {
+  std::string function="GetNodeVel";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid]; 
+  return line->GetNodeVel(nodeid);  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Returns the velocity of Node selected
+//==================================================================================
+std::vector<tdouble3> MoorDynPlus::GetNodeVel(const unsigned lineid)const {
+  std::string function="GetNodeVel";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid]; 
+  return line->GetNodeVel();  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Returns the force of Node selected
+//==================================================================================
+tdouble3 MoorDynPlus::GetNodeForce(const unsigned lineid,const int nodeid)const {
+  std::string function="GetNodeForce";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid]; 
+  return line->GetNodeForce(nodeid);  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Returns the force of Node selected
+//==================================================================================
+std::vector<tdouble3> MoorDynPlus::GetNodeForce(const unsigned lineid)const {
+  std::string function="GetNodeVel";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid]; 
+  return line->GetNodeForce();  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Returns the tension of Node selected
+//==================================================================================
+double MoorDynPlus::GetNodeTen(const unsigned lineid,const int nodeid)const {
+  std::string function="GetNodeTen";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid]; 
+  return line->GetNodeTen(nodeid);  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Returns the strain of Node selected
+//==================================================================================
+double MoorDynPlus::GetNodeStrain(const unsigned lineid,const int nodeid)const {
+  std::string function="GetNodeStrain";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid]; 
+  return line->GetNodeStrain(nodeid);  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Returns the fluid vel of Node selected
+//==================================================================================
+tdouble3 MoorDynPlus::GetNodeFluidVel(const unsigned lineid,const int nodeid)const {
+  std::string function="GetNodeFluidVel";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid]; 
+  return line->GetNodeFluidVel(nodeid);  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Returns the fluid vel of Node selected
+//==================================================================================
+std::vector<tdouble3> MoorDynPlus::GetNodeFluidVel(const unsigned lineid)const {
+  std::string function="GetNodeFluidVel";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid]; 
+  return line->GetNodeFluidVel();  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Sets velocity from fluid of Node selected
+//==================================================================================
+void MoorDynPlus::SetFluidVel(const unsigned lineid,const unsigned nodeid,tdouble3 vel){
+  std::string function="SetFluidVel";
+  CheckLine(lineid);
+  ILine* line=Lines[lineid]; 
+  line->SetNodeFluidVel(nodeid,vel);  // call line member function to fill in coordinates of the node of interest 
+}
+
+//==================================================================================
+/// Sets velocity from fluid
+//==================================================================================
+void MoorDynPlus::SetFluidVel(const unsigned lineid,std::vector<tdouble3> vvel){
+  std::string function="SetFluidVel";
+  CheckLine(lineid);
+  ILine* line=Lines[lineid]; 
+  line->SetNodeFluidVel(vvel);  // call line member function to fill in coordinates of the node of interest 
+}
+
 //==================================================================================
 /// Calls to writer function of the IBody passed
 //==================================================================================
-void MoorDynPlus::AllOutput(double t,double dtC) {
+void MoorDynPlus::AllOutput(double t,double dtC,bool icgen) {
   //-Writes IConnection output of lines
   if(OutP){
     const double start=OutP->GetStartTime();
@@ -1048,7 +1184,7 @@ void MoorDynPlus::AllOutput(double t,double dtC) {
     OutP->SaveCsv(t,dtC);
     //-Writes individual line output files (of Nodes)
     for(unsigned l=0; l<LineCount; l++)
-      Lines[l]->WriteOutput(t,dtC,start,finish,next);
+      Lines[l]->WriteOutput(t,dtC,start,finish,next,icgen);
   }
   if(!Coupled) SaveVtk(t,dtC);
 }
@@ -1057,7 +1193,7 @@ void MoorDynPlus::AllOutput(double t,double dtC) {
 /// Write the vtk for each mooring line.
 //==============================================================================
 void MoorDynPlus::SaveVtk(double timestep,double dt) {
-#ifdef DDISABLE_DSPH
+#ifdef DISABLE_DSPH
   const double start=0.;  //-Start time. | Tiempo de inicio.
   const double finish=TimeMax;   //-End time. | Tiempo de finalizacion.
   bool savedata=false;
@@ -1084,7 +1220,7 @@ void MoorDynPlus::SaveVtk(double timestep,double dt) {
     ss.SaveVtk(file,"Line");
     Part++;
   }
-#endif // DDISABLE_DSPH
+#endif //DISABLE_DSPH
 }
 
 //==================================================================================
@@ -1111,6 +1247,8 @@ void MoorDynPlus::VisuConfig()const{
   Log->Printf("    Connects..: %d",ConnCount);
   //-IEnvironment
   Env->VisuConfig();
+  //-IWaves
+  if(UseWaves && Waves)Waves->VisuConfig();
   //-Lines
   Log->Printf("Line properties:");
   for(unsigned l=0;l<LineCount;l++)Lines[l]->VisuConfig();

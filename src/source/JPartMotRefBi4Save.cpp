@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -178,13 +178,13 @@ void JPartMotRefBi4Save::Config(bool mainfile,double timeout,word mkboundfirst
   //-Loads head arrays.
   for(unsigned cmk=0;cmk<MkCount;cmk++){
     const StMkMotionData& v=mkmotiondata[cmk];
-	pmkb[cmk]=v.mkbound;
-	pnid[cmk]=v.nid;
+    pmkb[cmk]=v.mkbound;
+    pnid[cmk]=v.nid;
     for(unsigned ci=0;ci<3;ci++){
-	  const unsigned cmki=cmk*3+ci;
-	  pid [cmki]=v.id [ci];
-	  pps [cmki]=v.ps [ci];
-	  pdis[cmki]=v.dis[ci];
+      const unsigned cmki=cmk*3+ci;
+      pid [cmki]=v.id [ci];
+      pps [cmki]=v.ps [ci];
+      pdis[cmki]=v.dis[ci];
     }
   }
   BdPart->SetHide(true);
@@ -204,9 +204,86 @@ void JPartMotRefBi4Save::SaveInitial(){
 }
 
 //==============================================================================
+/// Grabacion inicial de fichero con info de Data (para reinicio).
+/// Initial file recording with info from Data (to restart).
+//==============================================================================
+void JPartMotRefBi4Save::SaveInitialRestart(unsigned partbegin
+  ,const std::string& partbegindir,double partbegintimestep)
+{
+  if(!InitialSaved){
+    //-Loads data from partbegindir.
+    const string filebegin=partbegindir+"data/"+GetFileNameDef(MainFile);
+    //printf("==->[%s] partbegintimestep:%g\n",filebegin.c_str(),partbegintimestep);
+    JBinaryData* bd0=new JBinaryData("JPartMotRefBi4");
+    bd0->LoadFileListApp(filebegin,"JPartMotRefBi4");
+    //-Load and check header numbers.
+    JBinaryData* head0=bd0->GetItem("LS0000_JPartMotRefBi4");
+    if(!head0)Run_ExceptioonFile("The head item is missing.",filebegin);
+    if(FormatVerDef!=head0->GetvUint("FormatVer",true,0))Run_ExceptioonFile(
+      fun::PrintStr("The data format version \'%u\' is not valid. Version \'%u\' required."
+      ,FormatVer,FormatVerDef),filebegin);
+    const unsigned mkcount0=head0->GetvUint("MkCount");
+    const unsigned pscount0=mkcount0*3;
+    //-Load and check main data.
+    {
+      if(mkcount0!=BdData->GetvUint("MkCount"))
+        Run_ExceptioonFile("MkCount value does not match.",filebegin);
+      const word*     pmkb0=head0->GetArrayDataPtrUshort("MkBound");
+      const unsigned* pnid0=head0->GetArrayDataPtrUint("Nid");
+      const unsigned* pid0 =head0->GetArrayDataPtrUint("Id");
+      const tdouble3* pps0 =head0->GetArrayDataPtrDouble3("Ps");
+      const word*     pmkb =BdData->GetArrayDataPtrUshort("MkBound");
+      const unsigned* pnid =BdData->GetArrayDataPtrUint("Nid");
+      const unsigned* pid  =BdData->GetArrayDataPtrUint("Id");
+      const tdouble3* pps  =BdData->GetArrayDataPtrDouble3("Ps");
+      for(unsigned c=0;c<mkcount0;c++)if(pmkb0[c]!=pmkb[c])
+        Run_ExceptioonFile("MkBound values does not match.",filebegin);
+      for(unsigned c=0;c<mkcount0;c++)if(pnid0[c]!=pnid[c])
+        Run_ExceptioonFile("Nid values does not match.",filebegin);
+      for(unsigned c=0;c<pscount0;c++)if(pid0[c]!=pid[c])
+        Run_ExceptioonFile("Id values does not match.",filebegin);
+      for(unsigned c=0;c<pscount0;c++)if(pps0[c]!=pps[c])
+        Run_ExceptioonFile("Ps values does not match.",filebegin);
+    }
+    //-Saves initial file.
+    SaveInitial();
+    //-Copy previous data.
+    const unsigned nitems=unsigned(bd0->GetItemsCount());
+    bool cpy=true;
+    for(unsigned cp=1;cp<nitems && cpy;cp++){
+      JBinaryData* item=bd0->GetItem(cp);
+      const unsigned cpart=item->GetvUint("Cpart");
+      const unsigned count2=item->GetvUint("Count",true,1);
+      //-Data variables of PARTs.
+      if(count2==1){
+        const double timestep=item->GetvDouble("TimeStep");
+        if(timestep<partbegintimestep){
+          const unsigned  step  =item->GetvUint("Step");
+          const tdouble3* posref=item->GetArrayDataPtrDouble3("PosRef");
+          SavePart(cpart,timestep,step,pscount0,posref);
+        }
+        else cpy=false;
+      }
+      else{
+        const double*   timestep=item->GetArrayDataPtrDouble("TimeStep");
+        const unsigned* step    =item->GetArrayDataPtrUint("Step");
+        const tdouble3* posref  =item->GetArrayDataPtrDouble3("PosRef");
+        for(unsigned c=0;c<count2 && cpy;c++){
+          if(timestep[c]<partbegintimestep || (!MainFile && 0 && timestep[c]==partbegintimestep))
+            AddDataPart(cpart,timestep[c],step[c],pscount0,posref+(pscount0*c));
+          else cpy=false;
+        }
+        SaveStoredData();
+      }
+    }
+    delete bd0; bd0=NULL;
+  }
+}
+
+//==============================================================================
 /// Adds data to BdPart object.
 //==============================================================================
-JBinaryData* JPartMotRefBi4Save::MakeBdPartSingle(int cpart,double timestep
+JBinaryData* JPartMotRefBi4Save::MakeMotBdPartSingle(int cpart,double timestep
   ,unsigned step,unsigned npos,const tdouble3* posref)
 {
   //-Configures item Part.
@@ -222,7 +299,7 @@ JBinaryData* JPartMotRefBi4Save::MakeBdPartSingle(int cpart,double timestep
 //==============================================================================
 /// Adds data to BdPart object.
 //==============================================================================
-JBinaryData* JPartMotRefBi4Save::MakeBdPartArray(int cpart){
+JBinaryData* JPartMotRefBi4Save::MakeMotBdPartArray(int cpart){
   //-Configures item Part.
   BdPart->Clear();
   BdPart->SetName(GetNamePart(cpart));
@@ -253,8 +330,8 @@ void JPartMotRefBi4Save::SaveBdPart(){
 void JPartMotRefBi4Save::SaveStoredData(){
   if(!InitialSaved)SaveInitial();
   if(DatCount){
-    if(DatCount==1)MakeBdPartSingle(DatPart,DatTime[0],DatStep[0],PsCount,DatPosRef);
-    else MakeBdPartArray(DatPart);
+    if(DatCount==1)MakeMotBdPartSingle(DatPart,DatTime[0],DatStep[0],PsCount,DatPosRef);
+    else MakeMotBdPartArray(DatPart);
     SaveBdPart();
   }
   DatCount=0; DatPart=-1;
@@ -285,8 +362,7 @@ void JPartMotRefBi4Save::SavePart(int cpart,double timestep,unsigned step
   ,unsigned npos,const tdouble3* posref)
 {   
   if(DatCount)Run_Exceptioon("There is data to be saved.");
-  MakeBdPartSingle(cpart,timestep,step,npos,posref);
+  MakeMotBdPartSingle(cpart,timestep,step,npos,posref);
   SaveBdPart();
 }
-
 

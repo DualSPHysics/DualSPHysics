@@ -25,7 +25,8 @@
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\MoorDynPlus.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IOutput.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IQSlines.h" />
-    <ClInclude Include="..\Source\Source_DSphMoorDynPlus\TypesMoorDyn.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\IWaves.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\TypesMoorDynPlus.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\_kiss_fft_guts.h" />
   </ItemGroup>
   <ItemGroup>
@@ -40,6 +41,7 @@
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\MoorDynPlus.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\IOutput.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\IQSlines.cpp" />
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\IWaves.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{5D455068-7913-47CD-BC42-4B0DB19FD4A4}</ProjectGuid>

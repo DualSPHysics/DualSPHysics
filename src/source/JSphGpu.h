@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -104,7 +104,6 @@ protected:
   acfloat3*   AuxVel_c; 
   acfloat*    AuxRho_c;
 
-
   unsigned GpuParticlesSize;  ///<Number of particles for which GPU memory was allocated. | Numero de particulas para las cuales se reservo memoria en gpu.
   llong MemGpuFixed;          ///<Allocated memory in AllocGpuMemoryFixed. | Memoria reservada en AllocGpuMemoryFixed. 
 
@@ -128,7 +127,7 @@ protected:
   agfloat3*   BoundNor_g;   ///<Normal (x,y,z) pointing from boundary particles to ghost nodes (Opt).
   agfloat3*   MotionVel_g;  ///<Velocity of a moving boundary particle (Opt).                  //<vs_m2dbc>
   agfloat3*   MotionAce_g;  ///<Acceleration of a moving boundary (Opt).                       //<vs_m2dbc>
-  agbyte*     BoundMode_g;  ///<Boundary particle on off switch to multiply massp2 (Opt,Null). //<vs_m2dbc>
+  agbyte*     BoundModx_g;  ///<BC configuration for boundary particles (Opt,Null).            //<vs_m2dbc>
   agfloat3*   TangenVel_g;  ///<Velocity tangent to boundary (Opt,Null).                       //<vs_m2dbc>
     
   //-Variables for compute step VERLET (Opt).
@@ -150,8 +149,11 @@ protected:
   //-Variables for floating bodies (CPU memory).
   tdouble3* FtoCenterc;   ///<Auxiliary CPU Memory to swap floating center with GPU [FtCount].
 
+  //-Variables for MixBC.
+  byte* MixBModeDatag;    ///<Boundary condition mode according to TypeAndValue code. [MixBoundModeSize]
+
   //-Variables for DEM.
-  float4*   DemDatag;  ///<Data of the object {mass, (1-poisson^2)/young, kfric, restitu} in GPU [DemObjsSize].
+  float4*   DemDatag;     ///<Data of the object {mass, (1-poisson^2)/young, kfric, restitu} in GPU [DemObjsSize].
 
   //<vs_flexstruc_ini>
   //-Variables for flexible structures.
@@ -237,6 +239,7 @@ protected:
 
   void ConfigRunMode();
   void ConfigCellDiv(JCellDivGpu* celldiv){ CellDiv=celldiv; }
+  void InitMixBCGpu(byte* mixbmodedatag)const;
   void InitFloatingsGpu(float* ftomasspg,float4* ftodatag
     ,double3* ftocenterg,float4* demdatag)const;
   void InitRunGpu();
@@ -295,7 +298,14 @@ public:
     ,std::string head,const tfloat3* pos=NULL,const unsigned* idp=NULL
     ,const tfloat3* vel=NULL,const float* rho=NULL,const tfloat4* pospres=NULL
     ,const tfloat4* velrho=NULL);
-    
+  //<vs_staggerfsi_ini>
+  void ComputeSymplecticPre_Fluid(double dt);
+  void ComputeSymplecticCorr_Fluid(double dt);
+  void ComputeSymplecticPre_Structure(double dt);
+  void ComputeSymplecticCorr_Structure(double dt);
+  void ComputeVerlet_Fluid(double dt);
+  void ComputeVerlet_Structure(double dt);
+  //<vs_staggerfsi_end>
 #ifdef _WITHMR //<vs_vrres_ini>
   void DgSaveVtkParticlesGpuMultiRes(std::string filename,int numfile,unsigned pini,unsigned pfin,const double2 *posxyg
   ,const double *poszg,const typecode *codeg,const unsigned *idpg,const float4 *velrhopg, const double* rcond=NULL,const float4 *shiftposg=NULL)const;

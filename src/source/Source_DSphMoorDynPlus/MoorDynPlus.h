@@ -1,7 +1,7 @@
 /*===================================================================================
 <MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -39,6 +39,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include "JObject.h"
 #include "Misc.h"
 #include "IEnvironment.h"
+#include "IWaves.h"
 #include "IBody.h"
 #include "IOutput.h"
 #include "JLog2.h"
@@ -57,6 +58,7 @@ private:
   
   std::string RootNodeXml; ///<Root element of Xml for read MoorDynPlus configuration
   IEnvironment* Env;       ///<IEnvironment Object
+  IWaves* Waves;          ///<IWaves Object
   ILineBase* LineDef;      ///<Pointer to default parameters of the lines
  
   std::vector<IBody*> Bodies;            ///<Array of pointers to Bodies
@@ -124,7 +126,7 @@ private:
   void CheckConnReferences(const unsigned ref,std::vector<IConnection*> conns); 
   void InitializeSystem(double X[],double XD[]);
   void DoDynamicRelaxIC();
-  void AllOutput(double t,double dtC);
+  void AllOutput(double t,double dtC,bool icgen=false);
   void UpdatePos(const double divisor);
   void PrintProgress(double time); 
   void PrintHeader();
@@ -144,8 +146,8 @@ private:
   IBody* GetBody(ILine* line)const; 
   std::vector<IConnection*> GetConnections(const TpConnection type)const;
   void AddAttachedLines();
-  void RHSmaster(const double X[],double Xd[],const double t,const double dt); 
-  void Rk2(double* t0,const double dt);
+  void RHSmaster(const double X[],double Xd[],double t,double dt,bool icgen=false); 
+  void Rk2(double* t0,double dt,bool icgen=false);
   void CheckBodyRefs();
   void RemoveLine(ILine* line); 
   void SaveVtk(double timestep,double dt);
@@ -165,12 +167,24 @@ public:
   unsigned GetNFairs(const unsigned ftid)const;
   unsigned GetSegsCount(const unsigned lineid)const;
   unsigned GetSegsCount(const unsigned ftid,const unsigned lineid)const; 
+  unsigned GetSegsCount()const; 
   double GetFairTen(const unsigned lineid)const;
   int GetNodePos(const unsigned lineid,const int nodeid,double pos[3]);
   tdouble3 GetNodePos(const unsigned lineid,const int nodeid)const;
   int GetNodePosLink(const unsigned ftid,const unsigned lineid,double pos[3]);
   tdouble3 GetNodePosLink(const unsigned ftid,const unsigned lineid)const;
   unsigned GetBodyReference(const unsigned ftid=0)const;
+  tdouble3 GetNodeVel(const unsigned lineid,const int nodeid)const;
+  tdouble3 GetNodeForce(const unsigned lineid,const int nodeid)const;
+  double GetNodeTen(const unsigned lineid,const int nodeid)const;
+  double GetNodeStrain(const unsigned lineid,const int nodeid)const;
+  tdouble3 GetNodeFluidVel(const unsigned lineid,const int nodeid)const;
+  std::vector<tdouble3> GetNodePos(const unsigned lineid)const;
+  std::vector<tdouble3> GetNodeVel(const unsigned lineid)const;
+  std::vector<tdouble3> GetNodeForce(const unsigned lineid)const;
+  std::vector<tdouble3> GetNodeFluidVel(const unsigned lineid)const;
+  void SetFluidVel(const unsigned line,const unsigned node,tdouble3 vel);
+  void SetFluidVel(const unsigned line,std::vector<tdouble3> vvel);
   int LinesClose();
   void LogInit(JLog2* log);
   void CreateLog();

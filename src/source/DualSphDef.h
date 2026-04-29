@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -34,21 +34,15 @@
 #include <algorithm>
 
 
-
 // Developing features to disable by compilation directives.
 //------------------------------------------------------------
+
 
 //-Enable/Disable compilation of formulations.
 //#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 //#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
 
-//-Enable/Disable compilation options on mDBC2 with floatings.                                             //<vs_chges> 
-#define ENABLE_NOPEN_FT  ///<Activa NoPen correction de mDBC2 tambien para floatings.                      //<vs_chges> 
-#define ENABLE_TANVEL_FT ///<Activa uso de tanvel[] (no-slip y free-slip) de mDBC2 tambien para floatings. //<vs_chges> 
-
-
-#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclan. //<vs_divclean>
-
+#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclean. //<vs_divclean>
 
 //#define DISABLE_TIMERS     ///<Compiles without timers. | Compilado sin timers.
 //#define DISABLE_BSMODES    ///<compiles without advanced BlockSize modes.
@@ -57,7 +51,6 @@
 //-Removes dependencies from precompiled libraries.
 //#define DISABLE_CHRONO     ///<It allows compile without ChronoLib library (dsphchrono.dll, ChronoEngine.dll and ChronoEngine_parallel.dll).
 #define DISABLE_CHRONO_OMP   ///<It allows compile without parallel module of Chrono (ignores ChronoEngine_parallel.dll).
-//#define DISABLE_WAVEGEN    ///<It allows compile without Wave-Paddles, Multi-Layer Pistons and Relaxation Zones libraries.
 //#define DISABLE_MOORDYNPLUS    ///<It allows compile without LibDSphMoorDynPlus library.
 
 
@@ -75,15 +68,6 @@
   #else
     #define AVAILABLE_CHRONO_OMP true
   #endif  
-#endif
-
-//-Defines AVAILABLE_WAVEGEN when this feature is compiled.
-#ifdef DISABLE_WAVEGEN
-  #define AVAILABLE_WAVEGEN false
-  #define DISABLE_MLPISTONS
-  #define DISABLE_RZ
-#else
-  #define AVAILABLE_WAVEGEN true
 #endif
 
 //-Defines AVAILABLE_MOORDYNPLUS when this feature is compiled.
@@ -506,16 +490,40 @@ typedef enum{
 typedef enum{ 
   BC_DBC=1    ///<Dynamic Boundary Condition (DBC).
  ,BC_MDBC=2   ///<mDBC.
+ ,BC_MIX=3    ///<Mix boundary conditions.
 }TpBoundary;
 
-///Slip modes for mDBC. 
+///Returns the name of the boundary method in text format.
+inline const char* GetNameBoundary(TpBoundary tboundary){
+  switch(tboundary){
+    case BC_DBC:  return("DBC");
+    case BC_MDBC: return("mDBC");
+    case BC_MIX:  return("MixBC");
+  }
+  return("???");
+}
+
+///Boundary slip mode for DBC and mDBC. 
 typedef enum{ 
-  BSLIP_None=0      ///<mDBC is not used (use DBC).
- ,BSLIP_OldVel0=1   ///<Old mDBC: DBC vel=0
- ,BSLIP_TanVel0=2   ///<mDBC2 tanvel=0.
- ,BSLIP_NoSlip=3    ///<mDBC2 No-slip.
- ,BSLIP_FreeSlip=4  ///<mDBC2 Free slip.
-}TpBSlipMode;
+  BSLIP_None=0      ///<Undefined.
+ ,BSLIP_DBCVel0=1   ///<DBC.
+ ,BSLIP_OldVel0=2   ///<Old mDBC: DBC vel=0
+ ,BSLIP_TanVel0=4   ///<mDBC2 tanvel=0.
+ ,BSLIP_NoSlip=8    ///<mDBC2 No-slip.
+ ,BSLIP_FreeSlip=16 ///<mDBC2 Free slip.
+}TpBSlipType;
+
+///Returns the name of the slip boundary method in text format.
+inline const char* GetNameBSlip(TpBSlipType btype){
+  switch(btype){
+    case BSLIP_DBCVel0:  return("DBC vel=0");
+    case BSLIP_OldVel0:  return("Old-mDBC vel=0");
+    case BSLIP_TanVel0:  return("mDBC TanVel=0");
+    case BSLIP_NoSlip:   return("mDBC No-slip");
+    case BSLIP_FreeSlip: return("mDBC Free-slip");
+  }
+  return("???");
+}
 
 ///Boundary mode for interaction.
 typedef enum{
@@ -524,9 +532,38 @@ typedef enum{
  ,MDBC2_NoSlipOrFree=12 ///<mDBC2 No Penetration.
 }TpMdbc2Mode;
 
-#define BMODE_DBC 0       ///<Boundary particle use DBC.
-#define BMODE_MDBC2 1     ///<Boundary particle use mDBC2.
-#define BMODE_MDBC2OFF 2  ///<Boundary particle use mDBC2 but mass is disabled.
+///Bit codes for boundary condition modes.
+#define BCM_DBC   0x00            //-Bits for DBC....................: 0000 0000
+#define BCM_MDBC1 0x01            //-Bits for old mDBC...............: 0000 0001
+#define BCM_MDBC2_T0 0x03         //-Bits for mDBC2 tanvel=0.........: 0000 0011
+#define BCM_MDBC2_NS 0x07         //-Bits for mDBC2 No-slip..........: 0000 0111
+#define BCM_MDBC2_FR 0x0F         //-Bits for mDBC2 Free slip........: 0000 1111
+
+#define BCM_MASK_BMODE 0x0F       //-Bitmask for boundary condition..: 0000 1111
+#define BCM_MASK_MDBC2_NOPEN 0x10 //-Bitmask for mDBC2 no-penetration: 0001 0000
+#define BCM_MASK_MDBC2_OFF 0x20   //-Bitmask for mDBC2 mass disabled.: 0010 0000
+#define BCM_MASK_MDBC2 0x02       //-Bitmask for mDBC2...............: 0000 0010
+#define BCM_MASK_MDBC2_NSFR 0x04  //-Bitmask for mDBC2 NoSlip or Free: 0000 0100
+
+#define BCM_IsDBC(v)        ((v&BCM_MASK_BMODE)==BCM_DBC)
+#define BCM_IsMDBC1(v)      ((v&BCM_MASK_BMODE)==BCM_MDBC1)
+#define BCM_IsMDBC2_T0(v)   ((v&BCM_MASK_BMODE)==BCM_MDBC2_T0)
+#define BCM_IsMDBC2_NS(v)   ((v&BCM_MASK_BMODE)==BCM_MDBC2_NS)
+#define BCM_IsMDBC2_FR(v)   ((v&BCM_MASK_BMODE)==BCM_MDBC2_FR)
+#define BCM_IsMDBC2_NSFR(v) (v&BCM_MASK_MDBC2_NSFR)
+
+#define BCM_IsNoPen(v)      (v&BCM_MASK_MDBC2_NOPEN)
+#define BCM_IsMassOff(v)    (v&BCM_MASK_MDBC2_OFF)
+
+inline TpBSlipType BCM_GetBSlipType(byte bmode){
+  if(BCM_IsDBC(bmode))return(BSLIP_DBCVel0);
+  if(BCM_IsMDBC1(bmode))return(BSLIP_OldVel0);
+  if(BCM_IsMDBC2_T0(bmode))return(BSLIP_TanVel0);
+  if(BCM_IsMDBC2_NS(bmode))return(BSLIP_NoSlip);
+  if(BCM_IsMDBC2_FR(bmode))return(BSLIP_FreeSlip);
+  return(BSLIP_None);
+}
+
 
 ///Types of interaction step.
 typedef enum{ 

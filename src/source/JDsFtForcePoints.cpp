@@ -1,6 +1,6 @@
 //HEAD_DSTOOLS
 /* 
- <DualSPHysics codes>  Copyright (c) 2025 by Dr Jose M. Dominguez
+ <DualSPHysics codes>  Copyright (c) 2026 by Dr Jose M. Dominguez
  All rights reserved.
 
  DualSPHysics is an international collaboration between:
@@ -285,8 +285,8 @@ void JDsFtForcePoints::Config(unsigned ftcount,const StFloatingData* ftdata
 //==============================================================================
 /// Checks force points according positions of floating particles.
 //==============================================================================
-void JDsFtForcePoints::CheckPoints(const JSphMk* mkinfo
-  ,unsigned np,const unsigned* idp,const tdouble3* pos)
+void JDsFtForcePoints::CheckPoints(const JSphMk* mkinfo,unsigned np
+  ,const tdouble3* pos)
 {
   for(word c=0;c<PtCount;c++){
     //-Selects floating data.
@@ -299,13 +299,10 @@ void JDsFtForcePoints::CheckPoints(const JSphMk* mkinfo
     const tdouble3 ptpos=PtPos[c];
     tdouble3 partpos=TDouble3(0);
     double partdist=DBL_MAX;
-    for(unsigned p=0;p<np;p++){
-      const unsigned id=idp[p];
-      if(idini<=id && id<idfin){
-        double dis=fgeo::PointsDist(ptpos,pos[p]);
-        //Log->Printf("idp[%u]:%u   dis:%g (%g)",p,idp[p],dis,maxdist);
-        if(dis<partdist){ partdist=dis; partpos=pos[p]; }
-      }
+    for(unsigned p=idini;p<idfin;p++){
+      double dis=fgeo::PointsDist(ptpos,pos[p]);
+      //Log->Printf("idp[%u]:%u   dis:%g (%g)",p,idp[p],dis,maxdist);
+      if(dis<partdist){ partdist=dis; partpos=pos[p]; }
     }
     PartDist[c]=float(partdist);
   }

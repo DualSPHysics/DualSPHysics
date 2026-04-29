@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -22,6 +22,7 @@
 #include "Functions.h"
 #include "JCaseParts.h"
 #include "JPartDataHead.h"
+#include "JDsMixBound.h"
 #include <algorithm>
 #include <climits>
 #include <cfloat>
@@ -34,8 +35,10 @@ using namespace std;
 //==============================================================================
 /// Constructor.
 //==============================================================================
-JSphMkBlock::JSphMkBlock(TpParticles type,unsigned mktype,unsigned mk,typecode code,unsigned begin,unsigned count)
-  :Bound(IsBound(type)),Type(type),MkType(mktype),Mk(mk),Code(code),Begin(begin),Count(count)
+JSphMkBlock::JSphMkBlock(TpParticles type,unsigned mktype,unsigned mk
+  ,typecode code,unsigned begin,unsigned count)
+  :Bound(IsBound(type)),Type(type),MkType(mktype),Mk(mk),Code(code)
+  ,Begin(begin),Count(count)
 {
   ClassName="JSphMkBlock";
   Reset();
@@ -47,6 +50,7 @@ JSphMkBlock::JSphMkBlock(TpParticles type,unsigned mktype,unsigned mk,typecode c
 JSphMkBlock::JSphMkBlock(const JSphMkBlock* obj)
   :JSphMkBlock(obj->Type,obj->MkType,obj->Mk,obj->Code,obj->Begin,obj->Count)
 {
+  BoundMode=obj->BoundMode;
   PosDefined=obj->PosDefined;
   PosMin=obj->PosMin;
   PosMax=obj->PosMax;
@@ -56,6 +60,7 @@ JSphMkBlock::JSphMkBlock(const JSphMkBlock* obj)
 /// Initialisation of variables.
 //==============================================================================
 void JSphMkBlock::Reset(){
+  BoundMode=BCM_DBC;
   PosDefined=false;
   PosMin=PosMax=TDouble3(DBL_MAX);
 }
@@ -158,6 +163,35 @@ void JSphMk::Config(const JCaseParts* parts){
   //-Checks number of fluid blocks.
   CodeNewFluid=CodeSetType(0,TpPartFluid,MkListFluid);
   if(CODE_GetTypeValue(CodeNewFluid)>=CODE_GetTypeValue(CODE_TYPE_FLUID_LIMITFREE))Run_Exceptioon("There are not free fluid codes for new particles created during the simulation.");
+}
+
+//==============================================================================
+/// Defines boundary method for each boundary Mk and loads vboundmode[].
+//==============================================================================
+void JSphMk::ConfigMixBounds(const JDsMixBound* mixbounds,byte* vbounddata
+  ,byte& mixbounduse,bool& nopenuse)
+{
+  mixbounduse=0;
+  nopenuse=false;
+  for(unsigned c=0;c<MkListSize;c++)if(MkList[c]->Type<=TpPartFloating){
+    TpBSlipType btype=BSLIP_None;
+    bool nopen=false;
+    mixbounds->GetConfigByMkBound(MkList[c]->MkType,btype,nopen);
+    byte bmode=BCM_DBC;
+    switch(btype){
+      case BSLIP_DBCVel0:  bmode=BCM_DBC;       break;    
+      case BSLIP_OldVel0:  bmode=BCM_MDBC1;     break;    
+      case BSLIP_TanVel0:  bmode=BCM_MDBC2_T0;  break;    
+      case BSLIP_NoSlip:   bmode=BCM_MDBC2_NS;  break;    
+      case BSLIP_FreeSlip: bmode=BCM_MDBC2_FR;  break;    
+      default: Run_Exceptioon("Boundary method is not valid.");
+    }
+    if(nopen)bmode=bmode|BCM_MASK_MDBC2_NOPEN;
+    MkList[c]->SetBoundMode(bmode);
+    vbounddata[MkList[c]->Code]=bmode;
+    mixbounduse=(mixbounduse|byte(btype));
+    nopenuse=(nopenuse||nopen);
+  }
 }
 
 //==============================================================================

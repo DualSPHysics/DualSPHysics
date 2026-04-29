@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -63,7 +63,6 @@ void Interaction_GaugeForce(const StCteSph& CSP,const StDivDataGpu& dvd
   ,unsigned n,unsigned idbegin,typecode codesel,const double2* posxy,const double* posz
   ,const typecode* code,const unsigned* idp,const float4* velrhop
   ,float3* partace);
-
 
 }
 

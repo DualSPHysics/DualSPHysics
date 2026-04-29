@@ -1,6 +1,6 @@
 ﻿//HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -123,10 +123,8 @@ size_t Malloc(float4**  ,unsigned count);
 size_t Malloc(double**  ,unsigned count);
 size_t Malloc(double2** ,unsigned count);
 size_t Malloc(double3** ,unsigned count);
-//<vs_vrres_ini>
 size_t Malloc(bool**    ,unsigned count);               
 size_t Malloc(tmatrix4f** ,unsigned count);
-//<vs_vrres_end>
 //:cudaFree(GpuMem);
 
 //-Functions to allocate pinned CPU memory.

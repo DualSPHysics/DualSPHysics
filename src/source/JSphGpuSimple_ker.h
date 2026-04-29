@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -43,26 +43,27 @@ void Resety(unsigned n,unsigned ini,float3* v,cudaStream_t stm);
 
 //-Kernels for ComputeStep (vel & rho).
 //---------------------------------------
-void ComputeStepVerlet(bool floating,bool shift,bool inout,bool mdbc2,bool mnopen
-  ,unsigned np,unsigned npb,const float4* velrho1,const float4* velrho2,const byte* boundmode
+void ComputeStepVerlet(bool floating,bool shift,bool inout,bool mdbc2x,bool bcnopen
+  ,unsigned np,unsigned npb,float4* velrho1,float4* velrho2,const byte* boundmodx
   ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel,const float4* nopenshift
   ,double dt,double dt2,float rhopzero,float rhopoutmin,float rhopoutmax
-  ,tfloat3 gravity,typecode* code,double2* movxy,double* movz,float4* velrhonew,cudaStream_t stm);
-void ComputeStepSymplecticPre(bool floating,bool shift,bool inout,bool mdbc2
-  ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmode
+  ,tfloat3 gravity,typecode* code,double2* movxy,double* movz,float4* velrhonew,bool staggerfsi,cudaStream_t stm);//<vs_staggerfsi>
+void ComputeStepSymplecticPre(bool floating,bool shift,bool inout,bool mdbc2x
+  ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmodx
   ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel
   ,double dtm,float rhopzero,float rhopoutmin,float rhopoutmax,tfloat3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
   ,float* psiclean,const float* psicleanpre,const float* psicleanrhs,bool divclean //<vs_divclean>
   ,cudaStream_t stm);
-void ComputeStepSymplecticCor(bool floating,bool shift,bool shiftadv,bool inout,bool mdbc2,bool mnopen
-  ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmode
+void ComputeStepSymplecticCor(bool floating,bool shift,bool shiftadv,bool inout,bool mdbc2x,bool bcnopen
+  ,unsigned np,unsigned npb,const float4* velrhopre,const byte* boundmodx
   ,const float* ar,const float3* ace,const float4* shiftposfs,const float3* indirvel,const float4* nopenshift
   ,const float4* shiftvel //<vs_advshift>
   ,double dtm,double dt,float rhopzero
   ,float rhopoutmin,float rhopoutmax,tfloat3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho
   ,float* psiclean,const float* psicleanpre,const float* psicleanrhs,bool divclean //<vs_divclean>
+  ,bool staggerfsi //<vs_staggerfsi>
   ,cudaStream_t stm);
 
 //<vs_flexstruc_ini>

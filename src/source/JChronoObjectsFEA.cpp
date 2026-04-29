@@ -1182,11 +1182,11 @@ void JChronoObjectFEA::ComputeForcesSphCpu(){
     const tfloat3 facep=Ace[p]*Massp;   //-Calcule the force. | Calcula la fuerza.
     //-Accumulates the force for the current node.
     {
-      //#pragma omp atomic
+      #pragma omp atomic
       force[n].x+=facep.x;
-      //#pragma omp atomic
+      #pragma omp atomic
       force[n].y+=facep.y;
-      //#pragma omp atomic
+      #pragma omp atomic
       force[n].z+=facep.z;
     }
   }

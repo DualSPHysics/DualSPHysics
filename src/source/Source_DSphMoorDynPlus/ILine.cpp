@@ -1,7 +1,7 @@
 /*===================================================================================
 <MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -35,6 +35,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include "IConnection.h"
 #include "IBody.h"
 #include "IQSlines.h" // the c++ version of quasi-static model Catenary
+#include "IWaves.h"
 #include "FunMoorDynPlus.h"
 #include "Functions.h"
 #include "JSaveCsv2.h"
@@ -199,6 +200,7 @@ void ILine::Reset() {
   AnchConnect=NULL;
   FairConnect=NULL;
   Qslines=NULL;
+  Waves=NULL;
   BkTension=0.0;
   Disabled=false;
   DtOut=0.0;
@@ -228,6 +230,7 @@ void ILine::AllocateMemoryVectors() {
   Aq.resize(N+1,TDouble3(0));    // node added mass forcing (axial)
   B.resize(N+1,TDouble3(0));    // node bottom contact force
   Fnet.resize(N+1,TDouble3(0));  // total force on node
+  Fvel.resize(N+1,TDouble3(0));  // fluid vel
 
   S.resize(N+1,TMatrix3d(0));  // inverse mass matrices (3x3) for each node
   M.resize(N+1,TMatrix3d(0));  // mass matrices (3x3) for each node
@@ -240,7 +243,7 @@ void ILine::AllocateMemoryVectors() {
   Zeta.resize(N+1,0.0);          // wave elevation above each node
   F.resize(N+1,0.0);   // fixed 2014-12-07  // VOF scalar for each NODE (mean of two half adjacent segments) (1=fully submerged,0=out of water)
   U.resize(N+1,TDouble3(0));     // wave velocities
-  Ud.resize(N+1,TDouble3(0));;   // wave accelerations
+  Ud.resize(N+1,TDouble3(0));   // wave accelerations
 }
 
 //==============================================================================
@@ -469,7 +472,7 @@ std::vector<IConnection*> ILine::GetConnConnects()const{
 //==============================================================================
 /// Returns the number of Connects by reference
 //=============================================================================
-unsigned ILine::GetNConns(const unsigned ref)const{
+unsigned ILine::GetNConns(unsigned ref)const{
   std::vector<IConnection*> conns=GetConnConnects();
   int nc=0;
   for(unsigned c=0; c<conns.size(); c++) {
@@ -481,13 +484,13 @@ unsigned ILine::GetNConns(const unsigned ref)const{
 //==============================================================================
 /// Returns the "Connects" by reference
 //==============================================================================
-std::vector<IConnection*> ILine::GetConnConnects(const unsigned ref) const{
+std::vector<IConnection*> ILine::GetConnConnects(unsigned ref) const{
   std::vector<IConnection*> conns;
   for(unsigned c=0; c<ConnectionCount; c++) {
     if(Connections[c]->GetRef()==ref) conns.push_back(Connections[c]);
   }
   return conns;
-}
+} 
 
 //==============================================================================
 /// Check if the relationship between dtM, N and EA is right
@@ -504,9 +507,11 @@ void ILine::CheckDtMRelationship() {
 //==============================================================================
 ///  Makes the setup for this ILine. Initializes this and creates output file
 //==============================================================================
-void ILine::Setup(std::string& dir,IEnvironment* env_in,IBody* body_in) {
+void ILine::Setup(std::string& dir,IEnvironment* env_in,IWaves* waves_in
+  ,IBody* body_in) {
   Env=env_in;
   BodyId=NULL;
+  Waves=waves_in;
   DirOut=dir;
   //-If this line is connected to a body
   if(body_in)BodyId=body_in->GetPtrRef();
@@ -521,10 +526,12 @@ void ILine::Setup(std::string& dir,IEnvironment* env_in,IBody* body_in) {
 
   // ================== set up properties ===========  
 
+  if(Waves)UseWaves=true;
+  
   //-Configures ILine parameters
   Rho=MassDenInAir/A;
-  if(E==DBL_MAX)      E=Ea/A; //<Stiffness per area (Young's modulus) [N/m^2]
-  else if(Ea==DBL_MAX)Ea=E*A; //<Stiffness of the line; product of elasticity modulus and cross-sectional area [N]
+  if     (E==DBL_MAX) E =Ea/A; //<Stiffness per area (Young's modulus) [N/m^2]
+  else if(Ea==DBL_MAX)Ea=E *A; //<Stiffness of the line; product of elasticity modulus and cross-sectional area [N]
 
   const double temp_c=C; //Stores BA/-Zeta – the line internal damping (Ns)
   C=C/A;
@@ -642,7 +649,7 @@ void ILine::Initialize(double* X) {
     const unsigned vidx=3*i-3;
     const unsigned pidx=3*N-3+vidx;
     X[pidx+0]=R[i].x; X[pidx+1]=R[i].y; X[pidx+2]=R[i].z; // positions
-    X[vidx+0]=0.0;    X[vidx+0]=0.0;    X[vidx+0]=0.0;       // velocities=0
+    X[vidx+0]=0.0;    X[vidx+0]=0.0;    X[vidx+0]=0.0;    // velocities=0
   }
   // now we need to return to the integrator for the dynamic relaxation stuff
   return;
@@ -659,13 +666,13 @@ void ILine::ConfigDepth(const IEnvironment* env,const IBody* b) {
   if(Depth==DBL_MAX)Run_Exceptioon(fun::PrintStr("The depth for the line %d is missing.", Idl));
 }
 
-
 //==============================================================================
 /// Smart (selective) function to get tension at any node including fairlead or anchor 
 /// (accounting for weight in these latter cases) 
 //==============================================================================
-double ILine::GetNodeTen(unsigned i)const {
+double ILine::GetNodeTen(unsigned n)const {
   double NodeTen=0.0;
+  const unsigned i=n;
   if (i==0 || i==N) NodeTen=sqrt(Fnet[i].x*Fnet[i].x+Fnet[i].y*Fnet[i].y+(Fnet[i].z+M[i].a11*(-Env->GetG()))*(Fnet[i].z+M[i].a11*(-Env->GetG())));
   else {
     tdouble3 Tmag_squared=(T[i]+T[i-1])*(T[i]+T[i-1])*0.25;  // take average of tension in adjacent segments 
@@ -677,9 +684,46 @@ double ILine::GetNodeTen(unsigned i)const {
 //==============================================================================
 /// Function to return the position of any node along the line 
 //==============================================================================
-tdouble3 ILine::GetNodePos(unsigned idnode)const {
-  if((idnode<0) && (idnode>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",idnode,Idl));
-  return TDouble3(R[idnode].x,R[idnode].y,R[idnode].z); 
+tdouble3 ILine::GetNodePos(unsigned n)const {
+  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  return TDouble3(R[n].x,R[n].y,R[n].z); 
+}
+
+//==============================================================================
+/// Function to return the velocity of any node along the line 
+//==============================================================================
+tdouble3 ILine::GetNodeVel(unsigned n)const {
+  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  return TDouble3(Rd[n].x,Rd[n].y,Rd[n].z); 
+}
+
+//==============================================================================
+/// Function to return the velocity of any node along the line 
+//==============================================================================
+tdouble3 ILine::GetNodeForce(unsigned n)const {
+  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  return TDouble3(Fnet[n].x,Fnet[n].y,Fnet[n].z); 
+}
+
+//==============================================================================
+/// Function to return the fluid velocity of any node along the line 
+//==============================================================================
+tdouble3 ILine::GetNodeFluidVel(unsigned n)const {
+  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  return TDouble3(Fvel[n].x,Fvel[n].y,Fvel[n].z); 
+}
+
+//==============================================================================
+/// Function to get strain rate of each node 
+//==============================================================================
+double ILine::GetNodeStrain(unsigned n)const {
+  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The segment %d is out of range for the line %d.",n,Idl));
+  double strain=0;
+  if     (n==0)strain=Ldstr[n  ]; //Set strain at the first node
+  else if(n==N)strain=Ldstr[n-1]; //Set strain at the last node
+  else
+    strain=0.5*(Ldstr[n-1]+Ldstr[n]); // Set strain at intermediate nodes as average of adjacent segment strains
+  return (strain);
 }
 
 //==============================================================================
@@ -711,29 +755,45 @@ void ILine::GetFairStuff(tdouble3& fnet,tmatrix3d& mass) {
 //==============================================================================
 /// Returns the position (X,Y,Z) of one IConnection of this ILine
 //==============================================================================
-tdouble3 ILine::GetPositionOutput(const unsigned n)const {
+tdouble3 ILine::GetPositionOutput(unsigned n)const {
   return R[n];
 }
 
 //==============================================================================
 /// Returns the velocity (X,Y,Z)
 //==============================================================================
-tdouble3 ILine::GetVelocityOutput(const unsigned n)const {
+tdouble3 ILine::GetVelocityOutput(unsigned n)const {
   return Rd[n];
 }
 
 //==============================================================================
 /// Returns the force (X,Y,Z)
 //==============================================================================
-tdouble3 ILine::GetForceOutput(const unsigned n)const {
+tdouble3 ILine::GetForceOutput(unsigned n)const {
   return TDouble3(Fnet[n].x,Fnet[n].y,Fnet[n].z);
 }
 
 //==============================================================================
 /// Returns the Tension
 //==============================================================================
-double ILine::GetTensionOutput(const unsigned n)const {
+double ILine::GetTensionOutput(unsigned n)const {
   return GetNodeTen(n);
+}
+
+//==============================================================================
+/// Sets node fluid velocity
+//==============================================================================
+void ILine::SetNodeFluidVel(unsigned n,tdouble3 vel){
+  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  Fvel[n]=vel;
+}
+
+//==============================================================================
+/// Sets node fluid velocity
+//==============================================================================
+void ILine::SetNodeFluidVel(std::vector<tdouble3> vvel){
+  Fvel.clear();
+  Fvel=std::move(vvel);
 }
 
 //==============================================================================
@@ -747,7 +807,7 @@ void ILine::ScaleDrag(double scaler) {
 //==============================================================================
 // This is the big function that updates the States
 //==============================================================================
-void ILine::DoRHS(const double* X,double* Xd,const double time,const double dt) {
+void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
   std::string function="DoRHS";
 
   TimeStep=time;
@@ -788,9 +848,24 @@ void ILine::DoRHS(const double* X,double* Xd,const double time,const double dt) 
   std::fill(Ud.begin()  ,Ud.end(),TDouble3(0));
   std::fill(F.begin()   ,F.end() ,0);
 
+  if(!icgen && UseWaves){
+    std::fill(Zeta.begin(),Zeta.end(),0);
+    const double tstart=Waves->GetStart();
+    if(tstart<=TimeStep) {  // if wave kinematics time series have been precalculated.
+      //-Loop through nodes 
+      for(unsigned i=0; i<=N; i++) {
+        double depth=Depth;
+        Zeta[i]=Waves->CalculateEtaS(R[i],time,depth);
+        U[i]   =Waves->CalculateWaveVel(Env->GetG(),Zeta[i],depth,TimeStep-tstart,R[i]);
+        //Ud[i]  =TDouble3(U[i].x/dt,0,U[i].z/dt);
+      }
+      if(misc::wordy>2 && Idl==1)  Log->Printf("t=%.f, U[4][0]= %.f\n",TimeStep,U[4].x);
+    }
+  }
+
   // loop through the segments
   for(unsigned i=0; i<N; i++) {
-    double eta=0.5*(Zeta[i]+Zeta[i+1]);
+    const double eta=0.5*(Zeta[i]+Zeta[i+1]);
     F[i]=CalculateVOFSeg(R[i].z,R[i+1].z,eta);
   }
 
@@ -799,10 +874,9 @@ void ILine::DoRHS(const double* X,double* Xd,const double time,const double dt) 
   // ============  CALCULATE FORCES ON EACH NODE ===============================
   // loop through the segments
   for(unsigned i=0; i<N; i++) {
-
     // line tension
-    if(Lstr[i]/L[i]>1.0) {  T[i]=(R[i+1]-R[i])*Ea*(1./L[i]-1./Lstr[i]); }
-    else                 {  T[i]=TDouble3(0); }// cable can't "push"
+    if(Lstr[i]/L[i]>1.0) T[i]=(R[i+1]-R[i])*Ea*(1./L[i]-1./Lstr[i]);
+    else                 T[i]=TDouble3(0); // cable can't "push"
     // line internal damping force
     Td[i]=(R[i+1]-R[i])*C*A*(Ldstr[i]/L[i])/Lstr[i]; 
   }
@@ -812,6 +886,7 @@ void ILine::DoRHS(const double* X,double* Xd,const double time,const double dt) 
   const double kb  =Env->GetKb();
   const double cb  =Env->GetCb();
   const double d2  =D*D;
+
   // loop through the nodes
   for(unsigned i=0; i<=N; i++) {
   // submerged weight (including buoyancy)
@@ -819,7 +894,7 @@ void ILine::DoRHS(const double* X,double* Xd,const double time,const double dt) 
     else if(i==N) W[i].z=PI/8.*(d2*L[i-1]*(Rho-F[i-1]*rhow))*(-g);// missing the "W[i][2] =" previously!
     else          W[i].z=PI/8.*(d2*L[i]  *(Rho-F[i]*rhow)+d2*L[i-1]*(Rho-F[i-1]*rhow))*(-g);
    
-    vi=U[i]-Rd[i]; // relative flow velocity over node
+    vi=(Fvel[i]+U[i])-Rd[i]; // relative flow velocity over node
     vq=Q[i]*fgeo::ProductScalar(vi,Q[i]);
     vp=vi-vq;          // transverse relative flow component
 
@@ -874,9 +949,9 @@ void ILine::DoRHS(const double* X,double* Xd,const double time,const double dt) 
       
       B[i].x=-FrictionForce*Rd[i].x/BottomVel;
       B[i].y=-FrictionForce*Rd[i].y/BottomVel;
-    }
-    else  B[i]=TDouble3(0);
-    
+    } 
+    else B[i]=TDouble3(0);
+
     // total forces
     if     (i==0) Fnet[i]= T[i  ]        +Td[i  ]      +W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i];
     else if(i==N) Fnet[i]=(T[i-1]*(-1))  -Td[i-1]      +W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i];
@@ -991,7 +1066,7 @@ void ILine::VisuIniTen()const{
 /// Write output file for line  (accepts time parameter since retained time value (t) 
 /// will be behind by one line time step
 //============================================================================================
-void ILine::WriteOutput(double timestep,double dt,double start,double finish,double next) {
+void ILine::WriteOutput(double timestep,double dt,double start,double finish,double next,bool icgen) {
   // run through output flags
   // if channel is flagged for output, write to file.
   // Flags changed to just be one character (case sensitive) per output flag.  To match FASTv8 version.
@@ -1000,6 +1075,12 @@ void ILine::WriteOutput(double timestep,double dt,double start,double finish,dou
   const double t=timestep;
   bool savedata=false;
   if(start<=timestep && timestep<=finish) savedata=next<=timestep;
+
+  //Clear Hydrodynamics from waves comming from IC's generation
+  if(icgen){
+    std::fill(U.begin() ,U.end() ,TDouble3(0));
+    std::fill(Ud.begin(),Ud.end(),TDouble3(0));
+  }
 
   if(savedata) { // check it's not null.  Null signals no individual line output files
     std::string chaninp=Channels;
@@ -1181,6 +1262,25 @@ void ILine::WriteOutput(double timestep,double dt,double start,double finish,dou
           scsv << jcsv::Endl();
           scsv.SaveData();
         }
+        //-Fluid force
+        if(ch=='f'){
+          const string file=DirOut+fun::PrintStr("Line_%u_fluidvel.csv",Idl);
+          jcsv::JSaveCsv2 scsv(file,true,false);
+          if(!scsv.GetAppendMode()){
+            Log->AddFileInfo("Line_XX_fluidvel.csv", "Saves fluid force applied on the nodes.");
+            //-Saves head.
+            scsv.SetHead();
+            scsv << "time [s]";
+            for(unsigned i=0; i<=N; i++) scsv << fun::PrintStr("Fvel_%d.x [N];Fvel_%d.y [N];Fvel_%d.z [N]",i,i,i);
+            scsv << jcsv::Endl();
+          }
+          //-Saves data.
+          scsv.SetData();
+          scsv << t ;
+          for(unsigned i=0; i<=N; i++)  scsv << Fvel[i];
+          scsv << jcsv::Endl();
+          scsv.SaveData();
+        }
       }
     }
   }
@@ -1190,27 +1290,31 @@ void ILine::WriteOutput(double timestep,double dt,double start,double finish,dou
 /// Visualises the properties of the line
 //============================================================================================
 void ILine::VisuProperties(unsigned ini,unsigned end)const{
-  const unsigned endn=end==UINT_MAX?ini+1:end+1;
+  unsigned endn=end==UINT_MAX?N:end+1;
   if(ini>=0 && ini<endn && endn>0&& endn<=N+1){
     printf("Line=%u:\n",Idl);
-    printf("  Lstr:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g)\n"      ,i,Lstr[i]);
+    //-Segments
+    printf("  Lstr.:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g)\n"      ,i,Lstr[i]);
     printf("  Ldstr:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g)\n"      ,i,Ldstr[i]);
-    printf("  L...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g)\n"      ,i,   L[i]);
-    printf("  F...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g)\n"      ,i,   F[i]);
-    printf("  R...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   R[i].x,   R[i].y,   R[i].z);
-    printf("  Rd..:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,  Rd[i].x,  Rd[i].y,  Rd[i].z);
-    printf("  Q...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Q[i].x,   Q[i].y,   Q[i].z);
-    printf("  W...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   W[i].x,   W[i].y,   W[i].z);
-    printf("  U...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   U[i].x,   U[i].y,   U[i].z);
-    printf("  Ud..:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,  Ud[i].x,  Ud[i].y,  Ud[i].z);
-    printf("  Fnet:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,Fnet[i].x,Fnet[i].y,Fnet[i].z);
-    printf("  B...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   B[i].x,   B[i].y,   B[i].z);
-    printf("  T...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   T[i].x,   T[i].y,   T[i].z);
-    printf("  Td..:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,  Td[i].x,  Td[i].y,  Td[i].z);
-    printf("  Ap..:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,  Ap[i].x,  Ap[i].y,  Ap[i].z);
-    printf("  Aq..:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,  Aq[i].x,  Aq[i].y,  Aq[i].z);
-    printf("  Dp..:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,  Dp[i].x,  Dp[i].y,  Dp[i].z);
-    printf("  Dq..:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,  Dq[i].x,  Dq[i].y,  Dq[i].z);
+    printf("  L....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g)\n"      ,i,    L[i]);
+    printf("  F....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g)\n"      ,i,    F[i]);
+    printf("  Q....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    Q[i].x,   Q[i].y,   Q[i].z);
+    printf("  T....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    T[i].x,   T[i].y,   T[i].z);
+    printf("  Td...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Td[i].x,  Td[i].y,  Td[i].z);
+    //-Nodes
+    endn=endn+1;
+    printf("  R....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    R[i].x,   R[i].y,   R[i].z);
+    printf("  Rd...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Rd[i].x,  Rd[i].y,  Rd[i].z);
+    printf("  W....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    W[i].x,   W[i].y,   W[i].z);
+    printf("  U....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    U[i].x,   U[i].y,   U[i].z);
+    printf("  Ud...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Ud[i].x,  Ud[i].y,  Ud[i].z);
+    printf("  Fnet.:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i, Fnet[i].x,Fnet[i].y,Fnet[i].z);
+    printf("  B....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    B[i].x,   B[i].y,   B[i].z);
+    printf("  Ap...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Ap[i].x,  Ap[i].y,  Ap[i].z);
+    printf("  Aq...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Aq[i].x,  Aq[i].y,  Aq[i].z);
+    printf("  Dp...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Dp[i].x,  Dp[i].y,  Dp[i].z);
+    printf("  Dq...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Dq[i].x,  Dq[i].y,  Dq[i].z);
+    printf("  Fvel.:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Fvel[i].x,Fvel[i].y,Fvel[i].z);
   }
 }
 

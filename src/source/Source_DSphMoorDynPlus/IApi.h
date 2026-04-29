@@ -1,7 +1,7 @@
 /*===================================================================================
 <MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -43,7 +43,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 class IApi{
 
-#define MOORDYN_VERSION "v2.1.1 (16-12-2024)"
+#define MOORDYN_VERSION "v2.2.2 (23-12-2025)"
 
 public:
 

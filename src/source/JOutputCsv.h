@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -23,6 +23,7 @@
 //:# - Codigo actualizado para trabajar con ultima version de JDataArrays. (10-12-2019)
 //:# - CsvSepComa se define en el constructor y por defecto es false. (27-12-2019)
 //:# - CreatPath se define en el constructor y por defecto es true. (27-12-2019)
+//:# - SaveCsv() with pini-pfin selection. (18-02-2026)
 //:#############################################################################
 
 /// \file JOutputCsv.h \brief Declares the class \ref JOutputCsv.
@@ -56,13 +57,16 @@ protected:
     ,double& valmin,double& valmax,double& valmean)const;
   template<typename T> void CalculateStatsArray3(unsigned ndata,T* data
     ,tdouble4& valmin,tdouble4& valmax,tdouble4& valmean)const;
+  void Save_Csv(std::string fname,const JDataArrays& arrays
+    ,std::string head,unsigned pini,unsigned pfin);
 
 public:
   JOutputCsv(bool csvsepcoma=false,bool createpath=true);
   ~JOutputCsv();
   void Reset();
 
-  void SaveCsv(std::string fname,const JDataArrays& arrays,std::string head="");
+  void SaveCsv(const std::string& fname,const JDataArrays& arrays,std::string head="");
+  void SaveCsv(const std::string& fname,const JDataArrays& arrays,unsigned pini,unsigned pfin,std::string head="");
   //void SaveStatsCsv(std::string fname,bool create,int part,double timestep,const JDataArrays& arrays,std::string head="");
 
 };

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -58,14 +58,19 @@ protected:
   void ComputeUmbrellaRegion();                  //<vs_advshift>
 
   void Interaction_Forces(TpInterStep interstep);
+  void Interaction_Forces_Fluid(TpInterStep interstep);//<vs_staggerfsi>
+  void Interaction_Forces_Structure(TpInterStep interstep);//<vs_staggerfsi>
 
   double ComputeAceMax(float* auxmemg);
 
   void RunInitialDDTRamp(); //<vs_ddramp>
 
-  double ComputeStep(){ return(TStep==STEP_Verlet? ComputeStep_Ver(): ComputeStep_Sym()); }
+  double ComputeStep(){return(StaggerDtFsi?ComputeStep_Stag():TStep==STEP_Verlet? ComputeStep_Ver(): ComputeStep_Sym());}//<vs_staggerfsi>
   double ComputeStep_Ver();
   double ComputeStep_Sym();
+  double ComputeStep_Stag(){return(TStep == STEP_Verlet ? ComputeStep_Ver_Stag() : ComputeStep_Sym_Stag());}//<vs_staggerfsi>
+  double ComputeStep_Sym_Stag(); //<vs_staggerfsi>
+  double ComputeStep_Ver_Stag(); //<vs_staggerfsi>
 
   void RunFloating(double dt,bool predictor);
 
@@ -75,7 +80,6 @@ protected:
   void ComputePips(bool run);
 
   void SaveData();
-  void SaveExtraData();
   void FinishRun(bool stop);
 
   //<vs_flexstruc_ini>
