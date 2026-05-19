@@ -32,6 +32,7 @@
 #include "JBeamPoints.h"
 #include "JSphCpu.h"
 #include "JDataArrays.h"
+#include "JDsFtForcePoints.h"
 
 #ifdef _WITHGPU
   #include "JChronoObjectsFEA_ker.h"
@@ -40,6 +41,7 @@
 #endif //_WITHGPU
 
 #include <algorithm>
+#include <cmath>
 
 #ifndef max
 #define max(a,b)            (((a) > (b)) ? (a) : (b))
@@ -49,28 +51,6 @@
 #define min(a,b)            (((a) < (b)) ? (a) : (b))
 #endif
 
-
-//-The allowed directions.
-//-Las direcciones permitidas.
-const tdouble3 DirX=TDouble3(1,0,0);
-const tdouble3 DirY=TDouble3(0,1,0);
-const tdouble3 DirZ=TDouble3(0,0,1);
-
-//==============================================================================
-/// Inverse a given vector of direction
-/// Funciones para ordenar vectores por numeros reales 3D.
-/// ----------------------------------------------------------------------------
-/// \param a     First point.
-/// \param b     Second point.
-/// \return dir  Vector or direction reversed.
-//==============================================================================
-tdouble3 inverse(const tdouble3 d){
-  tdouble3 dir=TDouble3(0);
-  if     (d==DirX)dir=TDouble3(0,1,1);
-  else if(d==DirY)dir=TDouble3(1,0,1);
-  else if(d==DirZ)dir=TDouble3(1,1,0);
-  return (dir);
-}
 
 //==============================================================================
 /// Functions to sort vector by 3D real numbers.
@@ -241,12 +221,16 @@ void JChronoObjectsFEA::ReadXml(const JXml* sxml,TiXmlElement* lis){
   //-Carga la lista de configfea.
 
   //-Checks valid options in <chrono><configfea>.
-  sxml->CheckElementNames(lis,true,"*floating savedata savevtk");
+  sxml->CheckElementNames(lis,true,"*floating savedata savevtk savevtk_nodes savevtk_geo savevtknodes savevtkgeo");
   //-Loads general configuration.
   StSaveData sdata;
   sdata.dtout=sxml->ReadElementFloat(lis,"savedata","value",true,-1.f); 
   const bool savedata=(sdata.dtout>=0); 
-  const bool savevtk=sxml->ReadElementBool (lis,"savevtk","value",true,false);
+  const std::string savevtknodesele=(sxml->ExistsElement(lis,"savevtk_nodes")? "savevtk_nodes": "savevtknodes");
+  const std::string savevtkgeoele  =(sxml->ExistsElement(lis,"savevtk_geo"  )? "savevtk_geo"  : "savevtkgeo");
+  const bool savevtk=sxml->ReadElementBool(lis,"savevtk","value",true,false);
+  const bool savevtknodes=sxml->ReadElementBool(lis,savevtknodesele,"value",true,savevtk);
+  const bool savevtkgeo=sxml->ReadElementBool(lis,savevtkgeoele,"value",true,savevtk);
   //-Loads list of configfea.
   if(savedata){
     TiXmlElement* sdele=lis->FirstChildElement("savedata");
@@ -275,7 +259,7 @@ void JChronoObjectsFEA::ReadXml(const JXml* sxml,TiXmlElement* lis){
       if(!body->GetUseFEA())Run_Exceptioon(fun::PrintStr("The FEA body (mkbound=%u) is missing. Check if it was created using <feafloating>.",mkbound));
       //-Creates each FEA object. |Crea cada objeto FEA.
       JChronoObjectFEA* chronofea=new JChronoObjectFEA(sxml,ele,mkbound,Cpu,Simulate2D
-       ,Dp,CaseNfixed,Gravity,savedata,savevtk,sdata,"fea_data",usech,dg);	//-Create the object to manage the particles. | Crea el objeto para gestionar las particulas.
+       ,Dp,CaseNfixed,Gravity,savedata,savevtknodes,savevtkgeo,sdata,"fea_data",usech,dg);	//-Create the object to manage the particles. | Crea el objeto para gestionar las particulas.
       ChFeaList.push_back(chronofea);	//-Add to the vector. | Agrega al vector.
     }
     ele=ele->NextSiblingElement();
@@ -352,11 +336,26 @@ void JChronoObjectsFEA::GetStress(const unsigned np,const unsigned* idp
 /// \param acec      Array of accelerations.
 /// \param ridpmot   Identifier to access to floating and moving particles [CaseNmoving+CaseNfloat].
 /// \param timestep  The current time of the simulation.
-/// \param dt        Step time of the simulation [s].
 //==============================================================================
 void JChronoObjectsFEA::ComputeForcesCpu(const tfloat3* acec,const unsigned* ridpmot
-  ,const double timestep,const double dt){
-  for(unsigned c=0;c<ChObjFeaCount;c++)ChFeaList[c]->ComputeForcesCpu(acec,ridpmot,timestep,dt);
+  ,JDsFtForcePoints* ftpoints,const double timestep){
+  for(unsigned c=0;c<ChObjFeaCount;c++)ChFeaList[c]->ComputeForcesCpu(acec,ridpmot,ftpoints,timestep);
+}
+
+//==============================================================================
+/// Assigns mooring force points to FEA nodes.
+/// Asigna los puntos de fuerza de amarre a nodos FEA.
+//==============================================================================
+void JChronoObjectsFEA::ConfigMooringForcePoints(JDsFtForcePoints* ftpoints){
+  for(unsigned c=0;c<ChObjFeaCount;c++)ChFeaList[c]->ConfigMooringForcePoints(ftpoints);
+}
+
+//==============================================================================
+/// Updates mooring force points with their assigned FEA node position and velocity.
+/// Actualiza los puntos de amarre con posicion y velocidad del nodo FEA asignado.
+//==============================================================================
+void JChronoObjectsFEA::SyncMooringForcePoints(JDsFtForcePoints* ftpoints){
+  for(unsigned c=0;c<ChObjFeaCount;c++)ChFeaList[c]->SyncMooringForcePoints(ftpoints);
 }
 
 #ifdef _WITHGPU
@@ -364,30 +363,18 @@ void JChronoObjectsFEA::ComputeForcesCpu(const tfloat3* acec,const unsigned* rid
 /// Applies forces to each JChronoObjectFEA object. 
 /// Aplica fuerzas a cada objeto JChronoObjectsFEA.
 ///------------------------------------------------------------------------------
-/// \param np          Number of particles in the domain. 
 /// \param aceg        Array of accelerations.
 /// \param ridpmotg    Identifier to access to floating and moving particles [CaseNmoving+CaseNfloat].
-/// \param casenfloat  Number of floating boundary particles.
 /// \param timestep    The current time of the simulation.
-/// \param dt          Step time of the simulation [s].
 //==============================================================================
-void JChronoObjectsFEA::ComputeForcesGpu(const unsigned np,const float3* aceg
-  ,const unsigned* ridpmotg,const unsigned npmovft,const double timestep
-  ,const double dt){
-  //*?TODO: Do the following steps on GPU to avoid data transfer between GPU<->CPU
-  //-Dowload data.
-  //-Descarga datos.
-  tfloat3*  acec    =fcuda::ToHostFloat3(0,np     ,aceg);
-  unsigned* ridpmotc=fcuda::ToHostUint  (0,npmovft,ridpmotg);
+void JChronoObjectsFEA::ComputeForcesGpu(const float3* aceg,const unsigned* ridpmotg
+  ,JDsFtForcePoints* ftpoints,const double timestep){
   //-Apply forces to each beam.
   //-Aplica fuerzas a cada viga.
   for(unsigned c=0;c<ChObjFeaCount;c++){
     JChronoObjectFEA* objfea=ChFeaList[c];
-    //const unsigned ftidx=objfea->GetFtIdx();
-    objfea->ComputeForcesGpu(acec,ridpmotc,timestep,dt);
+    objfea->ComputeForcesGpu(aceg,ridpmotg,ftpoints,timestep);
   }
-  delete[] acec;     acec=NULL;
-  delete[] ridpmotc; ridpmotc=NULL;
 }
 #endif //_WITHGPU
 
@@ -408,11 +395,11 @@ void JChronoObjectsFEA::RunMotionCpu(double dt,const JSphCpu* sphcpu
 /// Computes the motion for each JChronoObjectFEA object on GPU.
 //==============================================================================
 void JChronoObjectsFEA::RunMotionGpu(bool periactive,double dt,const unsigned* ridpmot
-  ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code
+  ,const unsigned* idp,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code
   ,float3* boundnor,unsigned nstep,double timestep)
 {
   for(unsigned c=0;c<ChObjFeaCount;c++)
-    ChFeaList[c]->RunMotionGpu(periactive,dt,ridpmot,posxy,posz,dcell,velrho,code,boundnor,nstep,timestep);
+    ChFeaList[c]->RunMotionGpu(periactive,dt,ridpmot,idp,posxy,posz,dcell,velrho,code,boundnor,nstep,timestep);
 }
 #endif
 
@@ -439,6 +426,17 @@ bool JChronoObjectsFEA::UseFea(const word mkbound)const{
   return (usefea);
 }
 
+//==============================================================================
+/// Shows FEA configuration using Log.
+/// Muestra la configuracion FEA usando Log.
+//==============================================================================
+void JChronoObjectsFEA::VisuConfig(std::string txhead,std::string txfoot)const{
+  if(!txhead.empty())Log->Print(txhead);
+  Log->Printf("  FEA objects...: %u",ChObjFeaCount);
+  for(unsigned c=0;c<ChObjFeaCount;c++)ChFeaList[c]->VisuConfig();
+  if(!txfoot.empty())Log->Print(txfoot);
+}
+
 //##############################################################################
 //# JChronoObjectFEA
 //##############################################################################
@@ -453,21 +451,23 @@ bool JChronoObjectsFEA::UseFea(const word mkbound)const{
 /// \param dp          Manages the info of particles according Mk.
 /// \param simulate2d  Indicates if the simulation is in 2-Dimension.
 /// \param savecsv     Indicates if the data is saved in a CSV file.
-/// \param savevtk     Indicates if the VTK files are generated.
+/// \param savevtknodes    Indicates if the node VTK files are generated.
+/// \param savevtkgeometry Indicates if the geometry VTK files are generated.
 /// \param cpu         Indicates if the simulation is executed only on CPU.
 /// \param debug       Indicates if the debug mode is enabled to show extra info.
 //==============================================================================
 JChronoObjectFEA::JChronoObjectFEA(const JXml* sxml,TiXmlElement* lis
   ,word mkbound,bool cpu,bool simulate2d,double dp,unsigned casenfixed
-  ,tfloat3 g,bool savecsv,bool savevtk,const StSaveData &sdata
+  ,tfloat3 g,bool savecsv,bool savevtknodes,bool savevtkgeometry,const StSaveData &sdata
   ,std::string path,bool usechrono,bool debug)
   :Log(AppInfo.LogPtr()),Mkbound(mkbound),Cpu(cpu),Dp(dp),Simulate2D(simulate2d)
-  ,CaseNfixed(casenfixed),Gravity(g),SvCsv(savecsv),SvVtkNodes(savevtk)
+  ,CaseNfixed(casenfixed),Gravity(g),SvCsv(savecsv),SvVtkNodes(savevtknodes)
+  ,SvVtkGeometry(savevtkgeometry)
   ,DataDir(path),UseChrono(usechrono),Debug(debug)
 {
   LinearForce=NULL;  LinearLoad=NULL;
 
-  InitPos=NULL;     InitBoundNor=NULL;
+  InitPos=NULL;     InitBoundNor=NULL; DebugInitPos=NULL;
   PartNodNum=NULL;  PartNodPos=NULL;   PartNodNor=NULL; PartRelPos=NULL;
 #ifdef _WITHGPU
   PartNodNumg=NULL; PartNodPosg=NULL;  PartNodNorg=NULL;
@@ -478,11 +478,11 @@ JChronoObjectFEA::JChronoObjectFEA(const JXml* sxml,TiXmlElement* lis
   CpyPosxyg=NULL;   CpyPoszg=NULL;    CpyBoundNorg=NULL;
 #endif
 
-  Idp=NULL;         Ace=NULL;    Vel=NULL;//-Arrays for particles.
+  Idp=NULL;         //-Arrays for particles.
   BlockPos=NULL;    Blockp=NULL; //-Arrays for Blocks.
+  MooringPtCount=0; MooringPtNode=NULL; MooringPtOffset=NULL;
 #ifdef _WITHGPU
 
-  Idpg=NULL;        Aceg=NULL;  //-Arrays for particles GPU.
   Blockpg=NULL;                 //-Arrays for Blocks GPU.
 #endif // _WITHGPU
   Reset();
@@ -497,7 +497,6 @@ JChronoObjectFEA::JChronoObjectFEA(const JXml* sxml,TiXmlElement* lis
 //==============================================================================
 JChronoObjectFEA::~JChronoObjectFEA(){
   FreeMemory();
-  Reset();
 }
 
 //==============================================================================
@@ -549,6 +548,7 @@ void JChronoObjectFEA::FreeMemory(){
   //-Temporary arrays for initialisation.
   delete[] InitPos;      InitPos     =NULL;
   delete[] InitBoundNor; InitBoundNor=NULL;
+  delete[] DebugInitPos; DebugInitPos=NULL;
 
   //-Particle data accoring to beam element.
   delete[] PartNodNum; PartNodNum=NULL;
@@ -583,19 +583,28 @@ void JChronoObjectFEA::FreeMemory(){
 
   //-Arrays for particles
   delete[] Idp; Idp=NULL;
-  delete[] Ace; Ace=NULL;
-  delete[] Vel; Vel=NULL;
 
   //-Arrays for blocks
   delete[] BlockPos;  BlockPos=NULL;
   delete[] Blockp;    Blockp  =NULL;
 
+  FreeMooringForcePoints();
+
   //-Arrays for GPU
 #ifdef _WITHGPU
   if(Blockpg)cudaFree(Blockpg); Blockpg=NULL; 
-  if(Idpg)   cudaFree(Idpg);    Idpg   =NULL;
-  if(Aceg)   cudaFree(Aceg);    Aceg   =NULL;
 #endif // _WITHGPU
+}
+
+
+//==============================================================================
+/// Frees mooring point to FEA node mapping.
+/// Libera la asignacion de puntos de amarre a nodos FEA.
+//==============================================================================
+void JChronoObjectFEA::FreeMooringForcePoints(){
+  delete[] MooringPtNode; MooringPtNode=NULL;
+  delete[] MooringPtOffset; MooringPtOffset=NULL;
+  MooringPtCount=0;
 }
 
 //==============================================================================
@@ -610,6 +619,7 @@ void JChronoObjectFEA::AllocateParticleArray(bool usenormals){
       //-Temporary arrays for initialisation.
       InitPos=new tdouble3[Count];
       if(usenormals)InitBoundNor=new tfloat3[Count];
+      if(Debug)DebugInitPos=new tdouble3[Count];
 
       //-Particle data accoring to beam element.
       PartNodNum=new unsigned[Count];
@@ -627,16 +637,12 @@ void JChronoObjectFEA::AllocateParticleArray(bool usenormals){
 
       Idp   =new unsigned[Count];
       Blockp=new unsigned[Count];
-      Ace   =new tfloat3 [Count];
-      Vel   =new tfloat3 [Count];
     }
     catch(const std::bad_alloc){ 
       Run_Exceptioon(fun::PrintStr("Could not allocate the requested memory beam particles.")); 
     }
     memset(Idp   ,0,sizeof(unsigned)*Count);
     memset(Blockp,0,sizeof(unsigned)*Count);
-    memset(Ace   ,0,sizeof(tfloat3) *Count);
-    memset(Vel   ,0,sizeof(tfloat3) *Count);
   }
 }
 
@@ -724,13 +730,8 @@ void JChronoObjectFEA::AllocateBlockArray(){
 //==============================================================================
 void JChronoObjectFEA::AllocateArrayGpu(bool resize){
   if(Count && resize){
-    cudaError_t err;
     if(Blockpg) cudaFree(Blockpg);
-    if(Idpg)    cudaFree(Idpg);
-    err=cudaMalloc((void **)&Blockpg,sizeof(unsigned)*Count);
-    //if(err!=0)printf("#>AllocateArrayGpu Failed in cudaMalloc loading data to Blockpg. (err: %d)\n",err);
-    err=cudaMalloc((void **)&Idpg,sizeof(unsigned)*Count);
-    //if(err!=0)printf("#>AllocateArrayGpu Failed in cudaMalloc loading data to Idpg. (err: %d)\n",err);
+    cudaMalloc((void **)&Blockpg,sizeof(unsigned)*Count);
   }
 }
 #endif //_WITHGPU
@@ -775,6 +776,7 @@ void JChronoObjectFEA::ConfigDomain(const JSphMkBlock* mkblock,const unsigned np
     const unsigned pp=p-IdBegin;
     if(p!=idp[p])Run_Exceptioon("Beam particles are not sorted by Idp.");
     InitPos[pp]=pos[p];
+    if(DebugInitPos)DebugInitPos[pp]=pos[p];
     Idp    [pp]=idp[p];
     if(usenormals)InitBoundNor[pp]=boundnor[p];
   }
@@ -806,15 +808,13 @@ void JChronoObjectFEA::Init(DSPHChronoLib* chronolib,const double timemax
   BodyFEA->SetFixed(!UseChrono);
   //UseGravity=BodyFEA->GetUseGravity();
 
-  //-Enables the stress calculation only for 2D.
-  ComputeStress=Simulate2D;
+  //-Enables the stress calculation for 2D and 3D beams.
+  ComputeStress=true;
 
   Pa0=BodyFEA->GetNodeA().GetPos();
   Pb0=BodyFEA->GetNodeB().GetPos();
   UniVec=fgeo::VecUnitary(Pb0-Pa0); //-Vector of direction normalized. | Vector de direccion normalizado.
   if(Simulate2D && fun::IsEqual(Pa0.y,Pb0.y,DBL_EPSILON))Yref=Pa0.y; //- Y reference for 2D cases
-  //if(!Simulate2D && !fun::IsEqual(UniVec,DirX,DBL_EPSILON))Run_Exceptioon(fun::PrintStr("3D simulations only allows FEA beams built in X-Direction (1,0,0).",Mkbtxt.c_str()));
-  //if(!fun::IsEqual(UniVec,DirX,DBL_EPSILON) || !fun::IsEqual(UniVec,DirZ,DBL_EPSILON))ComputeStress=false;
 
   //const tdouble3 fp=BodyFEA->GetFirstPos()*UniVec;
   //const tdouble3 lp=BodyFEA->GetLastPos ()*UniVec;
@@ -829,12 +829,8 @@ void JChronoObjectFEA::Init(DSPHChronoLib* chronolib,const double timemax
 
   //-Checks data. 
   //-Comprueba datos.
-  if(fun::IsEqual(UniVec,DirY,DBL_EPSILON))
-    Run_Exceptioon(fun::PrintStr("The axial direction of the beam in Y-direction is not allowed yet."));
-  
-  //if(!fun::IsEqual(UniVec,DirX,DBL_EPSILON) && !fun::IsEqual(UniVec,DirZ,DBL_EPSILON))  
-  //  Run_Exceptioon(fun::PrintStr("The direction (%s) is not allowed yet. Only the vector directions (1,0,0) and (0,0,1) are available."
-  //  ,fun::Double3gStr(UniVec).c_str()));
+  if(Simulate2D && fun::IsEqual(UniVec,TDouble3(0,1,0),DBL_EPSILON))
+    Run_Exceptioon(fun::PrintStr("The axial direction of the beam in Y-direction is not allowed in 2D simulations."));
   if(!NodeCount) Run_Exceptioon(fun::PrintStr("Number of nodes of the BodyFEA cannot be 0 %s." ,Mkbtxt.c_str()));
   if(!BlockCount)Run_Exceptioon(fun::PrintStr("Number of blocks of the BodyFEA cannot be 0 %s.",Mkbtxt.c_str()));
   if(!SegLen)    Run_Exceptioon(fun::PrintStr("The length of each segment cannot be 0 [m] %s." ,Mkbtxt.c_str()));
@@ -844,6 +840,9 @@ void JChronoObjectFEA::Init(DSPHChronoLib* chronolib,const double timemax
   //-Creates and configures the blocks to calculate forces and assign particle to each them. 
   //-Crea y configura los bloques para calcular fuerzas y asigna particulas a cada uno de ellos.
   ConfigBlocks();
+  #ifdef _WITHGPU
+  if(!Cpu)DataUp(Blockpg,Blockp,Count);
+  #endif
 
   //-Initial configutration starting from initial particle data.
   const bool usenormals=(PartNodNor!=NULL);
@@ -851,7 +850,7 @@ void JChronoObjectFEA::Init(DSPHChronoLib* chronolib,const double timemax
   const tdouble3* nodpos=BodyFEA->GetPosArray();
   JBeamPoints::ComputePartDataNode(NodeCount,nodpos
     ,Count,InitPos,InitBoundNor,PartNodNum,PartNodPos,PartNodNor,Simulate2D);
-  if(ComputeStress)JBeamPoints::ComputePartRelPos(NodeCount,nodpos,Count,PartNodNum,InitPos,PartRelPos);
+  if(ComputeStress)JBeamPoints::ComputePartRelPos(NodeCount,nodpos,Count,PartNodNum,InitPos,PartRelPos,Simulate2D);
   //-Free memory for initial particle data.
   delete[] InitPos;      InitPos=NULL;
   delete[] InitBoundNor; InitBoundNor=NULL;
@@ -877,6 +876,7 @@ void JChronoObjectFEA::Init(DSPHChronoLib* chronolib,const double timemax
   NodVec2=new tdouble3[NodeCount];
   NodInitPos=new tdouble3[NodeCount];
   memcpy(NodInitPos,nodpos,sizeof(tdouble3)*NodeCount);
+  if(SvCsv && Debug)SaveDebugCompareCsv(0,0,0);
   //-Allocates auxiliary memory for GPU transfer.
   #ifdef _WITHGPU
   if(!Cpu){
@@ -889,8 +889,10 @@ void JChronoObjectFEA::Init(DSPHChronoLib* chronolib,const double timemax
   }
   #endif
   //-Saves VTK with initial configuration of beam.
-  Log->AddFileInfo("CfgFEA_Nodes_mkbound_??.vtk","Saves VTK file with initial FEA nodes.");
-  SaveVtkBeam(fun::PrintStr("CfgFEA_Nodes_mkbound_%02d",Mkbound));
+  if(SvVtkGeometry){
+    Log->AddFileInfo("CfgFea_mkbound_??.vtk","Saves VTK file with initial FEA beam geometry.");
+    SaveVtkBeam(fun::PrintStr("CfgFea__mkbound_%02d",Mkbound));
+  }
 
   //-Configure the way to apply the forces.
   //-Configura la manera de aplicar las fuerzas.
@@ -1072,33 +1074,125 @@ unsigned JChronoObjectFEA::GetNodeByPos(const tdouble3 pos) const
 ///------------------------------------------------------------------------------
 /// \param acec      Array of accelerations.
 /// \param ridpmot   Identifier to access to floating and moving particles [CaseNmoving+CaseNfloat].
+/// \param ftpoints  Structure with the information of the forces to apply to mooring points.
 /// \param timestep  The current time of the simulation [s].
-/// \param dt        Step time of the simulation [s].
 //==============================================================================
-void JChronoObjectFEA::ComputeForcesCpu(const tfloat3* acec
-  ,const unsigned* ridpmot,const double timestep,const double dt){
+void JChronoObjectFEA::ComputeForcesCpu(const tfloat3* acec,const unsigned* ridpmot
+  ,JDsFtForcePoints* ftpoints,const double timestep){
+  if(UseChrono){
+    if(UseExtForce)ReadExtForcesFile(timestep);
+    if(UseExtLoad) ReadExtLoadsFile (timestep);
+    if(FromSph)ComputeSphCpu(acec,ridpmot);
+    if(ftpoints)ComputeExtForceMoorings(ftpoints);
+  }
+}
 
-  //-Copy the beam particle accelerations to local array.
-  //-Copia las aceleraciones de las particulas de la viga al array local.
-  const int fpini=int(IdBegin-CaseNfixed);
-  const int fpfin=int(Count+fpini);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(Count>OMP_LIMIT_COMPUTEMEDIUM)
-  #endif
-  for(int fp=fpini;fp<fpfin;fp++){
-    const int p=ridpmot[fp];
-    Ace[fp-fpini]=acec[p];
+//==============================================================================
+/// Assigns each mooring force point to the nearest FEA node.
+/// Asigna cada punto de amarre al nodo FEA mas cercano.
+//------------------------------------------------------------------------------
+/// \param ftpoints   Structure with the information of the forces to apply to mooring points.
+//==============================================================================
+void JChronoObjectFEA::ConfigMooringForcePoints(JDsFtForcePoints* ftpoints){
+  FreeMooringForcePoints();
+  if(!UseChrono || !BodyFEA || !ftpoints)return;
+  const word ptcount=ftpoints->GetPtCount();
+  if(!ptcount)return;
+
+  try{
+    MooringPtNode=new unsigned[ptcount];
+    MooringPtOffset=new tdouble3[ptcount];
+  }
+  catch(const std::bad_alloc){
+    Run_Exceptioon("Could not allocate the requested memory for mooring force points.");
+  }
+  MooringPtCount=ptcount;
+  for(word pt=0;pt<MooringPtCount;pt++){
+    MooringPtNode[pt]=UINT_MAX;
+    MooringPtOffset[pt]=TDouble3(0);
   }
 
-  //-Applies forces. Remember to apply forces loaded from external file first.
-  //-Aplica fuerzas. Recordar aplicar fuerzas cargadas de fichero externo primero.
-  if(UseChrono){
-    if(UseExtForce) ReadExtForcesFile(timestep);
-    if(UseExtLoad)  ReadExtLoadsFile (timestep);
-    if(FromSph){
-      if(!UseLinLoads)ComputeForcesSph();
-      else            ComputeLoadsSph ();
+  const word* ptmkbound=ftpoints->GetPtMkBound();
+  const tdouble3* ptpos=ftpoints->GetPtPos();
+  const tdouble3* nodepos=BodyFEA->GetPosArray();
+  const tdouble3* nodevel=BodyFEA->GetVelArray();
+  for(word pt=0;pt<MooringPtCount;pt++)if(ptmkbound[pt]==Mkbound){
+    const unsigned node=GetNodeByPos(ptpos[pt]);
+    MooringPtNode[pt]=node;
+    if(nodepos && nodevel){
+      MooringPtOffset[pt]=ptpos[pt]-nodepos[node];
+      ftpoints->SetPointPosVel(pt,nodepos[node]+MooringPtOffset[pt],ToTFloat3(nodevel[node]));
     }
+  }
+}
+
+//==============================================================================
+/// Updates mooring force points with their assigned FEA node position and velocity.
+/// Actualiza los puntos de amarre con posicion y velocidad del nodo FEA asignado.
+//------------------------------------------------------------------------------
+/// \param ftpoints   Structure with the information of the mooring force points.
+//==============================================================================
+void JChronoObjectFEA::SyncMooringForcePoints(JDsFtForcePoints* ftpoints){
+  if(!UseChrono || !BodyFEA || !ftpoints)return;
+  if(!MooringPtNode || !MooringPtOffset || MooringPtCount!=ftpoints->GetPtCount())ConfigMooringForcePoints(ftpoints);
+  if(!MooringPtNode || !MooringPtOffset)return;
+  const tdouble3* nodepos=BodyFEA->GetPosArray();
+  const tdouble3* nodevel=BodyFEA->GetVelArray();
+  if(!nodepos || !nodevel)return;
+  for(word pt=0;pt<MooringPtCount;pt++){
+    const unsigned node=MooringPtNode[pt];
+    if(node!=UINT_MAX)ftpoints->SetPointPosVel(pt,nodepos[node]+MooringPtOffset[pt],ToTFloat3(nodevel[node]));
+  }
+}
+
+//==============================================================================
+/// Applies forces to each node to compute them with Chrono for mooring points.
+/// Aplica fuerzas a cada nodo para computarlas con Chrono para puntos de amarre.
+//------------------------------------------------------------------------------
+/// \param ftpoints   Structure with the information of the forces to apply to mooring points.
+//==============================================================================
+void JChronoObjectFEA::ComputeExtForceMoorings(JDsFtForcePoints* ftpoints){
+  if(!UseChrono || !BodyFEA || !ftpoints)return;
+  SyncMooringForcePoints(ftpoints);
+  if(!MooringPtNode)return;
+
+  tdouble3* force=new tdouble3[NodeCount];
+  memset(force,0,sizeof(tdouble3)*NodeCount);
+  if(BodyFEA->GetForceArray())memcpy(force,BodyFEA->GetForceArray(),sizeof(tdouble3)*NodeCount);
+
+  bool found=false;
+  const tfloat3* ptforce=ftpoints->GetPtForce();
+  for(word pt=0;pt<MooringPtCount;pt++){
+    const unsigned node=MooringPtNode[pt];
+    if(node==UINT_MAX)continue;
+    force[node]=force[node]+ToTDouble3(ptforce[pt]);
+    found=true;
+  }
+  if(found)BodyFEA->UpdateForce(force);
+  delete[] force; force=NULL;
+}
+
+//==============================================================================
+/// Shows FEA object configuration using Log.
+/// Muestra la configuracion del objeto FEA usando Log.
+//==============================================================================
+void JChronoObjectFEA::VisuConfig()const{
+  Log->Printf("  FEA mkbound=%u:",Mkbound);
+  Log->Printf("    Chrono.......: %s",UseChrono?"Yes":"No");
+  Log->Printf("    Particles....: %u  id:(%u-%u)",Count,IdBegin,(Count? IdBegin+Count-1: IdBegin));
+  Log->Printf("    Nodes........: %u  Segments:%u",NodeCount,(NodeCount? NodeCount-1: 0));
+  Log->Printf("    Length.......: %g [m]  Segment:%g [m]",BeamLen,SegLen);
+  Log->Printf("    Beam axis....: (%s)",fun::Double3gStr(UniVec).c_str());
+  Log->Printf("    Floating Idx.: %u",FtIdx);
+  Log->Printf("    Mass/particle: %g [kg]",Massp);
+  Log->Printf("    Forces.......: SPH:%s  ExtForce:%s  ExtLoad:%s  LinearLoads:%s"
+    ,FromSph?"Yes":"No",UseExtForce?"Yes":"No",UseExtLoad?"Yes":"No",UseLinLoads?"Yes":"No");
+  Log->Printf("    Save data....: CSV:%s  VTK nodes:%s  VTK geometry:%s  dt:%g"
+    ,SvCsv?"Yes":"No",SvVtkNodes?"Yes":"No",SvVtkGeometry?"Yes":"No",DtOut);
+  if(MooringPtNode){
+    unsigned mapped=0;
+    for(word pt=0;pt<MooringPtCount;pt++)if(MooringPtNode[pt]!=UINT_MAX)mapped++;
+    Log->Printf("    Mooring pts..: %u/%u mapped to FEA nodes",mapped,MooringPtCount);
   }
 }
 
@@ -1107,15 +1201,18 @@ void JChronoObjectFEA::ComputeForcesCpu(const tfloat3* acec
 /// Applies forces to each node to compute them with Chrono for GPU. 
 /// Aplica fuerzas a cada nodo para computarlas con Chrono para GPU.
 ///------------------------------------------------------------------------------
-/// \param acec      Array of accelerations.
-/// \param ridpmot   Identifier to access to floating and moving particles [CaseNmoving+CaseNfloat].
+/// \param aceg      Array of accelerations on GPU.
+/// \param ridpmotg  Identifier to access to floating and moving particles [CaseNmoving+CaseNfloat].
 /// \param timestep  The current time of the simulation [s].
 //==============================================================================
-void JChronoObjectFEA::ComputeForcesGpu(const tfloat3* acec,const unsigned* ridpmot
-  ,const double timestep,const double dt){
-  //-Apply forces on CPU.
-  //-Aplica fuerzas en CPU.
-  ComputeForcesCpu(acec,ridpmot,timestep,dt);
+void JChronoObjectFEA::ComputeForcesGpu(const float3* aceg,const unsigned* ridpmotg
+  ,JDsFtForcePoints* ftpoints,const double timestep){
+  if(UseChrono){
+    if(UseExtForce)ReadExtForcesFile(timestep);
+    if(UseExtLoad) ReadExtLoadsFile (timestep);
+    if(FromSph)ComputeSphGpu(aceg,ridpmotg);
+    if(ftpoints)ComputeExtForceMoorings(ftpoints);
+  }
 }
 #endif
 
@@ -1138,67 +1235,6 @@ void JChronoObjectFEA::ReadExtForcesFile(double timestep){
   //-Actualiza las fuerzas resultantes en Chrono.
   BodyFEA->UpdateForce(force);
   
-  //-Free memory of auxiliary array.
-  //-Elimina la memoria del array auxiliar.
-  delete[] force; force=NULL;
-}
-
-//==============================================================================
-/// Applies forces calculated by SPH particle-interaction. 
-/// Aplica las fuerzas calculadas por la interaccion de particulas SPH.
-//==============================================================================
-void JChronoObjectFEA::ComputeForcesSph(){
-
-//*?TODO: Develop _ComputeForcesSphGpu_
-//#ifdef _WITHGPU
-//  if(Cpu)  ComputeForcesSphCpu();
-//  else     ComputeForcesSphGpu();
-//#else
-  ComputeForcesSphCpu();
-//#endif // _WITHGPU
-}
-
-//==============================================================================
-/// Applies forces calculated by SPH particle interaction.
-/// Aplica las fuerzas calculadas por la interaccion de particulas usando SPH.
-//==============================================================================
-void JChronoObjectFEA::ComputeForcesSphCpu(){
-  //-Auxiliary array of forces.
-  //-Array auxiliar de fuerzas
-  tdouble3* force=new tdouble3[NodeCount];
-  memset(force,0,sizeof(tdouble3)*NodeCount);
-
-  //-Copy forces loaded from file.
-  //-Copia las fuerzas cargadas desde fichero.
-  if(UseExtForce)memcpy(force,BodyFEA->GetForceArray(),sizeof(tdouble3)*NodeCount);
- 
-  const int count=int(Count);
-  #ifdef OMP_USE
-    #pragma omp parallel for schedule (static) if(count>OMP_LIMIT_COMPUTEMEDIUM)
-  #endif
-  for(int p=0;p<count;p++){
-    const unsigned n   =Blockp[p];      //-Node number. | Numero de nodo.
-    const unsigned idx =Idp[p];         //-Particle identifier. | Identificador de particula.
-    const tfloat3 facep=Ace[p]*Massp;   //-Calcule the force. | Calcula la fuerza.
-    //-Accumulates the force for the current node.
-    {
-      #pragma omp atomic
-      force[n].x+=facep.x;
-      #pragma omp atomic
-      force[n].y+=facep.y;
-      #pragma omp atomic
-      force[n].z+=facep.z;
-    }
-  }
-  
-  //-The forces must be reversed for backward crossed.
-  //-Las fuerzas deben estar revertidas para recorridos hacia atras.
-  //if(Backward) std::reverse(force,force+NodeCount);
-  
-  //-Update the resulting forces in Chrono.
-  //-Actualiza las fuerzas resultantes en Chrono.
-  BodyFEA->UpdateForce(force);
- 
   //-Free memory of auxiliary array.
   //-Elimina la memoria del array auxiliar.
   delete[] force; force=NULL;
@@ -1229,89 +1265,98 @@ void JChronoObjectFEA::ReadExtLoadsFile(double timestep){
 }
 
 //==============================================================================
-/// Applies loads calculated by SPH particle-interaction. 
-/// Aplica las cargas calculadas por la interaccion de particulas SPH.
+/// Applies external contributions and updates Chrono forces or loads.
+/// Aplica contribuciones externas y actualiza fuerzas o cargas en Chrono.
+//------------------------------------------------------------------------------
+/// \param values    Array of forces or loads to apply to each node or segment.
+/// \param vcount    Number of nodes or segments to apply the forces or loads.
 //==============================================================================
-void JChronoObjectFEA::ComputeLoadsSph(){
-
-  //*?TODO: Develop _ComputeForcesSphGpu_
-  //#ifdef _WITHGPU
-  //  if(Cpu)  ComputeForcesSphCpu();
-  //  else     ComputeForcesSphGpu();
-  //#else
-  ComputeLoadsSphCpu();
-  //#endif // _WITHGPU
+void JChronoObjectFEA::ApplyForcesLoads(tdouble3* values,unsigned vcount){
+  if(UseLinLoads){
+    if(UseExtLoad && BodyFEA->GetLoadArray()){
+      const tdouble3* extload=BodyFEA->GetLoadArray();
+      for(unsigned n=0;n<vcount;n++)values[n]=values[n]+extload[n];
+    }
+    for(unsigned n=0;n<vcount;n++)values[n]=values[n]/SegLen;
+    BodyFEA->UpdateLoad(values);
+  }
+  else{
+    if(UseExtForce && BodyFEA->GetForceArray()){
+      const tdouble3* extforce=BodyFEA->GetForceArray();
+      for(unsigned n=0;n<vcount;n++)values[n]=values[n]+extforce[n];
+    }
+    //-Add the contribution of forces for beam elements.
+    //-Agrega la contribucion de fuerzas para elementos de viga.
+    BodyFEA->UpdateForce(values);
+  }
 }
 
+/// Applies SPH particle interaction as nodal forces or distributed beam loads.
+/// Aplica la interaccion SPH como fuerzas nodales o cargas distribuidas.
 //==============================================================================
-/// Applies loads calculated by the SPH particle interaction.
-/// Aplica las cargas calculadas por la interaccion de particulas usando SPH.
-//==============================================================================
-void JChronoObjectFEA::ComputeLoadsSphCpu(){
-  //-Auxiliary array of forces.
-  //-Array auxiliar de fuerzas
-  const unsigned scount=NodeCount-1;
-  tdouble3* load=new tdouble3[scount];
-  memset(load,0,sizeof(tdouble3)*scount);
-
-  //-Copy forces loaded from file.
-  //-Copia las fuerzas cargadas desde fichero.
-  if(UseExtLoad)memcpy(load,BodyFEA->GetLoadArray(),sizeof(tdouble3)*scount);
+void JChronoObjectFEA::ComputeSphCpu(const tfloat3* acec,const unsigned* ridpmot){
+  //-Calculate the contribution of SPH interaction for each node.
+  //-Calcula la contribucion de la interaccion SPH para cada nodo.
+  const unsigned vcount=UseLinLoads? NodeCount-1: NodeCount; //-Number of segments (nodes-1) or nodes. | Numero de segmentos (nodos-1) o nodos.
+  tdouble3* values=new tdouble3[vcount];
+  memset(values,0,sizeof(tdouble3)*vcount);
 
   const int count=int(Count);
+  const unsigned fpini=IdBegin-CaseNfixed;
   #ifdef OMP_USE
     #pragma omp parallel for schedule (static) if(count>OMP_LIMIT_COMPUTEMEDIUM)
   #endif
-  for(int p=0;p<count;p++){
-    const unsigned n   =Blockp[p];      //-Node number. | Numero de nodo.
-    const unsigned idx =Idp[p];         //-Particle identifier. | Identificador de particula.
-    const tfloat3 facep=Ace[p]*Massp;   //-Calcule the force. | Calcula la fuerza.
-    //-Accumulates the force for the current node.
+  for(int cid=0;cid<count;cid++){
+    const unsigned pid =ridpmot[fpini+cid];
+    const unsigned n   =Blockp[cid];     //-Node/load index. | Indice de nodo/carga.
+    const tfloat3 facep=acec[pid]*Massp; //-Calcule the force. | Calcula la fuerza.
+    //-Accumulates the force/load contribution for the current block.
+    //-Acumula la contribucion de fuerza/carga para el bloque actual.
     {
       #pragma omp atomic
-      load[n].x+=facep.x;
+      values[n].x+=facep.x;
       #pragma omp atomic
-      load[n].y+=facep.y;
+      values[n].y+=facep.y;
       #pragma omp atomic
-      load[n].z+=facep.z;
+      values[n].z+=facep.z;
     }
   }
 
-  //-Compute the distributed loads
-  //-Computa las cargas distribuidas
-  for(unsigned n=0;n<scount;n++)load[n]=load[n]/SegLen;
-  
-  //-If the load is linear, compute the equivalent nodal forces.
-  //-Si la carga es lineal, computa las fuerzas nodales equivalentes.
-  //tdouble3* nodepos=BodyFEA->GetPosArray();
-  //for(unsigned n=0;n<scount;n++){
-    //const tdouble3 l=load[n]; //<Current force.
-    //const tdouble3 pa=nodepos[n  ]; //<Position of the first end node.
-    //const tdouble3 pb=nodepos[n+1]; //<Position of the second end node.
-    //const double seglen=std::abs(fgeo::PointsDist(pa,pb));
-    //load[n]=l/SegLen;
-  //}
-
-  //-The forces must be reversed for backward crossed.
-  //-Las fuerzas deben estar revertidas para recorridos hacia atras.
-  //if(Backward) std::reverse(force,force+NodeCount);
-  
-  //-Update the resulting loads in Chrono.
-  //-Actualiza las cargas resultantes en Chrono.
-  BodyFEA->UpdateLoad(load);
-  
-  //-Free memory of auxiliary array.
-  //-Elimina la memoria del array auxiliar.
-  delete[] load; load=NULL;
+  //-Update the resulting forces/loads in Chrono.
+  //-Actualiza las fuerzas/cargas resultantes en Chrono.
+  ApplyForcesLoads(values,vcount);
+  delete[] values; values=NULL;
 }
+
 #ifdef _WITHGPU
 //==============================================================================
-/// Applies forces calculated by GaugeForce object on GPU. 
-/// Aplica las fuerzas calculadas por el objeto GaugeForce en GPU.
+/// Applies SPH particle interaction as nodal forces or distributed beam loads on GPU.
+/// Aplica la interaccion SPH como fuerzas nodales o cargas distribuidas en GPU.
 //==============================================================================
-//void JChronoObjectFEA::ComputeForcesSphGpu(){
-//  ComputeForcesSphCpu();
-//}
+void JChronoObjectFEA::ComputeSphGpu(const float3* aceg,const unsigned* ridpmotg){
+  //-Update forces/loads on GPU.
+  //-Actualiza fuerzas/cargas en GPU.
+  const unsigned vcount=UseLinLoads? NodeCount-1: NodeCount; //-Number of segments (nodes-1) or nodes. | Numero de segmentos (nodos-1) o nodos.
+  double3* valuesg=NULL;
+  cudaMalloc((void**)&valuesg,sizeof(double3)*vcount);
+  cudaMemset(valuesg,0,sizeof(double3)*vcount);
+  cuchfea::ComputeForcesSph(Count,unsigned(IdBegin-CaseNfixed),Massp,ridpmotg,Blockpg,aceg,valuesg);
+
+  //-Copies the resulting forces/loads from GPU to CPU.
+  //-Copia las fuerzas/cargas resultantes de GPU a CPU.
+  double3* valuesc=new double3[vcount];
+  cudaMemcpy(valuesc,valuesg,sizeof(double3)*vcount,cudaMemcpyDeviceToHost);
+  cudaFree(valuesg); valuesg=NULL;
+
+  tdouble3* values=new tdouble3[vcount];
+  for(unsigned n=0;n<vcount;n++)values[n]=TDouble3(valuesc[n].x,valuesc[n].y,valuesc[n].z);
+  delete[] valuesc; valuesc=NULL;
+
+  //-Update the resulting forces/loads in Chrono.
+  //-Actualiza las fuerzas/cargas resultantes en Chrono.
+  ApplyForcesLoads(values,vcount);
+  delete[] values; values=NULL;
+}
 #endif
 
 //==============================================================================
@@ -1370,8 +1415,8 @@ void JChronoObjectFEA::RunMotionCpu(double dt,const JSphCpu* sphcpu
       if(normals){
         const tfloat3 pnpg=PartNodNor[cid];
         if(pnpg.x!=FLT_MAX){
-          const tdouble3 pn1bg=pn1+NodVec1[cn  ]*pnpg.x+NodVec2[cn  ]*pnp.y;
-          const tdouble3 pn2bg=pn2+NodVec1[cn+1]*pnpg.x+NodVec2[cn+1]*pnp.y;
+          const tdouble3 pn1bg=pn1+NodVec1[cn  ]*pnpg.x+NodVec2[cn  ]*pnpg.y;
+          const tdouble3 pn2bg=pn2+NodVec1[cn+1]*pnpg.x+NodVec2[cn+1]*pnpg.y;
           const tdouble3 psg=pn1bg+(pn2bg-pn1bg)*pnpg.z;
           boundnor[p]=ToTFloat3(psg-ps);
         }
@@ -1380,7 +1425,19 @@ void JChronoObjectFEA::RunMotionCpu(double dt,const JSphCpu* sphcpu
     }
   }
   //-Save data.
-  if(SvCsv)SaveCsv(dt,nstep,timestep);
+  if(SvCsv){
+    SaveCsv(dt,nstep,timestep);
+    if(Debug){
+      tdouble3* actual=new tdouble3[Count];
+      const unsigned ini=IdBegin-CaseNfixed;
+      for(unsigned cid=0;cid<Count;cid++){
+        const unsigned pid=ridpmot[cid+ini];
+        actual[cid]=(pid<Np && idp[pid]==Idp[cid]? pos[pid]: TDouble3(DBL_MAX));
+      }
+      SaveDebugCompareCsv(dt,nstep,timestep,actual,true);
+      delete[] actual; actual=NULL;
+    }
+  }
 }
 
 #ifdef _WITHGPU
@@ -1400,7 +1457,7 @@ void JChronoObjectFEA::RunMotionCpu(double dt,const JSphCpu* sphcpu
 /// \param timestep   The current time of the simulation [s].
 //==============================================================================
 void JChronoObjectFEA::RunMotionGpu(bool periactive,double dt,const unsigned* ridpmot
-  ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code
+  ,const unsigned* idp,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code
   ,float3* boundnor,unsigned nstep,double timestep)
 {
   const bool normals=(PartNodNor!=NULL);
@@ -1428,8 +1485,8 @@ void JChronoObjectFEA::RunMotionGpu(bool periactive,double dt,const unsigned* ri
       const tfloat3 pnpg=PartNodNor[cid];
       //if(DG)printf("B---> Normal: dis0:%f dis1:%f\n",pnpg.z,pnpg.x);
       if(pnpg.x!=FLT_MAX){
-        const tdouble3 pn1bg=pn1+NodVec1[cn  ]*pnpg.x+NodVec2[cn  ]*pnp.y;
-        const tdouble3 pn2bg=pn2+NodVec1[cn+1]*pnpg.x+NodVec2[cn+1]*pnp.y;
+        const tdouble3 pn1bg=pn1+NodVec1[cn  ]*pnpg.x+NodVec2[cn  ]*pnpg.y;
+        const tdouble3 pn2bg=pn2+NodVec1[cn+1]*pnpg.x+NodVec2[cn+1]*pnpg.y;
         const tdouble3 psg=pn1bg + (pn2bg-pn1bg)*pnpg.z;
         CpyBoundNor[cid]=ToTFloat3(psg-ps);
       }
@@ -1441,11 +1498,31 @@ void JChronoObjectFEA::RunMotionGpu(bool periactive,double dt,const unsigned* ri
   cudaMemcpy(CpyPoszg ,CpyPosz ,sizeof(double )*Count,cudaMemcpyHostToDevice);
   if(normals)cudaMemcpy(CpyBoundNorg,CpyBoundNor,sizeof(float3)*Count,cudaMemcpyHostToDevice);
   //-Updates positions and normals on GPU memory.
-  cusph::MovePartsFEA(periactive,Simulate2D,Count,IdBegin-CaseNfixed,dt,ridpmot
-    ,CpyPosxyg,CpyPoszg,CpyBoundNorg,posxy,posz,dcell,velrho,code,boundnor);
+  cusph::MovePartsFEA(periactive,Simulate2D,Count,IdBegin-CaseNfixed,IdBegin,dt,ridpmot
+    ,idp,CpyPosxyg,CpyPoszg,CpyBoundNorg,posxy,posz,dcell,velrho,code,boundnor);
 
   //-Save data.
-  if(SvCsv)SaveCsv(dt,nstep,timestep);
+  if(SvCsv){
+    SaveCsv(dt,nstep,timestep);
+    if(Debug){
+      const unsigned fpini=unsigned(IdBegin-CaseNfixed);
+      unsigned* ridpc=fcuda::ToHostUint(fpini,Count,ridpmot);
+      unsigned* idpc=fcuda::ToHostUint(0,Np,idp);
+      tdouble2* posxyc=fcuda::ToHostDouble2(0,Np,posxy);
+      double* poszc=fcuda::ToHostDouble(0,Np,posz);
+      tdouble3* actual=new tdouble3[Count];
+      for(unsigned cid=0;cid<Count;cid++){
+        const unsigned pid=ridpc[cid];
+        actual[cid]=(pid<Np && idpc[pid]==Idp[cid]? TDouble3(posxyc[pid].x,posxyc[pid].y,poszc[pid]): TDouble3(DBL_MAX));
+      }
+      SaveDebugCompareCsv(dt,nstep,timestep,actual,true);
+      delete[] actual; actual=NULL;
+      delete[] poszc;  poszc=NULL;
+      delete[] posxyc; posxyc=NULL;
+      delete[] idpc;   idpc=NULL;
+      delete[] ridpc;  ridpc=NULL;
+    }
+  }
 }
 #endif
 
@@ -1458,8 +1535,8 @@ void JChronoObjectFEA::RunMotionGpu(bool periactive,double dt,const unsigned* ri
 /// \param pos     Array of particle positions.
 /// \param stress  Array of particle stress.
 //==============================================================================
-//==============================================================================
-void JChronoObjectFEA::GetStress(const unsigned np,const unsigned* idp,const tdouble3* pos,double* stress){
+void JChronoObjectFEA::GetStress(const unsigned np,const unsigned* idp
+  ,const tdouble3* pos,double* stress){
   if(ComputeStress){
     const tdouble3* nodpos=BodyFEA->GetPosArray();
     const double young=BodyFEA->GetYoungMod();
@@ -1474,11 +1551,20 @@ void JChronoObjectFEA::GetStress(const unsigned np,const unsigned* idp,const tdo
       sy=radius;sz=radius;
     }
     const tdouble3 size=TDouble3(sx,sy,sz);
-    double* bendingm=new double[NodeCount];
-    memset(bendingm,0,sizeof(double)*NodeCount);
-    //-Computes the bending for each node
-    JBeamPoints::ComputeBendingMoment(NodeCount,NodInitPos,nodpos,paFix,pbFix,size,young,bendingm,Simulate2D);
-    //fun::dg::PrintSimpleList(beamrot,NodeCount,"beamrot");
+    double* bendingm=NULL;
+    tdouble3* bendingm3d=NULL;
+    if(Simulate2D){
+      bendingm=new double[NodeCount];
+      memset(bendingm,0,sizeof(double)*NodeCount);
+      //-Computes the bending for each node.
+      JBeamPoints::ComputeBendingMoment(NodeCount,NodInitPos,nodpos,paFix,pbFix,size,young,bendingm,Simulate2D);
+    }
+    else{
+      bendingm3d=new tdouble3[NodeCount];
+      memset(bendingm3d,0,sizeof(tdouble3)*NodeCount);
+      //-Computes the biaxial bending for each node.
+      JBeamPoints::ComputeBendingMoment3D(NodeCount,NodInitPos,nodpos,paFix,pbFix,size,young,bendingm3d);
+    }
     const int countp=int(np);
 
     #ifdef OMP_USE
@@ -1488,25 +1574,33 @@ void JChronoObjectFEA::GetStress(const unsigned np,const unsigned* idp,const tdo
       const unsigned idxp=idp[p]-IdBegin;
       double stressp=0;
       if(idxp>=0 && idxp<Count){
-        JBeamPoints::ComputeBeamStress(NodeCount,PartNodNum[idxp],bendingm,pos[p]
-                                       ,size,PartRelPos[idxp],stressp,Simulate2D);
+        if(Simulate2D)JBeamPoints::ComputeBeamStress2D(NodeCount,PartNodNum[idxp],bendingm,pos[p]
+                                       ,size,PartRelPos[idxp],stressp);
+        else          JBeamPoints::ComputeBeamStress3D(NodeCount,PartNodNum[idxp],bendingm3d,pos[p]
+                                       ,size,PartRelPos[idxp],stressp);
       }
       stress[p]=stressp;
     }
-    delete[] bendingm;bendingm=NULL;
+    delete[] bendingm;   bendingm=NULL;
+    delete[] bendingm3d; bendingm3d=NULL;
   }
 }
 
 //==============================================================================
 /// Saves special data for each PART.
 /// Guarda datos especiales para cada PART.
+/// -----------------------------------------------------------------------------
+/// \param part  Number of the part to save. | Numero de la parte a guardar.
 //==============================================================================
 void JChronoObjectFEA::SavePart(unsigned part)const{
   if(SvVtkNodes){
-    if(!part)Log->AddFileInfo(AppInfo.GetDirOut()+"NodesVtk/Nodes_mkbound_??_????.vtk","Saves VTK file with FEA nodes representation.");
-    SaveVtkBeam(fun::PrintStr("NodesVtk/Nodes_mkbound_%02d",Mkbound),int(part));
+    SaveVtkNodes(part);
     if(Debug)SaveVtkNodeForces(part);
-    if(Debug)SaveVtkNodes(part);
+  }
+  if(SvVtkGeometry){
+    if(!part)Log->AddFileInfo(AppInfo.GetDirOut()+"FeaVtk/FeaGeo_mkbound_??_????.vtk","Saves VTK file with FEA beam geometry.");
+    SaveVtkBeam(fun::PrintStr("FeaVtk/FeaGeo_mkbound_%02d",Mkbound),int(part));
+    // SaveVtkParticleGeometry(part);
   }
 }
 
@@ -1522,6 +1616,126 @@ void JChronoObjectFEA::SetSaveData(const StSaveData &s){
   DtOut     =s.dtout;
   if(Precision!=s.precision) Log->PrintfWarning("The use of variable precision for output data is disabled temporally.");
   Precision =s.precision;
+}
+
+//==============================================================================
+/// Saves comparable FEA geometry data for 2D/3D debug runs.
+/// Guarda datos de geometria FEA comparables para ejecuciones de depuracion 2D/3D.
+/// -----------------------------------------------------------------------------
+/// \param dt        Step time of the simulation [s].
+/// \param nstep     Number of step of the simulation.
+/// \param timestep   The current time of the simulation [s].
+/// \param pos       Array of particle positions.
+/// \param posbycid  Indicates if the positions are ordered by particle id or by part
+//==============================================================================
+void JChronoObjectFEA::SaveDebugCompareCsv(double dt,unsigned nstep,double timestep
+  ,const tdouble3* pos,bool posbycid)const{
+  if(!Debug || !SvCsv || !BodyFEA || !NodeCount || !Count || !PartNodNum || !PartNodPos)return;
+  const double start =TimeStart;
+  const double finish=TimeFinish;
+  const double dtout =DtOut;
+  bool savedata=(nstep==0 && timestep==0);
+  if(!savedata && start<=timestep && timestep<=finish)
+    savedata=!(timestep<(floor((timestep-dt)/dtout)+1.0)*dtout);
+  if(!savedata)return;
+
+  const std::string mode=(Simulate2D? "2d": "3d");
+  const std::string path=AppInfo.GetDirOut()+DataDir+"/";
+  if(!fun::DirExists(path))fun::MkdirPath(path);
+
+  const tdouble3* nodpos=BodyFEA->GetPosArray();
+  tdouble3* vec1=new tdouble3[NodeCount];
+  tdouble3* vec2=new tdouble3[NodeCount];
+  JBeamPoints::ComputeAllNodeVectors(NodeCount,nodpos,vec1,vec2,Simulate2D);
+
+  {
+    const std::string file=path+fun::PrintStr("Debug_FEA_nodes_%s_mkbound_%u.csv",mode.c_str(),Mkbound);
+    jcsv::JSaveCsv2 scsv(file,true,AppInfo.GetCsvSepComa());
+    if(!scsv.GetAppendMode()){
+      Log->AddFileInfo("fea_data/Debug_FEA_nodes_2d_or_3d_mkbound_xx.csv","Saves FEA node geometry for 2D/3D comparison.");
+      scsv.SetHead();
+      scsv << "mode;mkbound;nstep;time [s];dt [s];node"
+           << "pos.x;pos.y;pos.z;initpos.x;initpos.y;initpos.z"
+           << "tangent.x;tangent.y;tangent.z"
+           << "vec1.x;vec1.y;vec1.z;vec2.x;vec2.y;vec2.z"
+           << "dot_t_vec1;dot_t_vec2;dot_vec1_vec2;mod_vec1;mod_vec2";
+      scsv << jcsv::Endl();
+    }
+    scsv.SetData();
+    for(unsigned n=0;n<NodeCount;n++){
+      const tdouble3 ps=nodpos[n];
+      const tdouble3 ps0=(NodInitPos? NodInitPos[n]: TDouble3(DBL_MAX));
+      const tdouble3 tangent=JBeamPoints::ComputeNodeTangent(n,NodeCount,nodpos);
+      scsv << mode << Mkbound << nstep << timestep << dt << n
+           << ps.x << ps.y << ps.z << ps0.x << ps0.y << ps0.z
+           << tangent.x << tangent.y << tangent.z
+           << vec1[n].x << vec1[n].y << vec1[n].z
+           << vec2[n].x << vec2[n].y << vec2[n].z
+           << fgeo::ProductScalar(tangent,vec1[n])
+           << fgeo::ProductScalar(tangent,vec2[n])
+           << fgeo::ProductScalar(vec1[n],vec2[n])
+           << fgeo::PointDist(vec1[n])
+           << fgeo::PointDist(vec2[n]);
+      scsv << jcsv::Endl();
+    }
+    scsv.SaveData();
+  }
+
+  {
+    const std::string file=path+fun::PrintStr("Debug_FEA_parts_%s_mkbound_%u.csv",mode.c_str(),Mkbound);
+    jcsv::JSaveCsv2 scsv(file,true,AppInfo.GetCsvSepComa());
+    if(!scsv.GetAppendMode()){
+      Log->AddFileInfo("fea_data/Debug_FEA_parts_2d_or_3d_mkbound_xx.csv","Saves FEA particle local geometry for 2D/3D comparison.");
+      scsv.SetHead();
+      scsv << "mode;mkbound;nstep;time [s];dt [s];cid;idp;node"
+           << "local.x;local.y;local.z;rel.x;rel.y;rel.z"
+           << "pos.x;pos.y;pos.z;initpos.x;initpos.y;initpos.z"
+           << "disp.x;disp.y;disp.z;actual.x;actual.y;actual.z"
+           << "err_actual.x;err_actual.y;err_actual.z;normal.x;normal.y;normal.z"
+           << "localnor.x;localnor.y;localnor.z;dot_vec1_vec2";
+      scsv << jcsv::Endl();
+    }
+    scsv.SetData();
+    for(unsigned cid=0;cid<Count;cid++){
+      const unsigned cn=PartNodNum[cid];
+      if(cn+1>=NodeCount)continue;
+      const tfloat3 pnp=PartNodPos[cid];
+      const tdouble3 pn1=nodpos[cn];
+      const tdouble3 pn2=nodpos[cn+1];
+      const tdouble3 pn1b=pn1+vec1[cn  ]*pnp.x+vec2[cn  ]*pnp.y;
+      const tdouble3 pn2b=pn2+vec1[cn+1]*pnp.x+vec2[cn+1]*pnp.y;
+      const tdouble3 ps=pn1b+(pn2b-pn1b)*pnp.z;
+      const tdouble3 ps0=(DebugInitPos? DebugInitPos[cid]: TDouble3(DBL_MAX));
+      const tdouble3 disp=(DebugInitPos? ps-ps0: TDouble3(0));
+      const tdouble3 actual=(pos? (posbycid? pos[cid]: pos[Idp[cid]]): TDouble3(DBL_MAX));
+      const tdouble3 erractual=(pos? actual-ps: TDouble3(0));
+      tfloat3 pnpg=TFloat3(FLT_MAX);
+      tdouble3 normal=TDouble3(0);
+      if(PartNodNor){
+        pnpg=PartNodNor[cid];
+        if(pnpg.x!=FLT_MAX){
+          const tdouble3 pn1g=pn1+vec1[cn  ]*pnpg.x+vec2[cn  ]*pnpg.y;
+          const tdouble3 pn2g=pn2+vec1[cn+1]*pnpg.x+vec2[cn+1]*pnpg.y;
+          normal=(pn1g+(pn2g-pn1g)*pnpg.z)-ps;
+        }
+      }
+      const tfloat3 rel=(PartRelPos? PartRelPos[cid]: TFloat3(0));
+      scsv << mode << Mkbound << nstep << timestep << dt << cid << Idp[cid] << cn
+           << pnp.x << pnp.y << pnp.z << rel.x << rel.y << rel.z
+           << ps.x << ps.y << ps.z << ps0.x << ps0.y << ps0.z
+           << disp.x << disp.y << disp.z
+           << actual.x << actual.y << actual.z
+           << erractual.x << erractual.y << erractual.z
+           << normal.x << normal.y << normal.z
+           << pnpg.x << pnpg.y << pnpg.z
+           << fgeo::ProductScalar(vec1[cn],vec2[cn]);
+      scsv << jcsv::Endl();
+    }
+    scsv.SaveData();
+  }
+
+  delete[] vec1; vec1=NULL;
+  delete[] vec2; vec2=NULL;
 }
 
 //==============================================================================
@@ -1696,14 +1910,14 @@ void JChronoObjectFEA::SaveCsv(double dt,unsigned nstep,double timestep)const{
 /// \param dt        Step time of the simulation [s].
 /// \param nstep     Number of step of the simulation.
 /// \param timestep  The current time of the simulation [s].
-/// \param timepart  Time of output data [s].
 /// \param idpc      Array of particle ids.
 /// \param velrho    Array of particle velocities.
 /// \param codec     Array of particle codes.
+/// \param acec      Array of particle accelerations (optional).
 //==============================================================================
 void JChronoObjectFEA::SaveDebugCsv(const double dt,const unsigned nstep
   ,const double timestep,const unsigned* idpc,const tfloat4* velrho
-  ,const typecode* codec)const{
+  ,const typecode* codec,const tfloat3* acec)const{
   //-Only for debug.
   //-Solo para debug.
   const double start =TimeStart; //-Start time. | Tiempo de inicio.
@@ -1764,7 +1978,7 @@ void JChronoObjectFEA::SaveDebugCsv(const double dt,const unsigned nstep
     }
     //-Accelerations of each particle.
     //-Aceleraciones de cada particula.
-    {
+    if(acec){
       const std::string file=path+fun::PrintStr("Debug_FEA_ace_%u.csv",Mkbound);
       jcsv::JSaveCsv2 scsv(file,true,AppInfo.GetCsvSepComa());
       if(!scsv.GetAppendMode()){
@@ -1781,8 +1995,7 @@ void JChronoObjectFEA::SaveDebugCsv(const double dt,const unsigned nstep
       scsv << nstep << timestep << dt;
       int npc=int(Np);
       for(int p=0;p<npc;p++)if(CODE_GetTypeAndValue(codec[p])==Code){
-        const unsigned idx=idpc[p];
-        const tfloat3 ace=Ace[idx-IdBegin];
+        const tfloat3 ace=acec[p];
         scsv << ace.x << ace.y << ace.z;
       }
       scsv << jcsv::Endl();
@@ -1790,7 +2003,7 @@ void JChronoObjectFEA::SaveDebugCsv(const double dt,const unsigned nstep
     }
     //-Forces of each particle.
     //-Fuerzas de cada particula.
-    {
+    if(acec){
       const std::string file=path+fun::PrintStr("Debug_FEA_face_%u.csv",Mkbound);
       jcsv::JSaveCsv2 scsv(file,true,AppInfo.GetCsvSepComa());
       if(!scsv.GetAppendMode()){
@@ -1805,10 +2018,9 @@ void JChronoObjectFEA::SaveDebugCsv(const double dt,const unsigned nstep
       //-Guarda datos.
       scsv.SetData();
       scsv << nstep << timestep << dt;
-      int npc=int(Count);
+      int npc=int(Np);
       for(int p=0;p<npc;p++)if(CODE_GetTypeAndValue(codec[p])==Code){
-        const unsigned idx=idpc[p];
-        const tfloat3 face=Ace[idx-IdBegin]*Massp;
+        const tfloat3 face=acec[p]*Massp;
         scsv << face.x << face.y << face.z;
       }
       scsv << jcsv::Endl();
@@ -1819,36 +2031,116 @@ void JChronoObjectFEA::SaveDebugCsv(const double dt,const unsigned nstep
 
 //==============================================================================
 /// Saves VTK with nodes and blocks of beam.
+/// Guarda VTK con nodos y bloques de la viga.
+///------------------------------------------------------------------------------
+/// \param fname     Name of the file to save. | Nombre del fichero a guardar.
+/// \param fnum      Number of the file to save. | Numero del fichero a guardar
 //==============================================================================
 void JChronoObjectFEA::SaveVtkBeam(std::string fname,int fnum)const{
-  const std::string file=AppInfo.GetDirOut()+(fnum<0? fname: fun::FileNameSec(fname,fnum))+".vtk";
+  const std::string fnamevtk=fname+".vtk";
+  const std::string file=AppInfo.GetDirOut()+(fnum<0? fnamevtk: fun::FileNameSec(fnamevtk,fnum));
   if(NodeCount){
     const tdouble3* nodpos=BodyFEA->GetPosArray();
     JSpVtkShape ss;
     ss.AddPoints(NodeCount,nodpos,0);
     ss.AddLines(NodeCount,nodpos,1);
-    tdouble3 dir=fgeo::VecUnitary(nodpos[NodeCount-1]-nodpos[0]);
-    //-Draw blocks of beam.
-    const double hwidth=BeamWidth/2.f;
-    tdouble3 psa0,psb0;
-    for(unsigned cn=0;cn<NodeCount;cn++){
-      const tdouble3 ps=nodpos[cn];
-      tdouble3 vec1,vec2;
-      JBeamPoints::ComputeNodeVectors2D(cn,NodeCount,nodpos,UniVec,vec1,vec2);
-      const tdouble3 psa=ps-(vec1*hwidth);
-      const tdouble3 psb=ps+(vec1*hwidth);
-      //-Mode lines.
-      //sh.AddShapeLine(psa,psb,3);
-      //if(cn>0){
-      //  sh.AddShapeLine(psa0,psa,3);
-      //  sh.AddShapeLine(psb0,psb,3);
-      //}
-      //-Mode shapes.
-      if(cn>0)ss.AddQuad(psa0,psb0,psb,psa,3);
-      psa0=psa; psb0=psb;
+    if(Simulate2D){
+      //-Draw 2D beam width as a flat band.
+      const double hwidth=BeamWidth/2.f;
+      tdouble3 psa0,psb0;
+      for(unsigned cn=0;cn<NodeCount;cn++){
+        const tdouble3 ps=nodpos[cn];
+        tdouble3 vec1,vec2;
+        JBeamPoints::ComputeNodeVectors2D(cn,NodeCount,nodpos,UniVec,vec1,vec2);
+        const tdouble3 psa=ps-(vec1*hwidth);
+        const tdouble3 psb=ps+(vec1*hwidth);
+        if(cn>0)ss.AddQuad(psa0,psb0,psb,psa,3);
+        psa0=psa; psb0=psb;
+      }
+    }
+    else if(BodyFEA->GetShape()==JChBodyFEA::TpShape::Circular){
+      //-Draw circular 3D beam section using VTK shape tools.
+      const double radius=BodyFEA->GetRadius();
+      for(unsigned cn=0;cn+1<NodeCount;cn++)ss.AddCylinder(nodpos[cn],nodpos[cn+1],radius,4);
+    }
+    else{
+      //-Draw rectangular 3D beam section using VTK shape tools.
+      const tdouble3 size=BodyFEA->GetSize();
+      const double hwidth=size.y/2.;
+      const double hthick=size.z/2.;
+      tdouble3* vec1n=new tdouble3[NodeCount];
+      tdouble3* vec2n=new tdouble3[NodeCount];
+      JBeamPoints::ComputeAllNodeVectors3D(NodeCount,nodpos,vec1n,vec2n);
+      for(unsigned cn=0;cn+1<NodeCount;cn++){
+        tdouble3 vec1=fgeo::VecUnitary(vec1n[cn]+vec1n[cn+1]);
+        tdouble3 vec2=fgeo::VecUnitary(vec2n[cn]+vec2n[cn+1]);
+        if(fun::IsEqual(vec1,TDouble3(0),DBL_EPSILON))vec1=vec1n[cn];
+        if(fun::IsEqual(vec2,TDouble3(0),DBL_EPSILON))vec2=vec2n[cn];
+        const tdouble3 p0=nodpos[cn]-vec1*hwidth-vec2*hthick;
+        ss.AddBoxSizeVec(p0,nodpos[cn+1]-nodpos[cn],vec1*(2.*hwidth),vec2*(2.*hthick),4);
+      }
+      delete[] vec1n; vec1n=NULL;
+      delete[] vec2n; vec2n=NULL;
     }
     ss.SaveVtk(file,"tag");
   }
+}
+
+//==============================================================================
+/// Experimental feature; not fully implemented yet!!
+//------------------------------------------------------------------------------
+/// Saves VTK with the external surface occupied by FEA particles.
+/// Guarda VTK con la superficie externa ocupada por las particulas FEA.
+//------------------------------------------------------------------------------
+// \param part  Next part to save.
+//==============================================================================
+void JChronoObjectFEA::SaveVtkParticleGeometry(unsigned part)const{
+  if(!BodyFEA || !Count || !NodeCount || !PartNodNum || !PartNodPos)return;
+  const tdouble3* nodpos=BodyFEA->GetPosArray();
+  if(!nodpos)return;
+
+  const double radius=Dp/2.;
+  const unsigned slicecount=max(1,unsigned(ceil(BeamLen/Dp))+2);
+  double* sumz =new double  [slicecount];
+  unsigned* nslice=new unsigned[slicecount];
+  for(unsigned cs=0;cs<slicecount;cs++){
+    sumz[cs]=0;
+    nslice[cs]=0;
+  }
+  double georadius=radius;
+  for(unsigned cid=0;cid<Count;cid++){
+    const unsigned cn=PartNodNum[cid];
+    if(cn+1>=NodeCount)continue;
+    const tfloat3 pnp=PartNodPos[cid];
+    unsigned cs=unsigned(floor(((double(cn)+double(pnp.z))*SegLen)/Dp+0.5));
+    if(cs>=slicecount)cs=slicecount-1;
+    const double px=double(pnp.x);
+    const double py=double(pnp.y);
+    const double pr=sqrt(px*px+py*py);
+    sumz[cs]+=double(cn)+double(pnp.z);
+    georadius=max(georadius,pr+radius);
+    nslice[cs]++;
+  }
+
+  JSpVtkShape ss;
+  for(unsigned cs=0;cs<slicecount;cs++)if(nslice[cs]){
+    const double invn=1./double(nslice[cs]);
+    double nodepos=sumz[cs]*invn;
+    if(nodepos<0)nodepos=0;
+    if(nodepos>double(NodeCount-1))nodepos=double(NodeCount-1);
+    unsigned cn=unsigned(floor(nodepos));
+    if(cn+1>=NodeCount)cn=NodeCount-2;
+    const double f=nodepos-double(cn);
+    const tdouble3 ps=nodpos[cn]+(nodpos[cn+1]-nodpos[cn])*f;
+    ss.AddSphere(ps,georadius,Mkbound);
+  }
+
+  if(!part)Log->AddFileInfo(AppInfo.GetDirOut()+"FeaVtk/FeaPartGeo_mkbound_??_????.vtk","Saves VTK file with the external geometry occupied by FEA particles.");
+  const std::string file=AppInfo.GetDirOut()+fun::FileNameSec(fun::PrintStr("FeaVtk/FeaPartGeo_mkbound_%u.vtk",Mkbound),part);
+  ss.SaveVtk(file,"mkbound");
+
+  delete[] sumz;   sumz=NULL;
+  delete[] nslice; nslice=NULL;
 }
 
 //==============================================================================
@@ -1862,8 +2154,8 @@ void JChronoObjectFEA::SaveVtkNodeForces(unsigned part)const{
   unsigned* vid=arrays.CreateArrayPtrUint("Idn",n,false);
   for(unsigned cn=0;cn<n;cn++)vid[cn]=cn;
   //-Generates vtk file.
-  if(!part)Log->AddFileInfo("NodesVtk/NodeForces_mkbound_??_????.vtk","Saves VTK file with FEA node forces.");
-  const std::string file=AppInfo.GetDirOut()+fun::FileNameSec(fun::PrintStr("NodesVtk/NodeForces_mkbound_%u.vtk",Mkbound),part);
+  if(!part)Log->AddFileInfo("FeaVtk/FeaNodeForces_mkbound_??_????.vtk","Saves VTK file with FEA node forces.");
+  const std::string file=AppInfo.GetDirOut()+fun::FileNameSec(fun::PrintStr("FeaVtk/FeaNodeForces_mkbound_%u.vtk",Mkbound),part);
   JSpVtkData::Save(file,arrays,"Pos");
 }
 
@@ -1878,10 +2170,10 @@ void JChronoObjectFEA::SaveVtkBlock()const{
     JDataArrays arrays;
     arrays.AddArray("Pos",Count,InitPos,false);
     arrays.AddArray("Block",Count,Blockp,false);
-    Log->AddFileInfo(AppInfo.GetDirOut()+"NodesVtk/CfgBlocks_mkbound_xx_All.vtk","Saves VTK file with FEA blocks.");
+    Log->AddFileInfo(AppInfo.GetDirOut()+"FeaVtk/CfgFeaBlocks_mkbound_xx_All.vtk","Saves VTK file with FEA blocks.");
     //-Generates vtk file.
     //-Genera fichero VTK.
-    const std::string file=AppInfo.GetDirOut()+fun::PrintStr("NodesVtk/CfgBlocks_mkbound_%u_All.vtk",Mkbound);
+    const std::string file=AppInfo.GetDirOut()+fun::PrintStr("FeaVtk/CfgFeaBlocks_mkbound_%u_All.vtk",Mkbound);
     JSpVtkData::Save(file,arrays,"Pos");
   }
 }
@@ -1895,7 +2187,6 @@ void JChronoObjectFEA::SaveVtkBlock()const{
 void JChronoObjectFEA::SaveVtkNodes(unsigned part)const{
   unsigned vpossize=0;
   tfloat3*  vpos=NULL;  //-Node positions.   | Posiciones de nodos.
-  unsigned* vidn=NULL;  //-Node identifiers. | Identificadores de nodos.
   const unsigned ncount=NodeCount;  //-Number of nodes. | Numero de nodos.
   
   //-Allocate memory for auxiliary arrays.
@@ -1903,7 +2194,6 @@ void JChronoObjectFEA::SaveVtkNodes(unsigned part)const{
   if(ncount>vpossize){
     vpossize=ncount;
     vpos=fun::ResizeAlloc(vpos,0,vpossize);
-    vidn=fun::ResizeAlloc(vidn,0,vpossize);
   }
 
   //-Represents nodes as sphere shape connected by lines.
@@ -1917,28 +2207,13 @@ void JChronoObjectFEA::SaveVtkNodes(unsigned part)const{
     //for(unsigned cn=0;cn<ncount;cn++)ss.AddPoints(vpos[cn],int(Mkbound));
     //-Generates vtk file.
     //-Genera fichero VTK.
-    Log->AddFileInfo(AppInfo.GetDirOut()+"NodesVtk/Nodes_mkbound_xx_????.vtk","Saves VTK file with FEA nodes.");
-    const std::string file=AppInfo.GetDirOut()+fun::FileNameSec(fun::PrintStr("NodesVtk/Nodes_mkbound_%u.vtk",Mkbound),part);
+    if(!part)Log->AddFileInfo(AppInfo.GetDirOut()+"FeaVtk/FeaNodes_mkbound_xx_????.vtk","Saves VTK file with FEA node spheres.");
+    const std::string file=AppInfo.GetDirOut()+fun::FileNameSec(fun::PrintStr("FeaVtk/FeaNodes_mkbound_%u.vtk",Mkbound),part);
     ss.SaveVtk(file,"Beam");
-  }
-  //-Represents nodes as points to see the applied forces.
-  //-Representa nodos como puntos para ver la fuerza aplicada.
-  {
-    for(unsigned cn=0;cn<ncount;cn++){vidn[cn]=cn;}
-    JDataArrays arrays;
-    arrays.AddArray("Pos",ncount,vpos,false);
-    arrays.AddArray("Force",ncount,BodyFEA->GetForceArray(),false);
-    arrays.AddArray("Idn",ncount,vidn,false);
-    Log->AddFileInfo(AppInfo.GetDirOut()+"NodesVtk/NodeForces_mkbound_xx_????.vtk","Saves VTK file with FEA node forces.");
-    //-Generates vtk file.
-    //-Genera fichero VTK.
-    const std::string file=AppInfo.GetDirOut()+fun::FileNameSec(fun::PrintStr("NodesVtk/NodeForces_mkbound_%u.vtk",Mkbound),part);
-    JSpVtkData::Save(file,arrays,"Pos");
   }
   //-Deletes temporal arrays.
   //-Elimina arrays temporales.
   delete[] vpos;   vpos=NULL;
-  delete[] vidn;   vidn=NULL;
 }
 //<vs_chronofea_end>
 #endif //DISABLE_CHRONO

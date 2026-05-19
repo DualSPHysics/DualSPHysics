@@ -1213,6 +1213,7 @@ void JSphGpuSingle::RunFloating(double dt,bool predictor){
   if(!predictor && ForcePoints){
     Timersg->TmStart(TMG_SuMoorings,false);
     ForcePoints->UpdatePoints(TimeStep,dt,ftpaused,FtObjs);
+    if(ChronoObjectsFEA)ChronoObjectsFEA->SyncMooringForcePoints(ForcePoints);
     if(Moorings)Moorings->ComputeForcesGpu(Nstep,TimeStep,dt,Posxy_g->cptr()
       ,Posz_g->cptr(),Code_g->cptr(),Velrho_g->cptr(),CSP,DivData,ForcePoints);
     ForcePoints->ComputeForcesSum();
@@ -1565,7 +1566,7 @@ void JSphGpuSingle::UpdateFlexStrucGeometry(){
 //==============================================================================
 void JSphGpuSingle::ComputeForcesFea(double dt){ 
   Timersg->TmStart(TMG_SuFea,true);
-  if(ChronoObjectsFEA)ChronoObjectsFEA->ComputeForcesGpu(Np,Ace_g->cptr(),RidpMotg,CaseNmoving+CaseNfloat,TimeStep+dt,dt); //<vs_chronofea>
+  if(ChronoObjectsFEA)ChronoObjectsFEA->ComputeForcesGpu(Ace_g->cptr(),RidpMotg,ForcePoints,TimeStep+dt); //<vs_chronofea>
   Timersg->TmStop(TMG_SuFea,true);
 }
 //==============================================================================
@@ -1573,14 +1574,14 @@ void JSphGpuSingle::ComputeForcesFea(double dt){
 /// Aplica el desplazamiento a las particulas de los cuerpos FEA.
 //==============================================================================
 void JSphGpuSingle::RunMotionFea(double dt){
-  if(!BoundChanged && (CaseNmoving || CaseNfloat)){
+  if(CaseNmoving || CaseNfloat){
     const unsigned np=(CaseNmoving? Npb: 0) + (CaseNfloat? Np-Npb: 0);
     const unsigned pini=(CaseNmoving? 0: Npb);
     cusph::CalcRidp(PeriActive!=0,np,pini,CaseNfixed,CaseNbound
       ,Code_g->cptr(),Idp_g->cptr(),RidpMotg);
   }
   Timersg->TmStart(TMG_SuFea,false);
-  if(ChronoObjectsFEA)ChronoObjectsFEA->RunMotionGpu(PeriActive!=0,dt,RidpMotg,Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Velrho_g->ptr(),Code_g->ptr(),UseNormals?BoundNor_g->ptr():NULL,Nstep,TimeStep);
+  if(ChronoObjectsFEA)ChronoObjectsFEA->RunMotionGpu(PeriActive!=0,dt,RidpMotg,Idp_g->cptr(),Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Velrho_g->ptr(),Code_g->ptr(),UseNormals?BoundNor_g->ptr():NULL,Nstep,TimeStep);
   Timersg->TmStop(TMG_SuFea,false);
 }
 //<vs_chronofea_end>

@@ -72,6 +72,7 @@ class DSPHChronoLib;
 class JChBodyFEA;
 class JChronoData;
 class JSphCpu;
+class JDsFtForcePoints;
 struct StSaveData;
 
 
@@ -102,13 +103,18 @@ JChronoObjectsFEA(const JXml* sxml,const std::string &place
   
   void SavePart(unsigned numfile){};
 
-  bool UseFea(const word mkbound)const {};
+  bool UseFea(const word mkbound)const { return(false); };
+
+  void VisuConfig(std::string txhead,std::string txfoot)const {};
 
   //void ComputeForcesCpu(const StFloatingData* ftobjs,const tfloat3* acec
   //,const unsigned* ridpmot,const double timestep);
  
-  void ComputeForcesCpu2(const tfloat3* acec,const unsigned* ridpmot
-    ,const double timestep){};
+  void ComputeForcesCpu(const tfloat3* acec,const unsigned* ridpmot
+    ,JDsFtForcePoints* ftpoints,const double timestep){};
+
+  void ConfigMooringForcePoints(JDsFtForcePoints* ftpoints){};
+  void SyncMooringForcePoints(JDsFtForcePoints* ftpoints){};
 
   //void RunMotionCpu(const unsigned* idp,tdouble3* posc
   //  ,tfloat4* velrhoc,typecode* codec,const unsigned np,const double dt
@@ -128,8 +134,8 @@ JChronoObjectsFEA(const JXml* sxml,const std::string &place
   //  ,const float3* aceg,const unsigned np,const unsigned* ridpmot
   //  ,const unsigned casenfloat,const double timestep){};
   
-  void ComputeForcesGpu2(const unsigned np,const float3* aceg,const unsigned* ridpmot
-      ,const unsigned casenfloat,const double timestep){};
+  void ComputeForcesGpu(const float3* aceg,const unsigned* ridpmot
+      ,JDsFtForcePoints* ftpoints,const double timestep){};
 
   //void RunMotionGpu(const unsigned* idpg,double2* posxyg
   //  ,double* poszg,float4* velrhog,const typecode* codeg,const unsigned np
@@ -159,7 +165,7 @@ private:
  public:
   JChronoObjectFEA(const JXml* sxml,TiXmlElement* lis,word mkbound
     ,bool cpu,bool simulate2d,double dp,unsigned casenfixed
-    ,tfloat3 g,bool savecsv,bool savevtk,const StSaveData& s
+    ,tfloat3 g,bool savecsv,bool savevtknodes,bool savevtkgeometry,const StSaveData& s
     ,std::string path,bool usechrono=true,bool debug=false){};
   ~JChronoObjectFEA(){};
 
@@ -175,12 +181,17 @@ private:
     ,const unsigned ftidx,const unsigned casnpb){};
  
   void SavePart(unsigned part)const {};
+
+  void VisuConfig()const {};
     
   //void ComputeForcesCpu(const StFloatingData ftobj,const tfloat3* acec
   //,const unsigned* ftridp,const double timestep){};
  
-  void ComputeForcesCpu2(const tfloat3* acec,const unsigned* ftridp
-    ,const double timestep){};
+  void ComputeForcesCpu(const tfloat3* acec,const unsigned* ftridp
+    ,JDsFtForcePoints* ftpoints,const double timestep){};
+
+  void ConfigMooringForcePoints(JDsFtForcePoints* ftpoints){};
+  void SyncMooringForcePoints(JDsFtForcePoints* ftpoints){};
 
   //void RunMotionCpu(const unsigned* idpc,tdouble3* posc
   //  ,tfloat4* velrhoc,typecode* codec,const unsigned np,const double dt
@@ -198,8 +209,8 @@ private:
   //void ComputeForcesGpu(const tfloat4 ftobj,const tfloat3* acec
   //,const unsigned* ftridp,const double timestep){};
 
- void ComputeForcesGpu2(const tfloat3* acec,const unsigned* ftridp
-   ,const double timestep){};
+ void ComputeForcesGpu(const float3* acec,const unsigned* ftridp
+   ,JDsFtForcePoints* ftpoints,const double timestep){};
 
  //void RunMotionGpu(const unsigned* idpg,double2* posxyg,double* poszg
   //  ,float4* velrhog,const typecode* codeg,const unsigned np

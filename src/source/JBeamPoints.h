@@ -76,17 +76,14 @@ public:
   //- Computes the normal vector in a given node.
   static void ComputeNodeIndexLocalZ(const tplane3d &pla,const double dismax,const double tolerance
     ,const double dnode,const double invdnode,const unsigned maxcn,const tdouble3 &ps,unsigned &cn,double &localz);
-  //- Computes the ghost position in local coordinates.
-  static bool ComputeGhostLocal(const tplane3d &pla,const double dismax,const double tolerance
-    ,const double dnode,const double invdnode,const unsigned maxcn,const tplane3d &plavec1,const tplane3d *plavec2
-    ,const tdouble3 &ps,const tfloat3 &nn,tdouble3 &psgn_out);
-
   //- Computes the rotation on each node according to the displacement.
   static void ComputeBeamRot(const unsigned nodcount,const tdouble3* nodinitpos
     ,const tdouble3* nodpos,const tdouble3 size,double* beamrot
     ,double* beamdx=NULL,bool simulate2d=false);
   static void ComputeBeamRot2D(const unsigned nodcount,const tdouble3* nodinitpos
     ,const tdouble3* nodpos,const tdouble3 size,double* beamrot,double* beamdx=NULL);
+  static void ComputeBeamRot3D(const unsigned nodcount,const tdouble3* nodinitpos
+    ,const tdouble3* nodpos,const tdouble3 size,tdouble3* beamrot,double* beamdx=NULL);
 
   //- Computes the bending moment on each node according to the displacement.
   static void ComputeBendingMoment(const unsigned nodcount,const tdouble3 *nodinitpos
@@ -95,22 +92,22 @@ public:
   static void ComputeBendingMoment2D(const unsigned nodcount,const tdouble3 *nodinitpos
     ,const tdouble3 *nodpos,const bool paf,const bool bf,const tdouble3 size,const double young
     ,double *bendingm);
+  static void ComputeBendingMoment3D(const unsigned nodcount,const tdouble3 *nodinitpos
+    ,const tdouble3 *nodpos,const bool paf,const bool bf,const tdouble3 size,const double young
+    ,tdouble3 *bendingm);
 
   //- Computes the stress on a particle according to the bending moment of each node.
-  static void ComputeBeamStress(const unsigned nodcount,const unsigned idn,const double *bendingm
-    ,const tdouble3 posp,const tdouble3 size,const tfloat3 relpos,double &beamstress,bool simulate2d=false);
+  //static void ComputeBeamStress(const unsigned nodcount,const unsigned idn,const double *bendingm
+  //  ,const tdouble3 posp,const tdouble3 size,const tfloat3 relpos,double &beamstress,bool simulate2d=false);
   static void ComputeBeamStress2D(const unsigned nodcount,const unsigned idn,const double *bendingm
+    ,const tdouble3 posp,const tdouble3 size,const tfloat3 relpos,double &beamstress);
+  static void ComputeBeamStress3D(const unsigned nodcount,const unsigned idn,const tdouble3 *bendingm
     ,const tdouble3 posp,const tdouble3 size,const tfloat3 relpos,double &beamstress);
   
   //-Computes relative positions of particles with initial positions
   static void ComputePartRelPos(const unsigned nodcount,const tdouble3 *nodpos,const unsigned np
-    ,const unsigned *partnodnum,const tdouble3 *initpos,tfloat3 *relpos);
+    ,const unsigned *partnodnum,const tdouble3 *initpos,tfloat3 *relpos,bool simulate2d=false);
 
-  //-Transform from local to global coordinates
-  static void GetDistance (const unsigned nodcount,const tdouble3 *nodinitpos
-    ,const tdouble3 node1,const tdouble3 node2,double &dx,double &dy,double &dz);
-  static void GetDistanceDir (const tdouble3 dir,const tdouble3 node1,const tdouble3 node2,double &dx
-    ,double &dy,double &dz);
 };
 
 #endif

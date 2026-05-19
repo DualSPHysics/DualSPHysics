@@ -44,6 +44,10 @@ You should have received a copy of the GNU General Public License, along with Du
 //:# - Se computa la rotacion de las particulas en funcion de la rotacion de los nodos para GPU (12-04-2021).
 //:# - Calculo de stress en el beam (31-01-2023).
 //:# - Simulacion del beam en cualquier direccion (23-10-2023).
+//:# - Se incorpora la sincronizacion de puntos de amarre con nodos FEA (05-05-2026).
+//:# - Se agregan salidas CSV/VTK de depuracion para comparar geometria y fuerzas FEA (12-05-2026).
+//:# - Se corrige la actualizacion de posicion de particulas FEA usando desplazamientos en CPU/GPU (19-05-2026).
+//:# - Se evalua la geometria FEA en frame local de cada beam para evitar dependencias de ejes globales (19-05-2026).
 //:###############################################################################################
 
 /// \file JChronoObjectsFEA.h \brief Declares the class \ref JChronoObjectsFEA.
@@ -74,6 +78,7 @@ class DSPHChronoLib;
 class JChBodyFEA;
 class JChronoData;
 class JSphCpu;
+class JDsFtForcePoints;
 
 struct StSaveData{
   double start;
@@ -137,18 +142,23 @@ public:
 
   bool UseFea(const word mkbound)const;   
 
+  void VisuConfig(std::string txhead,std::string txfoot)const;
+
   void ComputeForcesCpu(const tfloat3* acec,const unsigned* ridpmot
-    ,const double timestep,const double dt);
+    ,JDsFtForcePoints* ftpoints,const double timestep);
+
+  void ConfigMooringForcePoints(JDsFtForcePoints* ftpoints);
+  void SyncMooringForcePoints(JDsFtForcePoints* ftpoints);
 
   void RunMotionCpu(double dt,const JSphCpu* sphcpu,const unsigned* ridpmot
     ,const unsigned* idp,tdouble3* pos,unsigned* dcell,tfloat4* velrho
     ,typecode* code,tfloat3* boundnor,unsigned nstep,double timestep);
 
 #ifdef _WITHGPU
-  void ComputeForcesGpu(const unsigned np,const float3* aceg,const unsigned* ridpmot
-      ,const unsigned npmovft,const double timestep,const double dt);
+  void ComputeForcesGpu(const float3* aceg,const unsigned* ridpmot
+    ,JDsFtForcePoints* ftpoints,const double timestep);
 
-  void RunMotionGpu(bool periactive,double dt,const unsigned* ridpmot,double2* posxy
+  void RunMotionGpu(bool periactive,double dt,const unsigned* ridpmot,const unsigned* idp,double2* posxy
     ,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor
     ,unsigned nstep,double timestep);
 #endif	
@@ -182,6 +192,7 @@ private:
   const unsigned CaseNfixed; ///<Number of fixed boundary particles. 
   const bool SvCsv;          ///<Indicates if node data will be saved in csv file.| Indica si los datos de nodos seran guardados en un csv.
   const bool SvVtkNodes;     ///<Indicates if node vtk will be generated. | Indica si los vtk de nodos seran generados.
+  const bool SvVtkGeometry;  ///<Indicates if geometry vtk will be generated. | Indica si los vtk de geometria seran generados.
   const tfloat3 Gravity;     ///<Gravity acceleration [m/s^2]. | Aceleracion de la gravedad [m/s^2].
   const bool UseChrono;      ///<Indicates if chrono will be called to solve the movement. | Indica si se llamara a chrono para resolver el movimiento.
   const std::string DataDir; ///<Path where the FEA data will be stored. | Ruta donde se almacenaran los datos FEA.
@@ -237,6 +248,7 @@ private:
   //-Temporary arrays for initialisation (they are freed after initialisation). 
   tdouble3* InitPos;       ///<Initial position of particle [Count].
   tfloat3*  InitBoundNor;  ///<Initial normal of particle [Count].
+  tdouble3* DebugInitPos;  ///<Initial position kept for debug CSV [Count].
 
   //-Particle data accoring to beam element (constant during the simulation). 
   unsigned* PartNodNum;    ///<Id of node in beam [Count].
@@ -267,18 +279,17 @@ private:
 
   //-Arrays for particles
   unsigned* Idp;            ///<Identifier of particle of the current body [Count].
-  tfloat3*  Ace;            ///<Particle accelerations of the current body [Count].
-  tfloat3*  Vel;            ///<Particle velocities of the current body [Count].
-
   //-Arrays for blocks
   tdouble3* BlockPos;       ///<Positions of each block [m] [BlockCount]. | Posiciones de cada bloque [m] [BlockCount].
   unsigned* Blockp;         ///<Block asignation of each particle. [Count] | Bloque asignado a cada particula.
+
+  word MooringPtCount;      ///<Number of force points in MooringPtNode. | Numero de puntos de fuerza en MooringPtNode.
+  unsigned* MooringPtNode;  ///<Nearest FEA node for each mooring force point [MooringPtCount]. | Nodo FEA mas cercano para cada punto de amarre [MooringPtCount].
+  tdouble3* MooringPtOffset;///<Initial offset from mooring point to assigned FEA node [MooringPtCount]. | Desfase inicial del punto de amarre respecto al nodo FEA asignado [MooringPtCount].
   
   //-Arrays for GPU
 #ifdef _WITHGPU
   unsigned* Blockpg;  ///<Block asignation of each particle for GPU [BlockCount]. | Bloque asignado a cada particula para GPU [BlockCount].
-  unsigned* Idpg;     ///<Identifier of particle of the current body for GPU [Count]. | Identificador de particula del cuerpo actual para GPU  [Count].
-  float3*  Aceg;      ///<Particle accelerations of the current body for GPU [Count].
 #endif // _WITHGPU
 
   void Reset();
@@ -295,20 +306,21 @@ private:
   void ReadExtForcesFile(double timestep);
   void ReadExtLoadsFile (double timestep);
 
-  void ComputeForcesSph();
-  void ComputeLoadsSph ();
-
-  void ComputeForcesSphCpu();
-  void ComputeLoadsSphCpu ();
+  void ComputeSphCpu(const tfloat3* acec,const unsigned* ridpmot);
+  void ApplyForcesLoads(tdouble3* values,unsigned vcount);
+  void FreeMooringForcePoints();
+  void ComputeExtForceMoorings(JDsFtForcePoints* ftpoints);
 
   void SaveCsv(double dt,unsigned nstep,double timestep)const;
+  void SaveDebugCompareCsv(double dt,unsigned nstep,double timestep,const tdouble3* pos=NULL,bool posbycid=false)const;
   void SaveDebugCsv(const double dt,const unsigned nstep
     ,const double timestep,const unsigned* idpc
-    ,const tfloat4* velrho,const typecode* codec)const;
+    ,const tfloat4* velrho,const typecode* codec,const tfloat3* acec=NULL)const;
  
 
   void SetSaveData(const StSaveData& s); 
   void SaveVtkBeam(std::string fname,int fnum=-1)const;
+  void SaveVtkParticleGeometry(unsigned part)const;
   void SaveVtkNodeForces(unsigned part)const;
   void SaveVtkBlock()const;
   void SaveVtkNodes(unsigned part)const;
@@ -316,13 +328,13 @@ private:
 
 #ifdef _WITHGPU
   void AllocateArrayGpu(bool resize=true);
-  //void ComputeForcesSphGpu();
+  void ComputeSphGpu(const float3* aceg,const unsigned* ridpmotg);
 #endif
 
 public:
   JChronoObjectFEA(const JXml* sxml,TiXmlElement* lis,word mkbound
     ,bool cpu,bool simulate2d,double dp,unsigned casenfixed
-    ,tfloat3 g,bool savecsv,bool savevtk,const StSaveData& s
+    ,tfloat3 g,bool savecsv,bool savevtknodes,bool savevtkgeometry,const StSaveData& s
     ,std::string path,bool usechrono=true,bool debug=false);
   ~JChronoObjectFEA();
 
@@ -340,19 +352,24 @@ public:
   unsigned GetNodeByPos(const tdouble3 pos) const;
 
   void SavePart(unsigned part)const;
+
+  void VisuConfig()const;
     
   void ComputeForcesCpu(const tfloat3* acec,const unsigned* ftridp
-    ,const double timestep,const double dt);
+    ,JDsFtForcePoints* ftpoints,const double timestep);
+
+  void ConfigMooringForcePoints(JDsFtForcePoints* ftpoints);
+  void SyncMooringForcePoints(JDsFtForcePoints* ftpoints);
 
   void RunMotionCpu(double dt,const JSphCpu* sphcpu,const unsigned* ftridp,const unsigned* idp
     ,tdouble3* pos,unsigned* dcell,tfloat4* velrho,typecode* code,tfloat3* boundnor
     ,unsigned nstep,double timestep);
 #ifdef _WITHGPU
 
- void ComputeForcesGpu(const tfloat3* acec,const unsigned* ftridp
-   ,const double timestep,const double dt);
+  void ComputeForcesGpu(const float3* aceg,const unsigned* ftridp
+    ,JDsFtForcePoints* ftpoints,const double timestep);
 
-  void RunMotionGpu(bool periactive,double dt,const unsigned* ftridp,double2* posxy
+  void RunMotionGpu(bool periactive,double dt,const unsigned* ftridp,const unsigned* idp,double2* posxy
     ,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor
     ,unsigned nstep,double timestep);
 #endif

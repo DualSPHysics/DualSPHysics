@@ -54,7 +54,8 @@ JDsFtForcePoints::JDsFtForcePoints(bool iscpu,double dp,unsigned ftcount)
   :Log(AppInfo.LogPtr()),Cpu(iscpu),Dp(dp),FtCount(word(ftcount))
 {
   ClassName="JDsFtForcePoints";
-  FtRadius=NULL;  FtMass=NULL;
+  FtRadius=NULL;  FtMass=NULL;  
+  FtUseFea=NULL; //<vs_chronofea>
   FtCountPt=NULL;  FtBeginPt=NULL;
   PtId=NULL;  PtFtid=NULL;  PtMkBound=NULL;  PartDist=NULL;
   PtPos=NULL;  PtVel=NULL;  PtForce=NULL;
@@ -90,12 +91,14 @@ void JDsFtForcePoints::Reset(){
 void JDsFtForcePoints::AllocMemoryFt(word ftcount){
   delete[] FtRadius;   FtRadius=NULL;
   delete[] FtMass;     FtMass=NULL;
+  delete[] FtUseFea;   FtUseFea=NULL; //<vs_chronofea>
   delete[] FtCountPt;  FtCountPt=NULL;
   delete[] FtBeginPt;  FtBeginPt=NULL;
   if(ftcount){
     try{
       FtRadius =new float[ftcount];
       FtMass   =new float[ftcount];
+      FtUseFea =new bool[ftcount]; //<vs_chronofea>
       FtCountPt=new word[ftcount];
       FtBeginPt=new word[ftcount];
     }
@@ -104,6 +107,7 @@ void JDsFtForcePoints::AllocMemoryFt(word ftcount){
     }
     memset(FtRadius ,0,sizeof(float)*ftcount);
     memset(FtMass   ,0,sizeof(float)*ftcount);
+    memset(FtUseFea ,0,sizeof(bool)*ftcount); //<vs_chronofea>
     memset(FtCountPt,0,sizeof(word)*ftcount);
     memset(FtBeginPt,0,sizeof(word)*ftcount);
   }
@@ -177,6 +181,7 @@ llong JDsFtForcePoints::GetAllocMemory()const{
   //Allocated in AllocMemoryFt().
   if(FtRadius) s+=sizeof(float)*FtCount;
   if(FtMass)   s+=sizeof(float)*FtCount;
+  if(FtUseFea) s+=sizeof(bool)*FtCount; //<vs_chronofea>
   if(FtCountPt)s+=sizeof(word)*FtCount;
   if(FtBeginPt)s+=sizeof(word)*FtCount;
   //Allocated in AllocMemorySelFt().
@@ -253,6 +258,7 @@ void JDsFtForcePoints::Config(unsigned ftcount,const StFloatingData* ftdata
   for(word cf=0;cf<FtCount;cf++){
     FtRadius[cf]=ftdata[cf].radius;
     FtMass  [cf]=ftdata[cf].mass;
+    FtUseFea[cf]=ftdata[cf].usefea; //<vs_chronofea>
   }
   const int n=int(PtCount);
   //-Sorts points according ftid and ptid.
@@ -355,6 +361,10 @@ void JDsFtForcePoints::UpdatePoints(double timestep,double dt,bool ftpaused
   if(ftpaused)for(word c=0;c<PtCount;c++)PtForce[c]=TFloat3(0);
   else for(word c=0;c<PtCount;c++){
     const word ftid=PtFtid[c];
+    if(FtUseFea && FtUseFea[ftid]){ //<vs_chronofea_ini>
+      PtForce[c]=TFloat3(0);
+      continue;
+    } //<vs_chronofea_end>
     tdouble3 pos=PtPos[c];
     tfloat3 vel=PtVel[c];
     pos.x+=dt*double(vel.x);
@@ -381,6 +391,11 @@ void JDsFtForcePoints::UpdatePoints(double timestep,double dt,bool ftpaused
 void JDsFtForcePoints::ComputeForcesSum(){
   for(word cs=0;cs<SelFtCount;cs++){
     const word cf=SelFtid[cs];
+    if(FtUseFea && FtUseFea[cf]){ //<vs_chronofea_ini>
+      SelFtForceLin[cs]=TFloat3(0);
+      SelFtForceAng[cs]=TFloat3(0);
+      continue;
+    } //<vs_chronofea_end>
     const tdouble3 fcenter=SelFtCenter[cs];
     tdouble3 forcelintot=TDouble3(0);
     tdouble3 forceangtot=TDouble3(0);

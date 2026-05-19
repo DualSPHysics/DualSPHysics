@@ -65,5 +65,13 @@ namespace cuchfea{
     ,bool simulate2d,const unsigned pcount,const unsigned np,const double dt
 	  ,const double timestep,float scell,unsigned domcellcode,unsigned *dcellc
     ,double maprealposminx,double maprealposminy,double maprealposminz);
+
+  //==============================================================================
+  /// Computes nodal forces from SPH accelerations.
+  /// Calcula fuerzas nodales a partir de aceleraciones SPH.
+  //==============================================================================
+  void ComputeForcesSph(unsigned count,unsigned fpini,float massp
+    ,const unsigned* ridpmotg,const unsigned* blockpg,const float3* aceg
+    ,double3* forceg);
 }
 #endif //!_JChronoObjectsFEA_ker_

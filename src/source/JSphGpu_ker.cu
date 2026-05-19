@@ -1774,17 +1774,21 @@ void MoveMatBound(byte periactive,bool simulate2d,unsigned np,unsigned ini
 /// Aplica un movimiento matricial a un conjunto de particulas.
 //------------------------------------------------------------------------------
 template<bool periactive,bool simulate2d> __global__ void KerMovePartsFEA(unsigned n,unsigned ini,double dt
-  ,const unsigned *ftridp,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
+  ,const unsigned *ftridp,const unsigned *idp,const unsigned idbegin
+  ,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
   ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code,float3 *boundnor)
 {
   unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
   if(p<n){
     int pid=ftridp[p+ini];
     if(pid>=0){
+      const unsigned id=idp[pid];
+      if(id<idbegin || id>=idbegin+n)return;
+      const unsigned cid=id-idbegin;
       const double2 rxy=posxy[pid];
       const double  rz =posz [pid];
-      const double2 cxy=cpyposxy[p];
-      const double  cz =cpyposz [p];
+      const double2 cxy=cpyposxy[cid];
+      const double  cz =cpyposz [cid];
       //-Computes displacement and updates position.
       const double dx=cxy.x-rxy.x;
       const double dy=(simulate2d?0:cxy.y-rxy.y);
@@ -1793,7 +1797,7 @@ template<bool periactive,bool simulate2d> __global__ void KerMovePartsFEA(unsign
       //-Computes velocity.
       velrho[pid]=make_float4(float(dx/dt),float(dy/dt),float(dz/dt),velrho[pid].w);
       //-Computes normal.
-      if(boundnor)boundnor[pid]=cpyboundnor[p];
+      if(boundnor)boundnor[pid]=cpyboundnor[cid];
     }
   }
 }
@@ -1802,18 +1806,18 @@ template<bool periactive,bool simulate2d> __global__ void KerMovePartsFEA(unsign
 /// Applies a matrix movement to a set of particles.
 /// Aplica un movimiento matricial a un conjunto de particulas.
 //==============================================================================
-void MovePartsFEA(byte periactive,bool simulate2d,unsigned np,unsigned ini,double dt
-  ,const unsigned *ftridp,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
+void MovePartsFEA(byte periactive,bool simulate2d,unsigned np,unsigned ini,unsigned idbegin,double dt
+  ,const unsigned *ftridp,const unsigned *idp,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
   ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code,float3 *boundnor)
 {
   dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
   if(periactive){ const bool peri=true;
-    if(simulate2d)KerMovePartsFEA<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
-    else          KerMovePartsFEA<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    if(simulate2d)KerMovePartsFEA<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFEA<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
   }
   else{ const bool peri=false;
-    if(simulate2d)KerMovePartsFEA<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
-    else          KerMovePartsFEA<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    if(simulate2d)KerMovePartsFEA<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFEA<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
   }
 }
 //<vs_chronofea_end>

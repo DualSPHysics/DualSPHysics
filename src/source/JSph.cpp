@@ -2401,7 +2401,7 @@ void JSph::InitRun(){
     ChronoObjects->VisuConfig(""," ");
     //<vs_chronofea_ini>
     if(ChronoObjectsFEA)ChronoObjectsFEA->Init(FtObjs,FtCount,CaseNpb,ChronoObjects->GetChronoLib(),TimeMax); //<vs_chronofea>
-	  //*?TODO: #> ChronoObjectsFEA->VisuConfig(""," ");
+    if(ChronoObjectsFEA)ChronoObjectsFEA->VisuConfig(""," ");
     //<vs_chronofea_end>
   }
 
@@ -2419,6 +2419,7 @@ void JSph::InitRun(){
     if(!PartBegin){
       ForcePoints->Config(FtCount,FtObjs,PeriActive,PeriX,PeriY,PeriZ,PeriXinc,PeriYinc,PeriZinc);
       ForcePoints->CheckPoints(MkInfo,np0,pos0);
+      if(ChronoObjectsFEA)ChronoObjectsFEA->ConfigMooringForcePoints(ForcePoints);
       ForcePoints->VisuConfig(""," ",FtCount,FtObjs);
     }
     else Run_Exceptioon("Simulation restart is not supported when FtForces is used.");
