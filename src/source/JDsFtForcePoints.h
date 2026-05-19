@@ -75,6 +75,7 @@ private:
   const word FtCount; ///<Number of floating objects.
   float* FtRadius;    ///<Maximum distance between particles and center [FtCount].
   float* FtMass;      ///<Mass of the floating object [FtCount].
+  bool*  FtUseFea;    ///<Indicates if the floating object is managed as FEA [FtCount].
 
   word* FtCountPt;    ///<Number of points for each floating [FtCount].
   word* FtBeginPt;    ///<Begin of points for each floating [FtCount].
@@ -133,6 +134,7 @@ public:
   const tdouble3* GetPtPos    ()const{ return(PtPos);     }
   const tfloat3*  GetPtForce  ()const{ return(PtForce);   }
 
+  void SetPointPosVel(word idx,const tdouble3& pos,const tfloat3& vel){ PtPos[idx]=pos; PtVel[idx]=vel; }
   void SetForce(word idx,const tfloat3& force){ PtForce[idx]=force; }
   void ComputeForcesSum();
   void GetFtForcesSum(tfloat6* ftoforces)const;

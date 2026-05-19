@@ -42,12 +42,7 @@ You should have received a copy of the GNU General Public License, along with Du
 
 class JBeamPoints : protected JObject
 {
-private:
-
 public:
-  //static void ComputeSpaceVectors(unsigned cnod,unsigned nodcount,const tdouble3 *nodpos
-  //  ,tdouble3 &vec1,tdouble3 &vec2);
- 
   //- Returns space vectors in nodes.
   static void ComputeNodeVectors2D(unsigned cnod,unsigned nodcount,const tdouble3 *nodpos
     ,const tdouble3 dir,tdouble3 &vec1,tdouble3 &vec2);
@@ -59,7 +54,7 @@ public:
     ,tdouble3 *vec1,tdouble3 *vec2);
   static void ComputeAllNodeVectors3D(const unsigned nodcount,const tdouble3 *nodpos
     ,tdouble3 *vec1,tdouble3 *vec2);
-
+  
   //- Computes particles data in beam starting from initial particles data.
   static void ComputePartDataNode(const unsigned nodcount,const tdouble3 *nodpos
      ,unsigned np,const tdouble3* pos,const tfloat3 *nor
@@ -75,12 +70,20 @@ public:
     ,unsigned np,const unsigned *partnodnum,const tfloat3 *partnodpos
     ,const tfloat3 *partnodnor,tdouble3* pos,tfloat3 *nor);
 
+  //- Computes the tangent vector in a given node.
+  static tdouble3 ComputeNodeTangent(unsigned cnod,unsigned nodcount,const tdouble3 *nodpos);
+
+  //- Computes the normal vector in a given node.
+  static void ComputeNodeIndexLocalZ(const tplane3d &pla,const double dismax,const double tolerance
+    ,const double dnode,const double invdnode,const unsigned maxcn,const tdouble3 &ps,unsigned &cn,double &localz);
   //- Computes the rotation on each node according to the displacement.
   static void ComputeBeamRot(const unsigned nodcount,const tdouble3* nodinitpos
     ,const tdouble3* nodpos,const tdouble3 size,double* beamrot
     ,double* beamdx=NULL,bool simulate2d=false);
   static void ComputeBeamRot2D(const unsigned nodcount,const tdouble3* nodinitpos
     ,const tdouble3* nodpos,const tdouble3 size,double* beamrot,double* beamdx=NULL);
+  static void ComputeBeamRot3D(const unsigned nodcount,const tdouble3* nodinitpos
+    ,const tdouble3* nodpos,const tdouble3 size,tdouble3* beamrot,double* beamdx=NULL);
 
   //- Computes the bending moment on each node according to the displacement.
   static void ComputeBendingMoment(const unsigned nodcount,const tdouble3 *nodinitpos
@@ -89,22 +92,22 @@ public:
   static void ComputeBendingMoment2D(const unsigned nodcount,const tdouble3 *nodinitpos
     ,const tdouble3 *nodpos,const bool paf,const bool bf,const tdouble3 size,const double young
     ,double *bendingm);
+  static void ComputeBendingMoment3D(const unsigned nodcount,const tdouble3 *nodinitpos
+    ,const tdouble3 *nodpos,const bool paf,const bool bf,const tdouble3 size,const double young
+    ,tdouble3 *bendingm);
 
   //- Computes the stress on a particle according to the bending moment of each node.
-  static void ComputeBeamStress(const unsigned nodcount,const unsigned idn,const double *bendingm
-    ,const tdouble3 posp,const tdouble3 size,const tfloat3 relpos,double &beamstress,bool simulate2d=false);
+  //static void ComputeBeamStress(const unsigned nodcount,const unsigned idn,const double *bendingm
+  //  ,const tdouble3 posp,const tdouble3 size,const tfloat3 relpos,double &beamstress,bool simulate2d=false);
   static void ComputeBeamStress2D(const unsigned nodcount,const unsigned idn,const double *bendingm
+    ,const tdouble3 posp,const tdouble3 size,const tfloat3 relpos,double &beamstress);
+  static void ComputeBeamStress3D(const unsigned nodcount,const unsigned idn,const tdouble3 *bendingm
     ,const tdouble3 posp,const tdouble3 size,const tfloat3 relpos,double &beamstress);
   
   //-Computes relative positions of particles with initial positions
   static void ComputePartRelPos(const unsigned nodcount,const tdouble3 *nodpos,const unsigned np
-    ,const unsigned *partnodnum,const tdouble3 *initpos,tfloat3 *relpos);
+    ,const unsigned *partnodnum,const tdouble3 *initpos,tfloat3 *relpos,bool simulate2d=false);
 
-  //-Transform from local to global coordinates
-  static void GetDistance (const unsigned nodcount,const tdouble3 *nodinitpos
-    ,const tdouble3 node1,const tdouble3 node2,double &dx,double &dy,double &dz);
-  static void GetDistanceDir (const tdouble3 dir,const tdouble3 node1,const tdouble3 node2,double &dx
-    ,double &dy,double &dz);
 };
 
 #endif

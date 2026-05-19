@@ -104,6 +104,27 @@ namespace cuchfea{
   }
 }
 
+  //------------------------------------------------------------------------------
+  /// Computes nodal forces from SPH accelerations.
+  /// Calcula fuerzas nodales a partir de aceleraciones SPH.
+  //------------------------------------------------------------------------------
+  __global__ void KerComputeForcesSph(unsigned count,unsigned fpini,float massp
+    ,const unsigned* ridpmotg,const unsigned* blockpg,const float3* aceg
+    ,double3* forceg)
+  {
+    const unsigned cp=threadIdx.x+blockDim.x*blockIdx.x;
+    if(cp<count){
+      const unsigned p=ridpmotg[fpini+cp];
+      if(p!=0xffffffffu){
+        const unsigned n=blockpg[cp];
+        const float3 ace=aceg[p];
+        atomicAdd(&forceg[n].x,double(ace.x)*double(massp));
+        atomicAdd(&forceg[n].y,double(ace.y)*double(massp));
+        atomicAdd(&forceg[n].z,double(ace.z)*double(massp));
+      }
+    }
+  }
+
   //==============================================================================
   /// Updates the position and velocity of each particle.
   /// Actualiza la posicion y velocidad de cada particula.
@@ -139,6 +160,20 @@ namespace cuchfea{
       KerComputeMotion<<<sgrid,SPHBSIZE>>>(idpg,posxyg,poszg,velrhog,ptpospg,movpg,idb
         ,simulate2d,pcount,np,dt,timestep,scell,domcellcode
         ,dcellc,maprealposminx,maprealposminy,maprealposminz);
+    }
+  }
+
+  //==============================================================================
+  /// Computes nodal forces from SPH accelerations.
+  /// Calcula fuerzas nodales a partir de aceleraciones SPH.
+  //==============================================================================
+  void ComputeForcesSph(unsigned count,unsigned fpini,float massp
+    ,const unsigned* ridpmotg,const unsigned* blockpg,const float3* aceg
+    ,double3* forceg)
+  {
+    if(count){
+      dim3 sgrid=GetSimpleGridSize(count,SPHBSIZE);
+      KerComputeForcesSph<<<sgrid,SPHBSIZE>>>(count,fpini,massp,ridpmotg,blockpg,aceg,forceg);
     }
   }
 }//namespace cuchfear

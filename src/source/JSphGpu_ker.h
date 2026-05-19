@@ -254,8 +254,8 @@ void MoveLinBound(byte periactive,unsigned np,unsigned ini,tdouble3 mvpos,tfloat
 void MoveMatBound(byte periactive,bool simulate2d,unsigned np,unsigned ini,tmatrix4d m,double dt
   ,const unsigned* ridpmot,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor);
 //<vs_chronofea_ini>
-void MovePartsFEA(byte periactive,bool simulate2d,unsigned np,unsigned ini,double dt
-  ,const unsigned* ftridp,const double2* cpyposxy,const double* cpyposz,const float3* cpyboundnor
+void MovePartsFEA(byte periactive,bool simulate2d,unsigned np,unsigned ini,unsigned idbegin,double dt
+  ,const unsigned* ftridp,const unsigned* idp,const double2* cpyposxy,const double* cpyposz,const float3* cpyboundnor
   ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor);
 //<vs_chronofea_end>
 void FtNormalsUpdate(unsigned np,unsigned ini,tmatrix4d m,const unsigned* ridpmot,float3* boundnor);
