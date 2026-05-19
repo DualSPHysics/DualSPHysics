@@ -96,6 +96,12 @@ private:
   std::string DirOut;
 
   bool Disabled;       ///<Indicates if the line was broken
+  bool Broken;         ///<Indicates if the line reached the break tension.
+  unsigned BrokenNode; ///<Node where break tension was reached.
+  unsigned BrokenSeg; ///<Segment disconnected after break tension was reached.
+  bool WarnedICBreak;  ///<Indicates if break tension was reported during IC generation.
+  unsigned BreakNodeFirst; ///<First node considered for break tension.
+  unsigned BreakNodeLast;  ///<Last node considered for break tension.
   bool ConnectFlag;    ///<Indicates if the line has a connect connection
   bool FairFlag;       ///<Indicates if the line has a fair connection
 
@@ -111,7 +117,7 @@ private:
   
   std::vector<tdouble3> R;  ///<Node positions [i][x/y/z] [count: N+1]
   std::vector<tdouble3> Rd; ///<Node velocities [i][x/y/z] [count: N+1]
-  std::vector<tdouble3> Q;  ///<Unit tangent vectors for each segment [count: N]
+  std::vector<tdouble3> Q;  ///<Unit tangent vectors for each segment [count: N+1]
 
   std::vector<IConnection*> Connections; ///<Array of Connections
   IConnection* AnchConnect; ///<Pointer to anchor connection
@@ -193,7 +199,7 @@ private:
   std::vector<double> WaveS2Sdd;  ///<
   misc::doubleC WGNC_Fact;        ///<This factor is needed by the discrete time inverse Fourier transform to ensure that the time series WGN process has unit variance // sqrt( PI/(dw*WaveDT) );   
   double S2Sd_Fact;               ///<This factor is also needed by the discrete time inverse Fourier transform // 1.0/WaveDT;
-  double* Ucurrent;              ///<Constant uniform current to add (three components)
+  double* Ucurrent;               ///<Constant uniform current to add (three components)
 
   // new additions for precalculating wave quantities
   std::vector<std::vector<double>> zetaTS;             ///<Time series of wave elevations above each node
@@ -252,8 +258,9 @@ public:
   void GetFASTtens(float* FairHTen,float* FairVTen,float* AnchHTen,float* AnchVTen); 
   void GetAnchStuff(tdouble3 & fnet,tmatrix3d& mass); 
   void GetFairStuff(tdouble3 & fnet,tmatrix3d& mass);
-  void BreakLine();
-  void CheckTension();
+  void BreakLine(unsigned node=UINT_MAX);
+  void CheckTension(bool icgen=false);
+  double GetMaxTension(unsigned& maxnode)const;
   void ConfigDepth(const IEnvironment* env, const IBody* b);
   void VisuConfig()const;
   void VisuIniTen()const;
@@ -271,12 +278,14 @@ public:
   unsigned GetIndex()const               { return StartIndex;      } ///<Returns the Start Index
   double   GetLength()const              { return UnstrLen;        } ///<Returns the length
   bool     GetDisabled()const            { return Disabled;        } ///<Returns the break tension value
+  bool     GetBroken()const              { return Broken;          } ///<Returns true when a segment is broken
   double   GetBreakTension()const        { return BkTension;       } ///<Returns true if the line is broken,else returns false
   bool     GetUseConnect()const          { return ConnectFlag;     } ///<Returns true if this line has a connect connection
   bool     GetUseFair()const             { return FairFlag;        } ///<Returns true if this line has a fair connection
   bool     GetUseOutput()const           { return OutputLine;      } ///<Returns true if will store data of this line
   double   GetM(const unsigned seg)const { return M[seg].a11;      } ///<Returns the Mass of one segment
   double   GetV(const unsigned seg)const { return V[seg];          } ///<Returns the Volumn of one segment
+  bool     IsSegmentBroken(const unsigned seg)const { return Broken && seg==BrokenSeg; } ///<Returns true when segment is broken
   
   std::vector<tdouble3> GetNodePos()     const{ return R;             } ///<Returns node positions 
   std::vector<tdouble3> GetNodeVel()     const{ return Rd;            } ///<Returns node velocities 

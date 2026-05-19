@@ -190,7 +190,7 @@ unsigned JDsMooredFloatings::GetFloatingByMkbound(word mkbound)const{
 /// Reads list of mooredfloatings in the XML node.
 //==============================================================================
 void JDsMooredFloatings::ReadXml(const JXml* sxml,TiXmlElement* lis){
-  sxml->CheckElementNames(lis,true,"moordynplus moordyn start savevtk_lines savevtk_moorings savecsv_points savevtk_points savevtk_nodes sphfluidvel mooredfloatings");
+  sxml->CheckElementNames(lis,true,"moordynplus moordyn start savevtk_lines savevtk_moorings savecsv_points savevtk_points savevtk_nodes savevtk_geo sphfluidvel mooredfloatings");
   //-Loads configuration file for MoorDynPlus solver.
   if(sxml->CheckElementActive(lis,"moordyn")) Run_Exceptioon(fun::PrintStr("Option <moordyn> is deprecated, use <moordynplus> instead."));
   if(sxml->CheckElementActive(lis,"moordynplus")){
@@ -289,11 +289,21 @@ void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
     unsigned* ftmkb=new unsigned[nftm];
     tdouble3* ftvellin=new tdouble3[nftm];
     tdouble3* ftvelang=new tdouble3[nftm];
+    tdouble3* ftcenter=new tdouble3[nftm];
+    tfloat3* ftangles=new tfloat3[nftm];
     for(unsigned cfm=0;cfm<nftm;cfm++){
       const unsigned ftid=Floatings[cfm]->GetFtId();
       ftmkb   [cfm]=Floatings[cfm]->FloatingMkBound;
       ftvellin[cfm]=ToTDouble3(ftdata[ftid].fvel);
       ftvelang[cfm]=ToTDouble3(ftdata[ftid].fomega);
+      if(ftdata[ftid].usefea){
+        ftcenter[cfm]=TDouble3(0);
+        ftangles[cfm]=TFloat3(0);
+      }
+      else{
+        ftcenter[cfm]=ftdata[ftid].center;
+        ftangles[cfm]=ftdata[ftid].angles;
+      }
     }
     //-Initilizes MoorDynPlus.
     string filexml=FileLines;
@@ -304,7 +314,7 @@ void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
     }
     if(Gravity.z==0)Run_Exceptioon("Gravity.z equal to zero is not allowed.");
     if(Gravity.x || Gravity.y)Log->PrintfWarning("Gravity.x or Gravity.y are not zero but only gravity.z=%f is used for MoorDynPlus.",fabs(Gravity.z));
-    if(MoorDynPlus_LinesInit(filexml,nodexml,MdpDir,nftm,ftmkb,ftvellin,ftvelang,Gravity,TimeMax,DtOut))
+    if(MoorDynPlus_LinesInit(filexml,nodexml,MdpDir,nftm,ftmkb,ftvellin,ftvelang,Gravity,TimeMax,DtOut,ftcenter,ftangles))
       Run_Exceptioon("Error initializing moorings in MoorDynPlus library.");
 
     //-Stores the setup
@@ -316,6 +326,8 @@ void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
     delete[] ftmkb;    ftmkb   =NULL;
     delete[] ftvellin; ftvellin=NULL;
     delete[] ftvelang; ftvelang=NULL;
+    delete[] ftcenter; ftcenter=NULL;
+    delete[] ftangles; ftangles=NULL;
   }
 
   //-Adds link positions for each floating.
@@ -333,6 +345,36 @@ void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
 
   //-Configures savedata in JDsFtForcePoints object.
   forcepoints->SetSaveData(SvCsvPoints,SvVtkPoints);
+}
+
+//==============================================================================
+/// Loads fairlead position and velocity arrays from ForcePoints.
+//==============================================================================
+void JDsMooredFloatings::LoadFairleadData(JDsFtForcePoints* forcepoints){
+  for(unsigned cf=0;cf<FairNftm;cf++){
+    const JDsMooredFloating* mo=Floatings[cf];
+    const unsigned nfairs=FairFtmNum[cf];
+    for(unsigned cfa=0;cfa<nfairs;cfa++){
+      JDsMooredFloating::StLinkData fairlead=mo->GetFairlead(cfa);
+      const word     ptid=fairlead.ptid;
+      const word     ptidx=forcepoints->GetIdx(ptid);
+      const tdouble3 pos=forcepoints->GetPos(ptidx);
+      const tfloat3  vel=forcepoints->GetVel(ptidx);
+      FairleadPos[cf][cfa][0]=pos.x;  FairleadPos[cf][cfa][1]=pos.y;  FairleadPos[cf][cfa][2]=pos.z;
+      FairleadVel[cf][cfa][0]=vel.x;  FairleadVel[cf][cfa][1]=vel.y;  FairleadVel[cf][cfa][2]=vel.z;
+    }
+  }
+}
+
+//==============================================================================
+/// Initializes MoorDynPlus fairleads with the final ForcePoints positions.
+//==============================================================================
+void JDsMooredFloatings::InitFairleadPositions(JDsFtForcePoints* forcepoints){
+  if(!MoorDynPlusReady || !forcepoints)return;
+  if(!FairArrays)AllocFairMemory();
+  LoadFairleadData(forcepoints);
+  if(MoorDynPlus_FairleadsInit(FairNftm,FairleadPos,FairleadVel))
+    Run_Exceptioon("Error initializing fairlead positions in MoorDynPlus library.");
 }
 
 //==============================================================================
@@ -363,7 +405,14 @@ void JDsMooredFloatings::SaveVtkMoorings(unsigned numfile,bool svlines)const{
       vpos=fun::ResizeAlloc(vpos,0,vpossize);
     }
     for(unsigned cn=0;cn<nodes;cn++)vpos[cn]=ToTFloat3(MoorDynPlus_GetNodePos(cl,cn));
-    ss.AddLines(nodes,vpos,word(cl));
+    for(unsigned cn=0;cn<nodes;){
+      const unsigned pini=cn;
+      while(cn+1<nodes && !MoorDynPlus_IsSegmentBroken(cl,cn))cn++;
+      const unsigned count=cn-pini+1;
+      if(count>=2)ss.AddLines(count,vpos+pini,word(cl));
+      if(cn+1<nodes && MoorDynPlus_IsSegmentBroken(cl,cn))cn++;
+      else break;
+    }
     if(svlines)ss.AddPoints(nodes,vpos,word(cl));
     const float dist=(nodes>=2? fgeo::PointsDist(vpos[0],vpos[1])/10: 1);
     if(!svlines)for(unsigned cn=0;cn<nodes;cn++)ss.AddSphere(vpos[cn],dist,word(cl));
@@ -393,7 +442,13 @@ void JDsMooredFloatings::SaveVtkNodes(unsigned numfile)const{
   unsigned nodestot=0;
   for(unsigned cl=0;cl<nlines;cl++){
     const unsigned nnodes=MoorDynPlus_SegsCount(cl)+1;
-    nodesline.push_back(nnodes);
+    for(unsigned cn=0;cn<nnodes;){
+      const unsigned pini=cn;
+      while(cn+1<nnodes && !MoorDynPlus_IsSegmentBroken(cl,cn))cn++;
+      nodesline.push_back(cn-pini+1);
+      if(cn+1<nnodes && MoorDynPlus_IsSegmentBroken(cl,cn))cn++;
+      else break;
+    }
     nodestot+=nnodes;
   }
 
@@ -564,18 +619,7 @@ void JDsMooredFloatings::ComputeForces(unsigned nstep,double timestep,double dt
   //-Allocates memory for fairlead link data.
   if(!FairArrays)AllocFairMemory();
   //-Loads position and velocity data for MoorDynPlus calculation.
-  for(unsigned cf=0;cf<FairNftm;cf++){
-    const JDsMooredFloating* mo=Floatings[cf];
-    const unsigned nfairs=FairFtmNum[cf];
-    for(unsigned cfa=0;cfa<nfairs;cfa++){
-      JDsMooredFloating::StLinkData fairlead=mo->GetFairlead(cfa);
-      const word     ptid=fairlead.ptid;
-      const tdouble3 pos=forcepoints->GetPos(ptid);
-      const tfloat3  vel=forcepoints->GetVel(ptid);
-      FairleadPos[cf][cfa][0]=pos.x;  FairleadPos[cf][cfa][1]=pos.y;  FairleadPos[cf][cfa][2]=pos.z;
-      FairleadVel[cf][cfa][0]=vel.x;  FairleadVel[cf][cfa][1]=vel.y;  FairleadVel[cf][cfa][2]=vel.z;
-    }
-  }
+  LoadFairleadData(forcepoints);
 
   //-Computes forces on lines.
   if(MoorDynPlus_FairleadsCalc(FairNftm,FairleadPos,FairleadVel,FairleadForce,timestep,dt))
@@ -594,9 +638,10 @@ void JDsMooredFloatings::ComputeForces(unsigned nstep,double timestep,double dt
     const unsigned nfairs=FairFtmNum[cf];
     for(unsigned cfa=0;cfa<nfairs;cfa++){
       const word ptid=mo->GetFairlead(cfa).ptid;
+      const word ptidx=forcepoints->GetIdx(ptid);
       tfloat3 force=ToTFloat3(TDouble3(FairleadForce[cf][cfa][0],FairleadForce[cf][cfa][1],FairleadForce[cf][cfa][2]));
       if(timestep<StartEnd)force=force*float(framp);
-      forcepoints->SetForce(ptid,force);
+      forcepoints->SetForce(ptidx,force);
     }
   }
 }

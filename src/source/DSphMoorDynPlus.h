@@ -48,7 +48,8 @@
 bool MoorDynPlus_LinesInit(const std::string filexml,const std::string nodexml
   ,const std::string dirout,const unsigned numFts,const unsigned ftmkbound[]
   ,const tdouble3 vellin[],const tdouble3 velang[],const tfloat3 gravity
-  ,const double tmax,const double dtout);
+  ,const double tmax,const double dtout,const tdouble3 ftcenter[]=NULL
+  ,const tfloat3 ftangles[]=NULL);
 
 //==============================================================================
 /// Deallocates the variables used by MoorDynPlus (returns true in case of error).
@@ -60,6 +61,11 @@ bool MoorDynPlus_LinesClose();
 //==============================================================================
 bool MoorDynPlus_FairleadsCalc(const unsigned numFts,double*** fairpos,double*** fairvel
   ,double*** fairforce,double t,double dt);
+
+//==============================================================================
+/// Initializes fairlead positions without advancing MoorDynPlus (returns true in case of error).
+//==============================================================================
+bool MoorDynPlus_FairleadsInit(const unsigned numFts,double*** fairpos,double*** fairvel);
 
 //==============================================================================
 /// Returns the tension at the fairlead of a given line. (line=0...)
@@ -92,7 +98,12 @@ unsigned MoorDynPlus_SegsCount(const unsigned ftid,const unsigned line);
 unsigned MoorDynPlus_SegsCount();
 
 //==============================================================================
-/// Returns position of node. (line=0... node=0...)
+/// Returns true when the segment is broken. (line=0... seg=0...)
+//==============================================================================
+bool MoorDynPlus_IsSegmentBroken(const unsigned line,const unsigned seg);
+
+//==============================================================================
+/// Returns position of floating connection for a body line. (ftid=0... line=0...)
 //==============================================================================
 tdouble3 MoorDynPlus_GetNodePosLink(const unsigned ftid,const unsigned line);
 

@@ -173,6 +173,7 @@ private:
   void FreeNodeMemory();
   void PrepareData();
   void TransferData();
+  void LoadFairleadData(JDsFtForcePoints* forcepoints);
   void ComputeForces(unsigned nstep,double timestep,double dt,JDsFtForcePoints* forcepoints);
 
   template<TpKernel tker> void ComputeVelCpu(const tdouble3* pos,const typecode* code
@@ -190,6 +191,7 @@ public:
   void Reset();
   void LoadXml(const JXml* sxml,const std::string& place);
   void Config(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax);
+  void InitFairleadPositions(JDsFtForcePoints* forcepoints);
 
   void VisuConfig(std::string txhead,std::string txfoot)const;
 

@@ -65,8 +65,7 @@ void IBody::Reset() {
 void IBody::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleb,const unsigned numBody) {
 	std::string function="LoadXml";
 	TiXmlNode* node=sxml->GetNode(place,false);
-	if(!node)Run_Exceptioon("Cannot find the element \'"+place+"\'.");
-	if(!eleb)Run_Exceptioon("Cannot find the element \'"+place+"."+eleb->Value()+"\'.");	
+	if(!node || !eleb)Run_Exceptioon("Cannot find the element \'"+place+"\'.");
 	ReadXml(sxml,place,eleb,numBody);
 }
 

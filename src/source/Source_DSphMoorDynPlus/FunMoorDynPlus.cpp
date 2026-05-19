@@ -35,6 +35,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include <cstdlib>
 #include <cstring>
 #include <cmath>
+#include <algorithm>
 
 namespace fmdp{
   //=====================================================================
@@ -51,6 +52,7 @@ namespace fmdp{
   void FreeArray3D(double*** v,unsigned sizex) {
     for(unsigned c=0;c<sizex;c++) {
       unsigned sizey=sizeof(v[c])/sizeof(double);
+      unsigned sizez=sizeof(v[c][0])/sizeof(double);
       for(unsigned f=0;f<sizey;f++)delete[] v[c][f];
       delete[] v[c];
     }
@@ -91,7 +93,7 @@ namespace fmdp{
         array3d[c]=new double*[sizey];
         for(unsigned e=0;e<sizey;e++) {
           array3d[c][e]=new double[sizez];
-          for(unsigned f=0; f<sizey; f++) { array3d[c][e][f]=0; }
+          for(unsigned f=0; f<sizez; f++) { array3d[c][e][f]=0; }
         }
       }
     }
@@ -135,6 +137,49 @@ namespace fmdp{
     bool err=false;
     for(unsigned i=0; i<size && !err; i++)if(fun::IsNAN(v[i]))err=true;
     return (err);
+  }
+
+  //==============================================================================
+  /// Checks for finite values.
+  //==============================================================================
+  bool IsFinite(const double v) {
+    return(!fun::IsNAN(v) && !fun::IsInfinity(v));
+  }
+
+  //==============================================================================
+  /// Checks for finite values.
+  //==============================================================================
+  bool IsFinite(const tdouble3& v) {
+    return(IsFinite(v.x) && IsFinite(v.y) && IsFinite(v.z));
+  }
+
+  //==============================================================================
+  /// Returns squared vector length.
+  //==============================================================================
+  double Length2(const tdouble3& v) {
+    return(v.x*v.x+v.y*v.y+v.z*v.z);
+  }
+
+  //==============================================================================
+  /// Returns vector length.
+  //==============================================================================
+  double Length(const tdouble3& v) {
+    return(sqrt(std::max(0.0,Length2(v))));
+  }
+
+  //==============================================================================
+  /// Returns unit vector from r1 to r2 using fallback for degenerate cases.
+  //==============================================================================
+  void UnitVector(tdouble3& u,const tdouble3& r1,const tdouble3& r2
+    ,const tdouble3& fallback,const double tol)
+  {
+    const tdouble3 dr=r2-r1;
+    const double len2=Length2(dr);
+    if(IsFinite(len2) && len2>tol*tol) u=dr/sqrt(len2);
+    else {
+      const double flen2=Length2(fallback);
+      u=(IsFinite(flen2) && flen2>tol*tol? fallback/sqrt(flen2): TDouble3(0,0,-1));
+    }
   }
 
   //==============================================================================

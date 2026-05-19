@@ -95,6 +95,24 @@ namespace fmdp{
   bool CheckForNan(const double* v,const unsigned size);
 
   //==============================================================================
+  /// Checks for finite values.
+  //==============================================================================
+  bool IsFinite(const double v);
+  bool IsFinite(const tdouble3& v);
+
+  //==============================================================================
+  /// Returns vector length.
+  //==============================================================================
+  double Length2(const tdouble3& v);
+  double Length(const tdouble3& v);
+
+  //==============================================================================
+  /// Returns unit vector from r1 to r2 using fallback for degenerate cases.
+  //==============================================================================
+  void UnitVector(tdouble3& u,const tdouble3& r1,const tdouble3& r2
+    ,const tdouble3& fallback,const double tol);
+
+  //==============================================================================
   /// Convert rad/s to Hz
   //==============================================================================
   double RadToHertz(const double r);

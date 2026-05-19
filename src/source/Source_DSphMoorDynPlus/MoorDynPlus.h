@@ -49,6 +49,16 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
  class MoorDynPlus : protected JObject
 {
 private:
+  typedef struct{
+    unsigned Ref;
+    tdouble3 Vel;
+    tdouble3 Amp;
+    double Omega;
+    double Phase;
+    bool UseVel;
+    bool UseHarmonic;
+  }StBodyMotion;
+
   JLog2* Log;
 
   std::string FileIN; ///<Name of input file.
@@ -66,6 +76,7 @@ private:
   std::vector<ILine*> OutLines;          ///<Array of pointers to Lines which will be stored into the csv file
   std::vector<IConnection*> Connections; ///<Array of pointers to Connections
   std::vector<unsigned> References;     ///<Stores all references of Bodies and connects
+  std::vector<StBodyMotion> BodyMotions; ///<Prescribed standalone body motions loaded from XML.
   
   unsigned BodyCount;       ///<Number of Bodies
   unsigned LineCount;       ///<Number of Lines
@@ -118,19 +129,25 @@ private:
   void AllocateArrays();
   void LoadXml();
   void ReadXml(JXml* xml); 
+  void ReadXmlMotions(JXml* xml);
   void CheckDepth(IEnvironment* env,IBody* body); 
   void CreateOutDirectory(); 
   void PrepareState();
   //void StoreConnPositions(); 
   void CheckReferences(const unsigned ref);
   void CheckConnReferences(const unsigned ref,std::vector<IConnection*> conns); 
-  void InitializeSystem(double X[],double XD[]);
+  void InitializeSystem(double X[],double XD[],const unsigned ftmkbound[]=NULL
+    ,const unsigned numFts=0,const tdouble3 ftcenter[]=NULL,const tfloat3 ftangles[]=NULL);
   void DoDynamicRelaxIC();
   void AllOutput(double t,double dtC,bool icgen=false);
   void UpdatePos(const double divisor);
   void PrintProgress(double time); 
   void PrintHeader();
   double PrintPercent(double time);
+  void LoadStandaloneFairleadData(const std::vector<std::vector<tdouble3>>& pos0,double time);
+  const StBodyMotion* GetBodyMotion(const unsigned ref)const;
+  tdouble3 GetMotionPos(const StBodyMotion* mot,double time)const;
+  tdouble3 GetMotionVel(const StBodyMotion* mot,double time)const;
   void ConfigBodies();
   void ConfigConnections(std::vector<IConnection*> connects); 
   void CheckFtIds(const unsigned ids[],const unsigned numFt)const;
@@ -159,15 +176,21 @@ public:
   virtual ~MoorDynPlus();
 
   void Run(); 
+  void Run(const std::string filexml,const std::string nodexml="moordynplus"
+    ,const std::string dirout="");
+  void RunStatic(const std::string filexml,const std::string nodexml
+    ,const std::string dirout);
   int LinesInit(double X[],double XD[],const std::string filexml
     ,const std::string nodexml,const char* dir,const tfloat3 gravity
     ,const double tmax,const double dtout,const unsigned ftmkbound[]=NULL
-    ,const unsigned numFts=0);
+    ,const unsigned numFts=0,const tdouble3 ftcenter[]=NULL,const tfloat3 ftangles[]=NULL);
   int FairleadsCalc(const unsigned numFts,double*** rFairIn,double*** rdFairIn,double*** fFairIn,double* t_in,double* dt_in);
+  int FairleadsInit(const unsigned numFts,double*** rFairIn,double*** rdFairIn);
   unsigned GetNFairs(const unsigned ftid)const;
   unsigned GetSegsCount(const unsigned lineid)const;
   unsigned GetSegsCount(const unsigned ftid,const unsigned lineid)const; 
   unsigned GetSegsCount()const; 
+  bool IsSegmentBroken(const unsigned lineid,const unsigned segid)const;
   double GetFairTen(const unsigned lineid)const;
   int GetNodePos(const unsigned lineid,const int nodeid,double pos[3]);
   tdouble3 GetNodePos(const unsigned lineid,const int nodeid)const;

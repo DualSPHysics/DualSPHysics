@@ -25,16 +25,19 @@
 bool MoorDynPlus_LinesInit(const std::string filexml,const std::string nodexml
   ,const std::string dirout,const unsigned numFts,const unsigned ftmkbound[]
   ,const tdouble3 vellin[],const tdouble3 velang[],const tfloat3 gravity
-  ,const double tmax,const double dtout){ return(true); }
+  ,const double tmax,const double dtout,const tdouble3 ftcenter[]=NULL
+  ,const tfloat3 ftangles[]=NULL){ return(true); }
 bool MoorDynPlus_LinesClose(){ return(true); }
 bool MoorDynPlus_FairleadsCalc(const unsigned numFts,double*** fairpos,double*** fairvel,double*** fairforce,double t,double dt){ return(true); }
+bool MoorDynPlus_FairleadsInit(const unsigned numFts,double*** fairpos,double*** fairvel){ return(true); }
 double MoorDynPlus_GetFairTen(const unsigned line){ return(0); }
 unsigned MoorDynPlus_FairsCount(const unsigned ftid){ return(0); }
 unsigned MoorDynPlus_LinesCount(){ return(0); }
 unsigned MoorDynPlus_SegsCount(const unsigned line){ return(0); }
 unsigned MoorDynPlus_SegsCount(const unsigned ftid, const unsigned line){ return(0); }
 unsigned MoorDynPlus_SegsCount(){ return(0); }
-tdouble3 MoorDynPlus_GetNodePosLink(const unsigned ftid, const unsigned line){ return(TDouble3(0)); }
+bool MoorDynPlus_IsSegmentBroken(const unsigned line,const unsigned seg){ return(false); }
+tdouble3 MoorDynPlus_GetNodePosLink(const unsigned ftid,const unsigned line){ return(TDouble3(0)); }
 tdouble3 MoorDynPlus_GetNodePos(const unsigned line,const unsigned node){ return(TDouble3(0)); }
 tdouble3 MoorDynPlus_GetNodeVel(const unsigned line,const unsigned node){ return(TDouble3(0)); }
 tdouble3 MoorDynPlus_GetNodeForce(const unsigned line,const unsigned node){ return(TDouble3(0)); }

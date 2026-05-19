@@ -30,12 +30,13 @@ bool MoorDynPlus_LinesInit(const std::string filexml,const std::string nodexml
                       ,const std::string dirout,const unsigned numFt
                       ,const unsigned ftmkbound[],const tdouble3 vellin[]
                       ,const tdouble3 velang[],const tfloat3 gravity
-                      ,const double tmax,const double dtout) {
+                      ,const double tmax,const double dtout
+                      ,const tdouble3 ftcenter[],const tfloat3 ftangles[]) {
   // double pos[6]={center.x,center.y,center.z,angles.x,angles.y,angles.z};
   // double vel[6]={vellin.x,vellin.y,vellin.z,velang.x,velang.y,velang.z};
   double pos[6]={ 0,0,0,0,0,0 };
   double vel[6]={ 0,0,0,0,0,0 };
-  return (moordynplus.LinesInit(pos,vel,filexml,nodexml,dirout.c_str(),gravity,tmax,dtout,ftmkbound,numFt) != 0);
+  return (moordynplus.LinesInit(pos,vel,filexml,nodexml,dirout.c_str(),gravity,tmax,dtout,ftmkbound,numFt,ftcenter,ftangles) != 0);
 }
 
 //==============================================================================
@@ -50,6 +51,13 @@ bool MoorDynPlus_LinesClose() {
 //==============================================================================
 bool MoorDynPlus_FairleadsCalc(const unsigned numFts,double*** fairpos,double*** fairvel,double*** fairforce,double t,double dt) {
   return (moordynplus.FairleadsCalc(numFts,fairpos,fairvel,fairforce,&t,&dt)!=0);
+}
+
+//==============================================================================
+/// Initializes fairlead positions without advancing MoorDynPlus (returns true in case of error).
+//==============================================================================
+bool MoorDynPlus_FairleadsInit(const unsigned numFts,double*** fairpos,double*** fairvel) {
+  return (moordynplus.FairleadsInit(numFts,fairpos,fairvel)!=0);
 }
 
 //==============================================================================
@@ -92,6 +100,13 @@ unsigned MoorDynPlus_SegsCount(const unsigned ftid,const unsigned line) {
 //==============================================================================
 unsigned MoorDynPlus_SegsCount() {
   return (static_cast<unsigned>(moordynplus.GetSegsCount()));
+}
+
+//==============================================================================
+/// Returns true when the segment is broken. (line=0... seg=0...)
+//==============================================================================
+bool MoorDynPlus_IsSegmentBroken(const unsigned line,const unsigned seg) {
+  return moordynplus.IsSegmentBroken(line,seg);
 }
 
 //==============================================================================

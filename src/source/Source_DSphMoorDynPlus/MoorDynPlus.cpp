@@ -41,6 +41,8 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 #include <string>
 #include <time.h>
+#include <algorithm>
+#include <cmath>
 
 //==============================================================================
 /// Constructor.
@@ -92,7 +94,7 @@ void MoorDynPlus::Reset() {
   }
   Log=NULL;         FairleadPos=NULL; 
   FairleadVel=NULL; FairleadFor=NULL;
-  References.clear();  OutLines.clear();
+  References.clear();  OutLines.clear(); BodyMotions.clear();
   XmlReaded=FairArrays=HeaderProg=UseWaves=false;
   BodyCount=LineCount=ConnectionCount=0;
   FairCount=AnchCount=ConnCount=0;
@@ -118,8 +120,8 @@ void MoorDynPlus::Reset() {
 /// Creates the output directory for store LineX_BodyX.txt files.
 //==============================================================================
 void MoorDynPlus::CreateOutDirectory() {
-  Dirout=fun::GetCurrentDir()+Dirout;
-  fun::Mkdir(Dirout);
+  Dirout=fun::GetCanonicalPath(fun::GetCurrentDir(),Dirout);
+  fun::MkdirPath(Dirout);
 
 #ifdef WIN32
   Dirout=Dirout+"\\";
@@ -214,7 +216,7 @@ void MoorDynPlus::ReadXml(JXml* sxml) {
 
   //TiXmlElement* rootele=(root->ToElement())->FirstChildElement(fun::PrintStr("%s",RootNodeXml).c_str());
   const TiXmlElement* rootele=root->ToElement();
-  sxml->CheckElementNames(rootele,true,"solverOptions waves bodies connects lines savedata output");
+  sxml->CheckElementNames(rootele,true,"solverOptions waves bodies connects lines motions savedata output");
 
   //-Get mode
   Debug=sxml->GetAttributeBool(rootele,"debug",true,false);
@@ -323,6 +325,56 @@ void MoorDynPlus::ReadXml(JXml* sxml) {
     OutP=new IOutput(TimeMax,DtOut);
     OutP->LoadXml(sxml,RootNodeXml,OutLines);
   }else OutP=NULL;
+
+  ReadXmlMotions(sxml);
+}
+
+//==================================================================================
+/// Reads standalone prescribed body motions.
+//==================================================================================
+void MoorDynPlus::ReadXmlMotions(JXml* sxml) {
+  std::string function="ReadXmlMotions";
+  std::string place=RootNodeXml+".motions";
+  TiXmlNode* node=sxml->GetNode(place,false);
+  if(!node)return;
+  const unsigned nMotionsTag=sxml->CountElements(sxml->GetNode(RootNodeXml,false),"motions");
+  if(nMotionsTag>1)Run_Exceptioon("Error: There are more \"motions\" section than one");
+  TiXmlElement* eleMotions=node->ToElement();
+  sxml->CheckElementNames(eleMotions,false,"*body");
+  const unsigned mcount=sxml->CountElements(node,"body");
+  TiXmlElement* eleBody=eleMotions->FirstChildElement("body");
+  for(unsigned c=0;c<mcount;c++){
+    sxml->CheckElementNames(eleBody,false,"velocity harmonic");
+    StBodyMotion mot;
+    mot.Ref=sxml->GetAttributeUnsigned(eleBody,"ref",false);
+    mot.Vel=TDouble3(0);
+    mot.Amp=TDouble3(0);
+    mot.Omega=0;
+    mot.Phase=0;
+    mot.UseVel=false;
+    mot.UseHarmonic=false;
+    if(sxml->ExistsAttribute(eleBody,"vx") || sxml->ExistsAttribute(eleBody,"vy") || sxml->ExistsAttribute(eleBody,"vz")){
+      mot.Vel.x=sxml->GetAttributeDouble(eleBody,"vx",true,0);
+      mot.Vel.y=sxml->GetAttributeDouble(eleBody,"vy",true,0);
+      mot.Vel.z=sxml->GetAttributeDouble(eleBody,"vz",true,0);
+      mot.UseVel=true;
+    }
+    if(sxml->ExistsElement(eleBody,"velocity")){
+      TiXmlElement* eleVel=eleBody->FirstChildElement("velocity");
+      mot.Vel=sxml->GetAttributeDouble3Def0(eleVel,"x","y","z",true,TDouble3(0));
+      mot.UseVel=true;
+    }
+    if(sxml->ExistsElement(eleBody,"harmonic")){
+      TiXmlElement* eleHar=eleBody->FirstChildElement("harmonic");
+      mot.Amp=sxml->GetAttributeDouble3Def0(eleHar,"x","y","z",true,TDouble3(0));
+      const double freq=sxml->GetAttributeDouble(eleHar,"frequency",true,0);
+      mot.Omega=sxml->GetAttributeDouble(eleHar,"omega",true,TWOPI*freq);
+      mot.Phase=sxml->GetAttributeDouble(eleHar,"phase",true,0);
+      mot.UseHarmonic=true;
+    }
+    BodyMotions.push_back(mot);
+    if(c+1<mcount)eleBody=sxml->GetNextElement(eleBody,"body");
+  }
 }
 
 //==================================================================================
@@ -403,8 +455,9 @@ void MoorDynPlus::ConfigConnections(std::vector<IConnection*> connects){
       }
     }
   }
+
   //-Checks if all connects are used
-  if(connects.size()!=connects.size()){Run_Exceptioon("Error: There are \"connects\" not used by the lines.");}
+  if(connects.size()!=conns_temp.size()){Run_Exceptioon("Error: There are \"connects\" not used by the lines.");}
   //-Stores the number of connects used
   ConnCount=(unsigned)conns_temp.size();
   //-Configures anch and fair Connections
@@ -668,17 +721,32 @@ void MoorDynPlus::PrepareState() {
 //==================================================================================
 /// Initialize system,including trying catenary IC gen of Lines
 //==================================================================================
-void MoorDynPlus::InitializeSystem(double X[],double XD[]) {
+void MoorDynPlus::InitializeSystem(double X[],double XD[],const unsigned ftmkbound[]
+  ,const unsigned numFts,const tdouble3 ftcenter[],const tfloat3 ftangles[])
+{
   double* x=X;
   // double* xd=XD;
 
-  misc::RotMat(x[3],x[4],x[5],TransMat);
   std::vector<IConnection*> connAnch=GetConnections (TpConnection::fixed);
-  std::vector<IConnection*> connFair=GetConnections (TpConnection::vessel);
   std::vector<IConnection*> connConns=GetConnections(TpConnection::connect);
 
-  //-Set positions of fairleads based on inputted platform position
-  for(unsigned f=0; f<FairCount; f++) connFair[f]->InitializeFairlead(TDouble3(x[0],x[1],x[2]),TransMat); //FairLeads
+  //-Set positions of fairleads based on the initial position of each body.
+  for(unsigned b=0;b<BodyCount;b++){
+    const IBody* body=Bodies[b];
+    tdouble3 center=TDouble3(x[0],x[1],x[2]);
+    tfloat3 angles=TFloat3(float(x[3]),float(x[4]),float(x[5]));
+    if(ftmkbound && ftcenter && ftangles){
+      unsigned cf=0;
+      for(;cf<numFts && ftmkbound[cf]!=body->GetRef();cf++);
+      if(cf<numFts){
+        center=ftcenter[cf];
+        angles=ftangles[cf];
+      }
+    }
+    misc::RotMat(angles.x,angles.y,angles.z,TransMat);
+    const std::vector<IConnection*> connFair=body->GetFairs();
+    for(unsigned f=0; f<connFair.size(); f++)connFair[f]->InitializeFairlead(center,TransMat);
+  }
 
   //-For connect types,write the coordinates to the state vector
   for(unsigned c=0; c<ConnCount; c++)  connConns[c]->InitializeConnect(X0+6*c); //Connects. 6 for each connect
@@ -698,22 +766,21 @@ void MoorDynPlus::DoDynamicRelaxIC() {
 
   for(unsigned l=0; l<LineCount; l++) Lines[l]->ScaleDrag(Env->GetICDfac()); // boost drag coefficient
 
-  int niic=int(round(Env->GetICTmax()/Env->GetICdt()));  // max Number of IC gen time steps
+  if(Env->GetICTmax()>0 && Env->GetICdt()<=0) Run_Exceptioon("dtIC must be greater than zero for IC generation.");
+  const int niic=int(Env->GetICdt()>0? ceil(Env->GetICTmax()/Env->GetICdt()): 0);  // max Number of IC gen time steps
   tdouble3 ffair; // array to temporarily store fairlead force components
-  double* tensions=fmdp::GetArray(FairCount*  3*  niic);  // pointer to double for store tensions for analyzing convergence
   double* fairTens=fmdp::GetArray(FairCount); // pointer to double for store tensions for analyzing convergence
   double* fairTensLast=fmdp::GetArray(FairCount); // pointer to double for store tensions for analyzing convergence
   double* fairTensLast2=fmdp::GetArray(FairCount); // pointer to double for store tensions for analyzing convergence
 
   unsigned lf=0; // Fairlead index
-  float percent=0.0; // Percent of Fairlead tensions convergence
   unsigned progress; // Used to store the current progress of the simulation
   double t=0.0; // Convergence current time
-  unsigned exp=0; // Exponent to round the Percent
+  bool converged=false; // Indicates if IC tensions are converged
   // round to get appropriate mooring model time step
-  const int NdtM=int(ceil(Env->GetICdt()/Env->GetDtM0())); // Number of mooring model time steps per outer time step(10%) to acelerate
-  unsigned step=unsigned(NdtM>=1e6?NdtM*1e-1:NdtM*25e-2); //Adjust the step to print progress during the loop for IC generation
-  const double dtM=Env->GetICdt()/NdtM;  // mooring model time step size (s)
+  const int NdtM=(niic? int(ceil(Env->GetICdt()/Env->GetDtM0())): 1); // Number of mooring model time steps per outer time step(10%) to acelerate
+  unsigned step=std::max(1u,unsigned(NdtM>=1e6? NdtM*1e-1: NdtM*25e-2)); //Adjust the step to print progress during the loop for IC generation
+  const double dtM=(niic? Env->GetICdt()/NdtM: Env->GetDtM0());  // mooring model time step size (s)
   int iic; //Main loop iterator
   std::vector< std::vector<double>> fairTension; //Store [time,FairTension] for each step
   // loop through IC generation time analysis time steps
@@ -739,23 +806,30 @@ void MoorDynPlus::DoDynamicRelaxIC() {
       fairTens[lf]=sqrt(fgeo::ProductScalar(ffair,ffair));
     }
     //Store fairlead tensions for print by console
-    int size=static_cast<int>(fairTension.size());
-    fairTension.resize(size+1,std::vector<double>(2,0.0));
-    fairTension[size][0]=t;
-    fairTension[size][1]=fairTens[0];
+    if(FairCount){
+      int size=static_cast<int>(fairTension.size());
+      fairTension.resize(size+1,std::vector<double>(2,0.0));
+      fairTension[size][0]=t;
+      fairTension[size][1]=fairTens[0];
+    }
 
      // check for convergence (compare current tension at each fairlead with previous two values)
     if(iic>2) {
-      for(lf=0; lf<FairCount; lf++)if((abs(fairTens[lf]/fairTensLast[lf]-1.0)>Env->GetICthresh()) ||(abs(fairTens[lf]/fairTensLast2[lf]-1.0)>Env->GetICthresh()))break;
+      for(lf=0; lf<FairCount; lf++){
+        const double den1=std::max(std::abs(fairTensLast [lf]),1e-12);
+        const double den2=std::max(std::abs(fairTensLast2[lf]),1e-12);
+        if((std::abs(fairTens[lf]-fairTensLast [lf])/den1>Env->GetICthresh()) ||
+           (std::abs(fairTens[lf]-fairTensLast2[lf])/den2>Env->GetICthresh()))break;
+      }
       if(lf==FairCount) {  // if we made it with all cases satisfying the threshold
-        percent=float((100.0f*Env->GetICthresh())); 
-        exp=unsigned(round(log10(percent)));
+        converged=true;
         break; // break out of the time stepping loop
       }
     }
   }
   IApi::ShowProgressBar();
-  if(lf==FairCount) Log->Printf("\nFairlead tensions converged to %.*f %% after %.f seconds.",(exp*(-1)),percent,t);  
+  if(converged) Log->Printf("\nFairlead tensions converged to %.4g %% after %.6g seconds.",Env->GetICthresh()*100.0,t);
+  else if(niic) Log->PrintfWarning("Fairlead tensions did not converge after %.6g seconds.",t);
   for(unsigned l=0; l<LineCount; l++) {
     Lines[l]->ScaleDrag(1.0/Env->GetICDfac()); // restore drag coefficients
     Lines[l]->SetTime(0.0);    // reset time to zero so first output line doesn't start at>0 s
@@ -776,7 +850,7 @@ void MoorDynPlus::DoDynamicRelaxIC() {
 
   //Free and clear vectors
   fairTension.clear();
-  delete[] tensions;      delete[] fairTens;
+  delete[] fairTens;
   delete[] fairTensLast;  delete[] fairTensLast2;
 }
 
@@ -807,6 +881,7 @@ void MoorDynPlus::Rk2(double* t0,double dt,bool icgen){
 /// Master function to handle time stepping (updated in v1.0.1 to follow MoorDynPlus F)
 //==============================================================================
 void MoorDynPlus::RHSmaster(const double X[],double Xd[],double t,double dt,bool icgen){
+  std::fill(Xd,Xd+NX,0.0);
   //std::vector<IConnection*> connAnch=GetConnections(TpConnection::fixed  ); ///<Anchors connections //This kind of connection doesn't used here
   std::vector<IConnection*> connFairs=GetConnections (TpConnection::vessel ); ///<Fairs connections
   std::vector<IConnection*> connConns=GetConnections (TpConnection::connect); ///<Connects connections
@@ -830,7 +905,8 @@ void MoorDynPlus::RHSmaster(const double X[],double Xd[],double t,double dt,bool
 //==================================================================================
 int MoorDynPlus::LinesInit(double X[],double XD[],const std::string filexml
   ,const std::string nodexml,const char* dir,const tfloat3 gravity,const double tmax
-  ,const double dtout,const unsigned ftmkbound[],const unsigned numFts) {
+  ,const double dtout,const unsigned ftmkbound[],const unsigned numFts
+  ,const tdouble3 ftcenter[],const tfloat3 ftangles[]) {
   std::string function="LinesInit";
   std::string dir_in=dir;
   if((numFts==0) || (!ftmkbound)) Run_Exceptioon("The number of driven-object floatings cannot be 0."); 
@@ -848,7 +924,7 @@ int MoorDynPlus::LinesInit(double X[],double XD[],const std::string filexml
   CheckFtIds(ftmkbound,numFts);
   PrepareState();
   //StoreConnPositions();
-  InitializeSystem(X,XD);
+  InitializeSystem(X,XD,ftmkbound,numFts,ftcenter,ftangles);
   VisuConfig();
   DoDynamicRelaxIC();
   VisuIniTen();
@@ -886,7 +962,8 @@ int MoorDynPlus::FairleadsCalc(const unsigned numFts,double*** rFairIn,double***
 
     // loop through line integration time steps (integrate solution forward by dtC)
     for(int its=0; its<NdtM; its++) Rk2(&t,dtM,false); // call RK2 time integrator (which calls the model)
-    //for(unsigned nl=0;nl<LineCount;nl++){ if(!Lines[nl]->GetDisabled()&&Lines[nl]->GetBreakTension())Lines[nl]->CheckTension();}                         
+    //-Refresh connection forces after line states and possible break events.
+    for(unsigned l=0; l<ConnectionCount; l++) Connections[l]->GetNetForceAndMass();
     for(unsigned b=0; b<numFts; b++){
       // go through connections to get fairlead forces  
       CheckBody(b);
@@ -908,6 +985,30 @@ int MoorDynPlus::FairleadsCalc(const unsigned numFts,double*** rFairIn,double***
 }
 
 //==================================================================================
+/// Sets fairlead boundary conditions and rebuilds the initial line profile without advancing time.
+//==================================================================================
+int MoorDynPlus::FairleadsInit(const unsigned numFts,double*** rFairIn,double*** rdFairIn) {
+  std::string function="FairleadsInit";
+  for(unsigned b=0; b<numFts; b++){
+    CheckBody(b);
+    const IBody* body=Bodies[b];
+    std::vector<IConnection*> connFairs=body->GetFairs();
+    const unsigned nFairs_m=body->GetNFairs();
+    for(unsigned l=0; l<nFairs_m; l++) {
+      const tdouble3 rfairin=TDouble3(rFairIn[b][l][0],rFairIn[b][l][1],rFairIn[b][l][2]);
+      const tdouble3 rdfairin=TDouble3(rdFairIn[b][l][0],rdFairIn[b][l][1],rdFairIn[b][l][2]);
+      if(!connFairs[l]->GetDisabled()){
+        connFairs[l]->InitiateStep(rfairin,rdfairin,0.0);
+        connFairs[l]->UpdateFairlead(0.0);
+      }
+    }
+  }
+  for(unsigned l=0; l<LineCount; l++) Lines[l]->Initialize(X0+Lines[l]->GetIndex());
+  RHSmaster(X0,F0,0.0,Env->GetDtM0(),false);
+  return 0;
+}
+
+//==================================================================================
 /// Checks if floating id and body exists. Launches exception in error case
 //==================================================================================
 void MoorDynPlus::CheckBody(const unsigned ftid)const {
@@ -918,12 +1019,16 @@ void MoorDynPlus::CheckBody(const unsigned ftid)const {
 }
 
 //==================================================================================
-/// Checks if floating and line id exists. Launches exception in error case
+/// Checks if floating and local line id exists. Launches exception in error case
 //==================================================================================
 void MoorDynPlus::CheckBodyLine(const unsigned ftid,const unsigned lineid)const {
   std::string function="CheckBodyLine";
   CheckBody(ftid);
-  CheckLine(lineid);
+  const IBody* body=Bodies[ftid];
+  const unsigned nlines=body->GetNLines();
+  if(lineid>=nlines) Run_Exceptioon(fun::PrintStr("Line id=%d is out of range for body id=%d. Expected [0,%d].",lineid,ftid,nlines? nlines-1:0));
+  const std::vector<ILine*> lines=body->GetLines();
+  if(!lines[lineid]) Run_Exceptioon(fun::PrintStr("Line id=%d does not exist in body id=%d.",lineid,ftid));
 }
 
 //==================================================================================
@@ -975,7 +1080,6 @@ unsigned MoorDynPlus::GetSegsCount(const unsigned ftid,const unsigned lineid)con
   return numSeg;
 }
 
-
 //==================================================================================
 /// Returns the Number of segments
 //==================================================================================
@@ -987,6 +1091,17 @@ unsigned MoorDynPlus::GetSegsCount()const {
     numSeg+=line->GetN();
   }
   return numSeg;
+}
+
+//==================================================================================
+/// Returns true when the segment is broken.
+//==================================================================================
+bool MoorDynPlus::IsSegmentBroken(const unsigned lineid,const unsigned segid)const {
+  std::string function="IsSegmentBroken";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid];
+  if(segid>=line->GetN()) Run_Exceptioon(fun::PrintStr("Segment id=%d is out of range for line id=%d.",segid,lineid));
+  return line->IsSegmentBroken(segid);
 }
 
 //==================================================================================
@@ -1015,7 +1130,7 @@ int MoorDynPlus::GetNodePos(const unsigned lineid,const int nodeid,double pos[3]
 }
 
 //==================================================================================
-/// Returns the position of Node selected
+/// Returns the position of the floating connection selected by body and local line.
 //==================================================================================
 tdouble3 MoorDynPlus::GetNodePos(const unsigned lineid,const int nodeid)const {
   std::string function="GetNodePos";
@@ -1025,7 +1140,7 @@ tdouble3 MoorDynPlus::GetNodePos(const unsigned lineid,const int nodeid)const {
 }
 
 //==================================================================================
-/// Returns the position of Node selected
+/// Returns the position of the floating connection selected by body and local line.
 //==================================================================================
 std::vector<tdouble3> MoorDynPlus::GetNodePos(const unsigned lineid)const {
   std::string function="GetNodePos";
@@ -1039,12 +1154,10 @@ std::vector<tdouble3> MoorDynPlus::GetNodePos(const unsigned lineid)const {
 //==================================================================================
 int MoorDynPlus::GetNodePosLink(const unsigned ftid,const unsigned lineid,double pos[3]) {
   std::string function="GetNodePosLink";
-  CheckBodyLine(ftid,lineid);
-  const IBody* body=Bodies[ftid];   
-  ILine* line=body->GetLines()[lineid]; 
-  std::vector<IConnection*> fairs=line->GetFairs(body->GetRef()); //Gets the fairleads connected to this body
-  const unsigned nodeid=fairs[0]->GetNode();//Gets the node number of the fairlead in the line
-  GetNodePos(lineid,nodeid,pos);
+  const tdouble3 fairpos=GetNodePosLink(ftid,lineid);
+  pos[0]=fairpos.x;
+  pos[1]=fairpos.y;
+  pos[2]=fairpos.z;
   return 0;
 }
 
@@ -1057,8 +1170,8 @@ tdouble3 MoorDynPlus::GetNodePosLink(const unsigned ftid,const unsigned lineid)c
   const IBody* body=Bodies[ftid];
   ILine* line=body->GetLines()[lineid]; 
   std::vector<IConnection*> fairs=line->GetFairs(body->GetRef()); //Gets the fairleads connected to this body
-  const unsigned nodeid=fairs[0]->GetNode();//Gets the node number of the fairlead in the line
-  return line->GetNodePos(nodeid);
+  if(fairs.empty()) Run_Exceptioon(fun::PrintStr("No floating connection found for body %u in line %u.",ftid,lineid));
+  return fairs[0]->GetPositions();
 }
 
 //=================================================================================
@@ -1210,7 +1323,14 @@ void MoorDynPlus::SaveVtk(double timestep,double dt) {
         vpos=fun::ResizeAlloc(vpos,0,vpossize);
       }
       for(unsigned cn=0;cn<nodes;cn++)vpos[cn]=GetNodePos(cl,cn);
-      ss.AddLines(nodes,vpos,word(cl));
+      for(unsigned cn=0;cn<nodes;){
+        const unsigned pini=cn;
+        while(cn+1<nodes && !IsSegmentBroken(cl,cn))cn++;
+        const unsigned count=cn-pini+1;
+        if(count>=2)ss.AddLines(count,vpos+pini,word(cl));
+        if(cn+1<nodes && IsSegmentBroken(cl,cn))cn++;
+        else break;
+      }
       ss.AddPoints(nodes,vpos,word(cl));
     }
     delete[] vpos; vpos=NULL;
@@ -1290,27 +1410,23 @@ void MoorDynPlus::Run() {
   VisuIniTen();
   //*********************************
   AllocateArrays();
+  std::vector<std::vector<tdouble3>> fairpos0(BodyCount);
+  for(unsigned c=0;c<BodyCount;c++) {
+    const IBody* b=Bodies[c];
+    const unsigned nFairs=b->GetNFairs();
+    std::vector<IConnection*> fairs=b->GetFairs();
+    fairpos0[c].resize(nFairs,TDouble3(0));
+    for(unsigned cp=0;cp<nFairs;cp++)fairpos0[c][cp]=fairs[cp]->GetPositions();
+  }
   //*********************************** FAIRLEADS CALC ***********************************
   double t=NextTime=0; ///<Initial time
-  TimeMax=OutP->GetEndTime(); ///<Initial time
-  DtOut=OutP->GetDtOut(); ///<Out time step
+  TimeMax=(OutP && Env->GetTimeMax()>1e9? OutP->GetEndTime(): Env->GetTimeMax()); ///<Initial time
+  Env->SetTimeMax(TimeMax);
+  DtOut=(OutP? OutP->GetDtOut(): Env->GetDtM0()); ///<Out time step
   double dtm=Env->GetDtM0(); ///<Time step
-  const double divisor=0.00001; ///<Used for increment positions and to make the movement
   while(t<Env->GetTimeMax()+dtm) {//loop time
-    for(unsigned c=0;c<BodyCount;c++) {
-      const IBody* b=Bodies[c];
-      const unsigned nFairs=b->GetNFairs();
-      std::vector<IConnection*> fairs=b->GetFairs();
-      for(unsigned cp=0;cp<nFairs;cp++) {
-        // const unsigned ptid=fairs[cp]->GetId();
-        const tdouble3 pos=fairs[cp]->GetPositions();
-        const tfloat3  vel=TFloat3(0);
-        FairleadPos[c][cp][0]=pos.x;  FairleadPos[c][cp][1]=pos.y;  FairleadPos[c][cp][2]=pos.z;
-        FairleadVel[c][cp][0]=vel.x;  FairleadVel[c][cp][1]=vel.y;  FairleadVel[c][cp][2]=vel.z;
-      }
-    }
+    LoadStandaloneFairleadData(fairpos0,t);
     FairleadsCalc(BodyCount,FairleadPos,FairleadVel,FairleadFor,&t,&dtm);
-    UpdatePos(divisor); //Update positions
 
     if((NextTime<=t) || (t>=Env->GetTimeMax())) {
       PrintProgress(t);  // if output should print to console
@@ -1321,8 +1437,52 @@ void MoorDynPlus::Run() {
   delete[] X; delete[] XD;
 
   LinesClose();
-  Log->Print("\n Execution completed successfully. Press any key to continue..."); getchar();
+  Log->Print("\n Execution completed successfully.");
   return;
+}
+
+//==================================================================================
+/// Runs a standalone MoorDynPlus case from an XML file.
+//==================================================================================
+void MoorDynPlus::Run(const std::string filexml,const std::string nodexml
+  ,const std::string dirout)
+{
+  FileIN=filexml;
+  RootNodeXml=nodexml;
+  if(!dirout.empty())Dirout=dirout;
+  Run();
+}
+
+//==================================================================================
+/// Executes a static MoorDynPlus calculation from XML without DualSPHysics.
+//==================================================================================
+void MoorDynPlus::RunStatic(const std::string filexml,const std::string nodexml
+  ,const std::string dirout)
+{
+  Coupled=false;
+  FileIN=filexml;
+  RootNodeXml=nodexml;
+  if(!dirout.empty())Dirout=dirout;
+  CreateOutDirectory();
+  if(!Log)CreateLog();
+  Log->Print(IApi::GetLicense());
+  if(!XmlReaded)LoadXml();
+  Setup();
+  PrepareState();
+
+  double* X=new double[6];
+  double* XD=new double[6];
+  std::memset(X,0,sizeof(double)*6);
+  std::memset(XD,0,sizeof(double)*6);
+  InitializeSystem(X,XD);
+  delete[] X;  X=NULL;
+  delete[] XD; XD=NULL;
+
+  VisuConfig();
+  DoDynamicRelaxIC();
+  VisuIniTen();
+  LinesClose();
+  Log->Print("\nStatic MoorDynPlus calculation completed successfully.");
 }
 
 //==================================================================================
@@ -1360,6 +1520,57 @@ void MoorDynPlus::UpdatePos(const double divisor) {
       IConnection* fairlead=body->GetFairs()[l];
       const tdouble3 currentPos=fairlead->GetPositions();
       fairlead->SetPositions(TDouble3(currentPos.x,currentPos.y,(currentPos.z+divisor)));
+    }
+  }
+}
+
+//==================================================================================
+/// Returns the prescribed motion for the requested body reference.
+//==================================================================================
+const MoorDynPlus::StBodyMotion* MoorDynPlus::GetBodyMotion(const unsigned ref)const{
+  const StBodyMotion* mot=NULL;
+  for(unsigned c=0;c<BodyMotions.size() && !mot;c++)if(BodyMotions[c].Ref==ref)mot=&BodyMotions[c];
+  return(mot);
+}
+
+//==================================================================================
+/// Returns prescribed body displacement.
+//==================================================================================
+tdouble3 MoorDynPlus::GetMotionPos(const StBodyMotion* mot,double time)const{
+  tdouble3 pos=TDouble3(0);
+  if(mot){
+    if(mot->UseVel)pos=pos+mot->Vel*time;
+    if(mot->UseHarmonic)pos=pos+mot->Amp*sin(mot->Omega*time+mot->Phase);
+  }
+  return(pos);
+}
+
+//==================================================================================
+/// Returns prescribed body velocity.
+//==================================================================================
+tdouble3 MoorDynPlus::GetMotionVel(const StBodyMotion* mot,double time)const{
+  tdouble3 vel=TDouble3(0);
+  if(mot){
+    if(mot->UseVel)vel=vel+mot->Vel;
+    if(mot->UseHarmonic)vel=vel+mot->Amp*(mot->Omega*cos(mot->Omega*time+mot->Phase));
+  }
+  return(vel);
+}
+
+//==================================================================================
+/// Loads fairlead positions and velocities prescribed in standalone XML mode.
+//==================================================================================
+void MoorDynPlus::LoadStandaloneFairleadData(const std::vector<std::vector<tdouble3>>& pos0,double time){
+  for(unsigned c=0;c<BodyCount;c++) {
+    const IBody* b=Bodies[c];
+    const StBodyMotion* mot=GetBodyMotion(b->GetRef());
+    const tdouble3 disp=GetMotionPos(mot,time);
+    const tdouble3 vel =GetMotionVel(mot,time);
+    const unsigned nFairs=b->GetNFairs();
+    for(unsigned cp=0;cp<nFairs;cp++) {
+      const tdouble3 pos=pos0[c][cp]+disp;
+      FairleadPos[c][cp][0]=pos.x;  FairleadPos[c][cp][1]=pos.y;  FairleadPos[c][cp][2]=pos.z;
+      FairleadVel[c][cp][0]=vel.x;  FairleadVel[c][cp][1]=vel.y;  FairleadVel[c][cp][2]=vel.z;
     }
   }
 }

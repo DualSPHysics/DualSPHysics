@@ -43,6 +43,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include "FunctionsMath.h"
 #include <string>
 #include <algorithm>
+#include <cmath>
 
 
 //*******************************************************************************
@@ -203,6 +204,12 @@ void ILine::Reset() {
   Waves=NULL;
   BkTension=0.0;
   Disabled=false;
+  Broken=false;
+  BrokenNode=UINT_MAX;
+  BrokenSeg=UINT_MAX;
+  WarnedICBreak=false;
+  BreakNodeFirst=0;
+  BreakNodeLast=UINT_MAX;
   DtOut=0.0;
   Zmin=0;
   Depth=DBL_MAX;
@@ -303,7 +310,12 @@ void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine
     if(sxml->ExistsElement(eleLine,"cdn"))          { Cdn=sxml->ReadElementDouble(eleLine,"cdn","value",false); }
     if(sxml->ExistsElement(eleLine,"cdt"))          { Cdt=sxml->ReadElementDouble(eleLine,"cdt","value",false); }
     if(sxml->ExistsElement(eleLine,"outputFlags"))  { Channels=sxml->ReadElementStr(eleLine,"outputFlags","value",false); }
-    if(sxml->ExistsElement(eleLine,"breaktension")) { BkTension=sxml->ReadElementDouble(eleLine,"breaktension","value",false); }
+    if(sxml->ExistsElement(eleLine,"breaktension")) {
+      TiXmlElement* eleBk=sxml->GetFirstElement(eleLine,"breaktension");
+      BkTension=sxml->GetAttributeDouble(eleBk,"value");
+      BreakNodeFirst=sxml->GetAttributeUnsigned(eleBk,"firstnode",true,0);
+      BreakNodeLast =sxml->GetAttributeUnsigned(eleBk,"lastnode" ,true,UINT_MAX);
+    }
     if(sxml->ExistsElement(eleLine, "depth"))       { Depth=sxml->ReadElementDouble(eleLine,"depth","value",true,DBL_MAX); }
     if(sxml->ExistsElement(eleLine, "length"))      { UnstrLen=sxml->ReadElementDouble(eleLine,"length","value",true,DBL_MAX); }
     if(sxml->ExistsElement(eleLine, "segments"))    { N=sxml->ReadElementUnsigned(eleLine,"segments","value",true,0); }
@@ -350,7 +362,6 @@ void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine
     ConnectionCount=(unsigned)connections_temp.size();
     if(ConnectionCount!=2) Run_Exceptioon(fun::PrintStr("Only 2 connections are allowed. Found: %d (line_id=%d)",ConnectionCount,Idl));
     ConfigLine(connections_temp);
-    connections_temp.clear();
 
     //PRINT: look Number and types of Connections
     if(Debug) {
@@ -359,6 +370,7 @@ void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine
         Log->PrintfDbg("\t\t\tx= %.4f ; y= %.4f ; z= %.4f\n",connections_temp[i]->GetX(),connections_temp[i]->GetY(),connections_temp[i]->GetZ());
       }
     }
+    connections_temp.clear();
     CheckInputParameters();
   }
 }
@@ -369,16 +381,29 @@ void ILine::ConfigLine(vector<IConnection*> connections){
   std::string function="ConfigLine";
   IConnection* con0=connections[0];
   IConnection* con1=connections[1];
+  AnchConnect=NULL;
+  FairConnect=NULL;
 
-  if     (con0->IsFixed()) { AnchConnect=con0; FairConnect=con1; }
-  else if(con1->IsFixed()) { AnchConnect=con1; FairConnect=con0; }
-
-  if((con0->IsVessel() && con1->IsVessel()) || (con0->IsConnect() && con1->IsConnect())){ 
+  if(con0->IsVessel() && !con1->IsVessel()) {
+    AnchConnect=con1;
+    FairConnect=con0;
+  }
+  else if(con1->IsVessel() && !con0->IsVessel()) {
+    AnchConnect=con0;
+    FairConnect=con1;
+  }
+  else if(con0->IsFixed() && !con1->IsFixed()) {
+    AnchConnect=con0;
+    FairConnect=con1;
+  }
+  else if(con1->IsFixed() && !con0->IsFixed()) {
+    AnchConnect=con1;
+    FairConnect=con0;
+  }
+  else {
     if(con0->GetZ()<=con1->GetZ()) { AnchConnect=con0; FairConnect=con1; }
     else                           { AnchConnect=con1; FairConnect=con0; }
   }
-  else if(con0->IsVessel()){ FairConnect=con0; AnchConnect=con1;}
-  else if(con1->IsVessel()){ FairConnect=con1; AnchConnect=con0;}
   
   if (!AnchConnect || !FairConnect) Run_Exceptioon(fun::PrintStr("A connection is missing (line_id=%d)",Idl));
   //-Sets the id number of connection
@@ -416,16 +441,23 @@ void ILine::CheckInputParameters() {
   std::string function="CheckInputParameters";
   
   //-Checks distance between 2 points
-  const double distance=sqrt((pow((abs(AnchConnect->GetX())-abs(FairConnect->GetX())),2))
-   +(pow((abs(AnchConnect->GetY())-abs(FairConnect->GetY())),2))
-   +(pow((abs(AnchConnect->GetZ())-abs(FairConnect->GetZ())),2))
-  ); //distance between nodeAnch and nodeFair
+  const double dx=AnchConnect->GetX()-FairConnect->GetX();
+  const double dy=AnchConnect->GetY()-FairConnect->GetY();
+  const double dz=AnchConnect->GetZ()-FairConnect->GetZ();
+  const double distance=sqrt(dx*dx+dy*dy+dz*dz); //distance between nodeAnch and nodeFair
+  const double tol=max(1e-9,distance*1e-9);
   
-  if(UnstrLen<distance) { 
+  if(UnstrLen+tol<distance) { 
     string tex="The unstretched length of the line "+fmdp::ToString(Idl) 
      +" should be at least of "+fmdp::ToString(distance)+"m.";
     //Run_Exceptioon(tex); 
     Log->PrintfWarning("%s",tex.c_str());
+  }
+  if(BreakNodeFirst>N) {
+    Run_Exceptioon(fun::PrintStr("The first break node %u is out of range for the line %d.",BreakNodeFirst,Idl));
+  }
+  if(BreakNodeLast!=UINT_MAX && BreakNodeLast<BreakNodeFirst) {
+    Run_Exceptioon(fun::PrintStr("The last break node %u is lower than the first break node %u for the line %d.",BreakNodeLast,BreakNodeFirst,Idl));
   }
 }
 
@@ -604,10 +636,18 @@ void ILine::Initialize(double* X) {
   //*
   // input variables for the Catenary function
   const double XF=sqrt(std::pow(std::abs((R[N].x-R[0].x)),2.0)+std::pow(std::abs((R[N].y-R[0].y)),2.0)); // quasi-static body line coordinate system (vertical plane with corners at anchor and fairlead) 
-  const double ZF=std::abs(R[N].z-R[0].z);
+  const double Zdist=R[N].z-R[0].z;
+  const double ZF=std::abs(Zdist);
+  const double Zsign=(Zdist<0? -1.0: 1.0);
   const double W=((Rho-Env->GetRho_w())*A)*(Env->GetG());
   const double CB=0.;
   const double Tol=0.00001;
+  const double Distance=sqrt(XF*XF+ZF*ZF);
+  const double DistTol=max(Tol,Distance*1e-9);
+
+  if(UnstrLen+DistTol<Distance) {
+    Log->PrintfWarning("The unstretched length of the line %u should be at least of %gm.",Idl,Distance);
+  }
 
   vector<double> snodes(N+1,0.0);             // locations of line nodes along line length-evenly distributed here 
   for(unsigned i=1; i<=N; i++) { snodes[i]=snodes[i-1]+L[i-1]; }
@@ -619,6 +659,8 @@ void ILine::Initialize(double* X) {
   vector<double> Zl(N+1,0.0);
   vector<double> Te(N+1,0.0);
 
+  const bool linearic=((AnchConnect->IsConnect() && FairConnect->IsConnect()) || UnstrLen<=Distance+DistTol);
+
   if(XF==0.0) {  // if the current body line is exactly vertical; thus, the solution below is ill-conditioned because the orientation is undefined; so set it such that the tensions and nodal positions are only vertical
     COSPhi=0.0;   SINPhi=0.0;
   }
@@ -627,17 +669,16 @@ void ILine::Initialize(double* X) {
     SINPhi=(R[N].y-R[0].y)/XF;
   }
 
-  const int success=Qslines->Catenary(XF,ZF,UnstrLen,Ea,W,CB,Tol,&HF,&VF,&HA,&VA,N,snodes,Xl,Zl,Te,Idl);
-
+  const int success=(linearic? -1: Qslines->Catenary(XF,ZF,UnstrLen,Ea,W,CB,Tol,&HF,&VF,&HA,&VA,N,snodes,Xl,Zl,Te,Idl));
   if(success >= 0) {  // assign the resulting line positions to the model
     for(unsigned i=1; i<N; i++) {
       R[i].x=R[0].x+Xl[i]*COSPhi;
       R[i].y=R[0].y+Xl[i]*SINPhi;
-      R[i].z=R[0].z+Zl[i];
+      R[i].z=R[0].z+Zl[i]*Zsign;
     }
   }
   else {  // otherwise just stretch the nodes between the endpoints linearly and hope for the best
-    if(misc::wordy>0)Log->Printf("Catenary IC gen failed for ILine %u, so using linear node spacing.",Idl);
+    if(misc::wordy>0)Log->Printf("Using linear node spacing for ILine %u.",Idl);
     for(unsigned i=1; i<N; i++) {
       R[i].x=R[0].x+(R[N].x-R[0].x)*(float(i)/float(N));
       R[i].y=R[0].y+(R[N].y-R[0].y)*(float(i)/float(N));
@@ -649,7 +690,7 @@ void ILine::Initialize(double* X) {
     const unsigned vidx=3*i-3;
     const unsigned pidx=3*N-3+vidx;
     X[pidx+0]=R[i].x; X[pidx+1]=R[i].y; X[pidx+2]=R[i].z; // positions
-    X[vidx+0]=0.0;    X[vidx+0]=0.0;    X[vidx+0]=0.0;    // velocities=0
+    X[vidx+0]=0.0;    X[vidx+1]=0.0;    X[vidx+2]=0.0;    // velocities=0
   }
   // now we need to return to the integrator for the dynamic relaxation stuff
   return;
@@ -672,6 +713,7 @@ void ILine::ConfigDepth(const IEnvironment* env,const IBody* b) {
 //==============================================================================
 double ILine::GetNodeTen(unsigned n)const {
   double NodeTen=0.0;
+  if (n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   const unsigned i=n;
   if (i==0 || i==N) NodeTen=sqrt(Fnet[i].x*Fnet[i].x+Fnet[i].y*Fnet[i].y+(Fnet[i].z+M[i].a11*(-Env->GetG()))*(Fnet[i].z+M[i].a11*(-Env->GetG())));
   else {
@@ -685,7 +727,7 @@ double ILine::GetNodeTen(unsigned n)const {
 /// Function to return the position of any node along the line 
 //==============================================================================
 tdouble3 ILine::GetNodePos(unsigned n)const {
-  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   return TDouble3(R[n].x,R[n].y,R[n].z); 
 }
 
@@ -693,7 +735,7 @@ tdouble3 ILine::GetNodePos(unsigned n)const {
 /// Function to return the velocity of any node along the line 
 //==============================================================================
 tdouble3 ILine::GetNodeVel(unsigned n)const {
-  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   return TDouble3(Rd[n].x,Rd[n].y,Rd[n].z); 
 }
 
@@ -701,7 +743,7 @@ tdouble3 ILine::GetNodeVel(unsigned n)const {
 /// Function to return the velocity of any node along the line 
 //==============================================================================
 tdouble3 ILine::GetNodeForce(unsigned n)const {
-  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   return TDouble3(Fnet[n].x,Fnet[n].y,Fnet[n].z); 
 }
 
@@ -709,7 +751,7 @@ tdouble3 ILine::GetNodeForce(unsigned n)const {
 /// Function to return the fluid velocity of any node along the line 
 //==============================================================================
 tdouble3 ILine::GetNodeFluidVel(unsigned n)const {
-  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   return TDouble3(Fvel[n].x,Fvel[n].y,Fvel[n].z); 
 }
 
@@ -717,7 +759,7 @@ tdouble3 ILine::GetNodeFluidVel(unsigned n)const {
 /// Function to get strain rate of each node 
 //==============================================================================
 double ILine::GetNodeStrain(unsigned n)const {
-  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The segment %d is out of range for the line %d.",n,Idl));
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   double strain=0;
   if     (n==0)strain=Ldstr[n  ]; //Set strain at the first node
   else if(n==N)strain=Ldstr[n-1]; //Set strain at the last node
@@ -740,22 +782,35 @@ void ILine::GetFASTtens(float* FairHTen,float* FairVTen,float* AnchHTen,float* A
 /// Writes Forces and Mass into the vectors, which are passed how parameters
 //==============================================================================
 void ILine::GetAnchStuff(tdouble3& fnet,tmatrix3d& mass) {
-  fnet=Fnet[0];
-  mass=M[0];
+  if(Broken && BrokenSeg==0) {
+    fnet=TDouble3(0);
+    mass=TMatrix3d(0);
+  }
+  else {
+    fnet=Fnet[0];
+    mass=M[0];
+  }
 }
 
 //==============================================================================
 /// Writes Forces and Mass into the vectors, which are passed how parameters
 //==============================================================================
 void ILine::GetFairStuff(tdouble3& fnet,tmatrix3d& mass) {
-  fnet=Fnet[N];
-  mass=M[N];
+  if(Broken && BrokenSeg==N-1) {
+    fnet=TDouble3(0);
+    mass=TMatrix3d(0);
+  }
+  else {
+    fnet=Fnet[N];
+    mass=M[N];
+  }
 }
 
 //==============================================================================
 /// Returns the position (X,Y,Z) of one IConnection of this ILine
 //==============================================================================
 tdouble3 ILine::GetPositionOutput(unsigned n)const {
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   return R[n];
 }
 
@@ -763,6 +818,7 @@ tdouble3 ILine::GetPositionOutput(unsigned n)const {
 /// Returns the velocity (X,Y,Z)
 //==============================================================================
 tdouble3 ILine::GetVelocityOutput(unsigned n)const {
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   return Rd[n];
 }
 
@@ -770,6 +826,7 @@ tdouble3 ILine::GetVelocityOutput(unsigned n)const {
 /// Returns the force (X,Y,Z)
 //==============================================================================
 tdouble3 ILine::GetForceOutput(unsigned n)const {
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   return TDouble3(Fnet[n].x,Fnet[n].y,Fnet[n].z);
 }
 
@@ -784,7 +841,7 @@ double ILine::GetTensionOutput(unsigned n)const {
 /// Sets node fluid velocity
 //==============================================================================
 void ILine::SetNodeFluidVel(unsigned n,tdouble3 vel){
-  if((n<0) && (n>N)) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   Fvel[n]=vel;
 }
 
@@ -811,6 +868,7 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
   std::string function="DoRHS";
 
   TimeStep=time;
+  const double ltol=max(1e-9,(N? UnstrLen/double(N): UnstrLen)*1e-9);
 
   AnchConnect->GetConnectState(R[0],Rd[0]);
   FairConnect->GetConnectState(R[N],Rd[N]);
@@ -823,23 +881,34 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     R[i] =TDouble3(X[pidx+0],X[pidx+1],X[pidx+2]); // get positions
     Rd[i]=TDouble3(X[vidx+0],X[vidx+1],X[vidx+2]); // get velocities
   }
+  for(unsigned i=0; i<=N; i++) {
+    if(!fmdp::IsFinite(R[i]) || !fmdp::IsFinite(Rd[i])) {
+      Run_Exceptioon(fun::PrintStr("A non-finite state was detected in node %d in the line %d (t=%gs).",i,Idl,TimeStep));
+    }
+  }
   //-Calculate current (Stretched) segment lengths
   for(unsigned i=0; i<N; i++) {
     const tdouble3 lstr=(R[i+1]-R[i])*(R[i+1]-R[i]);
     const double lstr_squared=lstr.x+lstr.y+lstr.z;
-    Lstr[i]=sqrt(lstr_squared);   // stretched segment length
+    if(!fmdp::IsFinite(lstr_squared)) {
+      Run_Exceptioon(fun::PrintStr("A non-finite stretched length was detected in segment %d in the line %d (t=%gs).",i,Idl,TimeStep));
+    }
+    Lstr[i]=sqrt(max(lstr_squared,ltol*ltol));   // stretched segment length
     const tdouble3 ldstr=(R[i+1]-R[i])*(Rd[i+1]-Rd[i]);
     const double ldstr_top=ldstr.x+ldstr.y+ldstr.z;
-    if(fun::IsNAN(ldstr_top)) Run_Exceptioon(fun::PrintStr("A NaN value detected in the strain rate of segment %d in the line %d (t=%gs).",i,Idl,TimeStep)); 
-    if(Lstr[i]==double(0))Run_Exceptioon(fun::PrintStr("The stretched length of segment %d in the line %d cannot be 0 (t=%gs).",i,Idl,TimeStep)); 
+    if(!fmdp::IsFinite(ldstr_top)) {
+      Run_Exceptioon(fun::PrintStr("A non-finite strain rate was detected in segment %d in the line %d (t=%gs).",i,Idl,TimeStep));
+    }
     Ldstr[i]=ldstr_top/Lstr[i];   // strain rate of segment
     V[i]=PI/4.* (D*D*L[i]);    // volume attributed to segment
   }
   //-Calculate unit tangent vectors (Q) for each node (including ends)  note: I think these are pointing toward 0 rather than N!
+  tdouble3 qfallback=TDouble3(0,0,-1);
   for(unsigned i=0; i<=N; i++) {
-    if     (i==0) misc::unitvector(Q[i],R[i+1],R[i  ]); // compute unit vector Q
-    else if(i==N) misc::unitvector(Q[i],R[i  ],R[i-1]); // compute unit vector Q
-    else          misc::unitvector(Q[i],R[i+1],R[i-1]); // compute unit vector Q ... using adjacent two nodes!
+    if     (i==0) fmdp::UnitVector(Q[i],R[i+1],R[i  ],qfallback,ltol); // compute unit vector Q
+    else if(i==N) fmdp::UnitVector(Q[i],R[i  ],R[i-1],qfallback,ltol); // compute unit vector Q
+    else          fmdp::UnitVector(Q[i],R[i+1],R[i-1],qfallback,ltol); // compute unit vector Q ... using adjacent two nodes!
+    qfallback=Q[i];
   }
 
   //============================================================================================
@@ -881,6 +950,8 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     Td[i]=(R[i+1]-R[i])*C*A*(Ldstr[i]/L[i])/Lstr[i]; 
   }
 
+  CheckTension(icgen);
+
   const double rhow=Env->GetRho_w();
   const double g   =Env->GetG();
   const double kb  =Env->GetKb();
@@ -902,8 +973,13 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     const tdouble3 vq_squared=vq*vq;
     const tdouble3 vp_squared=vp*vp;
 
-    const double vp_mag=sqrt(vp_squared.x+vp_squared.y+vp_squared.z);
-    const double vq_mag=sqrt(vq_squared.x+vq_squared.y+vq_squared.z);
+    const double vp2=vp_squared.x+vp_squared.y+vp_squared.z;
+    const double vq2=vq_squared.x+vq_squared.y+vq_squared.z;
+    if(!fmdp::IsFinite(vp2) || !fmdp::IsFinite(vq2)) {
+      Run_Exceptioon(fun::PrintStr("A non-finite relative velocity was detected in node %d in the line %d (t=%gs).",i,Idl,TimeStep));
+    }
+    const double vp_mag=sqrt(max(0.0,vp2));
+    const double vq_mag=sqrt(max(0.0,vq2));
 
     // transverse drag    
     if     (i==0) Dp[i]=vp*0.5*rhow*Cdn*(F[i]  *D*L[i])                /2.*vp_mag;
@@ -924,14 +1000,14 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     else          Ap[i]=ap*rhow*(1.+Can)*0.5*(V[i]+V[i-1]);
 
     // tangential Froude-Krylov force          
-    if     (i==0) Aq[i]=ap*rhow*(1.+Cat)*0.5*(V[i]);
-    else if(i==N) Aq[i]=ap*rhow*(1.+Cat)*0.5*(V[i-1]);
-    else          Aq[i]=ap*rhow*(1.+Cat)*0.5*(V[i]+V[i-1]);
+    if     (i==0) Aq[i]=aq*rhow*(1.+Cat)*0.5*(V[i]);
+    else if(i==N) Aq[i]=aq*rhow*(1.+Cat)*0.5*(V[i-1]);
+    else          Aq[i]=aq*rhow*(1.+Cat)*0.5*(V[i]+V[i-1]);
 
     // bottom contact (stiffness and damping, vertical-only for now)-updated for general case of potentially anchor or fairlead end in contact
     if(R[i].z<Zmin) {
       if     (i==0) B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(L[i]);//B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i-1]); //-ERROR if i==0 => L[i-1] -> segmentation fault
-      else if(i==N) B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i]);
+      else if(i==N) B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i-1]);
       else          B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i]+D*L[i-1]);
 
       // new rough-draft addition of seabed friction
@@ -944,8 +1020,10 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
       if(FrictionForce>Env->GetStatDynFricScale()*FrictionMax) { FrictionForce=FrictionMax; }    // saturate (quickly) to static/dynamic friction force level 
       // apply force in correct directions -- opposing direction of motion
       // could add ifs in here to handle end nodes
-      if(BottomVel==double(0)) BottomVel=DBL_MIN; 
-      if(std::isinf(BottomVel)) Run_Exceptioon(fun::PrintStr("The velocity of node %d in the line %d along sea bed cannot be infinite (t=%gs). Set the dtM to \'auto\' or reduce it.",i,Idl,TimeStep)); 
+      if(BottomVel==double(0)) BottomVel=DBL_MIN;
+      if(!fmdp::IsFinite(BottomVel)) {
+        Run_Exceptioon(fun::PrintStr("A non-finite bottom velocity was detected in node %d in the line %d (t=%gs). Set dtM to 'auto' or reduce it.",i,Idl,TimeStep));
+      }
       
       B[i].x=-FrictionForce*Rd[i].x/BottomVel;
       B[i].y=-FrictionForce*Rd[i].y/BottomVel;
@@ -956,9 +1034,14 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     if     (i==0) Fnet[i]= T[i  ]        +Td[i  ]      +W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i];
     else if(i==N) Fnet[i]=(T[i-1]*(-1))  -Td[i-1]      +W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i];
     else          Fnet[i]= T[i  ]-T [i-1]+Td[i]-Td[i-1]+W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i];
+
+    const bool broken_end=(Broken && ((i==0 && BrokenSeg==0) || (i==N && BrokenSeg==N-1)));
+    if(broken_end) Fnet[i]=TDouble3(0);
     
-    if(Fnet[i]==TDouble3(0)) Fnet[i]=TDouble3(-DBL_MIN);
-    if(fun::IsNAN(Fnet[i].x) || fun::IsNAN(Fnet[i].y) || fun::IsNAN(Fnet[i].z)) Run_Exceptioon(fun::PrintStr("A NaN value detected in the tension of the node %d in the line %d (t=%gs).",i,Idl,TimeStep)); 
+    if(!broken_end && Fnet[i]==TDouble3(0)) Fnet[i]=TDouble3(-DBL_MIN);
+    if(!fmdp::IsFinite(Fnet[i])) {
+      Run_Exceptioon(fun::PrintStr("A non-finite force was detected in node %d in the line %d (t=%gs).",i,Idl,TimeStep));
+    }
   }
 
   // loop through internal nodes and update their States
@@ -970,7 +1053,6 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     if(Debug)VisuProperties(i);
   }
   //-Checks the tension in the connections
-  if(BkTension&&!Disabled)CheckTension(); 
 }
 
 //============================================================================================
@@ -987,24 +1069,79 @@ double ILine::CalculateVOFSeg(double n1z,double n2z,double hswl)const{
 }
 
 //============================================================================================
-/// Checks if some IConnection reached the maximum allowed value of tension
+/// Returns the maximum line tension and the node where it is reached.
 //============================================================================================
-void ILine::CheckTension(){
-  const double tenF=GetNodeTen(N);
-  const double tenA=GetNodeTen(0);
-  if(std::abs(tenF)>=BkTension||std::abs(tenA)>=BkTension) BreakLine();
+double ILine::GetMaxTension(unsigned& maxnode)const {
+  double maxten=0;
+  maxnode=0;
+  const unsigned first=min(BreakNodeFirst,N);
+  const unsigned last =min(BreakNodeLast ,N);
+  for(unsigned i=first; i<=last; i++) {
+    double ten=0;
+    if     (i==0) ten=fmdp::Length(T[0]+Td[0]);
+    else if(i==N) ten=fmdp::Length(T[N-1]+Td[N-1]);
+    else          ten=max(fmdp::Length(T[i-1]+Td[i-1]),fmdp::Length(T[i]+Td[i]));
+    if(ten>maxten) {
+      maxten=ten;
+      maxnode=i;
+    }
+  }
+  return maxten;
 }
 
 //============================================================================================
-/// Disables the ILine and its Connections when the maximum value of tension is reached. 
-/// Throws a warning.
+/// Checks if some IConnection reached the maximum allowed value of tension.
+/// During IC generation it only reports a warning and does not break the line.
 //============================================================================================
-void ILine::BreakLine(){
-  FairConnect->SetDisabled(true); FairConnect->ResetTension();
-  AnchConnect->SetDisabled(true); AnchConnect->ResetTension();
-  for(unsigned i=0; i<N; i++) Fnet[i]=TDouble3(0);
-  if(!Disabled)Log->PrintfWarning("The line %d reached the maximum value of tension (%gN). It will be disabled.",Idl,BkTension);
-  Disabled=true;
+void ILine::CheckTension(bool icgen){
+
+  //-Checks if the breaking tension is set and if there are segments in the line
+  if(!BkTension || !N) return;
+  
+  //-Checks if the line is already broken and if so, set forces in the broken segment to zero and return
+  if(Broken && BrokenSeg<N) {
+    T[BrokenSeg]=TDouble3(0);
+    Td[BrokenSeg]=TDouble3(0);
+    return;
+  }
+
+  //-Get the maximum tension and the node where it is reached
+  unsigned maxnode=0;
+  const double maxten=GetMaxTension(maxnode);
+  if(maxten>=BkTension) {
+    if(icgen) {
+      if(!WarnedICBreak) {
+        WarnedICBreak=true;
+        Log->PrintfWarning("The line %d reached the maximum tension (%gN) during IC generation at node %u (tension=%gN).",Idl,BkTension,maxnode,maxten);
+      }
+    }else BreakLine(maxnode);
+  }
+}
+
+//============================================================================================
+/// Breaks one segment when the maximum value of tension is reached. Throws a warning.
+//============================================================================================
+void ILine::BreakLine(unsigned node){
+  if(Broken) return;
+  Broken=true;
+  BrokenNode=(node>N? N: node);
+  if(!N) {
+    BrokenSeg=UINT_MAX;
+    Disabled=true;
+    return;
+  }
+  if     (BrokenNode==0) BrokenSeg=0;
+  else if(BrokenNode>=N) BrokenSeg=N-1;
+  else {
+    const double ten0=fmdp::Length(T[BrokenNode-1]+Td[BrokenNode-1]);
+    const double ten1=fmdp::Length(T[BrokenNode  ]+Td[BrokenNode  ]);
+    BrokenSeg=(ten0>=ten1? BrokenNode-1: BrokenNode);
+  }
+  T [BrokenSeg]=TDouble3(0);
+  Td[BrokenSeg]=TDouble3(0);
+  if(BrokenSeg==0)   Fnet[0]=TDouble3(0);
+  if(BrokenSeg==N-1) Fnet[N]=TDouble3(0);
+  Log->PrintfWarning("The line %d reached the maximum tension (%gN) at node %u. Segment %u is broken.",Idl,BkTension,BrokenNode,BrokenSeg);
 }
 
 //============================================================================================

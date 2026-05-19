@@ -126,12 +126,13 @@ int IQSlines::Catenary(double XF,double ZF,double L,double EA,double W,double CB
 				//- insertion-to get HF and VF initial guesses (FAST normally uses previous time step) 
 	XF2=XF*XF;
 	ZF2=ZF*ZF;
+	const double XF2den=max(XF2,Tol*Tol);
 
 	if(L<=sqrt(XF2+ZF2)) { //.TRUE. if the current mooring line is taut
 		Lamda0=0.2;
 	}
 	else { //The current mooring line must be slack and not vertical
-		Lamda0=sqrt(3.0*((L*L-ZF2)/XF2-1.0));
+		Lamda0=max(sqrt(max(0.0,3.0*((L*L-ZF2)/XF2den-1.0))),Tol);
 	}
 	// ! As above, set the lower limit of the guess value of HF to the tolerance
 	HF=max(abs(0.5*W* XF/Lamda0),Tol);
@@ -237,12 +238,13 @@ int IQSlines::Catenary(double XF,double ZF,double L,double EA,double W,double CB
 
 			XF2=XF*XF;
 			ZF2=ZF*ZF;
+			const double XF2den=max(XF2,Tol*Tol);
 
 			if(L<=sqrt(XF2+ZF2)) { //.TRUE. if the current mooring line is taut
 				Lamda0=0.2;
 			}
 			else { //The current mooring line must be slack and not vertical
-				Lamda0=sqrt(3.0*((L*L-ZF2)/XF2-1.0));
+				Lamda0=max(sqrt(max(0.0,3.0*((L*L-ZF2)/XF2den-1.0))),Tol);
 			}
 
 			HF=max(abs(0.5*W* XF/Lamda0),Tol); // ! As above, set the lower limit of the guess value of HF to the tolerance

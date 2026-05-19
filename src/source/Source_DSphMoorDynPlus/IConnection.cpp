@@ -176,9 +176,7 @@ void IConnection::InitializeFairlead(const tdouble3 pX,const tmatrix3d& transMat
 	std::string function="InitializeFairlead";
 
 	if(IsVessel()) { //If is vessel Type
-		R.x=transMat.a11*Pos.x+transMat.a12*Pos.y+transMat.a13*Pos.z+pX.x;	// x
-		R.y=transMat.a21*Pos.x+transMat.a22*Pos.y+transMat.a23*Pos.z+pX.y;	// y
-		R.z=transMat.a31*Pos.x+transMat.a32*Pos.y+transMat.a33*Pos.z+pX.z;	// z
+		R=Pos;
 		// also specify the above in the "vessel" arrays that prescribe the kinematics over the following time steps, for IC gen
 		R_ves=R; 
 		Rd=TDouble3(0);Rd_ves=TDouble3(0);
@@ -241,7 +239,7 @@ void IConnection::CalculateMassVol(){
 				numF++;
 			} //If the connect is an "fairlead"
 		}
-		ConM /= numF; //Divides by number of lines that have Connect<------>Anchor Connections
+		ConM /= numF ? numF : 1; //Divides by number of lines that have Connect<------>Anchor Connections
 	}
 	//-Calculates Volumn
 	if(!UseVol){
