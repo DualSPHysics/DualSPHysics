@@ -74,10 +74,7 @@ void IBody::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleb,const
 //==============================================================================
 void IBody::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleBody,const unsigned numBody) {
 	//-Loads mooring zones.
-	//PRINT: look the Number of Mooting tag
 	sxml->CheckElementNames(eleBody,false,"depth");
-
-	if(Debug) Log->PrintfDbg("numBody - IBody: %d\n",numBody);
 
 	if(eleBody) { 
 		Idb=numBody; //ID of mooring

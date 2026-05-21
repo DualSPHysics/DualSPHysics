@@ -31,6 +31,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 /// \file IEnvironment.cpp \brief Implements the class \ref IEnvironment.
 
 #include "IEnvironment.h"
+#include "ISeaFloorGeo.h"
 #include <cmath>        
 #include <cstdlib>
 
@@ -40,6 +41,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 IEnvironment::IEnvironment(JLog2* log):Log(log) {
 	Reset();
 	ClassName="IEnvironment";
+	SeaFloorGeo=new ISeaFloorGeo(log);
 }
 
 //==============================================================================
@@ -47,6 +49,7 @@ IEnvironment::IEnvironment(JLog2* log):Log(log) {
 //==============================================================================
 IEnvironment::~IEnvironment() {
 	Reset();
+	delete SeaFloorGeo; SeaFloorGeo=NULL;
 	Log=NULL;
 }
 
@@ -56,7 +59,7 @@ IEnvironment::~IEnvironment() {
 void IEnvironment::Reset() {
 	G=0.0; // gravity
 	TimeMax=0.0; // Time of simulation
-	WtrDpth=0.0; // Water depth
+	WtrDpth=DBL_MAX; // Water depth
 	Rho_w=0.0; // density
 	Kb=0.0; // bottom stiffness (Pa/m)
 	Cb=0.0; // bottom damping   (Pa/m/s)
@@ -73,6 +76,7 @@ void IEnvironment::Reset() {
 	FreeSurface=0.0;
 	DtMmod=false;
 	DtMauto=true;
+	if(SeaFloorGeo)SeaFloorGeo->Reset();
 }
 
 //==============================================================================
@@ -93,14 +97,14 @@ void IEnvironment::ReadXml(JXml* sxml,TiXmlElement* lis) {
 	TiXmlElement* ele=lis->FirstChildElement("solverOptions");
 	if(ele) { //Only one solverOptions
 #ifdef DISABLE_DSPH
-		sxml->CheckElementNames(ele,false,"gravity timeMax waterDepth kBot cBot waveKin writeUnits frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface");
+		sxml->CheckElementNames(ele,false,"gravity timeMax waterDepth kBot cBot waveKin writeUnits frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface seafloorgeo");
 		G=std::abs(sxml->ReadElementDouble(ele,"gravity","value",true,9.81));
 		TimeMax=sxml->ReadElementDouble(ele,"timeMax","value",true,UINT32_MAX);  // Time of simulation	
 #else
-  		sxml->CheckElementNames(ele,false,"waterDepth kBot cBot waveKin writeUnits frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface");
+  		sxml->CheckElementNames(ele,false,"waterDepth kBot cBot waveKin writeUnits frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface seafloorgeo");
 #endif // DISABLE_DSPH
 
-		WtrDpth=sxml->ReadElementDouble(ele,"waterDepth","value",false);
+		WtrDpth=sxml->ReadElementDouble(ele,"waterDepth","value",true,DBL_MAX);
 		Kb=sxml->ReadElementDouble(ele,"kBot","value",true,3.0e6);
 		Cb=sxml->ReadElementDouble(ele,"cBot","value",true,3.0e5);
 		std::string writeUnits_str=sxml->ReadElementStr(ele,"writeUnits","value",true,"yes");
@@ -120,9 +124,46 @@ void IEnvironment::ReadXml(JXml* sxml,TiXmlElement* lis) {
 		DtM0=sxml->ReadElementDouble(ele,"dtM","value",true,0.0001);  // default value for desired mooring model time step
 		if(sxml->ExistsElement(ele,"dtM"))DtMauto=sxml->GetAttributeBool(ele->FirstChildElement("dtM"),"auto",true,true);
 		WaveKin=sxml->ReadElementInt(ele,"waveKin","value",true,0); // Default=0
-        if(WaveKin)Log->PrintfWarning("Option \'<waveKin>\' is deprecated. Use section <waves> instead to add wave kinematics.");
+    	if(WaveKin)Log->PrintfWarning("Option \'<waveKin>\' is deprecated. Use section <waves> instead to add wave kinematics.");
+		SeaFloorGeo->LoadXml(sxml,ele,FreeSurface,WtrDpth);
 		ele=ele->NextSiblingElement();
 	}
+	if(WtrDpth==DBL_MAX && !GetUseSeaFloorGeo())Run_Exceptioon("Water depth or an external sea floor geometry must be defined.");
+}
+
+//==============================================================================
+/// Returns true when external seabed geometry is enabled.
+//==============================================================================
+bool IEnvironment::GetUseSeaFloorGeo()const{
+	return SeaFloorGeo && SeaFloorGeo->IsEnabled();
+}
+
+//==============================================================================
+/// Returns seabed Z according to external geometry.
+//==============================================================================
+double IEnvironment::GetSeaFloorZ(const double x,const double y)const{
+	return SeaFloorGeo? SeaFloorGeo->GetBottomZ(x,y): FreeSurface-WtrDpth;
+}
+
+//==============================================================================
+/// Returns local water depth according to external geometry.
+//==============================================================================
+double IEnvironment::GetSeaFloorDepth(const tdouble3& p)const{
+	return SeaFloorGeo? SeaFloorGeo->GetWaterDepth(p): std::abs(FreeSurface-GetSeaFloorZ(p.x,p.y));
+}
+
+//==============================================================================
+/// Returns true if point is above or touching seabed.
+//==============================================================================
+bool IEnvironment::IsInTouchSeaFloor(const tdouble3& p)const{
+	return SeaFloorGeo? SeaFloorGeo->IsPointAboveOrTouching(p): p.z+1e-6>=GetSeaFloorZ(p.x,p.y);
+}
+
+//==============================================================================
+/// Saves VTK with the seabed contact geometry, when enabled.
+//==============================================================================
+void IEnvironment::SaveSeaFloorGeoVtk(const std::string& dirout)const{
+  if(SeaFloorGeo)SeaFloorGeo->SaveVtkContactGeometry(dirout);
 }
 
 //==============================================================================
@@ -131,7 +172,8 @@ void IEnvironment::ReadXml(JXml* sxml,TiXmlElement* lis) {
 void IEnvironment::VisuConfig()const{	
   Log->Print ("Environment properties:");	
   Log->Printf("  DtM..........: %g [s] %s",DtM0,DtMauto?"- Auto":"");
-  Log->Printf("  Water Depth..: %g [m]",WtrDpth);
+  if(GetUseSeaFloorGeo())SeaFloorGeo->VisuConfig();
+  else Log->Printf("  Water Depth..: %g [m]",WtrDpth);
   Log->Printf("  Free Surface.: %g [m]",FreeSurface);
   Log->Printf("  Z Gravity....: %g [m/s^2]",G);
 }

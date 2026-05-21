@@ -2420,6 +2420,7 @@ void JSph::InitRun(){
       ForcePoints->Config(FtCount,FtObjs,PeriActive,PeriX,PeriY,PeriZ,PeriXinc,PeriYinc,PeriZinc);
       ForcePoints->CheckPoints(MkInfo,np0,pos0);
       if(ChronoObjectsFEA)ChronoObjectsFEA->ConfigMooringForcePoints(ForcePoints);
+      if(Moorings)Moorings->InitFairleadPos(ForcePoints);
       ForcePoints->VisuConfig(""," ",FtCount,FtObjs);
     }
     else Run_Exceptioon("Simulation restart is not supported when FtForces is used.");

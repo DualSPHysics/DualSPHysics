@@ -97,8 +97,42 @@ namespace fmdp{
   //==============================================================================
   /// Checks for finite values.
   //==============================================================================
-  bool IsFinite(const double v);
-  bool IsFinite(const tdouble3& v);
+  //==============================================================================
+  /// Checks for finite scalar values: float, double, etc.
+  //==============================================================================
+  template<
+    typename T,
+    typename = std::enable_if_t<std::is_floating_point_v<T>>
+  >
+  inline bool IsFinite(T v) {
+    return (!fun::IsNAN(v) && !fun::IsInfinity(v));
+  }
+
+  //==============================================================================
+  /// Checks for finite tdouble3 values.
+  //==============================================================================
+  inline bool IsFinite(const tdouble3& v) {
+    return IsFinite(v.x) && IsFinite(v.y) && IsFinite(v.z);
+  }
+
+  //==============================================================================
+  /// Checks for finite tfloat3 values.
+  //==============================================================================
+  inline bool IsFinite(const tfloat3& v) {
+    return IsFinite(v.x) && IsFinite(v.y) && IsFinite(v.z);
+  }
+
+  //==============================================================================
+  /// Checks for finite std::vector<T> values.
+  // Works with std::vector<double>, std::vector<tdouble3>, std::vector<tfloat3>.
+  //==============================================================================
+  template<typename T>
+  inline bool IsFinite(const std::vector<T>& v) {
+    for (const auto& elem : v) {
+      if (!IsFinite(elem)) return false;
+    }
+    return true;
+  }
 
   //==============================================================================
   /// Returns vector length.

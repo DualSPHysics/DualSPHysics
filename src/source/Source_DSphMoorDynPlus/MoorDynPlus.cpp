@@ -34,9 +34,6 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include "JLog2.h"
 #include "FunMoorDynPlus.h"
 #include "IApi.h"
-#ifdef DISABLE_DSPH
-#include "JSpVtkShape.h"
-#endif // DISABLE_DSPH
 #include "FunGeo3d.h"
 
 #include <string>
@@ -52,7 +49,7 @@ MoorDynPlus::MoorDynPlus() {
   NStateVariables=6;
   FileIN="moordynplus.xml";
   RootNodeXml="moordynplus";
-  Waves=NULL;   Env=NULL; OutP=NULL;
+  Waves=NULL;   Env=NULL; OutManager=NULL;
   LineDef=NULL; Log=NULL;
   Coupled=true; DsphLog=false;
   Part=0;
@@ -84,7 +81,7 @@ MoorDynPlus::~MoorDynPlus() {
 void MoorDynPlus::Reset() {
   delete Env;     Env=NULL;
   delete Waves;   Waves=NULL;
-  delete OutP;    OutP=NULL;
+  delete OutManager;    OutManager=NULL;
   delete LineDef; LineDef=NULL;
   if(!DsphLog) delete Log;
   if(FairArrays) {
@@ -128,8 +125,6 @@ void MoorDynPlus::CreateOutDirectory() {
 #else
   Dirout=Dirout+"/";
 #endif
-  //PRINT: look the output directory
-  if(Debug) Log->PrintfDbg("Output directory: %s\n",Dirout.c_str());
 }
 
 //==============================================================================
@@ -226,8 +221,6 @@ void MoorDynPlus::ReadXml(JXml* sxml) {
   if(sxml->GetNode(place,false)) {
     Env=new IEnvironment(Log);
     Env->LoadXml(sxml,RootNodeXml);
-    //PRINT: look when reads solverOptions tag
-    if(Debug) Log->PrintfDbg("(%s)-Environment\n",function.c_str());
   }else Run_Exceptioon("Section <solverOptions> is missing.");
 
   //-Configuration of IWaves
@@ -236,8 +229,6 @@ void MoorDynPlus::ReadXml(JXml* sxml) {
     UseWaves=true;
     Waves=new IWaves(Log);
     Waves->LoadXml(sxml,RootNodeXml);
-    //PRINT: look when reads solverOptions tag
-    if(Debug) Log->PrintfDbg("(%s)-Waves\n",function.c_str());
   }
 
   //-Configuration of Bodies
@@ -246,7 +237,6 @@ void MoorDynPlus::ReadXml(JXml* sxml) {
     const unsigned nBodiesTag=sxml->CountElements(root,"bodies");
     if(nBodiesTag>1)Run_Exceptioon("Error: There are more \"bodies\" section than one");
     TiXmlElement* eleBodies=(sxml->GetNode(place,false))->ToElement();
-    if(Debug) Log->PrintfDbg("(%s)-Body-Num Bodies: %d\n",function.c_str(),BodyCount); 
     BodyCount=sxml->CountElements(sxml->GetNode(place,false),"body");  
 
     TiXmlElement* eleBody=eleBodies->FirstChildElement("body");
@@ -272,10 +262,9 @@ void MoorDynPlus::ReadXml(JXml* sxml) {
     //-Count connect tags  
     TiXmlElement* eleConnects=(sxml->GetNode(place,false))->ToElement();
     const unsigned ConnectionCount=sxml->CountElements(sxml->GetNode(place,false),"connect");
-    if(Debug) Log->PrintfDbg("(%s)-Num Connects: %d\n",function.c_str() ,ConnectionCount);
     TiXmlElement* eleConn=eleConnects->FirstChildElement("connect");
     for(unsigned c=0; c<ConnectionCount; c++){
-      IConnection* conn=new IConnection(Log,TpConnection::connect);
+      IConnection* conn=new IConnect(Log);
       conn->LoadXml(sxml,place,eleConn,unsigned(connects.size()));
       CheckConnReferences(conn->GetRef(),connects); //check if exist someone reference equals than this
       connects.push_back(conn); //stores the connect
@@ -303,15 +292,14 @@ void MoorDynPlus::ReadXml(JXml* sxml) {
     //-Configuration of ILine
     std::string placeLine=place+".line";
     unsigned lcount=sxml->CountElements(sxml->GetNode(place,false),"line");
-    if(Debug) Log->PrintfDbg("(%s)-Num Lines: %d\n",function.c_str(),lcount); 
     TiXmlElement* eleLine=eleLines->FirstChildElement("line");
     for(unsigned l=0; l<lcount; l++){
       ILine* line=new ILine(Log);
       line->LoadXml(sxml,placeLine,eleLine,(unsigned)Lines.size(),connects,LineDef);
       Lines.push_back(line); 
-      if(line->GetUseOutput()){OutLines.push_back(line);} //Stores the lines which will store the data in csv file
-      Connections.push_back(line->GetAnchConnect());
-      Connections.push_back(line->GetFairConnect());
+      if(line->GetUseOutputLine()){OutLines.push_back(line);} //Stores the lines which will store the data in csv file
+      Connections.push_back(line->GetStartNode());
+      Connections.push_back(line->GetEndNode());
       if(l+1<lcount)eleLine=sxml->GetNextElement(eleLine,"line");
     }
     LineCount=(unsigned)Lines.size();
@@ -322,9 +310,9 @@ void MoorDynPlus::ReadXml(JXml* sxml) {
   place=RootNodeXml+".savedata";
   std::string place2=RootNodeXml+".output"; //-For compatibility with old versions
   if(sxml->GetNode(place,false)||sxml->GetNode(place2,false)) {
-    OutP=new IOutput(TimeMax,DtOut);
-    OutP->LoadXml(sxml,RootNodeXml,OutLines);
-  }else OutP=NULL;
+    OutManager=new IOutputManager(TimeMax,DtOut);
+    OutManager->LoadXml(sxml,RootNodeXml,OutLines);
+  }else OutManager=NULL;
 
   ReadXmlMotions(sxml);
 }
@@ -457,7 +445,7 @@ void MoorDynPlus::ConfigConnections(std::vector<IConnection*> connects){
   }
 
   //-Checks if all connects are used
-  if(connects.size()!=conns_temp.size()){Run_Exceptioon("Error: There are \"connects\" not used by the lines.");}
+  if(connects.size()!=conns_temp.size())Log->PrintfWarning("There are \"connects\" not used by the lines.");
   //-Stores the number of connects used
   ConnCount=(unsigned)conns_temp.size();
   //-Configures anch and fair Connections
@@ -514,9 +502,9 @@ void MoorDynPlus::CheckConnReferences(const unsigned ref,std::vector<IConnection
 //==============================================================================
 void MoorDynPlus::CheckDepth(IEnvironment* env,IBody* body) {
   if(body->GetDepth()==DBL_MAX) {
-    body->SetDepth(env->GetWaterDepth());
-    //PRINT: look if depth is changed because this tag doesn't exists
-    if(Debug) Log->PrintfDbg("\n**** The wather depth of IBody %d is %.2f( WaterDepth chosen in solverOptions ) \n",body->GetRef(),body->GetDepth());
+    if(env->GetWaterDepth()!=DBL_MAX){
+      body->SetDepth(env->GetWaterDepth());
+    }
   }
 }
 
@@ -630,22 +618,23 @@ void MoorDynPlus::Setup() {
   double* ucurr=fmdp::GetArray(3);
 
   //-Setup of Connections
-  for(unsigned c=0;c<ConnectionCount;c++)if(Connections[c])Connections[c]->Setup();
+  for(unsigned c=0;c<ConnectionCount;c++)if(Connections[c])Connections[c]->Setup(Env);
 
   //-Setup of Waves
   if(UseWaves && Waves)Waves->Setup(Env->GetG());
 
+  //-Setup of Sea Floor Geometry
+  Env->SaveSeaFloorGeoVtk(Dirout);
+
   //-Setup of lines
   for(unsigned l=0; l<LineCount; l++) {
     ILine* line=Lines[l]; //current line    
-    if(Debug) Log->PrintfDbg("\tLine: %d\n",l);
     IBody* body=NULL;
     if(line->GetUseFair())body=GetBody(line); //-Gets its body
     line->Setup(Dirout,Env,UseWaves?Waves:NULL,body);
     line->SetupWaves(ucurr,0.0);
     for(unsigned c=0; c<line->GetNConnections(); c++) {
       IConnection* conn=line->GetConnections()[c]; //current IConnection
-      conn->SetEnv(Env);
       if((conn->GetType()<TpConnection::fixed)||(conn->GetType()>TpConnection::connect)){
         Run_Exceptioon("Error: Wrong IConnection type found: "+ fmdp::ToString(conn->GetType())+" in ILine: "+fmdp::ToString(line->GetId())+ ".");
       }
@@ -660,12 +649,10 @@ void MoorDynPlus::Setup() {
     IBody* body=Bodies[m]; //current body
     std::vector<ILine*> lines=GetLines(body->GetRef());
     body->Setup(Dirout,Env,lines);
-    //PRINT: look num body which is computed
-    if(Debug) Log->PrintfDbg("\nBody: %d\n",m);
   }
 
   //-Setup of Outputs
-  if(OutP){OutP->Setup(Dirout);}
+  if(OutManager){OutManager->Setup(Dirout);}
 
   //-Attaches the lines with connects
   AddAttachedLines();
@@ -686,7 +673,6 @@ void MoorDynPlus::PrepareState() {
   }
   // make state vector  
   NX=n;  // size of state vector array
-  if(misc::wordy>1) Log->Printf("Creating state vectors of size %d \n",NX);
 
   AllocateMemoryIntegration(NX);  //reserves memory for integration arrays arrays with size NX
 
@@ -721,7 +707,7 @@ void MoorDynPlus::PrepareState() {
 //==================================================================================
 /// Initialize system,including trying catenary IC gen of Lines
 //==================================================================================
-void MoorDynPlus::InitializeSystem(double X[],double XD[],const unsigned ftmkbound[]
+void MoorDynPlus::InitSystem(double X[],double XD[],const unsigned ftmkbound[]
   ,const unsigned numFts,const tdouble3 ftcenter[],const tfloat3 ftangles[])
 {
   double* x=X;
@@ -745,12 +731,11 @@ void MoorDynPlus::InitializeSystem(double X[],double XD[],const unsigned ftmkbou
     }
     misc::RotMat(angles.x,angles.y,angles.z,TransMat);
     const std::vector<IConnection*> connFair=body->GetFairs();
-    for(unsigned f=0; f<connFair.size(); f++)connFair[f]->InitializeFairlead(center,TransMat);
+    for(unsigned f=0; f<connFair.size(); f++)connFair[f]->InitFairlead(center,TransMat);
   }
 
   //-For connect types,write the coordinates to the state vector
-  for(unsigned c=0; c<ConnCount; c++)  connConns[c]->InitializeConnect(X0+6*c); //Connects. 6 for each connect
-
+  for(unsigned c=0; c<ConnCount; c++)  connConns[c]->InitConnect(X0+6*c); //Connects. 6 for each connect
   //-Go through lines and Initialize internal node positions using quasi-static model
   for(unsigned l=0; l<LineCount; l++) {
     ILine* line=Lines[l];
@@ -924,7 +909,7 @@ int MoorDynPlus::LinesInit(double X[],double XD[],const std::string filexml
   CheckFtIds(ftmkbound,numFts);
   PrepareState();
   //StoreConnPositions();
-  InitializeSystem(X,XD,ftmkbound,numFts,ftcenter,ftangles);
+  InitSystem(X,XD,ftmkbound,numFts,ftcenter,ftangles);
   VisuConfig();
   DoDynamicRelaxIC();
   VisuIniTen();
@@ -1226,6 +1211,26 @@ std::vector<tdouble3> MoorDynPlus::GetNodeForce(const unsigned lineid)const {
 }
 
 //==================================================================================
+/// Returns the bending force of Node selected
+//==================================================================================
+tdouble3 MoorDynPlus::GetNodeBendingForce(const unsigned lineid,const int nodeid)const {
+  std::string function="GetNodeBendingForce";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid];
+  return line->GetNodeBendingForce(nodeid);
+}
+
+//==================================================================================
+/// Returns the bending forces of Nodes selected
+//==================================================================================
+std::vector<tdouble3> MoorDynPlus::GetNodeBendingForce(const unsigned lineid)const {
+  std::string function="GetNodeBendingForce";
+  CheckLine(lineid);
+  const ILine* line=Lines[lineid];
+  return line->GetNodeBendingForce();
+}
+
+//==================================================================================
 /// Returns the tension of Node selected
 //==================================================================================
 double MoorDynPlus::GetNodeTen(const unsigned lineid,const int nodeid)const {
@@ -1290,15 +1295,7 @@ void MoorDynPlus::SetFluidVel(const unsigned lineid,std::vector<tdouble3> vvel){
 //==================================================================================
 void MoorDynPlus::AllOutput(double t,double dtC,bool icgen) {
   //-Writes IConnection output of lines
-  if(OutP){
-    const double start=OutP->GetStartTime();
-    const double finish=OutP->GetEndTime();
-    const double next=OutP->GetNextTime();
-    OutP->SaveCsv(t,dtC);
-    //-Writes individual line output files (of Nodes)
-    for(unsigned l=0; l<LineCount; l++)
-      Lines[l]->WriteOutput(t,dtC,start,finish,next,icgen);
-  }
+  if(OutManager) OutManager->SaveCsv(t,dtC,icgen);
   if(!Coupled) SaveVtk(t,dtC);
 }
 
@@ -1312,32 +1309,8 @@ void MoorDynPlus::SaveVtk(double timestep,double dt) {
   bool savedata=false;
   if(start<=timestep && timestep<=finish) savedata=NextTime<=timestep;
   if(savedata){
-    JSpVtkShape ss;
-    unsigned vpossize=0;
-    tdouble3* vpos=NULL;
-    const unsigned nlines=LineCount;
-    for(unsigned cl=0;cl<nlines;cl++){
-      const unsigned nodes=GetSegsCount(cl)+1;
-      if(nodes>vpossize){
-        vpossize=nodes;
-        vpos=fun::ResizeAlloc(vpos,0,vpossize);
-      }
-      for(unsigned cn=0;cn<nodes;cn++)vpos[cn]=GetNodePos(cl,cn);
-      for(unsigned cn=0;cn<nodes;){
-        const unsigned pini=cn;
-        while(cn+1<nodes && !IsSegmentBroken(cl,cn))cn++;
-        const unsigned count=cn-pini+1;
-        if(count>=2)ss.AddLines(count,vpos+pini,word(cl));
-        if(cn+1<nodes && IsSegmentBroken(cl,cn))cn++;
-        else break;
-      }
-      ss.AddPoints(nodes,vpos,word(cl));
-    }
-    delete[] vpos; vpos=NULL;
-    //-Genera fichero VTK.
-    Log->AddFileInfo(Dirout+"MooringsVtk/Moorings_????.vtk","Saves VTK file with moorings.");
-    const std::string file=Dirout+fun::FileNameSec("MooringsVtk/Moorings.vtk",Part);
-    ss.SaveVtk(file,"Line");
+    IOutputNode output;
+    output.SaveVtk(Dirout,Lines,Part);
     Part++;
   }
 #endif //DISABLE_DSPH
@@ -1404,7 +1377,7 @@ void MoorDynPlus::Run() {
   std::memset(X,0,sizeof(double)*6);
   std::memset(XD,0,sizeof(double)*6);
   //********************************
-  InitializeSystem(X,XD);
+  InitSystem(X,XD);
   VisuConfig();
   DoDynamicRelaxIC();
   VisuIniTen();
@@ -1420,9 +1393,9 @@ void MoorDynPlus::Run() {
   }
   //*********************************** FAIRLEADS CALC ***********************************
   double t=NextTime=0; ///<Initial time
-  TimeMax=(OutP && Env->GetTimeMax()>1e9? OutP->GetEndTime(): Env->GetTimeMax()); ///<Initial time
+  TimeMax=(OutManager && Env->GetTimeMax()>1e9? OutManager->GetEndTime(): Env->GetTimeMax()); ///<Initial time
   Env->SetTimeMax(TimeMax);
-  DtOut=(OutP? OutP->GetDtOut(): Env->GetDtM0()); ///<Out time step
+  DtOut=(OutManager? OutManager->GetDtOut(): Env->GetDtM0()); ///<Out time step
   double dtm=Env->GetDtM0(); ///<Time step
   while(t<Env->GetTimeMax()+dtm) {//loop time
     LoadStandaloneFairleadData(fairpos0,t);
@@ -1474,7 +1447,7 @@ void MoorDynPlus::RunStatic(const std::string filexml,const std::string nodexml
   double* XD=new double[6];
   std::memset(X,0,sizeof(double)*6);
   std::memset(XD,0,sizeof(double)*6);
-  InitializeSystem(X,XD);
+  InitSystem(X,XD);
   delete[] X;  X=NULL;
   delete[] XD; XD=NULL;
 

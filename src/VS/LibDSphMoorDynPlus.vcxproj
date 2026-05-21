@@ -13,11 +13,15 @@
   <ItemGroup>
     <ClInclude Include="..\source\DSphMoorDynPlus.h" />
     <ClInclude Include="..\source\DSphMoorDynPlusUndef.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\IBathymetryContact.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IBody.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IConnection.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IEnvironment.h" />
     <ClInclude Include="..\source\Source_DSphMoorDynPlus\FunMoorDynPlus.h" />
     <ClInclude Include="..\source\Source_DSphMoorDynPlus\IApi.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\ISeaFloorGeo.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\JBathymetryPos.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\JTrianglesMesh.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\kissfft.hh" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\kiss_fft.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\ILine.h" />
@@ -30,11 +34,15 @@
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\_kiss_fft_guts.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\IBathymetryContact.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\IBody.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\IConnection.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\DSphMoorDynPlus.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\IEnvironment.cpp" />
     <ClCompile Include="..\source\Source_DSphMoorDynPlus\FunMoorDynPlus.cpp" />
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\ISeaFloorGeo.cpp" />
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\JBathymetryPos.cpp" />
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\JTrianglesMesh.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\kiss_fft.c" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\ILine.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\Misc.cpp" />

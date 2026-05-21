@@ -58,6 +58,7 @@ IConnection::~IConnection(){
 //==============================================================================
 void IConnection::Reset() {
   UseMass=Disabled=UseVol=false;
+  ZAuto=false;
 
   TimeStep=0; NumExec=0;
   ConM=0; ConV=0; ConCdA=0; ConCa=0;
@@ -95,15 +96,26 @@ void IConnection::ReadXml(JXml* sxml,TiXmlElement* eleConn,int id) {
 	//-If the current connection tag exists
 	if(eleConn) {
 		//-Stores the IConnection Type [Anch=0; Fair=1 ; Con=2]
-		if     (Type==TpConnection::vessel)  Ref=sxml->GetAttributeUnsigned(eleConn,"bodyref",false);
-		else if(Type==TpConnection::connect) Ref=sxml->GetAttributeUnsigned(eleConn,"conref",false); 
 
 		Idn=id; //Stores a sequential number of connections for each connection
-		//PRINT: Look number of connection stored
-		if(Debug) Log->PrintfDbg("\t\tnumber of connection: %d\n",Idn);
 		
-		//-Gets positions
-		Pos=sxml->GetAttributeDouble3(eleConn); 
+		//-Check if z attribute is "auto" for automatic bathymetry lookup
+		if(sxml->ExistsAttribute(eleConn,"z")) {
+			std::string zval=sxml->GetAttributeStr(eleConn,"z",false);
+			if(zval=="auto") {
+				ZAuto=true;
+				//-Read x and y separately, z will be set from bathymetry
+				Pos.x=sxml->GetAttributeDouble(eleConn,"x",false);
+				Pos.y=sxml->GetAttributeDouble(eleConn,"y",false);
+				Pos.z=DBL_MAX;  //-Temporary value, will be set from bathymetry in SetEnv() or Setup()
+			} else {
+				//-Normal case: z is a numeric value
+				Pos=sxml->GetAttributeDouble3(eleConn);
+			}
+		} else {
+			//-z attribute not specified, use default parsing
+			Pos=sxml->GetAttributeDouble3(eleConn);
+		}
 
 	 	//-Gets Mass and volum attributes
 		ConM=sxml->GetAttributeDouble(eleConn,"M",true,0);
@@ -116,41 +128,45 @@ void IConnection::ReadXml(JXml* sxml,TiXmlElement* eleConn,int id) {
 		//	TiXmlElement* eleConnF=eleConn->FirstChildElement("forceini");
 		//	ForceIni=sxml->GetAttributeDouble3(eleConnF);
 		//}
-
-		//-Stores mass and drag coefficients (Only type=2 [Connects])
-		if(IsConnect()){
-			//-Gets Coefficients
-			if(sxml->ExistsElement(eleConn,"coeffini")){
-				const TiXmlElement* eleCoeff=eleConn->FirstChildElement("coeffini");
-				ConCdA=sxml->GetAttributeDouble(eleCoeff,"cda",false);
-				ConCa=sxml->GetAttributeDouble(eleCoeff,"ca",false);
-			}
-		}
 	}
 }
 
 //==============================================================================
 ///  Makes the setup for this IConnection. Initializes the position of this
 //==============================================================================
-void IConnection::Setup() {
-	//PRINT: look when IConnection::Setup() is executed
-	if(Debug) Log->PrintfDbg("\t\tConnection::setup() - Number: %d\n",Idn); 
-  // start off position at that specified in input file 
+void IConnection::Setup(IEnvironment* env_in) {
+	Env=env_in;
+	// start off position at that specified in input file 
 	// (will be starting point for connect connections
 	// and the permanent location of anchor connections.)	
 	R=Pos;
+	
+	//-Double-check: if z="auto" and not yet set, query bathymetry or waterdepth
+	//(in case SetEnvironment was not called before)
+	if(ZAuto && Env && Pos.z==DBL_MAX) {
+		double seafloor_z=0;
+		
+		//-Check if external seafloor geometry is available
+		if(Env->GetUseSeaFloorGeo()) seafloor_z=Env->GetSeaFloorZ(Pos.x,Pos.y);
+		else { //-Use water depth as fallback
+			const double water_depth=Env->GetWaterDepth();
+			if(water_depth != DBL_MAX)	seafloor_z=-water_depth;
+		}
+		//-Apply the computed Z coordinate
+		R.z=seafloor_z;
+		Pos.z=seafloor_z;
+	}
 }
 
 //==============================================================================
 // This function handles assigning a line to a connection node
 //==============================================================================
 void IConnection::AddLineToConnect(ILine* line) {
-	if(misc::wordy>0) Log->Printf("L %u ->N %u \n",line->GetId(),Idn); 
 	if(std::find(Attached.begin(),Attached.end(),line)==Attached.end()) {
 		//-Attached doesn't contain line
 		unsigned top=line->GetN(); // Gets the number of segments
-		const IConnection* anch=line->GetAnchConnect();
-		if(anch==this)top=0; //If the connect is an "anchor", stores the segment=0
+		const IConnection* startnode=line->GetStartNode();
+		if(startnode==this)top=0;
 		if(AttachCount<10) { // this is currently just a maximum imposed by a fixed array size.  could be improved.
 			Attached.push_back(line);
 			Top.push_back(top);
@@ -172,27 +188,17 @@ void IConnection::AddLineToConnect(ILine* line) {
 /// Initialize Positions and velocities of fairlead. 
 /// pX -> Positions sent by LinesInit()
 //==============================================================================
-void IConnection::InitializeFairlead(const tdouble3 pX,const tmatrix3d& transMat) {
-	std::string function="InitializeFairlead";
-
-	if(IsVessel()) { //If is vessel Type
-		R=Pos;
-		// also specify the above in the "vessel" arrays that prescribe the kinematics over the following time steps, for IC gen
-		R_ves=R; 
-		Rd=TDouble3(0);Rd_ves=TDouble3(0);
-	}else Run_Exceptioon(fun::PrintStr("Wrong connection Type given. Something's not right.")); 
+void IConnection::InitFairlead(const tdouble3 pX,const tmatrix3d& transMat) {
+	std::string function="InitFairlead";
+	Run_Exceptioon(fun::PrintStr("This function is only valid for fairlead connections."));
 }
 
 //==============================================================================
 /// Initialize the positions and velocities of this IConnection
 //==============================================================================
-void IConnection::InitializeConnect(double* X) {
-	std::string function="InitializeConnect";
-	if(IsConnect()) {  // If is connect Type
-		// assign initial node kinematics to state vector
-		X[3+0]=R.x; X[3+1]=R.y; X[3+2]=R.z;
-		X[  0]=Rd.x;X[  1]=Rd.y;X[  2]=Rd.z;
-	}else	Run_Exceptioon(fun::PrintStr("Wrong connection Type given. Something's not right.")); 
+void IConnection::InitConnect(double* X) {
+	std::string function="InitConnect";
+	Run_Exceptioon(fun::PrintStr("This function is only valid for connect connections."));
 }
 
 //==============================================================================
@@ -213,9 +219,7 @@ void IConnection::GetNetForceAndMass() {
 		Fnet=Fnet+Fnet_i;
 		M=M+M_i; 
 	}
-	//-Checks if the Mass and the Volum were initialized and calculates it (only connects)
-	if(IsConnect()) CalculateMassVol(); 
-
+	PrepareMassVol();
 	// add Constant quantities for IConnection if applicable from input file
 	Fnet.x+=ForceIni.x;
 	Fnet.y+=ForceIni.y;
@@ -260,54 +264,7 @@ void IConnection::DoRHS(const double* X,double* Xd,double time) {
 	std::string function="DoRHS";
 
 	TimeStep=time;
-
-	// below now called by master RHS function, for all connection types
-	//GetNetForceAndMass(); // in all cases, call to get net force and mass of connection (especially for returning fairlead forces to FAST)
-
-	// ------ behavior dependent on connect Type -------
-
- //	if(IsFixed()){ // fixed Type
- //		R[0]=ConX;
- //		R[1]=ConY;
- //		R[2]=ConZ;
- //		for(int I=0; I<3; I++){ Rd[I]=0; }
- //	}else if(IsVessel()) {// vessel (moves with platform)					
- //		// set fairlead position and velocity based on BCs (linear model for now)
- //		for(int J=0; J<3; J++)  {
- //			R[J]=R_ves[J]+Rd_ves[J]*(TimeStep-T0);
- //			Rd[J]=Rd_ves[J];
- //		}		
- //		
- //		// assign States
- //		for(int I=0; I<3; I++)  {
- //			Xd[3+I]=Rd[I];  // velocities - these are unused in integration
- //			Xd[I]=0.;     // accelerations - these are unused in integration
- //		}
- //	}			
-	if(IsConnect()) { // "connect" Type
-		if(TimeStep==0) {   // with current IC gen approach, we skip the first call to the line objects, because they're set AFTER the call to the connects
-			// above is no longer true!!! <<<
-			for(int I=0; I<3; I++) {
-				Xd[3+I]=X[I];  	// velocities - these are unused in integration
-				Xd[I]=0.;     		// accelerations - these are unused in integration
-				fmdp::UpdateStates(3,X,Xd,TMatrix3d(0),TDouble3(0));
-			}
-		}else {
-			// from state values, get R and rdot values 
-			R =TDouble3(X[3+0],X[3+1],X[3+2]); // get positions
-			Rd=TDouble3(X[  0],X[  1],X[  2]); // get velocities
-
-			//cout << "ConRHS: m: " << M[0][0] << ", f: " << Fnet[0] << " " << Fnet[1] << " " << Fnet[2] << endl;
-			// add dynamic quantities for connection as specified in input file (feature added 2015/01/15)
-			Fnet.x-=0.5*(Env->GetRho_w())*Rd.x*abs(Rd.x)*ConCdA;
-			Fnet.y-=0.5*(Env->GetRho_w())*Rd.y*abs(Rd.y)*ConCdA;
-			Fnet.z-=0.5*(Env->GetRho_w())*Rd.z*abs(Rd.z)*ConCdA;
-			M=M+ConV*(Env->GetRho_w())*ConCa;
-			// invert node mass matrix
-			S=fmath::InverseMatrix3x3(M);// invert node mass matrix (written to S[3x3]) 
-			fmdp::UpdateStates(3,X,Xd,S,Fnet);
-		}
-	}else	Run_Exceptioon(fun::PrintStr("Wrong connection Type given. Something's not right.")); 
+	Run_Exceptioon(fun::PrintStr("DoRHS() is only valid for connect connections."));
 }
 
 //==============================================================================
@@ -317,12 +274,6 @@ void IConnection::DoRHS(const double* X,double* Xd,double time) {
 void IConnection::InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn
    ,const double time) {
 	T0=time; // set start time for BC functions
-	if(IsVessel()) {  // if is vessel Type 
-		// update values to fairlead position and velocity functions (fn of time)
-		R_ves=rFairIn;
-		Rd_ves=rdFairIn;
-	}
-	// do I want to get precalculated values here at each FAST time step or at each line time step?
 }
 
 //==============================================================================
@@ -331,11 +282,7 @@ void IConnection::InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn
 void IConnection::UpdateFairlead(const double time) {
 	std::string function="UpdateFairlead";
 	TimeStep=time;
-	if(IsVessel()) { // vessel (moves with platform)					
-		// set fairlead position and velocity based on BCs (linear model for now)
-		R=R_ves+Rd_ves*(time-T0);
-		Rd=Rd_ves;
-	}else	Run_Exceptioon(fun::PrintStr("Wrong connection Type given. Something's not right.")); 
+	Run_Exceptioon(fun::PrintStr("UpdateFairlead() is only valid for fairlead connections."));
 }
 
 //==============================================================================
@@ -343,11 +290,10 @@ void IConnection::UpdateFairlead(const double time) {
 //==============================================================================
 std::string IConnection::GetTypeStr()const {
 	std::string tp="";
-	switch (Type)
-	{
-		case fixed  : tp="fixed" ; break;
-		case vessel : tp="vessel"; break;
-		case connect: tp="connect";break;
+	switch (Type){
+		case fixed  : tp="Anchor" ; break;
+		case vessel : tp="Fair";    break;
+		case connect: tp="Connect"; break;
 		default: Run_Exceptioon(fun::PrintStr("Wrong connection Type given. Something's not right.")); 	break;
 	}
 	return (tp);
@@ -364,11 +310,128 @@ void IConnection::VisuProperties()const{
 	printf("  Fnet:"); printf(" (%g,%g,%g)\n",Fnet.x,Fnet.y,Fnet.z);
 }
 
-// new function to draw instantaneous line positions in openGL context
-#ifdef USEGL
-void IConnection::drawGL(void)
-{
-	double radius=pow(ConV/(4/3*PI),0.33333);  //ConV
-	Sphere(R.x,R.y,R.z,radius);
+//##############################################################################
+//# IAnchor
+//##############################################################################
+//==============================================================================
+/// Constructor.
+//==============================================================================
+IAnchor::IAnchor(JLog2* log):IConnection(log,TpConnection::fixed){
+	ClassName="IAnchor";
 }
-#endif
+
+//==============================================================================
+/// Reads anchor connection data.
+//==============================================================================
+void IAnchor::ReadXml(JXml* sxml,TiXmlElement* elec,const int id){
+	IConnection::ReadXml(sxml,elec,id);
+}
+
+//##############################################################################
+//# IFairlead
+//##############################################################################
+//==============================================================================
+/// Constructor.
+//==============================================================================
+IFairlead::IFairlead(JLog2* log):IConnection(log,TpConnection::vessel){
+	ClassName="IFairlead";
+}
+
+//==============================================================================
+/// Reads fairlead connection data.
+//==============================================================================
+void IFairlead::ReadXml(JXml* sxml,TiXmlElement* elec,const int id){
+	IConnection::ReadXml(sxml,elec,id);
+	Ref=sxml->GetAttributeUnsigned(elec,"bodyref",false);
+}
+
+//==============================================================================
+/// Initialize positions and velocities of fairlead.
+//==============================================================================
+void IFairlead::InitFairlead(const tdouble3 pX,const tmatrix3d& transMat){
+	R=Pos;
+	R_ves=R;
+	Rd=TDouble3(0);
+	Rd_ves=TDouble3(0);
+}
+
+//==============================================================================
+/// Updates fairlead boundary conditions for the following line time steps.
+//==============================================================================
+void IFairlead::InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn,const double time){
+	T0=time;
+	R_ves=rFairIn;
+	Rd_ves=rdFairIn;
+}
+
+//==============================================================================
+/// Updates fairlead position and velocity.
+//==============================================================================
+void IFairlead::UpdateFairlead(const double time){
+	TimeStep=time;
+	R=R_ves+Rd_ves*(time-T0);
+	Rd=Rd_ves;
+}
+
+//##############################################################################
+//# IConnect
+//##############################################################################
+//==============================================================================
+/// Constructor.
+//==============================================================================
+IConnect::IConnect(JLog2* log):IConnection(log,TpConnection::connect){
+	ClassName="IConnect";
+}
+
+//==============================================================================
+/// Reads connect connection data.
+//==============================================================================
+void IConnect::ReadXml(JXml* sxml,TiXmlElement* elec,const int id){
+	IConnection::ReadXml(sxml,elec,id);
+	Ref=sxml->GetAttributeUnsigned(elec,"conref",false);
+	if(sxml->ExistsElement(elec,"coeffini")){
+		const TiXmlElement* eleCoeff=elec->FirstChildElement("coeffini");
+		ConCdA=sxml->GetAttributeDouble(eleCoeff,"cda",false);
+		ConCa=sxml->GetAttributeDouble(eleCoeff,"ca",false);
+	}
+}
+
+//==============================================================================
+/// Initialize positions and velocities of dynamic connect.
+//==============================================================================
+void IConnect::InitConnect(double* X){
+	X[3+0]=R.x; X[3+1]=R.y; X[3+2]=R.z;
+	X[  0]=Rd.x;X[  1]=Rd.y;X[  2]=Rd.z;
+}
+
+//==============================================================================
+/// Prepares dynamic connect mass/volume.
+//==============================================================================
+void IConnect::PrepareMassVol(){
+	CalculateMassVol();
+}
+
+//==============================================================================
+/// Updates dynamic connect states.
+//==============================================================================
+void IConnect::DoRHS(const double* X,double* Xd,double time){
+	TimeStep=time;
+	if(TimeStep==0) {
+		for(int i=0;i<3;i++) {
+			Xd[3+i]=X[i];
+			Xd[i]=0.;
+			fmdp::UpdateStates(3,X,Xd,TMatrix3d(0),TDouble3(0));
+		}
+	}
+	else {
+		R =TDouble3(X[3+0],X[3+1],X[3+2]);
+		Rd=TDouble3(X[  0],X[  1],X[  2]);
+		Fnet.x-=0.5*(Env->GetRho_w())*Rd.x*abs(Rd.x)*ConCdA;
+		Fnet.y-=0.5*(Env->GetRho_w())*Rd.y*abs(Rd.y)*ConCdA;
+		Fnet.z-=0.5*(Env->GetRho_w())*Rd.z*abs(Rd.z)*ConCdA;
+		M=M+ConV*(Env->GetRho_w())*ConCa;
+		S=fmath::InverseMatrix3x3(M);
+    //-Update states
+		fmdp::UpdateStates(3,X,Xd,S,Fnet);
+	}
+}

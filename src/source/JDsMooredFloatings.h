@@ -145,6 +145,7 @@ private:
   std::vector<JDsMooredFloating*> Floatings; ///<List of floatings with moorings.
 
   bool MoorDynPlusReady;    ///<Indicate if MoorDynPlus was initializated.
+  bool RestoreFairs; ///<Indicates if the fairlead positions should be restored in MoorDynPlus (def=false).
 
   bool FairArrays;          ///<Indicate if the fairlead arrays were initializated.
   unsigned FairNftm;        ///<Number of moored floatings.
@@ -191,7 +192,7 @@ public:
   void Reset();
   void LoadXml(const JXml* sxml,const std::string& place);
   void Config(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax);
-  void InitFairleadPositions(JDsFtForcePoints* forcepoints);
+  void InitFairleadPos(JDsFtForcePoints* forcepoints);
 
   void VisuConfig(std::string txhead,std::string txfoot)const;
 

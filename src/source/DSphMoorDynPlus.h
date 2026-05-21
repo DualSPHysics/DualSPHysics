@@ -123,6 +123,11 @@ tdouble3 MoorDynPlus_GetNodeVel(const unsigned line,const unsigned node);
 tdouble3 MoorDynPlus_GetNodeForce(const unsigned line,const unsigned node);
 
 //==============================================================================
+/// Returns bending force of node. (line=0... node=0...)
+//==============================================================================
+tdouble3 MoorDynPlus_GetNodeBendingForce(const unsigned line,const unsigned node);
+
+//==============================================================================
 /// Returns tension of node. (line=0... node=0...)
 //==============================================================================
 double MoorDynPlus_GetNodeTen(const unsigned line,const unsigned node);
@@ -151,6 +156,11 @@ std::vector<tdouble3> MoorDynPlus_GetNodeVel(const unsigned line);
 /// Returns forces of nodes. (line=0... )
 //==============================================================================
 std::vector<tdouble3> MoorDynPlus_GetNodeForce(const unsigned line);
+
+//==============================================================================
+/// Returns bending forces of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodeBendingForce(const unsigned line);
 
 //==============================================================================
 /// Returns fluid velocities of nodes. (line=0... )

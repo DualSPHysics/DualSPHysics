@@ -41,11 +41,14 @@ tdouble3 MoorDynPlus_GetNodePosLink(const unsigned ftid,const unsigned line){ re
 tdouble3 MoorDynPlus_GetNodePos(const unsigned line,const unsigned node){ return(TDouble3(0)); }
 tdouble3 MoorDynPlus_GetNodeVel(const unsigned line,const unsigned node){ return(TDouble3(0)); }
 tdouble3 MoorDynPlus_GetNodeForce(const unsigned line,const unsigned node){ return(TDouble3(0)); }
+tdouble3 MoorDynPlus_GetNodeBendingForce(const unsigned line,const unsigned node){ return(TDouble3(0)); }
 double MoorDynPlus_GetNodeTen(const unsigned line,const unsigned node){ return(0); }
+double MoorDynPlus_GetNodeStrain(const unsigned line,const unsigned node){ return(0); }
 tdouble3 MoorDynPlus_GetNodeFluidVel(const unsigned line,const unsigned node){ return(TDouble3(0)); }
 std::vector<tdouble3> MoorDynPlus_GetNodeVel(const unsigned line) { std::vector<tdouble3> v; return(v); }
 std::vector<tdouble3> MoorDynPlus_GetNodePos(const unsigned line){ std::vector<tdouble3> v; return(v); }
 std::vector<tdouble3> MoorDynPlus_GetNodeForce(const unsigned line){ std::vector<tdouble3> v; return(v); }
+std::vector<tdouble3> MoorDynPlus_GetNodeBendingForce(const unsigned line){ std::vector<tdouble3> v; return(v); }
 std::vector<tdouble3> MoorDynPlus_GetNodeFluidVel(const unsigned line){ std::vector<tdouble3> v; return(v); }
 void MoorDynPlus_SetFluidVel(const unsigned line,const unsigned node,tdouble3 vel){};
 void MoorDynPlus_SetFluidVel(const unsigned line,std::vector<tdouble3> vvel){};

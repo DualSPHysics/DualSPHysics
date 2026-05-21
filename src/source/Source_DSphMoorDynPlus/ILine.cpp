@@ -38,7 +38,6 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include "IWaves.h"
 #include "FunMoorDynPlus.h"
 #include "Functions.h"
-#include "JSaveCsv2.h"
 #include "FunGeo3d.h"
 #include "FunctionsMath.h"
 #include <string>
@@ -72,6 +71,10 @@ ILineBase::~ILineBase() {
   Cdt=0;
   MassDenInAir=0;
   UnstrLen=0;
+  Pretension=0;
+  UseBending=false;
+  BendStiff=0;
+  UseContact=true;
   N=0;
 }
 
@@ -91,7 +94,11 @@ void ILineBase::Reset() {
   C=DBL_MAX;
   Channels="";
   BkTension=0.0;
+  UseBending=false;
+  BendStiff=1.0e6;
+  UseContact=true;
   UnstrLen=DBL_MAX;
+  Pretension=DBL_MAX;
   N=0;
 }
 
@@ -111,7 +118,7 @@ void ILineBase::ReadXml(JXml* sxml,TiXmlElement* lis,const std::string& place) {
   //-Loads linedefault zone.
   TiXmlElement* elelDef=lis->FirstChildElement("linedefault");
     
-  sxml->CheckElementNames(elelDef,false,"ea e diameter massDenInAir ba can cat cdn cdt breaktension length segments outputFlags");
+  sxml->CheckElementNames(elelDef,false,"ea e diameter massDenInAir ba can cat cdn cdt breaktension bending contact length pretension segments outputFlags");
 
   // If wants overwrite default parameters
   D=sxml->ReadElementDouble(elelDef,"diameter","value",false);
@@ -124,7 +131,20 @@ void ILineBase::ReadXml(JXml* sxml,TiXmlElement* lis,const std::string& place) {
   Cdt=sxml->ReadElementDouble(elelDef,"cdt","value",true,0.05);
   MassDenInAir=sxml->ReadElementDouble(elelDef,"massDenInAir","value",false);
   BkTension=sxml->ReadElementDouble(elelDef,"breaktension","value",true,0.0); 
+  if(sxml->ExistsElement(elelDef,"bending")){
+    TiXmlElement* eleb=sxml->GetFirstElement(elelDef,"bending");
+    BendStiff=sxml->GetAttributeDouble(eleb,"value",true,DBL_MAX);
+    UseBending=(BendStiff!=DBL_MAX);
+  }
+  if(sxml->ExistsElement(elelDef,"contact")){
+    TiXmlElement* elec=sxml->GetFirstElement(elelDef,"contact");
+    UseContact=sxml->GetAttributeBool(elec,"activate",true,true);
+  }
+  const bool uselength=sxml->ExistsElement(elelDef,"length");
+  const bool usepretension=sxml->ExistsElement(elelDef,"pretension");
+  if(uselength && usepretension)Run_ExceptioonFile("Define only one of <length> or <pretension> in <linedefault>.",sxml->ErrGetFileRow(elelDef));
   UnstrLen=sxml->ReadElementDouble(elelDef,"length","value",true,DBL_MAX);
+  Pretension=sxml->ReadElementDouble(elelDef,"pretension","value",true,DBL_MAX);
   N=sxml->ReadElementUnsigned(elelDef,"segments","value",true,0); 
   Channels=sxml->ReadElementStr(elelDef,"outputFlags","value",true,"-");
 
@@ -193,13 +213,13 @@ void ILine::Reset() {
   StartIndex=0;
   ConnectFlag=false;
   FairFlag=false;
-  OutputLine=false;
-  OutputNode=false;
+  SvOutputLine=false;
+  SvOutputNode=false;
   BodyId=NULL;
   FileName="";
   Env=NULL;
-  AnchConnect=NULL;
-  FairConnect=NULL;
+  StartNode=NULL;
+  EndNode=NULL;
   Qslines=NULL;
   Waves=NULL;
   BkTension=0.0;
@@ -236,6 +256,7 @@ void ILine::AllocateMemoryVectors() {
   Ap.resize(N+1,TDouble3(0));    // node added mass forcing (transverse)
   Aq.resize(N+1,TDouble3(0));    // node added mass forcing (axial)
   B.resize(N+1,TDouble3(0));    // node bottom contact force
+  Bm.resize(N+1,TDouble3(0));  // node bending force
   Fnet.resize(N+1,TDouble3(0));  // total force on node
   Fvel.resize(N+1,TDouble3(0));  // fluid vel
 
@@ -268,7 +289,11 @@ void ILine::CopyFrom(const ILineBase* lineDef){
   Channels=lineDef->Channels;
   MassDenInAir=lineDef->MassDenInAir;
   BkTension=lineDef->BkTension;
+  UseBending=lineDef->UseBending;
+  BendStiff=lineDef->BendStiff;
+  UseContact=lineDef->UseContact;
   UnstrLen=lineDef->UnstrLen;
+  Pretension=lineDef->Pretension;
   N=lineDef->N;
 }
 
@@ -292,7 +317,7 @@ void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine
   
   Idl=lineid; // stores a secuencial Number of lines in the program for each body
   
-  sxml->CheckElementNames(eleLine,false,"ea e diameter massDenInAir ba can cat cdn cdt breaktension outputFlags length segments depth *fix *fixconnection *vessel *vesselconnection *connect");
+  sxml->CheckElementNames(eleLine,false,"ea e diameter massDenInAir ba can cat cdn cdt breaktension bending contact outputFlags length pretension segments depth *fix *fixconnection *vessel *vesselconnection *connect");
 
   //-If there is line tag
   if(eleLine) { 
@@ -310,27 +335,44 @@ void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine
     if(sxml->ExistsElement(eleLine,"cdn"))          { Cdn=sxml->ReadElementDouble(eleLine,"cdn","value",false); }
     if(sxml->ExistsElement(eleLine,"cdt"))          { Cdt=sxml->ReadElementDouble(eleLine,"cdt","value",false); }
     if(sxml->ExistsElement(eleLine,"outputFlags"))  { Channels=sxml->ReadElementStr(eleLine,"outputFlags","value",false); }
+    if(sxml->ExistsElement(eleLine, "depth"))       { Depth=sxml->ReadElementDouble(eleLine,"depth","value",true,DBL_MAX); }
+    if(sxml->ExistsElement(eleLine, "segments"))    { 
+      N=sxml->ReadElementUnsigned(eleLine,"segments","value",true,0); 
+      if(N==0) Run_Exceptioon(fun::PrintStr("The number of segments cannot be 0 (line=%d)",Idl));
+    }
+    if(sxml->ExistsElement(eleLine,"bending")){
+      TiXmlElement* eleb=sxml->GetFirstElement(eleLine,"bending");
+      BendStiff=sxml->GetAttributeDouble(eleb,"value",true,DBL_MAX);
+      UseBending=(BendStiff!=DBL_MAX);
+    }
+    if(sxml->ExistsElement(eleLine,"contact")){
+      TiXmlElement* elec=sxml->GetFirstElement(eleLine,"contact");
+      UseContact=sxml->GetAttributeBool(elec,"activate",true,true);
+    }
     if(sxml->ExistsElement(eleLine,"breaktension")) {
       TiXmlElement* eleBk=sxml->GetFirstElement(eleLine,"breaktension");
       BkTension=sxml->GetAttributeDouble(eleBk,"value");
       BreakNodeFirst=sxml->GetAttributeUnsigned(eleBk,"firstnode",true,0);
       BreakNodeLast =sxml->GetAttributeUnsigned(eleBk,"lastnode" ,true,UINT_MAX);
     }
-    if(sxml->ExistsElement(eleLine, "depth"))       { Depth=sxml->ReadElementDouble(eleLine,"depth","value",true,DBL_MAX); }
-    if(sxml->ExistsElement(eleLine, "length"))      { UnstrLen=sxml->ReadElementDouble(eleLine,"length","value",true,DBL_MAX); }
-    if(sxml->ExistsElement(eleLine, "segments"))    { N=sxml->ReadElementUnsigned(eleLine,"segments","value",true,0); }
-
-    if(UnstrLen==DBL_MAX)Run_Exceptioon(fun::PrintStr("The unstretched length cannot be 0 (line_id=%d)",Idl));
-    if(N==0)             Run_Exceptioon(fun::PrintStr("The number of segments cannot be 0 (line_id=%d)",Idl));
+    const bool uselength=sxml->ExistsElement(eleLine,"length");
+    const bool usepretension=sxml->ExistsElement(eleLine,"pretension");
+    if(uselength && usepretension)Run_ExceptioonFile("Define only one of <length> or <pretension> in <line>.",sxml->ErrGetFileRow(eleLine));
+    if(uselength) {
+      UnstrLen=sxml->ReadElementDouble(eleLine,"length","value",true,DBL_MAX);
+      Pretension=DBL_MAX;
+    }
+    if(usepretension) {
+      Pretension=sxml->ReadElementDouble(eleLine,"pretension","value",true,DBL_MAX);
+      UnstrLen=DBL_MAX;
+    }
 
     //-Checks if the output Channels are right
     CheckChannels(sxml,eleLine);
 
     //-Stores the elements of the line
-    OutputLine=sxml->GetAttributeBool(eleLine,"savedata",true,true);
-
-    //PRINT: look num of line executed
-    if(Debug) Log->PrintfDbg("\tReadLine()-num: %d\n",Idl);
+    SvOutputLine=sxml->GetAttributeBool(eleLine,"savedata",true,true);
+    SvOutputNode=SvOutputLine && (Channels.length()>=1) && Channels[0]!='-';
 
     //-Reads the connections of the ILine
     std::vector<IConnection*> connections_temp;
@@ -339,12 +381,12 @@ void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine
     while(ele && ConnectionCount<=2){
       const std::string elename=ele->Value();
         if(elename.length()>2 && (fun::StrLower(elename.substr(0,3))=="fix") && sxml->CheckElementActive(ele)){
-        IConnection* c=new IConnection(Log,TpConnection::fixed);
+        IConnection* c=new IAnchor(Log);
         c->LoadXml(sxml,place,ele,(unsigned)connections_temp.size());//Build Fix IConnection
         connections_temp.push_back(c); //Pointer to Fix connection
         AnchCount++; ConnectionCount++;
       }else if(elename.length()>5 && (fun::StrLower(elename.substr(0,6))=="vessel") && sxml->CheckElementActive(ele)){
-        IConnection* c=new IConnection(Log,TpConnection::vessel);
+        IConnection* c=new IFairlead(Log);
         c->LoadXml(sxml,place,ele,(unsigned)connections_temp.size()); //Build VesselConnection
         connections_temp.push_back(c); //Pointer to Vessel connection
         FairFlag=true; FairCount++; ConnectionCount++;
@@ -360,16 +402,13 @@ void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine
     
     //-Stores the number of connections read
     ConnectionCount=(unsigned)connections_temp.size();
-    if(ConnectionCount!=2) Run_Exceptioon(fun::PrintStr("Only 2 connections are allowed. Found: %d (line_id=%d)",ConnectionCount,Idl));
+    if(ConnectionCount!=2) Run_Exceptioon(fun::PrintStr("Only 2 connections are allowed. Found: %d (line=%d)",ConnectionCount,Idl));
     ConfigLine(connections_temp);
 
-    //PRINT: look Number and types of Connections
-    if(Debug) {
-      for(unsigned i=0; i<ConnectionCount; i++) {
-        Log->PrintfDbg("\t\tconnection: %d Type: %d\n",connections_temp[i]->GetId(),connections_temp[i]->GetType());
-        Log->PrintfDbg("\t\t\tx= %.4f ; y= %.4f ; z= %.4f\n",connections_temp[i]->GetX(),connections_temp[i]->GetY(),connections_temp[i]->GetZ());
-      }
-    }
+    //-Configures the pre-tensioned line
+    ApplyPretensionLength();
+    if(UnstrLen==DBL_MAX)Run_Exceptioon(fun::PrintStr("Define <length> or <pretension> for line %d.",Idl));
+
     connections_temp.clear();
     CheckInputParameters();
   }
@@ -381,42 +420,42 @@ void ILine::ConfigLine(vector<IConnection*> connections){
   std::string function="ConfigLine";
   IConnection* con0=connections[0];
   IConnection* con1=connections[1];
-  AnchConnect=NULL;
-  FairConnect=NULL;
+  StartNode=NULL;
+  EndNode=NULL;
 
   if(con0->IsVessel() && !con1->IsVessel()) {
-    AnchConnect=con1;
-    FairConnect=con0;
+    StartNode=con1;
+    EndNode=con0;
   }
   else if(con1->IsVessel() && !con0->IsVessel()) {
-    AnchConnect=con0;
-    FairConnect=con1;
+    StartNode=con0;
+    EndNode=con1;
   }
   else if(con0->IsFixed() && !con1->IsFixed()) {
-    AnchConnect=con0;
-    FairConnect=con1;
+    StartNode=con0;
+    EndNode=con1;
   }
   else if(con1->IsFixed() && !con0->IsFixed()) {
-    AnchConnect=con1;
-    FairConnect=con0;
+    StartNode=con1;
+    EndNode=con0;
   }
   else {
-    if(con0->GetZ()<=con1->GetZ()) { AnchConnect=con0; FairConnect=con1; }
-    else                           { AnchConnect=con1; FairConnect=con0; }
+    if(con0->GetZ()<=con1->GetZ()) { StartNode=con0; EndNode=con1; }
+    else                           { StartNode=con1; EndNode=con0; }
   }
   
-  if (!AnchConnect || !FairConnect) Run_Exceptioon(fun::PrintStr("A connection is missing (line_id=%d)",Idl));
+  if(!StartNode || !EndNode) Run_Exceptioon(fun::PrintStr("A connection is missing (line=%d)",Idl));
   //-Sets the id number of connection
-  //AnchConnect->SetId(0);  
-  //FairConnect->SetId(1);  
+  //StartNode->SetId(0);  
+  //EndNode->SetId(1);  
 
   //-Sets the node position
-  AnchConnect->SetNode(0);
-  FairConnect->SetNode(N);
+  StartNode->SetNode(0);
+  EndNode->SetNode(N);
   //-Stores the Connections
   Connections.clear();
-  Connections.push_back(AnchConnect); //assign Start IConnection to the array
-  Connections.push_back(FairConnect); //assign End IConnection to the array
+  Connections.push_back(StartNode); //assign Start IConnection to the array
+  Connections.push_back(EndNode);   //assign End IConnection to the array
 }
 
 //====================================================================================
@@ -435,30 +474,61 @@ IConnection* ILine::SearchConnect(const unsigned ref,std::vector<IConnection*> c
 }
 
 //==============================================================================
+/// Computes unstretched length from the target initial pretension.
+//==============================================================================
+void ILine::ApplyPretensionLength() {
+  if(Pretension==DBL_MAX)return;
+  if(Pretension<0)Run_Exceptioon(fun::PrintStr("The pretension must be zero or positive (line=%d).",Idl));
+  if(!StartNode || !EndNode)Run_Exceptioon(fun::PrintStr("Cannot compute pretension without two connections (line=%d).",Idl));
+
+  const double dx=StartNode->GetX()-EndNode->GetX();
+  const double dy=StartNode->GetY()-EndNode->GetY();
+  const double dz=StartNode->GetZ()-EndNode->GetZ();
+  const double distance=sqrt(dx*dx+dy*dy+dz*dz);
+  if(distance<=0)Run_Exceptioon(fun::PrintStr("Cannot compute pretension with zero distance between connections (line=%d).",Idl));
+
+  double ea=Ea;
+  if(ea==DBL_MAX) {
+    if(E==DBL_MAX || D==DBL_MAX)Run_Exceptioon(fun::PrintStr("Cannot compute pretension length without <ea> or <e> and <diameter> (line=%d).",Idl));
+    const double area=PI/4.*D*D;
+    ea=E*area;
+  }
+  if(ea<=0)Run_Exceptioon(fun::PrintStr("The axial stiffness must be greater than zero to compute pretension (line=%d).",Idl));
+
+  //-Calculates the unstretched length from the target pretension
+  UnstrLen=distance/(1.0+Pretension/ea);
+  
+  if(Debug) {
+    Log->Printf("Line %u pretension: target=%g [N], distance=%g [m], unstretched length=%g [m], EA=%g [N]",
+      Idl,Pretension,distance,UnstrLen,ea);
+  }
+}
+
+//==============================================================================
 /// Checks if the input parameters are into the range
 //==============================================================================
 void ILine::CheckInputParameters() {
   std::string function="CheckInputParameters";
   
   //-Checks distance between 2 points
-  const double dx=AnchConnect->GetX()-FairConnect->GetX();
-  const double dy=AnchConnect->GetY()-FairConnect->GetY();
-  const double dz=AnchConnect->GetZ()-FairConnect->GetZ();
+  const double dx=StartNode->GetX()-EndNode->GetX();
+  const double dy=StartNode->GetY()-EndNode->GetY();
+  const double dz=StartNode->GetZ()-EndNode->GetZ();
   const double distance=sqrt(dx*dx+dy*dy+dz*dz); //distance between nodeAnch and nodeFair
   const double tol=max(1e-9,distance*1e-9);
   
-  if(UnstrLen+tol<distance) { 
-    string tex="The unstretched length of the line "+fmdp::ToString(Idl) 
-     +" should be at least of "+fmdp::ToString(distance)+"m.";
-    //Run_Exceptioon(tex); 
-    Log->PrintfWarning("%s",tex.c_str());
-  }
-  if(BreakNodeFirst>N) {
-    Run_Exceptioon(fun::PrintStr("The first break node %u is out of range for the line %d.",BreakNodeFirst,Idl));
-  }
-  if(BreakNodeLast!=UINT_MAX && BreakNodeLast<BreakNodeFirst) {
-    Run_Exceptioon(fun::PrintStr("The last break node %u is lower than the first break node %u for the line %d.",BreakNodeLast,BreakNodeFirst,Idl));
-  }
+  //-Checks the input parameters
+  if(UnstrLen<=0) 
+    Run_Exceptioon(fun::PrintStr("The unstretched length must be greater than zero (line=%d).",Idl));
+  if(Pretension==DBL_MAX && UnstrLen+tol<distance) 
+    Log->PrintfWarning(fun::PrintStr("The unstretched length should be at least of %g m (line=%d).",distance,Idl).c_str());
+  if(BreakNodeFirst>N) 
+    Run_Exceptioon(fun::PrintStr("The first break node %u is out of range (line=%d).",BreakNodeFirst,Idl));
+  if(BreakNodeLast!=UINT_MAX && BreakNodeLast<BreakNodeFirst) 
+    Run_Exceptioon(fun::PrintStr("The last break node %u is lower than the first break node %u  (line=%d).",BreakNodeLast,BreakNodeFirst,Idl));
+  if(UseBending && BendStiff<=0) 
+    Run_Exceptioon(fun::PrintStr("The bending stiffness must be greater than zero when bending is enabled (line=%d).",Idl));
+  
 }
 
 //==============================================================================
@@ -529,11 +599,22 @@ std::vector<IConnection*> ILine::GetConnConnects(unsigned ref) const{
 //==============================================================================
 void ILine::CheckDtMRelationship() {
   const double dtini=Env->GetDtM0();
-  const double mass_w=abs(Rho-Env->GetRho_w())*A; //Mass in water per length
-  const double fn_rads=((2*N)/UnstrLen)*(sqrt(Ea/mass_w));
-  const double fn_eq=fmdp::RadToHertz(fn_rads)*10; //Frequency in Hertz
-  const double dtnew=(1/fn_eq)/10; // Decrease dt to guarantee the working system
-  Env->SetDtM0(min(dtini,dtnew));
+  if(!N || UnstrLen<=0 || Ea<=0)return;
+
+  constexpr double safety_factor=30.0; // Number of time steps per highest axial period.
+  const double mu_line=Rho*A; // Inertial line mass per length [kg/m].
+  const double mu_added=max(0.0,Cat)*Env->GetRho_w()*A; // Axial added mass per length [kg/m].
+  const double mu_eff=max(mu_line+mu_added,1e-12);
+  const double fn_rads=((2.0*N)/UnstrLen)*sqrt(Ea/mu_eff);
+  const double fn_hz=fmdp::RadToHertz(fn_rads);
+  const double dtnew=(fn_hz>0? 1.0/(fn_hz*safety_factor): dtini);
+
+  if(dtini<=0 || dtnew<dtini) Env->SetDtM0(dtnew);
+
+  if(Debug) {
+    Log->Printf("Line %u dtM auto: dtini=%g dtnew=%g EA=%g N=%u L=%g mu_line=%g mu_added=%g safety=%g",
+      Idl,dtini,dtnew,Ea,N,UnstrLen,mu_line,mu_added,safety_factor);
+  }
 }
 
 //==============================================================================
@@ -548,13 +629,15 @@ void ILine::Setup(std::string& dir,IEnvironment* env_in,IWaves* waves_in
   //-If this line is connected to a body
   if(body_in)BodyId=body_in->GetPtrRef();
 
-  ConfigDepth(env_in,body_in);
-  
-  Zmin=(Env->GetFreeSurface()-(Depth)); ///<Gets the minimum position at z for contacts with ground
-  A=(PI/4.*D*D); //<Area 
+  if(Env->GetUseSeaFloorGeo()){
+    if(Depth==DBL_MAX && Env->GetWaterDepth()!=DBL_MAX) Depth=Env->GetWaterDepth();
+  }
+  else{
+    ConfigDepth(env_in,body_in);
+    Zmin=(Env->GetFreeSurface()-(Depth)); ///<Gets the minimum position at z for contacts with ground
+  }
 
-  //PRINT: look when ILine::Setup() is executed
-  if(Debug) Log->PrintfDbg("\tLine::setup()-Number: %d\n",Idl);
+  A=(PI/4.*D*D); //<Area 
 
   // ================== set up properties ===========  
 
@@ -568,7 +651,7 @@ void ILine::Setup(std::string& dir,IEnvironment* env_in,IWaves* waves_in
   const double temp_c=C; //Stores BA/-Zeta – the line internal damping (Ns)
   C=C/A;
 
-  if(Env->GetDtMauto())CheckDtMRelationship();
+  if(Env->GetDtMauto()) CheckDtMRelationship();
   AllocateMemoryVectors();
 
   //- Sets the wave elevation at the free surface
@@ -578,7 +661,6 @@ void ILine::Setup(std::string& dir,IEnvironment* env_in,IWaves* waves_in
   if(temp_c<0) {
     const double zEta=-temp_c; // desired damping ratio
     C=zEta*UnstrLen/N*sqrt(E*Rho);   // Rho=w/A
-    if(misc::wordy>1) Log->Printf("Line %u damping set to %.f Ns.\n",Idl,C); //wordy is in Misc.h
   }
 
   for(unsigned i=0; i<N; i++) {
@@ -595,11 +677,6 @@ void ILine::SetupWaves(double* Ucurrent_in,float dt_in) {
   WaveDT=dt_in; // new variable for wave time step (should be same as WaveDT I think...)  
 
   if(Env->GetWaveKin()>0) Log->PrintWarning("Dummy function called when waves are supposed to be enabled!");
-
-  if (misc::wordy>1) {
-    Log->Printf("Setting up wave variables for ILine %u",Idl);
-    Log->Printf("Nt= %d, and WaveDT= %.f, Depth= %.f\n",Nt,WaveDT,Depth);
-  }
 
   Nw=0; // use no components since not worrying about wave kinematics
   Nt=2; // this is a new variable containing the Number of wave time steps to be calculated
@@ -621,15 +698,12 @@ void ILine::Initialize(double* X) {
   std::string function="Initialize";
 
   // set end node positions and velocities from connect objects
-  //TODO: check these functions
-  AnchConnect->GetConnectState(R[0],Rd[0]);
-  FairConnect->GetConnectState(R[N],Rd[N]);
+  StartNode->GetConnectState(R[0],Rd[0]);
+  EndNode->GetConnectState(R[N],Rd[N]);
 
   //  cout << "IT: " << Zmin << ";  X= "<< R[0].x<< " ; Y= "<< R[0].y << " ; Z= "<< R[0].z << "-I: " <<0 <<endl ;
-  if(-(Depth)>R[0].z) { 
-    string tex=fun::PrintStr("Error: water depth is shallower than the anchor height (line_id=%d)",Idl);
-    Run_Exceptioon(tex); 
-  }
+  if(!Env->GetUseSeaFloorGeo() && -(Depth)>R[0].z) 
+    Run_Exceptioon(fun::PrintStr("The depth is less than the anchor Z-position (line=%d)",Idl)); 
 
   // try to calculate initial line profile using catenary routine (from FAST v.7)
   // note: much of this function is adapted from the FAST source code
@@ -645,9 +719,8 @@ void ILine::Initialize(double* X) {
   const double Distance=sqrt(XF*XF+ZF*ZF);
   const double DistTol=max(Tol,Distance*1e-9);
 
-  if(UnstrLen+DistTol<Distance) {
+  if(Pretension==DBL_MAX && UnstrLen+DistTol<Distance) 
     Log->PrintfWarning("The unstretched length of the line %u should be at least of %gm.",Idl,Distance);
-  }
 
   vector<double> snodes(N+1,0.0);             // locations of line nodes along line length-evenly distributed here 
   for(unsigned i=1; i<=N; i++) { snodes[i]=snodes[i-1]+L[i-1]; }
@@ -659,10 +732,17 @@ void ILine::Initialize(double* X) {
   vector<double> Zl(N+1,0.0);
   vector<double> Te(N+1,0.0);
 
-  const bool linearic=((AnchConnect->IsConnect() && FairConnect->IsConnect()) || UnstrLen<=Distance+DistTol);
+  //TODO: when connect-connect could be a catenary or not? 
+  // if not, we should not even try to call the catenary function and just do linear spacing.  
+  // For now, we will just check if both ends are connected (which is the case for connect-connect) and if so, 
+  // skip the catenary calculation and just do linear spacing.  
+  // We will also skip the catenary calculation if the distance between the endpoints is very close to the unstretched length 
+  // (since in that case the solution is basically a straight line and the catenary solution can be ill-conditioned).
+  const bool linearic=((StartNode->IsConnect() && EndNode->IsConnect()) || UnstrLen<=Distance+DistTol);
 
   if(XF==0.0) {  // if the current body line is exactly vertical; thus, the solution below is ill-conditioned because the orientation is undefined; so set it such that the tensions and nodal positions are only vertical
-    COSPhi=0.0;   SINPhi=0.0;
+    COSPhi=0.0;   
+    SINPhi=0.0;
   }
   else {   // The current body line must not be vertical; use simple trigonometry
     COSPhi=(R[N].x-R[0].x)/XF;
@@ -678,7 +758,7 @@ void ILine::Initialize(double* X) {
     }
   }
   else {  // otherwise just stretch the nodes between the endpoints linearly and hope for the best
-    if(misc::wordy>0)Log->Printf("Using linear node spacing for ILine %u.",Idl);
+    if(Debug)Log->Printf("Using linear node spacing for ILine %u.",Idl);
     for(unsigned i=1; i<N; i++) {
       R[i].x=R[0].x+(R[N].x-R[0].x)*(float(i)/float(N));
       R[i].y=R[0].y+(R[N].y-R[0].y)*(float(i)/float(N));
@@ -745,6 +825,14 @@ tdouble3 ILine::GetNodeVel(unsigned n)const {
 tdouble3 ILine::GetNodeForce(unsigned n)const {
   if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   return TDouble3(Fnet[n].x,Fnet[n].y,Fnet[n].z); 
+}
+
+//==============================================================================
+/// Function to return the bending force of any node along the line
+//==============================================================================
+tdouble3 ILine::GetNodeBendingForce(unsigned n)const {
+  if(n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
+  return TDouble3(Bm[n].x,Bm[n].y,Bm[n].z);
 }
 
 //==============================================================================
@@ -862,6 +950,28 @@ void ILine::ScaleDrag(double scaler) {
 }
 
 //==============================================================================
+/// Computes discrete bending forces on nodes.
+//==============================================================================
+void ILine::ComputeBendingForces(){
+  std::fill(Bm.begin(),Bm.end(),TDouble3(0));
+  if(!UseBending || BendStiff<=0 || N<2)return;
+
+  const double ltol=max(1e-9,(N? UnstrLen/double(N): UnstrLen)*1e-9);
+  for(unsigned i=1;i<N;i++){
+    const double l0=max(Lstr[i-1],ltol);
+    const double l1=max(Lstr[i  ],ltol);
+    const double lmean=max(0.5*(l0+l1),ltol);
+    const tdouble3 q0=(R[i  ]-R[i-1])*(1.0/l0);
+    const tdouble3 q1=(R[i+1]-R[i  ])*(1.0/l1);
+    const tdouble3 f=(q1-q0)*(BendStiff/(lmean*lmean));
+
+    Bm[i  ]=Bm[i  ]+f;
+    Bm[i-1]=Bm[i-1]-f*0.5;
+    Bm[i+1]=Bm[i+1]-f*0.5;
+  }
+}
+
+//==============================================================================
 // This is the big function that updates the States
 //==============================================================================
 void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
@@ -870,8 +980,8 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
   TimeStep=time;
   const double ltol=max(1e-9,(N? UnstrLen/double(N): UnstrLen)*1e-9);
 
-  AnchConnect->GetConnectState(R[0],Rd[0]);
-  FairConnect->GetConnectState(R[N],Rd[N]);
+  StartNode->GetConnectState(R[0],Rd[0]);
+  EndNode->GetConnectState(R[N],Rd[N]);
 
   //-Set interior node positions and velocities
   for(unsigned i=1; i<N; i++) {
@@ -881,11 +991,11 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     R[i] =TDouble3(X[pidx+0],X[pidx+1],X[pidx+2]); // get positions
     Rd[i]=TDouble3(X[vidx+0],X[vidx+1],X[vidx+2]); // get velocities
   }
-  for(unsigned i=0; i<=N; i++) {
-    if(!fmdp::IsFinite(R[i]) || !fmdp::IsFinite(Rd[i])) {
-      Run_Exceptioon(fun::PrintStr("A non-finite state was detected in node %d in the line %d (t=%gs).",i,Idl,TimeStep));
-    }
+  //-Checks for non-finite states
+  if(!fmdp::IsFinite(R) || !fmdp::IsFinite(Rd)) {
+    Run_Exceptioon(fun::PrintStr("A non-finite state was detected in the line %d (t=%gs).",Idl,TimeStep));
   }
+
   //-Calculate current (Stretched) segment lengths
   for(unsigned i=0; i<N; i++) {
     const tdouble3 lstr=(R[i+1]-R[i])*(R[i+1]-R[i]);
@@ -923,12 +1033,12 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     if(tstart<=TimeStep) {  // if wave kinematics time series have been precalculated.
       //-Loop through nodes 
       for(unsigned i=0; i<=N; i++) {
-        double depth=Depth;
+        double depth=(Env->GetUseSeaFloorGeo()? Env->GetSeaFloorDepth(R[i]): Depth);
         Zeta[i]=Waves->CalculateEtaS(R[i],time,depth);
         U[i]   =Waves->CalculateWaveVel(Env->GetG(),Zeta[i],depth,TimeStep-tstart,R[i]);
         //Ud[i]  =TDouble3(U[i].x/dt,0,U[i].z/dt);
       }
-      if(misc::wordy>2 && Idl==1)  Log->Printf("t=%.f, U[4][0]= %.f\n",TimeStep,U[4].x);
+      if(Debug && Idl==1)  Log->Printf("t=%.f, U[4][0]= %.f\n",TimeStep,U[4].x);
     }
   }
 
@@ -950,8 +1060,13 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     Td[i]=(R[i+1]-R[i])*C*A*(Ldstr[i]/L[i])/Lstr[i]; 
   }
 
+  //-Checks for line for breaking tension
   CheckTension(icgen);
 
+  //-Calculate bending forces if needed
+  ComputeBendingForces();
+
+  //-Get environmental parameters for hydrodynamic force calculations
   const double rhow=Env->GetRho_w();
   const double g   =Env->GetG();
   const double kb  =Env->GetKb();
@@ -1005,10 +1120,12 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     else          Aq[i]=aq*rhow*(1.+Cat)*0.5*(V[i]+V[i-1]);
 
     // bottom contact (stiffness and damping, vertical-only for now)-updated for general case of potentially anchor or fairlead end in contact
-    if(R[i].z<Zmin) {
-      if     (i==0) B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(L[i]);//B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i-1]); //-ERROR if i==0 => L[i-1] -> segmentation fault
-      else if(i==N) B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i-1]);
-      else          B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i]+D*L[i-1]);
+    B[i]=TDouble3(0); // initialize to 0 and then add forces if in contact with bottom
+    const double zfloor=(UseContact? (Env->GetUseSeaFloorGeo()? Env->GetSeaFloorZ(R[i].x,R[i].y): Zmin): -DBL_MAX);
+    if(UseContact && R[i].z<zfloor) {
+      if     (i==0) B[i].z=((zfloor-R[i].z)*kb-Rd[i].z*cb)*0.5*(L[i]);//B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i-1]); //-ERROR if i==0 => L[i-1] -> segmentation fault
+      else if(i==N) B[i].z=((zfloor-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i-1]);
+      else          B[i].z=((zfloor-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i]+D*L[i-1]);
 
       // new rough-draft addition of seabed friction
       //double FrictionCoefficient=0.5;                  // just using one coefficient to start with          
@@ -1028,13 +1145,13 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
       B[i].x=-FrictionForce*Rd[i].x/BottomVel;
       B[i].y=-FrictionForce*Rd[i].y/BottomVel;
     } 
-    else B[i]=TDouble3(0);
 
     // total forces
-    if     (i==0) Fnet[i]= T[i  ]        +Td[i  ]      +W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i];
-    else if(i==N) Fnet[i]=(T[i-1]*(-1))  -Td[i-1]      +W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i];
-    else          Fnet[i]= T[i  ]-T [i-1]+Td[i]-Td[i-1]+W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i];
+    if     (i==0) Fnet[i]= T[i  ]        +Td[i  ]      +W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i]+Bm[i];
+    else if(i==N) Fnet[i]=(T[i-1]*(-1))  -Td[i-1]      +W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i]+Bm[i];
+    else          Fnet[i]= T[i  ]-T [i-1]+Td[i]-Td[i-1]+W[i]+(Dp[i]+Dq[i]+Ap[i]+Aq[i])+B[i]+Bm[i];
 
+    // if the line is broken, set forces in the broken segment to zero
     const bool broken_end=(Broken && ((i==0 && BrokenSeg==0) || (i==N && BrokenSeg==N-1)));
     if(broken_end) Fnet[i]=TDouble3(0);
     
@@ -1052,7 +1169,6 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
 
     if(Debug)VisuProperties(i);
   }
-  //-Checks the tension in the connections
 }
 
 //============================================================================================
@@ -1181,13 +1297,17 @@ void ILine::VisuConfig()const{
   Log->Printf("    MassDenInAir..: %g [kg/m]",MassDenInAir);
   Log->Printf("    Density.......: %g [kg/m^3]",Rho);
   Log->Printf("    Break Tension.: %g [N]",BkTension);
+  Log->Printf("    Pretension....: %g [N]",Pretension);
+  if(UseBending)Log->Printf("    Bending.......: true  stiffness=%g",BendStiff);
+  else          Log->Printf("    Bending.......: false");
+  Log->Printf("    Bottom contact: %s",UseContact? "true": "false");
   Log->Printf("    Can...........: %g",Can);
   Log->Printf("    Cat...........: %g",Cat);
   Log->Printf("    Cdn...........: %g",Cdn);
   Log->Printf("    Cdt...........: %g",Cdt);
   Log->Print ("    Connections...: ");
-  Log->Printf("      Type:%s - Point(%s)",AnchConnect->GetTypeStr().c_str(),fun::Double3gStr(AnchConnect->GetPositions()).c_str());
-  Log->Printf("      Type:%s - Point(%s)",FairConnect->GetTypeStr().c_str(),fun::Double3gStr(FairConnect->GetPositions()).c_str());
+  Log->Printf("      Type:%s - Point(%s)",StartNode->GetTypeStr().c_str(),fun::Double3gStr(StartNode->GetPositions()).c_str());
+  Log->Printf("      Type:%s - Point(%s)",EndNode->GetTypeStr().c_str(),fun::Double3gStr(EndNode->GetPositions()).c_str());
 }
 
 //==============================================================================
@@ -1195,232 +1315,8 @@ void ILine::VisuConfig()const{
 //==============================================================================
 void ILine::VisuIniTen()const{
   Log->Printf("  Line %d:",Idl);
-  if(AnchConnect->GetType()!=TpConnection::connect)Log->Printf("    Point(%s): %g [N]",fun::Double3gStr(AnchConnect->GetPositions()).c_str(),GetTensionOutput(AnchConnect->GetNode()));
-  if(FairConnect->GetType()!=TpConnection::connect)Log->Printf("    Point(%s): %g [N]",fun::Double3gStr(FairConnect->GetPositions()).c_str(),GetTensionOutput(FairConnect->GetNode()));
-}
-
-//============================================================================================
-/// Write output file for line  (accepts time parameter since retained time value (t) 
-/// will be behind by one line time step
-//============================================================================================
-void ILine::WriteOutput(double timestep,double dt,double start,double finish,double next,bool icgen) {
-  // run through output flags
-  // if channel is flagged for output, write to file.
-  // Flags changed to just be one character (case sensitive) per output flag.  To match FASTv8 version.
-  // create output file for writing output (and write channel header and units lines) if applicable
-  std::string function="WriteOutput";
-  const double t=timestep;
-  bool savedata=false;
-  if(start<=timestep && timestep<=finish) savedata=next<=timestep;
-
-  //Clear Hydrodynamics from waves comming from IC's generation
-  if(icgen){
-    std::fill(U.begin() ,U.end() ,TDouble3(0));
-    std::fill(Ud.begin(),Ud.end(),TDouble3(0));
-  }
-
-  if(savedata) { // check it's not null.  Null signals no individual line output files
-    std::string chaninp=Channels;
-    if((chaninp.length()>=1) && chaninp[0]!='-') {
-      for(unsigned c=0; c<(unsigned)chaninp.length(); c++) {
-        const char ch=chaninp[c]; //takes a character
-        //-Save Positions
-        if(ch=='p'){
-          const string file=DirOut+fun::PrintStr("Line_%u_pos.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_pos.csv", "Saves position of the nodes.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<=N; i++) scsv << fun::PrintStr("pos_%d.x [m];pos_%d.y [m];pos_%d.z [m]",i,i,i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<=N; i++) scsv << R[i];
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-        //-Save Velocities
-        if(ch=='v'){
-          const string file=DirOut+fun::PrintStr("Line_%u_vel.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_vel.csv", "Saves velocities of the nodes.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<=N; i++) scsv << fun::PrintStr("vel_%d.x [m/s];vel_%d.y [m/s];vel_%d.z [m/s]",i,i,i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<=N; i++) scsv << Rd[i];
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-
-        //-Wave velocities
-        if(ch=='U'){
-          const string file=DirOut+fun::PrintStr("Line_%u_wavevel.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_wavevel.csv", "Saves wave velocities of the nodes.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<=N; i++) scsv << fun::PrintStr("wvel_%d.x [m/s];wvel_%d.y [m/s];wvel_%d.z [m/s]",i,i,i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<=N; i++) scsv << U[i];
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-        //-Hydro force
-        if(ch=='D'){
-          const string file=DirOut+fun::PrintStr("Line_%u_hydroforce.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_hydroforce.csv", "Saves hydro forces of the nodes.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<=N; i++) scsv << fun::PrintStr("hforce_%d.x [N];hforce_%d.y [N];hforce_%d.z [N]",i,i,i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<=N; i++) scsv << Dp[i]+Dq[i]+Ap[i]+Aq[i];
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-        //-Segment internal damping force
-        if(ch=='c'){
-          const string file=DirOut+fun::PrintStr("Line_%u_damping.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_damping.csv", "Saves internal damping of the segments.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<N; i++) scsv << fun::PrintStr("c_%d.x [N];c_%d.y [N];c_%d.z [N]",i,i,i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<N; i++) scsv << Dp[i]+Dq[i]+Ap[i]+Aq[i];
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-        //-Segment tensions
-        if(ch=='t'){
-          const string file=DirOut+fun::PrintStr("Line_%u_tension.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_tension.csv", "Saves tension of the segments.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<N; i++) scsv << fun::PrintStr("tension_%d [N]",i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<N; i++){
-            const tdouble3 Tmag_squared=T[i]*T[i];
-            scsv << sqrt(Tmag_squared.x+Tmag_squared.y+Tmag_squared.z);
-          }
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-        //-Segment strains
-        if(ch=='s'){
-          const string file=DirOut+fun::PrintStr("Line_%u_strain.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_strain.csv", "Saves strain of the segments.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<N; i++) scsv << fun::PrintStr("St_%d [-/s]",i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<N; i++) scsv << Lstr[i]/L[i]-1.0;
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-        //-Segment strain rates
-        if(ch=='d'){
-          const string file=DirOut+fun::PrintStr("Line_%u_strainrate.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_strainrate.csv", "Saves strain rates of the segments.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<N; i++) scsv << fun::PrintStr("dSt_%d [-/s]",i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<N; i++) scsv << Ldstr[i]/L[i];
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-        //-Bottom contact force
-        if(ch=='b'){
-          const string file=DirOut+fun::PrintStr("Line_%u_bottomcontact.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_bottomcontact.csv", "Saves bottom contact force of the nodes.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<=N; i++) scsv << fun::PrintStr("B_%d.x [N];B_%d.y [N];B_%d.z [N]",i,i,i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<=N; i++)  scsv << B[i];
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-        //-Fluid force
-        if(ch=='f'){
-          const string file=DirOut+fun::PrintStr("Line_%u_fluidvel.csv",Idl);
-          jcsv::JSaveCsv2 scsv(file,true,false);
-          if(!scsv.GetAppendMode()){
-            Log->AddFileInfo("Line_XX_fluidvel.csv", "Saves fluid force applied on the nodes.");
-            //-Saves head.
-            scsv.SetHead();
-            scsv << "time [s]";
-            for(unsigned i=0; i<=N; i++) scsv << fun::PrintStr("Fvel_%d.x [N];Fvel_%d.y [N];Fvel_%d.z [N]",i,i,i);
-            scsv << jcsv::Endl();
-          }
-          //-Saves data.
-          scsv.SetData();
-          scsv << t ;
-          for(unsigned i=0; i<=N; i++)  scsv << Fvel[i];
-          scsv << jcsv::Endl();
-          scsv.SaveData();
-        }
-      }
-    }
-  }
+  if(StartNode->GetType()!=TpConnection::connect)Log->Printf("    Point(%s): %g [N]",fun::Double3gStr(StartNode->GetPositions()).c_str(),GetTensionOutput(StartNode->GetNode()));
+  if(EndNode->GetType()!=TpConnection::connect)Log->Printf("    Point(%s): %g [N]",fun::Double3gStr(EndNode->GetPositions()).c_str(),GetTensionOutput(EndNode->GetNode()));
 }
 
 //============================================================================================
@@ -1438,10 +1334,12 @@ void ILine::VisuProperties(unsigned ini,unsigned end)const{
     printf("  Q....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    Q[i].x,   Q[i].y,   Q[i].z);
     printf("  T....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    T[i].x,   T[i].y,   T[i].z);
     printf("  Td...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Td[i].x,  Td[i].y,  Td[i].z);
+    printf("  V....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g)\n"      ,i,    V[i]);
     //-Nodes
     endn=endn+1;
     printf("  R....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    R[i].x,   R[i].y,   R[i].z);
     printf("  Rd...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Rd[i].x,  Rd[i].y,  Rd[i].z);
+    printf("  Bm...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Bm[i].x,  Bm[i].y,  Bm[i].z);
     printf("  W....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    W[i].x,   W[i].y,   W[i].z);
     printf("  U....:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,    U[i].x,   U[i].y,   U[i].z);
     printf("  Ud...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Ud[i].x,  Ud[i].y,  Ud[i].z);
@@ -1452,54 +1350,6 @@ void ILine::VisuProperties(unsigned ini,unsigned end)const{
     printf("  Dp...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Dp[i].x,  Dp[i].y,  Dp[i].z);
     printf("  Dq...:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Dq[i].x,  Dq[i].y,  Dq[i].z);
     printf("  Fvel.:\n");for(unsigned i=ini; i<endn; i++) printf("    [%u]:(%g,%g,%g)\n",i,   Fvel[i].x,Fvel[i].y,Fvel[i].z);
+    printf("\n");
   }
 }
-
-
-// new function to draw instantaneous line positions in openGL context
-#ifdef USEGL
-void ILine::drawGL(void) {
-  double maxTen=0.0;
-  double normTen;
-  double rgb[3];
-  for(unsigned i=0; i<=N; i++) {
-    double newTen=GetNodeTen(i);
-    if(newTen>maxTen) { maxTen=newTen; }
-  }
-
-  glColor3f(0.5,0.5,1.0);
-  glBegin(GL_LINE_STRIP);
-  for(unsigned i=0; i<=N; i++) {
-    glVertex3d(R[i].x,R[i].y,R[i].z);
-    if(i<N) {
-      normTen=GetNodeTen(i)/maxTen;
-      ColorMap(normTen,rgb);
-      glColor3d(rgb[0],rgb[1],rgb[2]);
-    }
-  }
-  glEnd();
-}
-
-void ILine::drawGL2(void) {
-  double maxTen=0.0;
-  double normTen;
-  double rgb[3];
-  for(unsigned i=0; i<=N; i++) {
-    double newTen=GetNodeTen(i);
-    if(newTen>maxTen) { maxTen=newTen; }
-  }
-  // line
-  for(unsigned i=0; i<N; i++) {
-    normTen=0.2+0.8*pow(GetNodeTen(i)/maxTen,4.0);
-    ColorMap(normTen,rgb);
-    glColor3d(rgb[0],rgb[1],rgb[2]);
-    Cylinder(R[i].x,R[i].y,R[i].z,R[i+1][0],R[i+1][1],R[i+1][2],27,0.5);
-  }
-  // velocity vectors
-  for(unsigned i=0; i<=N; i++) {
-    glColor3d(0.0,0.2,0.8);
-    double vscal=5.0;
-    Arrow(R[i].x,R[i].y,R[i].z,vscal*Rd[i].x,vscal*Rd[i].y,vscal*Rd[i].z,0.1,0.7);
-  }
-}
-#endif

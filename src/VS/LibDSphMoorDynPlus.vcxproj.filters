@@ -19,6 +19,14 @@
       <Filter>Common</Filter>
     </ClCompile>
     <ClCompile Include="..\source\Source_DSphMoorDynPlus\IWaves.cpp" />
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\ISeaFloorGeo.cpp" />
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\JBathymetryPos.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\JTrianglesMesh.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\IBathymetryContact.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\source\DSphMoorDynPlus.h" />
@@ -52,10 +60,21 @@
     <ClInclude Include="..\source\Source_DSphMoorDynPlus\TypesMoorDynPlus.h">
       <Filter>Common</Filter>
     </ClInclude>
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\ISeaFloorGeo.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\JBathymetryPos.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\JTrianglesMesh.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\IBathymetryContact.h" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Common">
       <UniqueIdentifier>{08443e72-abc7-423b-a731-6e1607fea01e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="DsTools">
+      <UniqueIdentifier>{c4e306b5-a2c4-472b-a9f5-8432c69fbc09}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>

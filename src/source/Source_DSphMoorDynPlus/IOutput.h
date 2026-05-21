@@ -69,7 +69,53 @@ public:
   void SetUnits    (const std::string units)  { Units=units;   }; ///<Sets the units
 };
 
-class IOutput : protected JObject
+class IOutputBase : protected JObject
+{
+public:
+  IOutputBase();
+  virtual ~IOutputBase();
+};
+
+class IOutput : public IOutputBase
+{
+public:
+  IOutput();
+  virtual ~IOutput();
+};
+
+class IOutputLine : public IOutput
+{
+public:
+  IOutputLine();
+  void SaveCsvTen(const std::string path,const IOutProperties* out_p,bool append,double timestep,double dt);
+  void SaveCsvFor(const std::string path,const IOutProperties* out_p,bool append,double timestep,double dt);
+  void SaveCsvVel(const std::string path,const IOutProperties* out_p,bool append,double timestep,double dt);
+  void SaveCsvPos(const std::string path,const IOutProperties* out_p,bool append,double timestep,double dt);
+  void SaveCsvBending(const std::string path,const IOutProperties* out_p,bool append,double timestep,double dt);
+};
+
+class IOutputNode : public IOutput
+{
+public:
+  IOutputNode();
+  void SaveCsv(ILine* line,double timestep,double dt,double start,double finish,double next,bool icgen=false);
+  void SaveCsvPos(ILine* line,double timestep);
+  void SaveCsvVel(ILine* line,double timestep);
+  void SaveCsvWaveVel(ILine* line,double timestep);
+  void SaveCsvHydroFor(ILine* line,double timestep);
+  void SaveCsvDamping(ILine* line,double timestep);
+  void SaveCsvTen(ILine* line,double timestep);
+  void SaveCsvStrain(ILine* line,double timestep);
+  void SaveCsvStrainRate(ILine* line,double timestep);
+  void SaveCsvBottomContact(ILine* line,double timestep);
+  void SaveCsvFluidVel(ILine* line,double timestep);
+  void SaveCsvBending(ILine* line,double timestep);
+  void SaveVtk(const std::string dirout,const std::vector<ILine*>& lines,unsigned numfile)const;
+  void SaveVtkMoorings(const std::string dirout,const std::vector<ILine*>& lines,unsigned numfile)const;
+  void SaveVtkNodes(const std::string dirout,const std::vector<ILine*>& lines,unsigned numfile)const;
+};
+
+class IOutputManager : protected IOutputBase
 {
 private:
   unsigned LineCount;   ///<Number of lines
@@ -82,22 +128,21 @@ private:
   std::string FileName; ///<Name of the csv file to save data
   std::string DataDir;  ///<Path of the folder to save data
 
+  std::vector<ILine*> Lines; ///<Lines selected for output.
   std::vector<IOutProperties*> OutProps; ///<Vector of output properties
+  IOutputLine OutputLine; ///<Writer for global line magnitudes.
+  IOutputNode OutputNode; ///<Writer for individual line-node channels.
 
   void Reset();
   void ReadXml(JXml* sxml,TiXmlElement* ele,std::vector<ILine*> lines); 
   void SetLinesSelected(IOutProperties* oProps,std::vector<ILine*> lines); 
 
 public:
-  IOutput(double timemax,double dtout);
-  virtual ~IOutput();
+  IOutputManager(double timemax,double dtout);
+  virtual ~IOutputManager();
   void LoadXml(JXml* sxml,const std::string& place,std::vector<ILine*> lines);
   void Setup(std::string dir);
-  void SaveCsv(double timestep,double dt);
-  void SaveCsvTen(const std::string path,const IOutProperties* out_p,double timestep,double dt);
-  void SaveCsvFor(const std::string path,const IOutProperties* out_p,double timestep,double dt);
-  void SaveCsvVel(const std::string path,const IOutProperties* out_p,double timestep,double dt);
-  void SaveCsvPos(const std::string path,const IOutProperties* out_p,double timestep,double dt);
+  void SaveCsv(double timestep,double dt,bool icgen=false);
 
   unsigned GetLineCount()const { return LineCount; }; ///<Returns the number of lines                    
   unsigned GetTypeCount()const { return TypeCount; }; ///<Returns the number of types    

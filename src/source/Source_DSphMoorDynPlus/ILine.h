@@ -45,6 +45,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 class IBody;
 class IConnection;
 class IEnvironment;
+class IOutputNode;
 class IQSlines;
 class IWaves;
 
@@ -70,8 +71,12 @@ public:
   double MassDenInAir; ///<Linear weight in air
   double C;            ///<The line internal damping (Ns)
   double BkTension;    ///<Maximum value of tension allowed
+  bool UseBending;     ///<Enables bending forces.
+  double BendStiff; ///<Bending stiffness coefficient.
+  bool UseContact;     ///<Enables bottom contact forces.
   unsigned N;          ///<Number of line segments 
   double UnstrLen;     ///<Length of line
+  double Pretension;    ///<Initial target tension used to compute unstretched length [N]
 
   std::string Channels;///<Node output properties
   
@@ -87,12 +92,14 @@ public:
 //********************************************************************************
 class ILine : protected ILineBase
 {
+  friend class IOutputNode; ///<IOutputNode needs to access the private attributes of ILine to write the output files
+
   // here is the numbering scheme (N segments per line):
   // [connect (node 0)]  --- segment 0 --- [ node 1 ] --- seg 1 --- [node2] --- ... --- seg n-2 --- [node n-1] --- seg n-1 ---  [connect (node N)]
 private:
   double DtOut;        ///<Time step for write
-  bool OutputLine;     ///<Indticates if this line will be stored in the csv file. default=true
-  bool OutputNode;     ///<Indticates if the nodes of this line will be stored in the csv files. default=true
+  bool SvOutputLine;     ///<Indticates if this line will be stored in the csv file. default=true
+  bool SvOutputNode;     ///<Indticates if the nodes of this line will be stored in the csv files. default=true
   std::string DirOut;
 
   bool Disabled;       ///<Indicates if the line was broken
@@ -120,8 +127,8 @@ private:
   std::vector<tdouble3> Q;  ///<Unit tangent vectors for each segment [count: N+1]
 
   std::vector<IConnection*> Connections; ///<Array of Connections
-  IConnection* AnchConnect; ///<Pointer to anchor connection
-  IConnection* FairConnect; ///<pointer to fairlead connection
+  IConnection* StartNode; ///<Start node connection (node 0).
+  IConnection* EndNode;   ///<End node connection (node N).
 
   unsigned Idl;             ///<ILine "number" id
   unsigned ConnectionCount; ///<Total number of IConnection objects
@@ -142,8 +149,8 @@ private:
   tdouble3 aq; ///<axial component of absolute acceleration
 
   // forces 
-  std::vector<tdouble3> T;  ///< [count: N]
-  std::vector<tdouble3> Td; ///< [count: N]
+  std::vector<tdouble3> T;  ///< Line tension [count: N]
+  std::vector<tdouble3> Td; ///< Line internal damping force [count: N]
   //std::vector<double> Tmag; ///<Segment tension magnitude [count: N]
   std::vector<tdouble3> W;  ///<Node weight [count: N+1]
 
@@ -152,6 +159,7 @@ private:
   std::vector<tdouble3> Ap; ///<Node added mass forcing (transverse) [count: N+1]
   std::vector<tdouble3> Aq; ///<Node added mass forcing (axial) [count: N+1]
   std::vector<tdouble3> B;  ///<Node bottom contact force [count: N+1]
+  std::vector<tdouble3> Bm; ///<Node bending force [count: N+1]
 
   std::vector<tdouble3> Fnet; ///<total force on node [count: N+1]
 
@@ -218,9 +226,11 @@ private:
   void CalculateMassMatrix();
   void CheckInputParameters();
   void CheckDtMRelationship();
+  void ApplyPretensionLength();
   void ConfigLine(std::vector<IConnection*> connections);
   void CopyFrom(const ILineBase* lineDef);
   double CalculateVOFSeg(double n1z,double n2z,double hswl)const;
+  void ComputeBendingForces();
 
   IConnection* SearchConnect(const unsigned ref,std::vector<IConnection*> connects); 
 
@@ -237,6 +247,7 @@ public:
   tdouble3 GetNodePos       (unsigned n)const;  
   tdouble3 GetNodeVel       (unsigned n)const;
   tdouble3 GetNodeForce     (unsigned n)const;
+  tdouble3 GetNodeBendingForce(unsigned n)const;
   double   GetNodeTen       (unsigned n)const; 
   double   GetNodeStrain    (unsigned n)const; 
   double   GetTensionOutput (unsigned n)const; 
@@ -254,7 +265,6 @@ public:
 
   void ScaleDrag(double scaler);
   void DoRHS(const double* X,double* Xd,double time,double dt,bool icgen=false);
-  void WriteOutput(double timestep,double dt,double start,double finish,double next,bool icgen=false);
   void GetFASTtens(float* FairHTen,float* FairVTen,float* AnchHTen,float* AnchVTen); 
   void GetAnchStuff(tdouble3 & fnet,tmatrix3d& mass); 
   void GetFairStuff(tdouble3 & fnet,tmatrix3d& mass);
@@ -265,8 +275,10 @@ public:
   void VisuConfig()const;
   void VisuIniTen()const;
 
-  IConnection* GetAnchConnect()const  {return AnchConnect;} ///<Returns a pointer to Anch connect
-  IConnection* GetFairConnect()const  {return FairConnect;} ///<Returns a pointer to Fair connect
+  IConnection* GetStartNode()const {return StartNode;} ///<Returns start node connection
+  IConnection* GetEndNode()const   {return EndNode;}   ///<Returns end node connection
+  IConnection* GetAnchConnect()const  {return StartNode;} ///<Compatibility: returns start connect
+  IConnection* GetFairConnect()const  {return EndNode;}   ///<Compatibility: returns end connect
 
   double   GetRho()const                 { return Rho;             } ///<Returns the density
   unsigned GetNConnections()const        { return ConnectionCount; } ///<Returns the number of connections
@@ -282,7 +294,8 @@ public:
   double   GetBreakTension()const        { return BkTension;       } ///<Returns true if the line is broken,else returns false
   bool     GetUseConnect()const          { return ConnectFlag;     } ///<Returns true if this line has a connect connection
   bool     GetUseFair()const             { return FairFlag;        } ///<Returns true if this line has a fair connection
-  bool     GetUseOutput()const           { return OutputLine;      } ///<Returns true if will store data of this line
+  bool     GetUseOutputLine()const       { return SvOutputLine;    } ///<Returns true if will store data of this line
+  bool     GetUseOutputNode()const       { return SvOutputNode;    } ///<Returns true if node output will be stored
   double   GetM(const unsigned seg)const { return M[seg].a11;      } ///<Returns the Mass of one segment
   double   GetV(const unsigned seg)const { return V[seg];          } ///<Returns the Volumn of one segment
   bool     IsSegmentBroken(const unsigned seg)const { return Broken && seg==BrokenSeg; } ///<Returns true when segment is broken
@@ -290,6 +303,7 @@ public:
   std::vector<tdouble3> GetNodePos()     const{ return R;             } ///<Returns node positions 
   std::vector<tdouble3> GetNodeVel()     const{ return Rd;            } ///<Returns node velocities 
   std::vector<tdouble3> GetNodeForce()   const{ return Fnet;          } ///<Returns node forces 
+  std::vector<tdouble3> GetNodeBendingForce()const{ return Bm;         } ///<Returns node bending forces
   std::vector<tdouble3> GetNodeFluidVel()const{ return Fvel;          } ///<Returns node forces 
 
   void SetNodeFluidVel(unsigned n,tdouble3 vel); ///<Sets node velocities 
@@ -304,11 +318,6 @@ public:
   std::vector<IConnection*> GetConnections()const{return Connections;} ///<Returns the array of Connections
  
   void VisuProperties(unsigned ini=0,unsigned end=UINT_MAX)const;
-
-#ifdef USEGL  
-  void drawGL(void);
-  void drawGL2(void);
-#endif
 };
 
 #endif

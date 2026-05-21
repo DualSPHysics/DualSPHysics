@@ -133,7 +133,7 @@ JDsMooredFloatings::JDsMooredFloatings(std::string dircase,std::string casename
   ,TimeMax(timemax),DtOut(dtout)
 {
   ClassName="JDsMooredFloatings";
-  MoorDynPlusReady=false;
+  MoorDynPlusReady=RestoreFairs=false;
   FairArrays=NodeArrays=false;
   FairNftm=LineCount=NodeCount=0;
   FairFtmNum=NULL;
@@ -190,7 +190,7 @@ unsigned JDsMooredFloatings::GetFloatingByMkbound(word mkbound)const{
 /// Reads list of mooredfloatings in the XML node.
 //==============================================================================
 void JDsMooredFloatings::ReadXml(const JXml* sxml,TiXmlElement* lis){
-  sxml->CheckElementNames(lis,true,"moordynplus moordyn start savevtk_lines savevtk_moorings savecsv_points savevtk_points savevtk_nodes savevtk_geo sphfluidvel mooredfloatings");
+  sxml->CheckElementNames(lis,true,"moordynplus moordyn start savevtk_lines savevtk_moorings savecsv_points savevtk_points savevtk_nodes reset_moorings sphfluidvel mooredfloatings");
   //-Loads configuration file for MoorDynPlus solver.
   if(sxml->CheckElementActive(lis,"moordyn")) Run_Exceptioon(fun::PrintStr("Option <moordyn> is deprecated, use <moordynplus> instead."));
   if(sxml->CheckElementActive(lis,"moordynplus")){
@@ -213,6 +213,7 @@ void JDsMooredFloatings::ReadXml(const JXml* sxml,TiXmlElement* lis){
   SvVtkNodes=sxml->ReadElementBool(lis,"savevtk_nodes","value",true,true);
   SvCsvPoints=sxml->ReadElementBool(lis,"savecsv_points","value",true,true);
   SvVtkPoints=sxml->ReadElementBool(lis,"savevtk_points","value",true,false);
+  RestoreFairs=sxml->ReadElementBool(lis,"reset_moorings","value",true,false);
   SphFluidVel=sxml->ReadElementBool(lis,"sphfluidvel","value",true,false);
   if(SphFluidVel && sxml->ExistsElement(lis,"sphfluidvel")){
     TiXmlElement* ele=lis->FirstChildElement("sphfluidvel");
@@ -369,8 +370,8 @@ void JDsMooredFloatings::LoadFairleadData(JDsFtForcePoints* forcepoints){
 //==============================================================================
 /// Initializes MoorDynPlus fairleads with the final ForcePoints positions.
 //==============================================================================
-void JDsMooredFloatings::InitFairleadPositions(JDsFtForcePoints* forcepoints){
-  if(!MoorDynPlusReady || !forcepoints)return;
+void JDsMooredFloatings::InitFairleadPos(JDsFtForcePoints* forcepoints){
+  if(!RestoreFairs || !MoorDynPlusReady || !forcepoints)return;
   if(!FairArrays)AllocFairMemory();
   LoadFairleadData(forcepoints);
   if(MoorDynPlus_FairleadsInit(FairNftm,FairleadPos,FairleadVel))
@@ -461,6 +462,7 @@ void JDsMooredFloatings::SaveVtkNodes(unsigned numfile)const{
   double*   str =anodes.CreateArrayPtrDouble("StrainRate",nodestot);
   tfloat3*  fnet=anodes.CreateArrayPtrFloat3("Force",nodestot);
   tfloat3*  fvel=anodes.CreateArrayPtrFloat3("FluidVel",nodestot);
+  tfloat3*  fbend=anodes.CreateArrayPtrFloat3("BendingForce",nodestot);
 
   //-Almacena datos de cada nodo
   unsigned cnode=0;
@@ -475,6 +477,7 @@ void JDsMooredFloatings::SaveVtkNodes(unsigned numfile)const{
       str [cnode]=MoorDynPlus_GetNodeStrain(cl,cn);
       fnet[cnode]=ToTFloat3(MoorDynPlus_GetNodeForce(cl,cn));
       fvel[cnode]=ToTFloat3(MoorDynPlus_GetNodeFluidVel(cl,cn));
+      fbend[cnode]=ToTFloat3(MoorDynPlus_GetNodeBendingForce(cl,cn));
       cnode++;
     }
   }

@@ -77,7 +77,7 @@ private:
   std::vector<IConnection*> Connections; ///<Array of pointers to Connections
   std::vector<unsigned> References;     ///<Stores all references of Bodies and connects
   std::vector<StBodyMotion> BodyMotions; ///<Prescribed standalone body motions loaded from XML.
-  
+
   unsigned BodyCount;       ///<Number of Bodies
   unsigned LineCount;       ///<Number of Lines
   unsigned FairCount;       ///<Number of fairlead connections
@@ -96,7 +96,7 @@ private:
   double DtOut;
   double NextTime;
   unsigned Part;
-  IOutput* OutP; ///<Pointer to Properties of the outputs
+  IOutputManager* OutManager; ///<Pointer to Properties of the outputs
 
   double*** FairleadPos; ///<Stores link positions.  
   double*** FairleadVel; ///<Stores link velocities. 
@@ -136,7 +136,7 @@ private:
   //void StoreConnPositions(); 
   void CheckReferences(const unsigned ref);
   void CheckConnReferences(const unsigned ref,std::vector<IConnection*> conns); 
-  void InitializeSystem(double X[],double XD[],const unsigned ftmkbound[]=NULL
+  void InitSystem(double X[],double XD[],const unsigned ftmkbound[]=NULL
     ,const unsigned numFts=0,const tdouble3 ftcenter[]=NULL,const tfloat3 ftangles[]=NULL);
   void DoDynamicRelaxIC();
   void AllOutput(double t,double dtC,bool icgen=false);
@@ -199,12 +199,14 @@ public:
   unsigned GetBodyReference(const unsigned ftid=0)const;
   tdouble3 GetNodeVel(const unsigned lineid,const int nodeid)const;
   tdouble3 GetNodeForce(const unsigned lineid,const int nodeid)const;
+  tdouble3 GetNodeBendingForce(const unsigned lineid,const int nodeid)const;
   double GetNodeTen(const unsigned lineid,const int nodeid)const;
   double GetNodeStrain(const unsigned lineid,const int nodeid)const;
   tdouble3 GetNodeFluidVel(const unsigned lineid,const int nodeid)const;
   std::vector<tdouble3> GetNodePos(const unsigned lineid)const;
   std::vector<tdouble3> GetNodeVel(const unsigned lineid)const;
   std::vector<tdouble3> GetNodeForce(const unsigned lineid)const;
+  std::vector<tdouble3> GetNodeBendingForce(const unsigned lineid)const;
   std::vector<tdouble3> GetNodeFluidVel(const unsigned lineid)const;
   void SetFluidVel(const unsigned line,const unsigned node,tdouble3 vel);
   void SetFluidVel(const unsigned line,std::vector<tdouble3> vvel);

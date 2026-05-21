@@ -42,9 +42,12 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include <iostream>
 #include <cstdint>
 
+class ISeaFloorGeo;
+
 class IEnvironment : protected JObject
 {
 private:
+	ISeaFloorGeo* SeaFloorGeo; ///<External irregular seabed geometry.
 	JLog2* Log;
 	bool DtMmod;             ///<True if the dtM0 was adjusted.
 	bool DtMauto;            ///<True if the dtM0 is adjusted automatically.
@@ -74,6 +77,7 @@ public:
 	
 	void Reset();
 	void LoadXml(JXml* sxml,const std::string& place);
+  void SaveSeaFloorGeoVtk(const std::string& dirout)const;
   void VisuConfig()const; 
 
 	bool   GetDtMmod()   const { return DtMmod;          }; ///<Returns if the dtM value was modified.
@@ -95,6 +99,10 @@ public:
 	double GetDtM0()     const { return DtM0;            }; ///<Returns the Default value for desired mooring model time step	
 	double GetFreeSurface()const { return FreeSurface;   }; ///<Returns the Z position of water free surface	
 	double GetStatDynFricScale()const { return StatDynFricScale; }; ///<Returns the Ratio of static to dynamic friction 
+	bool   GetUseSeaFloorGeo()const; ///<Returns true when external seabed geometry is enabled.
+	double GetSeaFloorZ(const double x,const double y)const; ///<Returns seabed Z according to external geometry.
+	double GetSeaFloorDepth(const tdouble3& p)const; ///<Returns water depth at XY position according to seabed.
+	bool   IsInTouchSeaFloor(const tdouble3& p)const; ///<Returns true if point is above or touching seabed.
 
 	void SetDtM0       (const double dtm){ DtM0=dtm; DtMmod=true;}; ///<Sets a new value of Dtm0
 	void SetG          (const tfloat3 g) { G=std::abs(g.z);};       ///<Sets the Gravity		
