@@ -4,23 +4,28 @@
 --------------------------------------------------------------------------------
                MoorDynPlus v2.3.X  - May 21, 2026 - Ivan Martinez Estevez
 --------------------------------------------------------------------------------
+* ==== (v2.3.7 / 22-05-2026) ====
+* - Improve the XML read for bending.
+* - Fuction refactor and code cleaning.
+* - Fix bug when using pretensioned lines combined with z="auto" in anchors.
 * ==== (v2.3.6 / 21-05-2026) ====
 * - Added per-line bottom contact activation using <contact activate="true|false"/>. Bottom contact remains enabled by default.
 * - Refactored MoorDynPlus output writers into IOutputLine, IOutputNode and IOutputManager.
 * - Added standalone VTK output for mooring nodes, including velocity, tension, strain rate, force, fluid velocity and bending force.
+* - Fixed <pretension> with automatic anchor Z positioning using <fixconnection z="auto"/>.
 * ==== (v2.3.5 / 20-05-2026) ====
 * - Added discrete bending force support for mooring lines and node output channel 'm'.
-* - XML option: <bending value="..." /> or <bending value="true" stiffness="..."/> inside <linedefault> or <line>.
+* - XML option: <bending value="..." /> inside <linedefault> or <line>.
 * ==== (v2.3.4 / 19-05-2026) ====
 * - Added optional line pretension using <pretension value="..."/> as an alternative to <length>.
-* - XML options: <pretension value="..."/> and <contact activate="true|false"/> inside <linedefault> or <line>.
+* - XML options: <pretension value="..."/> inside <linedefault> or <line>.
 * ==== (v2.3.3 / 18-05-2026) ====
 * - Added support to restore the initial fairlead positions after IC generation.
 * - XML option: <reset_moorings value="true" />
 * - Added support for automatic anchor positioning in Z.
 * - XML option: <fixconnection x="..." y="..." z="auto" />
 * - Added support for irregular sea floor geometry for bottom contact.
-* - XML option: <seafloorgeo file="..." scell="..." mkbound="..." zmindef="..." interpolate="true|false"/> inside <solverOptions>.
+* - XML option: <floorgeo file="..." scell="..." mkbound="..." zmindef="..." interpolate="true|false"/> inside <solverOptions>.
 * ==== (v2.3.2 / 12-05-2026) ====
 * - Breaking lines now continue the simulation by disabling only the broken segment contribution.
 * - XML option: <breaktension value="..." firstnode="..." lastnode="..."/> inside <linedefault> or <line>.
@@ -31,17 +36,19 @@
 * - Added additional checks for NaN and infinite values in line states, segment lengths, strain rates, relative velocities and forces.
 * - Fixed division-by-zero risks in line dynamics and contact calculations.
 * - Updated automatic dtM estimation to use inertial line mass and axial added mass instead of submerged net mass.
+
 ==========================================================================  
   Changes since v2.2.0
 --------------------------------------------------------------------------------
                MoorDynPlus v2.2.?  - December 23, 2025 - Ivan Martinez Estevez
 --------------------------------------------------------------------------------
 * ==== (v2.2.2 / 23-12-2025) ====
-* - Fluid-mooring interaction
+* - Fluid-mooring interaction. 
+* - XML option: <sphfluidvel value="true" minkersum="0.1" comment="Applies the SPH velocity on nodes (default=false)" /> inside <moorings>.
 * ==== (v2.2.1 / 09-11-2024) ====
-* - Generate VTK files with node information
+* - Generate VTK files with node information.
 * ==== (v2.2.0 / 08-11-2024) ====
-* - Regular wave generation
+* - Regular wave generation.
 
 ==========================================================================  
   Changes since v2.1.0

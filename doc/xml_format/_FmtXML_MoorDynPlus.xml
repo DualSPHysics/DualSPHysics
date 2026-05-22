@@ -40,6 +40,15 @@
 <moordynplus>
 	<solverOptions>
 		<waterDepth value="0.5" comment="Water depth" units_comment="m"/>
+		<floorgeo file="CaseChains_FloorGeo.vtk" scell="0.1" mk="" zmindef="-0.5" interpolate="true" savevtk="true" vtkfile="SeaFloorGeo_Contact.vtk" comment="External sea floor geometry in legacy VTK POLYDATA. Optional mk/mkbound filters CELL_DATA Mk values; scell is the XY sampling size; zmindef is used outside the geometry domain. VTK outputs are saved in MooringsVtk." units_comment="m"/>
+		<!-- Or use nested elements: -->
+		<floorgeo file="CaseChains_FloorGeo.vtk" comment="External sea floor geometry in legacy VTK POLYDATA.">
+			<scell value="0.1" />
+			<mk value="" />
+			<zmindef value="-0.5" />
+			<interpolate value="true" />
+			<savevtk value="true" file="SeaFloorGeo_Contact.vtk" points="true" pointsfile="DG_Points.vtk" />
+		</floorgeo>
 		<freesurface value="0" comment="Z position of the water free surface.(default=0)" />
 		<kBot value="3.0e6" comment="Bottom stiffness constant. (default=3.0e6)" units_comment="Pa/m"/>
 		<cBot value="3.0e5" comment="Bottom damping constant. (default=3.0e5)"  units_comment="Pa*s/m"/>
@@ -97,10 +106,13 @@
 			<cat value="0.0" comment="Tangential added mass coefficient (with respect to line displacement). (default=0.0)"/>   
 			<cdn value="1.6" comment="Transverse drag coefficient (with respect to frontal area, d*l). (default=1.6)"/>    
 			<cdt value="0.05" comment="Tangential drag coefficient (with respect to surface area, π*d*l). (default=0.05)"/>  
+			<bending value="1.0e6" comment="Optional discrete bending force model for line nodes. value=EI. (default=disabled)" units_comment="N*m^2"/>
+			<contact activate="true" comment="Enable bottom contact forces for this line. (default=true)"/>
 			<breaktension value="500" comment="Maximum value of tension for the lines. value=0 Break Tension is not used. (default=0)" units_comment="N" />
 			<outputFlags value="pv" comment="Node output properties.(default=-) [-:None|p:Positions|v:Velocities|U:Wave Velocities|t:Tension|D:Hydrodynamic Drag Force|c=Internal Damping|s:Strain of each segment|d:Segment rate of strain|f:Fluid velocity]"/>
 			<segments value="15"/>
 			<length value="0.2" comment="Unstretched length." units_comment="(m)"/>
+			<!-- <pretension value="10" comment="Alternative to <length>. Computes the unstretched length from the initial distance and target axial tension." units_comment="N"/> -->
 		</linedefault>
 		
 		<!-- Default properties for all mooring lines      -->
@@ -117,7 +129,9 @@
 		<line>  %line 0
 			<vesselconnection bodyref="45" x="0.5" y="0.0" z="-2.0"/>
 			<fixconnection x="-0.5" y="0.0" z="-2.50"/>
+			<contact activate="true" comment="Optional per-line override for bottom contact. (default=true)"/>
 			<length value="1" comment="Unstretched length." units_comment="(m)"/>
+			<!-- <pretension value="10" comment="Use instead of <length> to set the initial axial tension." units_comment="N"/> -->
 			<segments value="20"/>
 			<ea value="3.1e3" comment="Line stiffness, product of elasticity modulus and cross-sectional area." units_comment="N"/>
 		</line>
@@ -160,4 +174,3 @@
 		<position value="true" comment="Stores positions at the connections.(default: value=false)"/>
 	</savedata>
 </moordynplus>
-

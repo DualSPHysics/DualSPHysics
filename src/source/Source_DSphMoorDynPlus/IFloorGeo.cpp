@@ -28,9 +28,9 @@ You should have received a copy of the GNU General Public License along with
 MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 ===================================================================================*/
 
-/// \file ISeaFloorGeo.cpp \brief Implements the class \ref ISeaFloorGeo.
+/// \file IFloorGeo.cpp \brief Implements the class \ref IFloorGeo.
 
-#include "ISeaFloorGeo.h"
+#include "IFloorGeo.h"
 #include "IBathymetryContact.h"
 #include "Functions.h"
 #include "JXml.h"
@@ -39,15 +39,15 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 //==============================================================================
 /// Constructor.
 //==============================================================================
-ISeaFloorGeo::ISeaFloorGeo(JLog2* log):Log(log),BathyContact(NULL){
-  ClassName="ISeaFloorGeo";
+IFloorGeo::IFloorGeo(JLog2* log):Log(log),BathyContact(NULL){
+  ClassName="IFloorGeo";
   Reset();
 }
 
 //==============================================================================
 /// Destructor.
 //==============================================================================
-ISeaFloorGeo::~ISeaFloorGeo(){
+IFloorGeo::~IFloorGeo(){
   DestructorActive=true;
   Reset();
   Log=NULL;
@@ -56,11 +56,11 @@ ISeaFloorGeo::~ISeaFloorGeo(){
 //==============================================================================
 /// Initialization of variables.
 //==============================================================================
-void ISeaFloorGeo::Reset(){
+void IFloorGeo::Reset(){
   delete BathyContact; BathyContact=NULL;
   FileName="";
   MkFilter="";
-  VtkName="SeaFloorGeo";
+  VtkName="FloorGeo";
   VtkPointsFile=VtkName+"_Points.vtk";
   VtkShapeFile=VtkName+"_Shape.vtk";
   Scell=DBL_MAX;
@@ -75,18 +75,18 @@ void ISeaFloorGeo::Reset(){
 //==============================================================================
 /// Loads sea floor geometry configuration from solverOptions.
 //==============================================================================
-void ISeaFloorGeo::LoadXml(JXml* sxml,TiXmlElement* eleSolverOptions,double freesurface,double waterdepth){
+void IFloorGeo::LoadXml(JXml* sxml,TiXmlElement* eleSolverOptions,double freesurface,double waterdepth){
   Reset();
   FreeSurface=freesurface;
   WaterDepth=waterdepth;
-  if(!sxml->ExistsElement(eleSolverOptions,"seafloorgeo"))return;
+  if(!sxml->ExistsElement(eleSolverOptions,"floorgeo"))return;
 
-  TiXmlElement* eleg=eleSolverOptions->FirstChildElement("seafloorgeo");
+  TiXmlElement* eleg=eleSolverOptions->FirstChildElement("floorgeo");
   FileName=sxml->GetAttributeStr(eleg,"file",true,"");
   if(FileName.empty())FileName=sxml->GetAttributeStr(eleg,"value",true,"");
   if(FileName.empty())FileName=sxml->ReadElementStr(eleg,"file","value",true,"");
   if(FileName.empty())FileName=sxml->ReadElementStr(eleg,"value","value",true,"");
-  if(FileName.empty())Run_Exceptioon("The attribute 'file' in <seafloorgeo> must be defined.");
+  if(FileName.empty())Run_Exceptioon("The attribute 'file' in <floorgeo> must be defined.");
 
   MkFilter=sxml->GetAttributeStr(eleg,"mkbound",true,"");
   if(MkFilter.empty())MkFilter=sxml->ReadElementStr(eleg,"mkbound","value",true,"");
@@ -109,7 +109,7 @@ void ISeaFloorGeo::LoadXml(JXml* sxml,TiXmlElement* eleSolverOptions,double free
       VtkPointsFile=VtkName+"_Points.vtk";
     }
   }
-  if(Scell==DBL_MAX || Scell<=0)Run_Exceptioon("The attribute 'scell' in <seafloorgeo> must be greater than zero.");
+  if(Scell==DBL_MAX || Scell<=0)Run_Exceptioon("The attribute 'scell' in <floorgeo> must be greater than zero.");
   if(ZminDef==DBL_MAX)ZminDef=(WaterDepth!=DBL_MAX? FreeSurface-WaterDepth: -DBL_MAX);
 
   BathyContact=new IBathymetryContact;
@@ -120,7 +120,7 @@ void ISeaFloorGeo::LoadXml(JXml* sxml,TiXmlElement* eleSolverOptions,double free
 //==============================================================================
 /// Saves VTK with the contact geometry used by MoorDynPlus.
 //==============================================================================
-void ISeaFloorGeo::SaveVtkContactGeometry(const std::string& dirout)const{
+void IFloorGeo::SaveVtkContactGeometry(const std::string& dirout)const{
   if(!Enabled || !SaveVtk || !BathyContact || !BathyContact->IsConfigured())return;
   const std::string dirvtk=dirout;
   
@@ -142,7 +142,7 @@ void ISeaFloorGeo::SaveVtkContactGeometry(const std::string& dirout)const{
 //==============================================================================
 /// Returns seabed Z according to external geometry.
 //==============================================================================
-double ISeaFloorGeo::GetBottomZ(double x,double y)const{
+double IFloorGeo::GetBottomZ(double x,double y)const{
   if(Enabled && BathyContact && BathyContact->IsConfigured())return BathyContact->GetBottomZ(x,y);
   return(WaterDepth!=DBL_MAX? FreeSurface-WaterDepth: -DBL_MAX);
 }
@@ -150,14 +150,14 @@ double ISeaFloorGeo::GetBottomZ(double x,double y)const{
 //==============================================================================
 /// Returns local water depth according to external geometry.
 //==============================================================================
-double ISeaFloorGeo::GetWaterDepth(const tdouble3& p)const{
+double IFloorGeo::GetWaterDepth(const tdouble3& p)const{
   return std::abs(FreeSurface-GetBottomZ(p.x,p.y));
 }
 
 //==============================================================================
 /// Returns true if point is above or touching seabed.
 //==============================================================================
-bool ISeaFloorGeo::IsPointAboveOrTouching(const tdouble3& p)const{
+bool IFloorGeo::IsPointAboveOrTouching(const tdouble3& p)const{
   const double zfloor=GetBottomZ(p.x,p.y);
   const double tolerance=1e-6;
   return p.z+tolerance>=zfloor;
@@ -166,7 +166,7 @@ bool ISeaFloorGeo::IsPointAboveOrTouching(const tdouble3& p)const{
 //==============================================================================
 /// Shows object configuration using Log.
 //==============================================================================
-void ISeaFloorGeo::VisuConfig()const{
+void IFloorGeo::VisuConfig()const{
   if(!Enabled)return;
   Log->Printf("  Sea Floor Geo: %s",FileName.c_str());
   if(!MkFilter.empty())Log->Printf("    Mk filter..: %s",MkFilter.c_str());

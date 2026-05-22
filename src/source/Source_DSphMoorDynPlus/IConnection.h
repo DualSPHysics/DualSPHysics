@@ -59,7 +59,7 @@ protected:
   std::vector<unsigned> Top;  ///<Which end of line are we attached to? 1=top/Fairlead,0=bottom/anchor
   unsigned Idn;          ///<Identifier
   unsigned AttachCount;  ///<Number of attached lines
-  bool ZAuto;         ///<Indicates if Z coordinate should be set automatically to seafloor elevation
+  bool ZAuto;         ///<Indicates if Z coordinate should be set automatically to bottom elevation
   
   tdouble3 Pos;      ///<Initial positions user-defined
   tdouble3 ForceIni; ///<Initial forces user-defined

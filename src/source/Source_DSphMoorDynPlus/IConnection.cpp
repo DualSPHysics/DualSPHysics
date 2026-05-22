@@ -144,17 +144,17 @@ void IConnection::Setup(IEnvironment* env_in) {
 	//-Double-check: if z="auto" and not yet set, query bathymetry or waterdepth
 	//(in case SetEnvironment was not called before)
 	if(ZAuto && Env && Pos.z==DBL_MAX) {
-		double seafloor_z=0;
+		double zfloor=0;
 		
-		//-Check if external seafloor geometry is available
-		if(Env->GetUseSeaFloorGeo()) seafloor_z=Env->GetSeaFloorZ(Pos.x,Pos.y);
+		//-Check if external bottom geometry is available
+		if(Env->GetUseFloorGeo()) zfloor=Env->GetFloorGeoZ(Pos.x,Pos.y);
 		else { //-Use water depth as fallback
 			const double water_depth=Env->GetWaterDepth();
-			if(water_depth != DBL_MAX)	seafloor_z=-water_depth;
+			if(water_depth != DBL_MAX)	zfloor=-water_depth;
 		}
 		//-Apply the computed Z coordinate
-		R.z=seafloor_z;
-		Pos.z=seafloor_z;
+		R.z=zfloor;
+		Pos.z=zfloor;
 	}
 }
 

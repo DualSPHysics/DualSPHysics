@@ -405,12 +405,10 @@ void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine
     if(ConnectionCount!=2) Run_Exceptioon(fun::PrintStr("Only 2 connections are allowed. Found: %d (line=%d)",ConnectionCount,Idl));
     ConfigLine(connections_temp);
 
-    //-Configures the pre-tensioned line
-    ApplyPretensionLength();
-    if(UnstrLen==DBL_MAX)Run_Exceptioon(fun::PrintStr("Define <length> or <pretension> for line %d.",Idl));
+    if(UnstrLen==DBL_MAX && Pretension==DBL_MAX)
+      Run_Exceptioon(fun::PrintStr("Define <length> or <pretension> for line %d.",Idl));
 
     connections_temp.clear();
-    CheckInputParameters();
   }
 }
 //==============================================================================
@@ -485,6 +483,8 @@ void ILine::ApplyPretensionLength() {
   const double dy=StartNode->GetY()-EndNode->GetY();
   const double dz=StartNode->GetZ()-EndNode->GetZ();
   const double distance=sqrt(dx*dx+dy*dy+dz*dz);
+  if(!std::isfinite(distance))
+    Run_Exceptioon(fun::PrintStr("Cannot compute pretension with non-finite connection positions (line=%d).",Idl));
   if(distance<=0)Run_Exceptioon(fun::PrintStr("Cannot compute pretension with zero distance between connections (line=%d).",Idl));
 
   double ea=Ea;
@@ -501,6 +501,8 @@ void ILine::ApplyPretensionLength() {
   if(Debug) {
     Log->Printf("Line %u pretension: target=%g [N], distance=%g [m], unstretched length=%g [m], EA=%g [N]",
       Idl,Pretension,distance,UnstrLen,ea);
+    Log->Printf("Connections: StartNode=(%g,%g,%g) EndNode=(%g,%g,%g)", 
+      StartNode->GetX(), StartNode->GetY(), StartNode->GetZ(), EndNode->GetX(), EndNode->GetY(), EndNode->GetZ());
   }
 }
 
@@ -595,25 +597,36 @@ std::vector<IConnection*> ILine::GetConnConnects(unsigned ref) const{
 } 
 
 //==============================================================================
-/// Check if the relationship between dtM, N and EA is right
+/// Check if the relationship between dtM, line discretization and stiffness is right
 //==============================================================================
 void ILine::CheckDtMRelationship() {
   const double dtini=Env->GetDtM0();
   if(!N || UnstrLen<=0 || Ea<=0)return;
 
-  constexpr double safety_factor=30.0; // Number of time steps per highest axial period.
+  constexpr double safety_factor=30.0; // Number of time steps per highest line period.
   const double mu_line=Rho*A; // Inertial line mass per length [kg/m].
-  const double mu_added=max(0.0,Cat)*Env->GetRho_w()*A; // Axial added mass per length [kg/m].
-  const double mu_eff=max(mu_line+mu_added,1e-12);
-  const double fn_rads=((2.0*N)/UnstrLen)*sqrt(Ea/mu_eff);
-  const double fn_hz=fmdp::RadToHertz(fn_rads);
-  const double dtnew=(fn_hz>0? 1.0/(fn_hz*safety_factor): dtini);
+  const double mu_axial=std::max(mu_line+std::max(0.0,Cat)*Env->GetRho_w()*A,1e-12);
+  const double wn_axial=((2.0*N)/UnstrLen)*sqrt(Ea/mu_axial);
+  const double fn_axial=fmdp::RadToHertz(wn_axial);
+  const double dtaxial=(fn_axial>0? 1.0/(fn_axial*safety_factor): dtini);
+
+  double dtbend=dtini;
+  if(UseBending && BendStiff>0) {
+    //-Use the highest continuous bending wavenumber resolved by the segment length.
+    const double lseg=UnstrLen/double(N);
+    const double mu_bend=std::max(mu_line+std::max(0.0,Can)*Env->GetRho_w()*A,1e-12);
+    const double wn_bend=(PI*PI/(lseg*lseg))*sqrt(BendStiff/mu_bend);
+    const double fn_bend=fmdp::RadToHertz(wn_bend);
+    if(fn_bend>0)dtbend=1.0/(fn_bend*safety_factor);
+  }
+
+  const double dtnew=(UseBending && BendStiff>0 && dtbend<dtaxial? dtbend: dtaxial);
 
   if(dtini<=0 || dtnew<dtini) Env->SetDtM0(dtnew);
 
   if(Debug) {
-    Log->Printf("Line %u dtM auto: dtini=%g dtnew=%g EA=%g N=%u L=%g mu_line=%g mu_added=%g safety=%g",
-      Idl,dtini,dtnew,Ea,N,UnstrLen,mu_line,mu_added,safety_factor);
+    Log->Printf("Line %u dtM auto: dtini=%g dtnew=%g dtaxial=%g dtbend=%g EA=%g EI=%g N=%u L=%g mu_line=%g safety=%g",
+      Idl,dtini,dtnew,dtaxial,dtbend,Ea,BendStiff,N,UnstrLen,mu_line,safety_factor);
   }
 }
 
@@ -629,7 +642,7 @@ void ILine::Setup(std::string& dir,IEnvironment* env_in,IWaves* waves_in
   //-If this line is connected to a body
   if(body_in)BodyId=body_in->GetPtrRef();
 
-  if(Env->GetUseSeaFloorGeo()){
+  if(Env->GetUseFloorGeo()){
     if(Depth==DBL_MAX && Env->GetWaterDepth()!=DBL_MAX) Depth=Env->GetWaterDepth();
   }
   else{
@@ -647,6 +660,12 @@ void ILine::Setup(std::string& dir,IEnvironment* env_in,IWaves* waves_in
   Rho=MassDenInAir/A;
   if     (E==DBL_MAX) E =Ea/A; //<Stiffness per area (Young's modulus) [N/m^2]
   else if(Ea==DBL_MAX)Ea=E *A; //<Stiffness of the line; product of elasticity modulus and cross-sectional area [N]
+
+  //-Connection setup resolves automatic Z coordinates before pretension needs the end distance.
+  ApplyPretensionLength();
+
+  //-Checks for input parameters and consistency of the line configuration
+  CheckInputParameters();
 
   const double temp_c=C; //Stores BA/-Zeta – the line internal damping (Ns)
   C=C/A;
@@ -702,7 +721,7 @@ void ILine::Initialize(double* X) {
   EndNode->GetConnectState(R[N],Rd[N]);
 
   //  cout << "IT: " << Zmin << ";  X= "<< R[0].x<< " ; Y= "<< R[0].y << " ; Z= "<< R[0].z << "-I: " <<0 <<endl ;
-  if(!Env->GetUseSeaFloorGeo() && -(Depth)>R[0].z) 
+  if(!Env->GetUseFloorGeo() && -(Depth)>R[0].z) 
     Run_Exceptioon(fun::PrintStr("The depth is less than the anchor Z-position (line=%d)",Idl)); 
 
   // try to calculate initial line profile using catenary routine (from FAST v.7)
@@ -956,11 +975,11 @@ void ILine::ComputeBendingForces(){
   std::fill(Bm.begin(),Bm.end(),TDouble3(0));
   if(!UseBending || BendStiff<=0 || N<2)return;
 
-  const double ltol=max(1e-9,(N? UnstrLen/double(N): UnstrLen)*1e-9);
+  const double ltol=std::max(1e-9,(N? UnstrLen/double(N): UnstrLen)*1e-9);
   for(unsigned i=1;i<N;i++){
-    const double l0=max(Lstr[i-1],ltol);
-    const double l1=max(Lstr[i  ],ltol);
-    const double lmean=max(0.5*(l0+l1),ltol);
+    const double l0=std::max(Lstr[i-1],ltol);
+    const double l1=std::max(Lstr[i  ],ltol);
+    const double lmean=std::max(0.5*(l0+l1),ltol);
     const tdouble3 q0=(R[i  ]-R[i-1])*(1.0/l0);
     const tdouble3 q1=(R[i+1]-R[i  ])*(1.0/l1);
     const tdouble3 f=(q1-q0)*(BendStiff/(lmean*lmean));
@@ -1033,7 +1052,7 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     if(tstart<=TimeStep) {  // if wave kinematics time series have been precalculated.
       //-Loop through nodes 
       for(unsigned i=0; i<=N; i++) {
-        double depth=(Env->GetUseSeaFloorGeo()? Env->GetSeaFloorDepth(R[i]): Depth);
+        double depth=(Env->GetUseFloorGeo()? Env->GetFloorGeoDepth(R[i]): Depth);
         Zeta[i]=Waves->CalculateEtaS(R[i],time,depth);
         U[i]   =Waves->CalculateWaveVel(Env->GetG(),Zeta[i],depth,TimeStep-tstart,R[i]);
         //Ud[i]  =TDouble3(U[i].x/dt,0,U[i].z/dt);
@@ -1121,7 +1140,7 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
 
     // bottom contact (stiffness and damping, vertical-only for now)-updated for general case of potentially anchor or fairlead end in contact
     B[i]=TDouble3(0); // initialize to 0 and then add forces if in contact with bottom
-    const double zfloor=(UseContact? (Env->GetUseSeaFloorGeo()? Env->GetSeaFloorZ(R[i].x,R[i].y): Zmin): -DBL_MAX);
+    const double zfloor=(UseContact? (Env->GetUseFloorGeo()? Env->GetFloorGeoZ(R[i].x,R[i].y): Zmin): -DBL_MAX);
     if(UseContact && R[i].z<zfloor) {
       if     (i==0) B[i].z=((zfloor-R[i].z)*kb-Rd[i].z*cb)*0.5*(L[i]);//B[i].z=((Zmin-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i-1]); //-ERROR if i==0 => L[i-1] -> segmentation fault
       else if(i==N) B[i].z=((zfloor-R[i].z)*kb-Rd[i].z*cb)*0.5*(D*L[i-1]);

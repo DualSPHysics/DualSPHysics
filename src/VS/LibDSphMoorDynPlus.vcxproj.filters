@@ -19,7 +19,6 @@
       <Filter>Common</Filter>
     </ClCompile>
     <ClCompile Include="..\source\Source_DSphMoorDynPlus\IWaves.cpp" />
-    <ClCompile Include="..\source\Source_DSphMoorDynPlus\ISeaFloorGeo.cpp" />
     <ClCompile Include="..\source\Source_DSphMoorDynPlus\JBathymetryPos.cpp">
       <Filter>DsTools</Filter>
     </ClCompile>
@@ -27,6 +26,7 @@
       <Filter>DsTools</Filter>
     </ClCompile>
     <ClCompile Include="..\source\Source_DSphMoorDynPlus\IBathymetryContact.cpp" />
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\IFloorGeo.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\source\DSphMoorDynPlus.h" />
@@ -60,7 +60,6 @@
     <ClInclude Include="..\source\Source_DSphMoorDynPlus\TypesMoorDynPlus.h">
       <Filter>Common</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\Source_DSphMoorDynPlus\ISeaFloorGeo.h" />
     <ClInclude Include="..\source\Source_DSphMoorDynPlus\JBathymetryPos.h">
       <Filter>DsTools</Filter>
     </ClInclude>
@@ -68,6 +67,7 @@
       <Filter>DsTools</Filter>
     </ClInclude>
     <ClInclude Include="..\source\Source_DSphMoorDynPlus\IBathymetryContact.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\IFloorGeo.h" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Common">

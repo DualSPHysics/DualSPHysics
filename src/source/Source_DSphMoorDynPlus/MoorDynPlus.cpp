@@ -624,7 +624,7 @@ void MoorDynPlus::Setup() {
   if(UseWaves && Waves)Waves->Setup(Env->GetG());
 
   //-Setup of Sea Floor Geometry
-  Env->SaveSeaFloorGeoVtk(Dirout);
+  Env->SaveFloorGeoVtk(Dirout);
 
   //-Setup of lines
   for(unsigned l=0; l<LineCount; l++) {

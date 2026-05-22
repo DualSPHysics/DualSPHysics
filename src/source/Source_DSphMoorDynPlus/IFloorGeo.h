@@ -28,10 +28,10 @@ You should have received a copy of the GNU General Public License along with
 MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 ===================================================================================*/
 
-/// \file ISeaFloorGeo.h \brief Defines the class \ref ISeaFloorGeo.
+/// \file IFloorGeo.h \brief Defines the class \ref IFloorGeo.
 
-#ifndef _ISeaFloorGeo_
-#define _ISeaFloorGeo_
+#ifndef _IFloorGeo_
+#define _IFloorGeo_
 
 #include "JObject.h"
 #include "JLog2.h"
@@ -43,7 +43,7 @@ class IBathymetryContact;
 class JXml;
 class TiXmlElement;
 
-class ISeaFloorGeo : protected JObject
+class IFloorGeo : protected JObject
 {
 private:
   JLog2* Log;
@@ -62,8 +62,8 @@ private:
   bool SaveVtk; //< Indicates if the contact geometry must be saved in VTK format
 
 public:
-  ISeaFloorGeo(JLog2* log);
-  virtual ~ISeaFloorGeo();
+  IFloorGeo(JLog2* log);
+  virtual ~IFloorGeo();
 
   void Reset();
   void LoadXml(JXml* sxml,TiXmlElement* eleSolverOptions,double freesurface,double waterdepth);

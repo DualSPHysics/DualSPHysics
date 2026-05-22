@@ -31,7 +31,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 /// \file IEnvironment.cpp \brief Implements the class \ref IEnvironment.
 
 #include "IEnvironment.h"
-#include "ISeaFloorGeo.h"
+#include "IFloorGeo.h"
 #include <cmath>        
 #include <cstdlib>
 
@@ -41,7 +41,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 IEnvironment::IEnvironment(JLog2* log):Log(log) {
 	Reset();
 	ClassName="IEnvironment";
-	SeaFloorGeo=new ISeaFloorGeo(log);
+	FloorGeo=new IFloorGeo(log);
 }
 
 //==============================================================================
@@ -49,7 +49,7 @@ IEnvironment::IEnvironment(JLog2* log):Log(log) {
 //==============================================================================
 IEnvironment::~IEnvironment() {
 	Reset();
-	delete SeaFloorGeo; SeaFloorGeo=NULL;
+	delete FloorGeo; FloorGeo=NULL;
 	Log=NULL;
 }
 
@@ -76,7 +76,7 @@ void IEnvironment::Reset() {
 	FreeSurface=0.0;
 	DtMmod=false;
 	DtMauto=true;
-	if(SeaFloorGeo)SeaFloorGeo->Reset();
+	if(FloorGeo)FloorGeo->Reset();
 }
 
 //==============================================================================
@@ -97,11 +97,11 @@ void IEnvironment::ReadXml(JXml* sxml,TiXmlElement* lis) {
 	TiXmlElement* ele=lis->FirstChildElement("solverOptions");
 	if(ele) { //Only one solverOptions
 #ifdef DISABLE_DSPH
-		sxml->CheckElementNames(ele,false,"gravity timeMax waterDepth kBot cBot waveKin writeUnits frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface seafloorgeo");
+		sxml->CheckElementNames(ele,false,"gravity timeMax waterDepth kBot cBot waveKin writeUnits frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface floorgeo");
 		G=std::abs(sxml->ReadElementDouble(ele,"gravity","value",true,9.81));
 		TimeMax=sxml->ReadElementDouble(ele,"timeMax","value",true,UINT32_MAX);  // Time of simulation	
 #else
-  		sxml->CheckElementNames(ele,false,"waterDepth kBot cBot waveKin writeUnits frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface seafloorgeo");
+  		sxml->CheckElementNames(ele,false,"waterDepth kBot cBot waveKin writeUnits frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface floorgeo");
 #endif // DISABLE_DSPH
 
 		WtrDpth=sxml->ReadElementDouble(ele,"waterDepth","value",true,DBL_MAX);
@@ -125,45 +125,45 @@ void IEnvironment::ReadXml(JXml* sxml,TiXmlElement* lis) {
 		if(sxml->ExistsElement(ele,"dtM"))DtMauto=sxml->GetAttributeBool(ele->FirstChildElement("dtM"),"auto",true,true);
 		WaveKin=sxml->ReadElementInt(ele,"waveKin","value",true,0); // Default=0
     	if(WaveKin)Log->PrintfWarning("Option \'<waveKin>\' is deprecated. Use section <waves> instead to add wave kinematics.");
-		SeaFloorGeo->LoadXml(sxml,ele,FreeSurface,WtrDpth);
+		FloorGeo->LoadXml(sxml,ele,FreeSurface,WtrDpth);
 		ele=ele->NextSiblingElement();
 	}
-	if(WtrDpth==DBL_MAX && !GetUseSeaFloorGeo())Run_Exceptioon("Water depth or an external sea floor geometry must be defined.");
+	if(WtrDpth==DBL_MAX && !GetUseFloorGeo())Run_Exceptioon("Water depth or an external sea floor geometry must be defined.");
 }
 
 //==============================================================================
 /// Returns true when external seabed geometry is enabled.
 //==============================================================================
-bool IEnvironment::GetUseSeaFloorGeo()const{
-	return SeaFloorGeo && SeaFloorGeo->IsEnabled();
+bool IEnvironment::GetUseFloorGeo()const{
+	return FloorGeo && FloorGeo->IsEnabled();
 }
 
 //==============================================================================
 /// Returns seabed Z according to external geometry.
 //==============================================================================
-double IEnvironment::GetSeaFloorZ(const double x,const double y)const{
-	return SeaFloorGeo? SeaFloorGeo->GetBottomZ(x,y): FreeSurface-WtrDpth;
+double IEnvironment::GetFloorGeoZ(const double x,const double y)const{
+	return FloorGeo? FloorGeo->GetBottomZ(x,y): FreeSurface-WtrDpth;
 }
 
 //==============================================================================
 /// Returns local water depth according to external geometry.
 //==============================================================================
-double IEnvironment::GetSeaFloorDepth(const tdouble3& p)const{
-	return SeaFloorGeo? SeaFloorGeo->GetWaterDepth(p): std::abs(FreeSurface-GetSeaFloorZ(p.x,p.y));
+double IEnvironment::GetFloorGeoDepth(const tdouble3& p)const{
+	return FloorGeo? FloorGeo->GetWaterDepth(p): std::abs(FreeSurface-GetFloorGeoZ(p.x,p.y));
 }
 
 //==============================================================================
 /// Returns true if point is above or touching seabed.
 //==============================================================================
-bool IEnvironment::IsInTouchSeaFloor(const tdouble3& p)const{
-	return SeaFloorGeo? SeaFloorGeo->IsPointAboveOrTouching(p): p.z+1e-6>=GetSeaFloorZ(p.x,p.y);
+bool IEnvironment::IsInTouchFloorGeo(const tdouble3& p)const{
+	return FloorGeo? FloorGeo->IsPointAboveOrTouching(p): p.z+1e-6>=GetFloorGeoZ(p.x,p.y);
 }
 
 //==============================================================================
 /// Saves VTK with the seabed contact geometry, when enabled.
 //==============================================================================
-void IEnvironment::SaveSeaFloorGeoVtk(const std::string& dirout)const{
-  if(SeaFloorGeo)SeaFloorGeo->SaveVtkContactGeometry(dirout);
+void IEnvironment::SaveFloorGeoVtk(const std::string& dirout)const{
+  if(FloorGeo)FloorGeo->SaveVtkContactGeometry(dirout);
 }
 
 //==============================================================================
@@ -172,7 +172,7 @@ void IEnvironment::SaveSeaFloorGeoVtk(const std::string& dirout)const{
 void IEnvironment::VisuConfig()const{	
   Log->Print ("Environment properties:");	
   Log->Printf("  DtM..........: %g [s] %s",DtM0,DtMauto?"- Auto":"");
-  if(GetUseSeaFloorGeo())SeaFloorGeo->VisuConfig();
+  if(GetUseFloorGeo())FloorGeo->VisuConfig();
   else Log->Printf("  Water Depth..: %g [m]",WtrDpth);
   Log->Printf("  Free Surface.: %g [m]",FreeSurface);
   Log->Printf("  Z Gravity....: %g [m/s^2]",G);
