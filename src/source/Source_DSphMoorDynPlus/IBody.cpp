@@ -70,6 +70,26 @@ void IBody::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleb,const
 }
 
 //==============================================================================
+/// Returns XML format options handled by IBody.
+//==============================================================================
+std::string IBody::GetXmlFormat(){
+	std::string fmt=R"xml(		
+<!--------------------------------------------------------------------------------->
+<!-- *** Fluid-driven objects in <moordynplus>.<bodies>.							   		 *** -->
+<!--------------------------------------------------------------------------------->
+<moordynplus>
+	<bodies>
+		<body ref="45" comment="Fluid-driven object to attach mooring lines.."/>
+		<body ref="50" comment="Fluid-driven object to attach mooring lines.">
+			<depth value="0.5" comment="Water depth for this body. Overrides the global water depth only for its lines." units_comment="m"/>
+		</body>
+	</bodies>
+</moordynplus>
+)xml";
+  return fmt;
+}
+
+//==============================================================================
 /// Reads list of initial conditions in the XML node.
 //==============================================================================
 void IBody::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleBody,const unsigned numBody) {

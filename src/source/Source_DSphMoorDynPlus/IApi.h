@@ -31,19 +31,23 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 /// \file IApi.h \brief Defines the information of the application.
 
+//-Tools from DualSPHysics
+#include "JLog2.h"
+
+//-Standard library
 #include <string>
 #include <cstdlib>
 #include <iostream>
 #include <iomanip>      // std::setfill,std::setw -> For refill
 #include <sstream>
-#include "JLog2.h"
+#include <fstream>
 
 #ifndef _IApi_
 #define _IApi_
 
 class IApi{
 
-#define MOORDYN_VERSION "v2.3.7 (22-05-2026)"
+#define MOORDYN_VERSION "v2.3.8 (27-05-2026)"
 
 public:
 
@@ -101,6 +105,30 @@ static void ShowProgressBar(const unsigned p=100) {
   const std::string backspace(bar.size(),'\b');
   if(p >= 100)endLine="\n";
   std::cout << backspace << bar << endLine;
+}
+
+//==============================================================================
+/// Saves an XML format file.
+//==============================================================================
+//#define SAVE_XML  ///<Enable or disable the saving of XML format files for debugging purposes.
+static bool SaveXmlFormat(const std::string& file,const std::string& xml,std::string& error) {
+#ifdef SAVE_XML
+  error="";
+  std::ofstream pf(file.c_str(),std::ios::out|std::ios::binary);
+  if(!pf) {
+    error="Cannot create MoorDynPlus XML format file.";
+    return false;
+  }
+  pf << xml;
+  if(!pf) {
+    error="Error writing MoorDynPlus XML format file.";
+    return false;
+  }
+  pf.close();
+  return true;
+#else
+  return false;
+#endif // SAVE_XML
 }
 
 };

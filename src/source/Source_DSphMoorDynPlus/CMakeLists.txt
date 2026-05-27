@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.15)
 
-project(LibDSphMoorDynPlus LANGUAGES CXX)
+project(LibDSphMoorDynPlus LANGUAGES C CXX)
 
 # Define build type defaults solo si no existe 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -15,12 +15,12 @@ endif()
 # --------------------------
 # 1. Source files
 # --------------------------
-set(SRC DSphMoorDynPlus.cpp FunMoorDynPlus.cpp IBody.cpp IConnection.cpp IEnvironment.cpp ILine.cpp IQSlines.cpp IOutput.cpp IWaves.cpp Misc.cpp MoorDynPlus.cpp )
-set(HEADER FunMoorDynPlus.h IApi.h IBody.h IConnection.h IEnvironment.h ILine.h IQSlines.h IOutput.h IWaves.h TypesMoorDynPlus.h Misc.h MoorDynPlus.h )
+set(SRC DSphMoorDynPlus.cpp FunMoorDynPlus.cpp IBathymetryContact.cpp IBody.cpp IConnection.cpp IEnvironment.cpp IFloorGeo.cpp ILine.cpp IQSlines.cpp IOutput.cpp IWaves.cpp JBathymetryPos.cpp JTrianglesMesh.cpp Misc.cpp MoorDynPlus.cpp )
+set(HEADER FunMoorDynPlus.h IApi.h IBathymetryContact.h IBody.h IConnection.h IEnvironment.h IFloorGeo.h ILine.h IQSlines.h IOutput.h IWaves.h JBathymetryPos.h JTrianglesMesh.h TypesMoorDynPlus.h Misc.h MoorDynPlus.h )
 set(SRC_EXTRA kiss_fft.c)
 set(HEADER_EXTRA _kiss_fft_guts.h kiss_fft.h kissfft.hh)
-set(DSPH_SRC ../Functions.cpp ../FunGeo3d.cpp ../JDataArrays.cpp ../JException.cpp ../JLog2.cpp ../JObject.cpp ../JSaveCsv2.cpp ../JSpVtkShape.cpp ../JRangeFilter.cpp ../JXml.cpp ../tinystr.cpp ../tinyxml.cpp ../tinyxmlerror.cpp ../tinyxmlparser.cpp )
-set(DSPH_HEADERS ../DualSphDef.h ../Functions.h ../FunGeo3d.h ../FunctionsMath.h ../JDataArrays.h ../JException.h ../JLog2.h ../JMatrix4.h ../JObject.h ../JSaveCsv2.h ../JRangeFilter.h ../JSpVtkShape.h ../JXml.h ../JXmlDef.h ../RunExceptionDef.h ../tinystr.h ../tinyxml.h )
+set(DSPH_SRC ../Functions.cpp ../FunGeo3d.cpp ../JDataArrays.cpp ../JException.cpp ../JLinearValue.cpp ../JLog2.cpp ../JObject.cpp ../JReadDatafile.cpp ../JSaveCsv2.cpp ../JSpVtkData.cpp ../JSpVtkShape.cpp ../JRangeFilter.cpp ../JXml.cpp ../tinystr.cpp ../tinyxml.cpp ../tinyxmlerror.cpp ../tinyxmlparser.cpp )
+set(DSPH_HEADERS ../DualSphDef.h ../Functions.h ../FunGeo3d.h ../FunctionsMath.h ../JDataArrays.h ../JException.h ../JLinearValue.h ../JLinearValueDef.h ../JLog2.h ../JMatrix4.h ../JObject.h ../JReadDatafile.h ../JSaveCsv2.h ../JRangeFilter.h ../JSpVtkData.h ../JSpVtkShape.h ../JXml.h ../JXmlDef.h ../RunExceptionDef.h ../tinystr.h ../tinyxml.h )
 
 # --------------------------
 # 2. Folder organisation files

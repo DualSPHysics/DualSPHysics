@@ -28,13 +28,15 @@
 #ifndef _DSphMoorDynPlus_
 #define _DSphMoorDynPlus_
 
+//-Tools from DualSPHysics
 #ifndef DISABLE_DSPH
 #include "DualSphDef.h"
 #endif // !DISABLE_DSPH
-
 #include "TypesDef.h"
 #include "JLog2.h"
 #include "JXml.h"
+
+//-Standard library
 #include <string>
 
 //#define DISABLE_MOORDYNPLUS     ///<It allows compile without DSphMoorDynPlus library.

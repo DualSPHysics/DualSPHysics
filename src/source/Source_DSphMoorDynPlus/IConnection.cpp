@@ -4,9 +4,9 @@
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
-This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
-redistribute it and/or modify it under the terms of the GNU General Public 
-License as published by the Free Software Foundation, either version 3 of 
+This file is part of MoorDynPlus. MoorDynPlus is free software: you can
+redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of
 the License, or (at your option) any later version.
 
 Linking the MoorDynPlus library statically or dynamically with other modules is
@@ -34,6 +34,8 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include "IEnvironment.h"
 #include "ILine.h"
 #include "FunMoorDynPlus.h"
+
+//-Tools from DualSPHysics
 #include "Functions.h"
 #include "FunctionsMath.h"
 
@@ -65,10 +67,10 @@ void IConnection::Reset() {
   Ref=0; AttachCount=0; AttachCount=0;
 
   Pos=TDouble3(0);  ForceIni=TDouble3(0);
-  R=TDouble3(0);    R_ves=TDouble3(0); 
-  Rd=TDouble3(0);   Rd_ves=TDouble3(0);	
+  R=TDouble3(0);    R_ves=TDouble3(0);
+  Rd=TDouble3(0);   Rd_ves=TDouble3(0);
   Fnet=TDouble3(0); Fnet_i=TDouble3(0);
-  Q=TDouble3(0);    RHS=TDouble3(0);    
+  Q=TDouble3(0);    RHS=TDouble3(0);
   M=M_i=S=TMatrix3d(0);
 
   Attached.clear(); Top.clear();
@@ -86,6 +88,35 @@ void IConnection::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* elec
 }
 
 //==============================================================================
+/// Returns XML format options for dynamic connections declared in <connects>.
+//==============================================================================
+std::string IConnection::GetXmlFormatConnect(){
+	std::string fmt=R"xml(
+<!--------------------------------------------------------------------------------->
+<!-- *** Shared connections in <moordynplus>.<connects>.							   		 *** -->
+<!--------------------------------------------------------------------------------->
+<moordynplus>
+	<connects>
+		<connect conref="0" x="-50.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3">
+		<connect conref="1" x="-60.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3">
+			<coeffini cda="0.0" ca="0.0" comment="Optional hydrodynamic coefficients for dynamic connect nodes." units_comment="cda:m^2"/>
+		</connect>
+	</connects>
+)xml";
+  return fmt;
+}
+
+//==============================================================================
+/// Returns XML format options for line-local connections.
+//==============================================================================
+std::string IConnection::GetXmlFormatLineConnections(){
+  return R"xml(			<vesselconnection bodyref="45" x="0.5" y="0.0" z="-2.0" M="0" V="0" comment="Fairlead linked to a body reference." units_comment="x/y/z:m, M:kg, V:m^3"/>
+			<fixconnection x="-0.5" y="0.0" z="auto" M="0" V="0" comment="Fixed anchor. z can be numeric or 'auto' when <floorgeo> is enabled." units_comment="x/y/z:m, M:kg, V:m^3"/>
+			<connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
+)xml";
+}
+
+//==============================================================================
 /// Reads list of initial conditions in the XML node.
 //==============================================================================
 void IConnection::ReadXml(JXml* sxml,TiXmlElement* eleConn,int id) {
@@ -95,10 +126,8 @@ void IConnection::ReadXml(JXml* sxml,TiXmlElement* eleConn,int id) {
 
 	//-If the current connection tag exists
 	if(eleConn) {
-		//-Stores the IConnection Type [Anch=0; Fair=1 ; Con=2]
-
 		Idn=id; //Stores a sequential number of connections for each connection
-		
+
 		//-Check if z attribute is "auto" for automatic bathymetry lookup
 		if(sxml->ExistsAttribute(eleConn,"z")) {
 			std::string zval=sxml->GetAttributeStr(eleConn,"z",false);
@@ -136,21 +165,17 @@ void IConnection::ReadXml(JXml* sxml,TiXmlElement* eleConn,int id) {
 //==============================================================================
 void IConnection::Setup(IEnvironment* env_in) {
 	Env=env_in;
-	// start off position at that specified in input file 
-	// (will be starting point for connect connections
-	// and the permanent location of anchor connections.)	
 	R=Pos;
-	
+
 	//-Double-check: if z="auto" and not yet set, query bathymetry or waterdepth
-	//(in case SetEnvironment was not called before)
 	if(ZAuto && Env && Pos.z==DBL_MAX) {
 		double zfloor=0;
-		
+
 		//-Check if external bottom geometry is available
 		if(Env->GetUseFloorGeo()) zfloor=Env->GetFloorGeoZ(Pos.x,Pos.y);
 		else { //-Use water depth as fallback
-			const double water_depth=Env->GetWaterDepth();
-			if(water_depth != DBL_MAX)	zfloor=-water_depth;
+			const double depth=Env->GetDepth();
+			if(depth != DBL_MAX) zfloor=-depth;
 		}
 		//-Apply the computed Z coordinate
 		R.z=zfloor;
@@ -167,11 +192,9 @@ void IConnection::AddLineToConnect(ILine* line) {
 		unsigned top=line->GetN(); // Gets the number of segments
 		const IConnection* startnode=line->GetStartNode();
 		if(startnode==this)top=0;
-		if(AttachCount<10) { // this is currently just a maximum imposed by a fixed array size.  could be improved.
-			Attached.push_back(line);
-			Top.push_back(top);
-			AttachCount += 1;
-		}
+		Attached.push_back(line);
+		Top.push_back(top);
+		AttachCount += 1;
 	}
 }
 
@@ -181,11 +204,11 @@ void IConnection::AddLineToConnect(ILine* line) {
 //void IConnection::GetFnet(tdouble3& fnet_out) {
 //	fnet_out=Fnet;
 //	//fnet[2] += M[0][0]*(-env.g); // add weight  NO this is already in Fnet !!! (removed Oct 20)
-//	// should it include inertial "force"?  i.e.	for(int J=0; J<3; J++)  fnet += M[I][J]*acceleration[J] 	
+//	// should it include inertial "force"?  i.e.	for(int J=0; J<3; J++)  fnet += M[I][J]*acceleration[J]
 //}
 
 //==============================================================================
-/// Initialize Positions and velocities of fairlead. 
+/// Initialize Positions and velocities of fairlead.
 /// pX -> Positions sent by LinesInit()
 //==============================================================================
 void IConnection::InitFairlead(const tdouble3 pX,const tmatrix3d& transMat) {
@@ -202,13 +225,13 @@ void IConnection::InitConnect(double* X) {
 }
 
 //==============================================================================
-/// Helper function to sum forces and mass from attached lines 
+/// Helper function to sum forces and mass from attached lines
 /// Used for connect dynamics and fair/anch tensions
 //==============================================================================
 void IConnection::GetNetForceAndMass() {
 	// loop through each connected line,summing to get the final result
 	const unsigned Nl=AttachCount;				// Number of attached line segments
-	// clear before re-summing	
+	// clear before re-summing
 	Fnet=TDouble3(0);	M=TMatrix3d(0);
 
 	// loop through attached lines
@@ -217,7 +240,7 @@ void IConnection::GetNetForceAndMass() {
 		else 	        (Attached[l])->GetFairStuff(Fnet_i,M_i);// attached to top/fairlead
 		// sum quantities
 		Fnet=Fnet+Fnet_i;
-		M=M+M_i; 
+		M=M+M_i;
 	}
 	PrepareMassVol();
 	// add Constant quantities for IConnection if applicable from input file
@@ -239,7 +262,7 @@ void IConnection::CalculateMassVol(){
 		for(unsigned lm=0; lm<AttachCount; lm++){
 			const unsigned posm=Top[lm]; //Gets the node of this connection in the current line
 			if(posm>0){
-				ConM+=Attached[lm]->GetM(posm); 
+				ConM+=Attached[lm]->GetM(posm);
 				numF++;
 			} //If the connect is an "fairlead"
 		}
@@ -254,7 +277,7 @@ void IConnection::CalculateMassVol(){
 		}
 	}
 	if(NumExec>2){UseMass=UseVol=true; }
-	else NumExec++; 
+	else NumExec++;
 }
 
 //==============================================================================
@@ -268,7 +291,7 @@ void IConnection::DoRHS(const double* X,double* Xd,double time) {
 }
 
 //==============================================================================
-/// Called at the beginning of each coupling step to update the boundary conditions 
+/// Called at the beginning of each coupling step to update the boundary conditions
 /// (fairlead kinematics) for the proceeding line time steps
 //==============================================================================
 void IConnection::InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn

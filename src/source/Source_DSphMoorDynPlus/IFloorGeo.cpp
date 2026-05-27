@@ -32,8 +32,12 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 #include "IFloorGeo.h"
 #include "IBathymetryContact.h"
+
+//-Tools from DualSPHysics
 #include "Functions.h"
 #include "JXml.h"
+
+//-Standard libraries
 #include <cmath>
 
 //==============================================================================
@@ -118,6 +122,27 @@ void IFloorGeo::LoadXml(JXml* sxml,TiXmlElement* eleSolverOptions,double freesur
 }
 
 //==============================================================================
+/// Returns XML format options handled by IFloorGeo.
+//==============================================================================
+std::string IFloorGeo::GetXmlFormat(){
+  std::string fmt=R"xml(		
+  <!-- Irregular sea floor geometry. Use this when anchors use z="auto" or when line contact needs bathymetry.-->
+  <solver>
+		<floorgeo file="CaseChains_FloorGeo.vtk" scell="0.1" mkbound="" zmindef="-0.5" interpolate="true" savevtk="true" comment="Compact form. Legacy VTK POLYDATA; optional mkbound filters CELL_DATA Mk values." units_comment="scell:m, zmindef:m"/>
+		<!-- Alternative -->
+		<floorgeo file="CaseFloorGeo.vtk" comment="External sea floor geometry in legacy VTK POLYDATA.">
+			<scell value="0.1" comment="XY sampling size." units_comment="m"/>
+			<mkbound value="0-10" comment="Mkbound filter."/>
+			<zmindef value="-0.5" comment="Z position for points outside the geometry domain." units_comment="m"/>
+			<interpolate value="true" comment="Interpolate values within the geometry."/>
+			<savevtk value="true" vtkfile="SeaFloorGeo_Contact" comment="VTK file name for the contact geometry."/>
+		</floorgeo>
+  </solver>
+)xml";
+  return fmt;
+}
+
+//==============================================================================
 /// Saves VTK with the contact geometry used by MoorDynPlus.
 //==============================================================================
 void IFloorGeo::SaveVtkContactGeometry(const std::string& dirout)const{
@@ -150,7 +175,7 @@ double IFloorGeo::GetBottomZ(double x,double y)const{
 //==============================================================================
 /// Returns local water depth according to external geometry.
 //==============================================================================
-double IFloorGeo::GetWaterDepth(const tdouble3& p)const{
+double IFloorGeo::GetDepth(const tdouble3& p)const{
   return std::abs(FreeSurface-GetBottomZ(p.x,p.y));
 }
 

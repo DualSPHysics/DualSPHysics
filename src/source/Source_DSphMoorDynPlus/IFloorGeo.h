@@ -33,9 +33,13 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _IFloorGeo_
 #define _IFloorGeo_
 
+#include "TypesDef.h"
+
+//-Tools from DualSPHysics
 #include "JObject.h"
 #include "JLog2.h"
-#include "TypesDef.h"
+
+//-Standard library
 #include <cfloat>
 #include <string>
 
@@ -67,12 +71,13 @@ public:
 
   void Reset();
   void LoadXml(JXml* sxml,TiXmlElement* eleSolverOptions,double freesurface,double waterdepth);
+  static std::string GetXmlFormat();
   void SaveVtkContactGeometry(const std::string& dirout)const;
   void VisuConfig()const;
 
   bool IsEnabled()const{ return Enabled; }
   double GetBottomZ(double x,double y)const;
-  double GetWaterDepth(const tdouble3& p)const;
+  double GetDepth(const tdouble3& p)const;
   bool IsPointAboveOrTouching(const tdouble3& p)const;
 };
 

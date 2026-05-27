@@ -32,8 +32,11 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 #include "IWaves.h"
 #include "IEnvironment.h"
+
+//-Tools from DualSPHysics
 #include "Functions.h"
 
+//-Standard libraries
 #include <cmath>
 #include <limits>      
 #include <cstdlib>
@@ -70,6 +73,27 @@ void IWaves::LoadXml(JXml* sxml,const std::string& place) {
 	TiXmlNode* node=sxml->GetNode(place,false);
 	if(!node)Run_Exceptioon("Cannot find the element \'"+place+"\'.");
 	ReadXml(sxml,node->ToElement());
+}
+
+//==============================================================================
+/// Returns XML format options handled by IWaves.
+//==============================================================================
+std::string IWaves::GetXmlFormat(){
+  std::string fmt=R"xml(		
+<!--------------------------------------------------------------------------------->
+<!-- *** Regular waves in <moordynplus>.<waves>.							   						 *** -->
+<!--------------------------------------------------------------------------------->
+<moordynplus>
+  <waves>
+    <start value="4" comment="Start time. (default=0)" units_comment="s"/>
+    <depth value="8" comment="Fluid depth for wave generation." units_comment="m"/>
+    <pistonpos x="-15.5" y="0" z="0" comment="Position of the piston-type wavemaker. (default=(1,0,0))" units_comment="m"/>
+    <waveheight value="2" comment="Regular wave height." units_comment="m"/>
+    <waveperiod value="4" comment="Regular wave period." units_comment="s"/>
+	</waves>
+</moordynplus>
+ )xml";
+  return fmt;
 }
 
 //==============================================================================

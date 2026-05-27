@@ -33,7 +33,10 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _IBathymetryContact_
 #define _IBathymetryContact_
 
+//-Tools from DualSPHysics
 #include "JBathymetryPos.h"
+
+//-Standard library
 #include <string>
 
 //##############################################################################

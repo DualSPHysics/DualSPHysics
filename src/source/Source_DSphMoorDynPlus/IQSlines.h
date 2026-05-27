@@ -35,15 +35,17 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _QSlines_
 #define _QSlines_
 
+//-Tools from DualSPHysics
+#include "JObject.h"
+#include "JLog2.h"
+
+//-Standard library
 #include <vector>
 #include <cmath>
 #include <stdio.h>
 #include <stdlib.h>
 #include <iostream>
 #include <algorithm>
-
-#include "JObject.h"
-#include "JLog2.h"
 
 using namespace std;
 

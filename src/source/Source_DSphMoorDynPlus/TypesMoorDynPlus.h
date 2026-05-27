@@ -43,7 +43,7 @@ class Line;
 #endif // !PI
 
 static bool Debug=false;  ///<Used to print output messages
-const std::string OutChannels="-pvUDtcbsfm"; ///<Used to know output options for nodes of each line
+const std::string OutChannels="-pvUDtcbsfdm"; ///<Used to know output options for nodes of each line
 enum TpMagnitude { tension,force,velocity,position,bending };
 enum TpConnection { fixed,vessel,connect};
 enum TpObject { line,connection };

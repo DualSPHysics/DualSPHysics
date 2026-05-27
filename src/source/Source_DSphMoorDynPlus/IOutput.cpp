@@ -4,9 +4,9 @@
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
-This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
-redistribute it and/or modify it under the terms of the GNU General Public 
-License as published by the Free Software Foundation, either version 3 of 
+This file is part of MoorDynPlus. MoorDynPlus is free software: you can
+redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of
 the License, or (at your option) any later version.
 
 Linking the MoorDynPlus library statically or dynamically with other modules is
@@ -32,6 +32,8 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 #include "IOutput.h"
 #include "FunMoorDynPlus.h"
+
+//-Tools from DualSPHysics
 #include "Functions.h"
 #include "JSaveCsv2.h"
 #ifdef DISABLE_DSPH
@@ -40,6 +42,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include "JSpVtkShape.h"
 #endif // DISABLE_DSPH
 
+//-Standard libraries
 #include <algorithm>
 #include <cmath>
 
@@ -189,6 +192,28 @@ void IOutputManager::LoadXml(JXml* sxml,const std::string& place,std::vector<ILi
 }
 
 //==============================================================================
+/// Returns XML format options handled by IOutputManager.
+//==============================================================================
+std::string IOutputManager::GetXmlFormat(){
+  std::string fmt=R"xml(
+<!--------------------------------------------------------------------------------->
+<!-- *** Line output section in <moordynplus>.<savedata>.                    *** -->
+<!--------------------------------------------------------------------------------->
+<moordynplus>
+	<savedata comment="Saves CSV with connection properties. <output> is also accepted for compatibility with old versions.">
+		<time starTime="0" endTime="4" dtOut="0.01" comment="dtOut=0 saves all steps. Defaults: starTime=0; endTime=TimeMax; dtOut=TimeOut." units_comment="s"/>
+		<tension value="true" comment="Stores tensions at the connections. (default=true when element exists)"/>
+		<force value="true" comment="Stores forces at the connections. (default=true when element exists)"/>
+		<velocity value="true" comment="Stores velocities at the connections. (default=true when element exists)"/>
+		<position value="true" comment="Stores positions at the connections. (default=true when element exists)"/>
+		<bending value="true" comment="Stores bending forces at the connections. (default=true when element exists)"/>
+	</savedata>
+</moordynplus>
+)xml";
+  return fmt;
+}
+
+//==============================================================================
 /// Reads list of initial conditions in the XML node.
 //==============================================================================
 void IOutputManager::ReadXml(JXml* sxml,TiXmlElement* ele,std::vector<ILine*> lines) {
@@ -281,7 +306,7 @@ void IOutputManager::Setup(std::string dir){
 /// Checks the string passed and store in IOutProperties the lines selected
 //==============================================================================
 void IOutputManager::SetLinesSelected(IOutProperties* oProps,std::vector<ILine*> lines) {
-  for(unsigned nl=0;nl<LineCount;nl++) lines[nl]->SetDtOut(DtOut); 
+  for(unsigned nl=0;nl<LineCount;nl++) lines[nl]->SetDtOut(DtOut);
   oProps->SetNLines(LineCount);
   oProps->SetLines(lines);
 }
@@ -294,7 +319,7 @@ void IOutputManager::SaveCsv(double timestep,double dt,bool icgen) {
   const double finish=TimeMax;   //-End time. | Tiempo de finalizacion.
   const double dtout=DtOut;      //-Save frequency. | Frecuencia de guardado.
   bool savedata=false;
-  
+
   //if(start<=timestep && timestep<=finish) savedata=!(timestep<(floor((timestep-dt)/dtout)+1.0)*dtout);
   if(start<=timestep && timestep<=finish) savedata=NextTime<=timestep;
 
@@ -321,7 +346,7 @@ void IOutputManager::SaveCsv(double timestep,double dt,bool icgen) {
       ILine* line=Lines[l];
       if(line && line->GetUseOutputNode())OutputNode.SaveCsv(line,timestep,dt,TimeStart,TimeMax,NextTime,icgen);
     }
-    //-Disable the first save. 
+    //-Disable the first save.
     if(IsFirst)IsFirst=false;
     //-Calculates the next time to save data
     NextTime=NextTime+dtout;
@@ -658,10 +683,7 @@ void IOutputNode::SaveCsvDamping(ILine* line,double timestep){
   const std::string& dirout=line->DirOut;
   const unsigned idl=line->Idl;
   const unsigned n=line->N;
-  const std::vector<tdouble3>& dp=line->Dp;
-  const std::vector<tdouble3>& dq=line->Dq;
-  const std::vector<tdouble3>& ap=line->Ap;
-  const std::vector<tdouble3>& aq=line->Aq;
+  const std::vector<tdouble3>& td=line->Td;
   JLog2* const log=line->Log;
 
   const std::string file=dirout+fun::PrintStr("Line_%u_damping.csv",idl);
@@ -675,7 +697,7 @@ void IOutputNode::SaveCsvDamping(ILine* line,double timestep){
   }
   scsv.SetData();
   scsv << timestep;
-  for(unsigned i=0; i<n; i++) scsv << dp[i]+dq[i]+ap[i]+aq[i];
+  for(unsigned i=0; i<n; i++) scsv << td[i];
   scsv << jcsv::Endl();
   scsv.SaveData();
 }
@@ -728,7 +750,7 @@ void IOutputNode::SaveCsvStrain(ILine* line,double timestep){
     log->AddFileInfo("Line_XX_strain.csv", "Saves strain of the segments.");
     scsv.SetHead();
     scsv << "time [s]";
-    for(unsigned i=0; i<n; i++) scsv << fun::PrintStr("St_%d [-/s]",i);
+    for(unsigned i=0; i<n; i++) scsv << fun::PrintStr("St_%d [-]",i);
     scsv << jcsv::Endl();
   }
   scsv.SetData();

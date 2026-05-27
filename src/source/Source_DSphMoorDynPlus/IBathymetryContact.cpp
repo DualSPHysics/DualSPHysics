@@ -31,11 +31,14 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 /// \file IBathymetryContact.cpp \brief Implements the class \ref IBathymetryContact.
 
 #include "IBathymetryContact.h"
+
+//-Tools from DualSPHysics
 #include "Functions.h"
 #include "JRangeFilter.h"
 #include "JSpVtkShape.h"
 #include "JTrianglesMesh.h"
 
+//-Standard library
 #include <algorithm>
 #include <climits>
 #include <cstdint>

@@ -4,9 +4,9 @@
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
-This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
-redistribute it and/or modify it under the terms of the GNU General Public 
-License as published by the Free Software Foundation, either version 3 of 
+This file is part of MoorDynPlus. MoorDynPlus is free software: you can
+redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of
 the License, or (at your option) any later version.
 
 Linking the MoorDynPlus library statically or dynamically with other modules is
@@ -33,8 +33,10 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _FunMoorDynPlus_
 #define _FunMoorDynPlus_
 
+//-Tools from DualSPHysics
 #include "TypesDef.h"
 
+//-Standard library
 #include <string>
 #include <vector>
 #include <sstream>
@@ -49,8 +51,8 @@ namespace fmdp{
     ss<<value;
     ret=(ss.str());
     return ret;
-  }  
- 
+  }
+
   //==============================================================================
   /// Frees memory vector
   //==============================================================================
@@ -67,7 +69,7 @@ namespace fmdp{
   //==============================================================================
   /// 3D double array destruction functions.
   //==============================================================================
-  void FreeArray3D(double*** v,unsigned sizex);
+  void FreeArray3D(double*** v,const std::vector<unsigned>& sizey);
 
   //==============================================================================
   /// Return a Pointer to Pointer of doubles

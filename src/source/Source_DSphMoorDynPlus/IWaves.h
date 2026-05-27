@@ -33,10 +33,13 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _Waves_
 #define _Waves_
 
+//-Tools from DualSPHysics
 #include "JXml.h"
 #include "TypesDef.h"
 #include "JObject.h"
 #include "JLog2.h"
+
+//-Standard library
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -60,6 +63,7 @@ public:
 	
 	void Reset();
 	void LoadXml(JXml* sxml,const std::string& place);
+  static std::string GetXmlFormat();
 	void Setup(double gravity);
   void VisuConfig()const; 
 

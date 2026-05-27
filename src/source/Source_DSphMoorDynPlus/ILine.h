@@ -4,9 +4,9 @@
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
-This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
-redistribute it and/or modify it under the terms of the GNU General Public 
-License as published by the Free Software Foundation, either version 3 of 
+This file is part of MoorDynPlus. MoorDynPlus is free software: you can
+redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of
 the License, or (at your option) any later version.
 
 Linking the MoorDynPlus library statically or dynamically with other modules is
@@ -34,17 +34,21 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #define _Line_
 
 #include "Misc.h"
+#include "TypesMoorDynPlus.h"
+
+//-Tools from DualSPHysics
 #include "JXml.h"
 #include "JObject.h"
 #include "JLog2.h"
-#include "TypesMoorDynPlus.h"
 
+//-Standard library
 #include <limits.h>
 #include <float.h>
 
 class IBody;
 class IConnection;
 class IEnvironment;
+class JLinearValue;
 class IOutputNode;
 class IQSlines;
 class IWaves;
@@ -74,16 +78,26 @@ public:
   bool UseBending;     ///<Enables bending forces.
   double BendStiff; ///<Bending stiffness coefficient.
   bool UseContact;     ///<Enables bottom contact forces.
-  unsigned N;          ///<Number of line segments 
+  unsigned N;          ///<Number of line segments
   double UnstrLen;     ///<Length of line
   double Pretension;    ///<Initial target tension used to compute unstretched length [N]
 
   std::string Channels;///<Node output properties
-  
-  ILineBase(); 
+
+  JLinearValue* EaTime;        ///<Variable EA along time.
+  JLinearValue* ETime;         ///<Variable E along time.
+  JLinearValue* CTime;         ///<Variable line damping along time.
+  JLinearValue* CdnTime;       ///<Variable normal drag coefficient along time.
+  JLinearValue* CdtTime;       ///<Variable tangential drag coefficient along time.
+  JLinearValue* BendStiffTime; ///<Variable bending stiffness along time.
+  JLinearValue* BkTensionTime; ///<Variable break tension along time.
+
+  ILineBase();
   virtual ~ILineBase();
 
   void LoadXml(JXml* sxml,const std::string& place);
+  static std::string GetXmlFormat();
+  static std::string GetXmlFormatVariableValues();
   void CheckChannels(JXml* sxml,TiXmlElement*  elel);
 };
 
@@ -109,6 +123,9 @@ private:
   bool WarnedICBreak;  ///<Indicates if break tension was reported during IC generation.
   unsigned BreakNodeFirst; ///<First node considered for break tension.
   unsigned BreakNodeLast;  ///<Last node considered for break tension.
+  double DragScale;     ///<Scale factor applied to drag coefficients during IC generation.
+  bool CIsDampingRatio; ///<True when the current line damping was defined as a damping ratio.
+  double CDampingRatio; ///<Original damping ratio used to recompute damping when stiffness varies.
   bool ConnectFlag;    ///<Indicates if the line has a connect connection
   bool FairFlag;       ///<Indicates if the line has a fair connection
 
@@ -121,7 +138,7 @@ private:
   std::string FileName; ///<Pointer to file output name
   IEnvironment* Env;      ///<Pointer to environmental settings
   unsigned* BodyId;      ///<Id of body and Floating object (used when there is a coupling with external software)
-  
+
   std::vector<tdouble3> R;  ///<Node positions [i][x/y/z] [count: N+1]
   std::vector<tdouble3> Rd; ///<Node velocities [i][x/y/z] [count: N+1]
   std::vector<tdouble3> Q;  ///<Unit tangent vectors for each segment [count: N+1]
@@ -135,20 +152,13 @@ private:
   unsigned FairCount;       ///<Number of fairlead connections
   unsigned AnchCount;       ///<Number of anchor connections
   unsigned ConnCount;       ///<Number of "connect" connections
-  unsigned StartIndex;      ///<Start index for each node for States array 
+  unsigned StartIndex;      ///<Start index for each node for States array
   bool UseWaves;            ///<Flag indicating whether wave kinematics will be considered for this line
 
   double TimeStep; ///<Simulation time
   double T0;       ///<Simulation time current integration was started at (used for BC function)
 
-  // declaring these here as they caused problems if declared in the loop
-  tdouble3 vi; ///<relative velocity
-  tdouble3 vp; ///<transverse component of relative velocity
-  tdouble3 vq; ///<axial component of relative velocity
-  tdouble3 ap; ///<transverse component of absolute acceleration-HAD TO MOVE THIS UP FROM LOWER DOWN (USED TO CRASH AFTER I=3)
-  tdouble3 aq; ///<axial component of absolute acceleration
-
-  // forces 
+  // forces
   std::vector<tdouble3> T;  ///< Line tension [count: N]
   std::vector<tdouble3> Td; ///< Line internal damping force [count: N]
   //std::vector<double> Tmag; ///<Segment tension magnitude [count: N]
@@ -186,9 +196,9 @@ private:
 
   //-file stuff
   //-new additions for handling waves in-object and precalculating them  (not necessarily used right now)
-  int WaveMod;   ///< 
+  int WaveMod;   ///<
   int WaveStMod; ///<
-  double Hs;     ///< 
+  double Hs;     ///<
   double Tp;     ///<
   double Gamma;  ///<
   float Beta;    ///<Wave heading
@@ -205,7 +215,7 @@ private:
 
   std::vector<misc::doubleC> WGNC;///<
   std::vector<double> WaveS2Sdd;  ///<
-  misc::doubleC WGNC_Fact;        ///<This factor is needed by the discrete time inverse Fourier transform to ensure that the time series WGN process has unit variance // sqrt( PI/(dw*WaveDT) );   
+  misc::doubleC WGNC_Fact;        ///<This factor is needed by the discrete time inverse Fourier transform to ensure that the time series WGN process has unit variance // sqrt( PI/(dw*WaveDT) );
   double S2Sd_Fact;               ///<This factor is also needed by the discrete time inverse Fourier transform // 1.0/WaveDT;
   double* Ucurrent;               ///<Constant uniform current to add (three components)
 
@@ -219,9 +229,9 @@ private:
   int Ts0;         ///<Time step index used for interpolating wave kinematics time series data (put here so it's persistent)
   std::vector<double> tTS; ///<Time step vector
 
-  void Reset(); 
+  void Reset();
   void ReadXml(JXml* sxml,const std::string& place,TiXmlElement* eleL
-    ,const unsigned lineid,std::vector<IConnection*> connects,ILineBase* lineDef=NULL); 
+    ,const unsigned lineid,std::vector<IConnection*> connects,ILineBase* lineDef=NULL);
   void AllocateMemoryVectors();
   void CalculateMassMatrix();
   void CheckInputParameters();
@@ -229,10 +239,11 @@ private:
   void ApplyPretensionLength();
   void ConfigLine(std::vector<IConnection*> connections);
   void CopyFrom(const ILineBase* lineDef);
+  void ApplyVariableLineValues(double time);
   double CalculateVOFSeg(double n1z,double n2z,double hswl)const;
   void ComputeBendingForces();
 
-  IConnection* SearchConnect(const unsigned ref,std::vector<IConnection*> connects); 
+  IConnection* SearchConnect(const unsigned ref,std::vector<IConnection*> connects);
 
 public:
   ILine(JLog2* log);
@@ -240,33 +251,35 @@ public:
 
   void LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleL
     ,const unsigned num_tag,std::vector<IConnection*> connects,ILineBase* lineDef=NULL);
+  static std::string GetXmlFormat();
+  double EstimateDtM(double time);
   void Setup(std::string& dir,IEnvironment* env_in,IWaves* waves_in,IBody* body=NULL);
   void SetupWaves(double* Ucurrent_in,float dt_in);
   void Initialize(double* X);
-  
-  tdouble3 GetNodePos       (unsigned n)const;  
+
+  tdouble3 GetNodePos       (unsigned n)const;
   tdouble3 GetNodeVel       (unsigned n)const;
   tdouble3 GetNodeForce     (unsigned n)const;
   tdouble3 GetNodeBendingForce(unsigned n)const;
-  double   GetNodeTen       (unsigned n)const; 
-  double   GetNodeStrain    (unsigned n)const; 
-  double   GetTensionOutput (unsigned n)const; 
+  double   GetNodeTen       (unsigned n)const;
+  double   GetNodeStrain    (unsigned n)const;
+  double   GetTensionOutput (unsigned n)const;
   tdouble3 GetPositionOutput(unsigned n)const;
   tdouble3 GetVelocityOutput(unsigned n)const;
-  tdouble3 GetForceOutput   (unsigned n)const; 
+  tdouble3 GetForceOutput   (unsigned n)const;
   tdouble3 GetNodeFluidVel  (unsigned n)const;
   unsigned GetNConns        (unsigned ref)const;
 
-  std::vector<IConnection*> GetConnections(const TpConnection type)const; 
+  std::vector<IConnection*> GetConnections(const TpConnection type)const;
   std::vector<IConnection*> GetFairs(unsigned ref)const;
 
   std::vector<IConnection*> GetConnConnects()const;
-  std::vector<IConnection*> GetConnConnects(unsigned ref)const; 
+  std::vector<IConnection*> GetConnConnects(unsigned ref)const;
 
   void ScaleDrag(double scaler);
   void DoRHS(const double* X,double* Xd,double time,double dt,bool icgen=false);
-  void GetFASTtens(float* FairHTen,float* FairVTen,float* AnchHTen,float* AnchVTen); 
-  void GetAnchStuff(tdouble3 & fnet,tmatrix3d& mass); 
+  void GetFASTtens(float* FairHTen,float* FairVTen,float* AnchHTen,float* AnchVTen);
+  void GetAnchStuff(tdouble3 & fnet,tmatrix3d& mass);
   void GetFairStuff(tdouble3 & fnet,tmatrix3d& mass);
   void BreakLine(unsigned node=UINT_MAX);
   void CheckTension(bool icgen=false);
@@ -286,7 +299,7 @@ public:
   unsigned GetNAnchs()const              { return AnchCount;       } ///<Returns the number of Anchors
   unsigned GetNConns()const              { return ConnCount;       } ///<Returns the number of Connects
   unsigned GetId()const                  { return Idl;             } ///<Returns the number of ILine
-  unsigned GetN()const                   { return N;               } ///<Returns N (number of segments)  
+  unsigned GetN()const                   { return N;               } ///<Returns N (number of segments)
   unsigned GetIndex()const               { return StartIndex;      } ///<Returns the Start Index
   double   GetLength()const              { return UnstrLen;        } ///<Returns the length
   bool     GetDisabled()const            { return Disabled;        } ///<Returns the break tension value
@@ -299,15 +312,15 @@ public:
   double   GetM(const unsigned seg)const { return M[seg].a11;      } ///<Returns the Mass of one segment
   double   GetV(const unsigned seg)const { return V[seg];          } ///<Returns the Volumn of one segment
   bool     IsSegmentBroken(const unsigned seg)const { return Broken && seg==BrokenSeg; } ///<Returns true when segment is broken
-  
-  std::vector<tdouble3> GetNodePos()     const{ return R;             } ///<Returns node positions 
-  std::vector<tdouble3> GetNodeVel()     const{ return Rd;            } ///<Returns node velocities 
-  std::vector<tdouble3> GetNodeForce()   const{ return Fnet;          } ///<Returns node forces 
-  std::vector<tdouble3> GetNodeBendingForce()const{ return Bm;         } ///<Returns node bending forces
-  std::vector<tdouble3> GetNodeFluidVel()const{ return Fvel;          } ///<Returns node forces 
 
-  void SetNodeFluidVel(unsigned n,tdouble3 vel); ///<Sets node velocities 
-  void SetNodeFluidVel(std::vector<tdouble3> vvel); ///<Sets node velocities 
+  std::vector<tdouble3> GetNodePos()     const{ return R;             } ///<Returns node positions
+  std::vector<tdouble3> GetNodeVel()     const{ return Rd;            } ///<Returns node velocities
+  std::vector<tdouble3> GetNodeForce()   const{ return Fnet;          } ///<Returns node forces
+  std::vector<tdouble3> GetNodeBendingForce()const{ return Bm;         } ///<Returns node bending forces
+  std::vector<tdouble3> GetNodeFluidVel()const{ return Fvel;          } ///<Returns node forces
+
+  void SetNodeFluidVel(unsigned n,tdouble3 vel); ///<Sets node velocities
+  void SetNodeFluidVel(std::vector<tdouble3> vvel); ///<Sets node velocities
 
 
   void SetIndex(const unsigned index){ StartIndex=index; } ///<Stores the new Index
@@ -316,7 +329,7 @@ public:
   void SetTime(double time)          { TimeStep=time;    } /// Function to reset time after IC generation
 
   std::vector<IConnection*> GetConnections()const{return Connections;} ///<Returns the array of Connections
- 
+
   void VisuProperties(unsigned ini=0,unsigned end=UINT_MAX)const;
 };
 

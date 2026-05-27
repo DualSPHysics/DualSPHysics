@@ -28,20 +28,25 @@ You should have received a copy of the GNU General Public License along with
 MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 ===================================================================================*/
 
-///<\file IConnection.h \brief Defines the class \ref IConnection.
+///<\file IConnection.h \brief Defines the classes \ref IConnection \ref IAnchor \ref IFairlead and \ref IConnect.
 
 #ifndef _Connection_
 #define _Connection_
 
 #include "Misc.h"
-#include "JXml.h"
-#include "JObject.h"
 #include "TypesMoorDynPlus.h"
+
+//-Tools from DualSPHysics
+#include "JObject.h"
 #include "JLog2.h"
+#include "JXml.h"
 
 class IEnvironment;
 class ILine;
 
+//********************************************************************************
+/// Class IConnection
+//********************************************************************************
 class IConnection : protected JObject
 {
 protected:
@@ -107,6 +112,8 @@ public:
   virtual void InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn,double time);
   virtual void UpdateFairlead(double time);
   void LoadXml(JXml* sxml,const std::string& place,TiXmlElement* elec,int id);
+  static std::string GetXmlFormatConnect();
+  static std::string GetXmlFormatLineConnections();
   void AddLineToConnect(ILine* line);
   tdouble3 GetPositions()const {return R;}  ///<Return a TDouble3 with th positions of connection
   void SetPositions(const tdouble3& pos) {  R=pos;} ///<Stores the new positions [X Y Z]
@@ -138,6 +145,9 @@ public:
 
 };
 
+//********************************************************************************
+/// Class IAnchor
+//********************************************************************************
 class IAnchor : public IConnection
 {
 protected:
@@ -147,6 +157,9 @@ public:
   bool IsFixed()const override{return true;}
 };
 
+//********************************************************************************
+/// Class IFairlead
+//********************************************************************************
 class IFairlead : public IConnection
 {
 protected:
@@ -159,6 +172,9 @@ public:
   void UpdateFairlead(double time)override;
 };
 
+//********************************************************************************
+/// Class IConnect
+//********************************************************************************
 class IConnect : public IConnection
 {
 protected:

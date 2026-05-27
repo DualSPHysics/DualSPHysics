@@ -4,6 +4,11 @@
 --------------------------------------------------------------------------------
                MoorDynPlus v2.3.X  - May 21, 2026 - Ivan Martinez Estevez
 --------------------------------------------------------------------------------
+* ==== (v2.3.8 / 27-05-2026) ====
+* - Add time-variable line properties for EA/E, BA, CDN/CDT, bending stiffness and break tension, including inline values and file-based time tables.
+* - XML options: <ea><k time="..." value="..."/> </ea> ... inside <linedefault> or <line>.
+* - Improve automatic dtM substepping using the current line stiffness, bending stiffness and bottom-contact damping.
+* - Fix bottom-contact and VOF calculations, node damping output and strain CSV units.
 * ==== (v2.3.7 / 22-05-2026) ====
 * - Improve the XML read for bending.
 * - Fuction refactor and code cleaning.

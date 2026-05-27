@@ -33,12 +33,13 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _Output_
 #define _Output_
 
-#include "JObject.h"
-#include "JXml.h"
 #include "ILine.h"
 #include "IConnection.h"
 #include "TypesMoorDynPlus.h"
 
+//-Tools from DualSPHysics
+#include "JObject.h"
+#include "JXml.h"
 
 class IOutProperties : protected JObject
 {
@@ -141,6 +142,7 @@ public:
   IOutputManager(double timemax,double dtout);
   virtual ~IOutputManager();
   void LoadXml(JXml* sxml,const std::string& place,std::vector<ILine*> lines);
+  static std::string GetXmlFormat();
   void Setup(std::string dir);
   void SaveCsv(double timestep,double dt,bool icgen=false);
 
