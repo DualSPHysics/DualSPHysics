@@ -34,6 +34,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #define _FunMoorDynPlus_
 
 //-Tools from DualSPHysics
+#include "Functions.h"
 #include "TypesDef.h"
 
 //-Standard library
@@ -97,16 +98,16 @@ namespace fmdp{
   bool CheckForNan(const double* v,const unsigned size);
 
   //==============================================================================
-  /// Checks for finite values.
+  /// Checks for finite scalar values: float.
   //==============================================================================
+  inline bool IsFinite(float v) {
+    return (!fun::IsNAN(v) && !fun::IsInfinity(v));
+  }
+
   //==============================================================================
-  /// Checks for finite scalar values: float, double, etc.
+  /// Checks for finite scalar values: double.
   //==============================================================================
-  template<
-    typename T,
-    typename = std::enable_if_t<std::is_floating_point_v<T>>
-  >
-  inline bool IsFinite(T v) {
+  inline bool IsFinite(double v) {
     return (!fun::IsNAN(v) && !fun::IsInfinity(v));
   }
 
