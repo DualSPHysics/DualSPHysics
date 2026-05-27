@@ -1639,12 +1639,12 @@ llong FileSize(const std::string& name){
 std::string GetCurrentDir(){
   char buff[FILENAME_MAX];
   #ifdef WIN32
-  _getcwd(buff,FILENAME_MAX);
+  char* ret=_getcwd(buff,FILENAME_MAX);
   #else
-  getcwd(buff,FILENAME_MAX);
+  char* ret=getcwd(buff,FILENAME_MAX);
   #endif
   //string current_dir(buff);
-  return(buff);
+  return(ret? buff: "");
 }
 
 //==============================================================================

@@ -14,7 +14,9 @@ else
   LIBS_DIRECTORIES:=$(LIBS_DIRECTORIES) -L../lib/linux_gcc
 endif
 
-EXECNAME=DualSPHysics6.0_linux64
+EXEC_BASE=DualSPHysics6.0
+EXEC_PLATFORM=linux64
+EXECNAME=$(EXEC_BASE)_$(EXEC_PLATFORM)
 EXECS_DIRECTORY=../../bin/linux
 
 ifeq ($(GCC), 7)
@@ -212,7 +214,7 @@ endif
 
 compile_libs:
 ifeq ($(COMPILE_MOORDYNPLUS), YES)
-	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus $(MAKEFLAGS)
+	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES $(MAKEFLAGS)
 endif
 
 $(EXECS_DIRECTORY)/$(EXECNAME):  $(OBJECTS)
@@ -224,45 +226,12 @@ $(WAVEGEN_DIR)/%.o: $(WAVEGEN_DIR)/%.cpp
 .cpp.o: 
 	$(CC) $(CCFLAGS) $< 
 
-JSphGpu_ker.o: JSphGpu_ker.cu
-	$(NCC) $(NCCFLAGS) JSphGpu_ker.cu
-
-JSphGpuSimple_ker.o: JSphGpuSimple_ker.cu
-	$(NCC) $(NCCFLAGS) JSphGpuSimple_ker.cu
-
-JCellDivGpu_ker.o: JCellDivGpu_ker.cu
-	$(NCC) $(NCCFLAGS) JCellDivGpu_ker.cu
-
-JCellDivGpuSingle_ker.o: JCellDivGpuSingle_ker.cu
-	$(NCC) $(NCCFLAGS) JCellDivGpuSingle_ker.cu
-
-JSphShifting_ker.o: JSphShifting_ker.cu
-	$(NCC) $(NCCFLAGS) JSphShifting_ker.cu
-
-JDsAccInput_ker.o: JDsAccInput_ker.cu
-	$(NCC) $(NCCFLAGS) JDsAccInput_ker.cu
-
-JDsPips_ker.o: JDsPips_ker.cu
-	$(NCC) $(NCCFLAGS) JDsPips_ker.cu
-
-JDsGauge_ker.o: JDsGauge_ker.cu
-	$(NCC) $(NCCFLAGS) JDsGauge_ker.cu
-
-JWaveOrder2_ker.o: JWaveOrder2_ker.cu
-	$(NCC) $(NCCFLAGS) JWaveOrder2_ker.cu
-
-JReduSum_ker.o: JReduSum_ker.cu
-	$(NCC) $(NCCFLAGS) JReduSum_ker.cu
-
-JRelaxZone_ker.o: JRelaxZone_ker.cu
-	$(NCC) $(NCCFLAGS) JRelaxZone_ker.cu
-
-JChronoObjectsFEA_ker.o: JChronoObjectsFEA_ker.cu
-	$(NCC) $(NCCFLAGS) JChronoObjectsFEA_ker.cu
+%.o: %.cu
+	$(NCC) $(NCCFLAGS) $<
 
 clean:
 ifeq ($(COMPILE_MOORDYNPLUS), YES)
-	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus clean $(MAKEFLAGS)
+	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES clean $(MAKEFLAGS)
 endif
 	rm -rf *.o $(WAVEGEN_DIR)/*.o
 	rm -rf $(EXECS_DIRECTORY)/$(EXECNAME) $(EXECS_DIRECTORY)/$(EXECNAME)_debug
