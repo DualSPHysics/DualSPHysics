@@ -2,7 +2,7 @@
 
 MoorDynPlus is the DualSPHysics mooring module derived from MoorDyn. It models mooring lines, connections, fairleads, anchors, bottom contact and optional wave/current coupling for **standalone runs** or coupled DualSPHysics simulations.
 
-**Current version**: `v2.3.8 (27-05-2026)`
+**Current version**: `v2.3.X (2026)`
 
 ## Overview
 
@@ -210,8 +210,6 @@ MoorDynPlus generates results based on `<savedata>` configuration:
 
 Generated VTK files can be opened with:
 - [ParaView](https://www.paraview.org/) (recommended)
-- [VisIt](https://wci.llnl.gov/simulation/computer-codes/visit)
-- Other VTK-compatible software
 
 ## XML Format
 
@@ -272,17 +270,6 @@ A reduced excerpt of that file is:
       <fixconnection x="-0.5" y="0" z="-2.5" />
       <length value="1.2" />
       <segments value="10" />
-
-      <ea>
-        <c time="0" value="2.9e2" />
-        <c time="1" value="1.2e3" />
-        <c time="2" value="3.4e3" />
-      </ea>
-      <cdn>
-        <c time="0" value="1.6" />
-        <c time="1" value="1.8" />
-        <c time="2" value="2.0" />
-      </cdn>
     </line>
   </lines>
 
@@ -295,8 +282,6 @@ A reduced excerpt of that file is:
   </savedata>
 </moordynplus>
 ```
-
-The full `bin/windows/moordynplus2.xml` also includes variable `ba`, `cdt`, `bending`, and `breaktension`.
 
 **Key XML sections:**
 - `<solver>` or legacy `<solverOptions>`: Solver parameters, water depth, time-stepping
@@ -335,14 +320,16 @@ Depending on XML options, MoorDynPlus can write:
 
 ```
 Source_DSphMoorDynPlus/
-├── CMakeLists.txt              # CMake build configuration
+├── CHANGELOG.md                 # Log with the added/improved/fixed changes
+├── CMakeLists.txt               # CMake build configuration
 ├── Makefile_MoorDynPlus         # Legacy makefile (Linux)
 ├── README.md                    # This file
 │
 ├── Main Components
 ├── MoorDynPlus.h/.cpp          # Main module and standalone runner
 ├── DSphMoorDynPlus.h/.cpp      # DualSPHysics coupling interface
-├── IApi.h                       # Version, licensing, XML helper
+├── IApi.h                      # Version, licensing, XML helper
+├── main.cpp                    # Used for standalone execution
 │
 ├── Physics Modules
 ├── IEnvironment.h/.cpp         # Solver, depth, dtM control
@@ -437,10 +424,11 @@ Source_DSphMoorDynPlus/
   - Decrease number of nodes per line
   - Reduce total number of lines
   - Lower data save frequency
+  - Check the stiffness parameters of the lines.
 
 ## Further Information
 
-- **ChangeLog.txt** and **CHANGELOG.md**: Version history and feature changes
+- **CHANGELOG.md**: Version history and feature changes
 - **IApi.h**: Version information, licensing text
 - **doc/xml_format/_FmtXML_MoorDynPlus.xml**: Generated XML format reference
 
@@ -451,17 +439,10 @@ This MoorDynPlus distribution includes:
 | Document | Purpose |
 |----------|---------|
 | [README.md](README.md) | Overview, quick-start, and architecture (this file) |
-| [BUILDING.md](BUILDING.md) | Detailed build instructions for all platforms |
-| [ChangeLog.txt](ChangeLog.txt) | Version history and detailed changes |
-| [CHANGELOG.md](CHANGELOG.md) | Current changelog in Markdown format |
+| [CHANGELOG.md](CHANGELOG.md) | Version history and detailed changes |
 | [LICENSE](LICENSE) | MoorDynPlus license text |
 
 ## Support Resources
-
-**For build issues:**
-- See [BUILDING.md](BUILDING.md) troubleshooting section
-- Check error messages in `CMakeOutput.log` in build directory
-- Verify prerequisites: CMake 3.15+, C++ compiler
 
 **For runtime problems:**
 - Check `Run_MoorDynPlus.out` generated in the output directory after execution
