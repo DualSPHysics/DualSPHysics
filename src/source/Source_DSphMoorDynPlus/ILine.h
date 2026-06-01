@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -58,10 +58,28 @@ class IWaves;
 //********************************************************************************
 class ILineBase : protected JObject
 {
-
 private:
   void Reset(); /// Restores the attributes of the class
   void ReadXml(JXml* sxml,TiXmlElement* lis,const std::string& place); ///Reads the input file
+ 
+protected:
+  void ReadLineProps(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineStiffness(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineDiameter(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineMassDenInAir(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineDepth(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineDamping(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineCan(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineCat(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineCdn(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineCdt(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineBreakTension(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineBending(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineContact(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineLength(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
+  void ReadLineSegments(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL
+    ,const unsigned lineid=UINT_MAX);
+  void ReadLineOutputFlags(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef=NULL);
 
 public:
   double E;            ///<Stiffness (Young's modulus) [N/m^2]
@@ -73,8 +91,11 @@ public:
   double Cdn;          ///<Default=1.6
   double Cdt;          ///<Default=0.05
   double MassDenInAir; ///<Linear weight in air
+  double Depth;        ///<Water depth
   double C;            ///<The line internal damping (Ns)
   double BkTension;    ///<Maximum value of tension allowed
+  unsigned BreakNodeFirst; ///<First node considered for break tension.
+  unsigned BreakNodeLast;  ///<Last node considered for break tension.
   bool UseBending;     ///<Enables bending forces.
   double BendStiff; ///<Bending stiffness coefficient.
   bool UseContact;     ///<Enables bottom contact forces.
@@ -121,8 +142,6 @@ private:
   unsigned BrokenNode; ///<Node where break tension was reached.
   unsigned BrokenSeg; ///<Segment disconnected after break tension was reached.
   bool WarnedICBreak;  ///<Indicates if break tension was reported during IC generation.
-  unsigned BreakNodeFirst; ///<First node considered for break tension.
-  unsigned BreakNodeLast;  ///<Last node considered for break tension.
   double DragScale;     ///<Scale factor applied to drag coefficients during IC generation.
   bool CIsDampingRatio; ///<True when the current line damping was defined as a damping ratio.
   double CDampingRatio; ///<Original damping ratio used to recompute damping when stiffness varies.
@@ -185,8 +204,6 @@ private:
 
   double Rho;    ///<line density
   double ReFac;  ///<
-  double MassDenInAir;   ///<Linear weight in air [ w in ILineBase ]
-
   std::vector<double> V; ///<ILine segment volume
 
   //-set up output arrays,at each node i:
@@ -231,14 +248,14 @@ private:
 
   void Reset();
   void ReadXml(JXml* sxml,const std::string& place,TiXmlElement* eleL
-    ,const unsigned lineid,std::vector<IConnection*> connects,ILineBase* lineDef=NULL);
+    ,const unsigned lineid,std::vector<IConnection*> connects,ILineBase* linedef=NULL);
   void AllocateMemoryVectors();
   void CalculateMassMatrix();
   void CheckInputParameters();
   void CheckDtMRelationship();
   void ApplyPretensionLength();
   void ConfigLine(std::vector<IConnection*> connections);
-  void CopyFrom(const ILineBase* lineDef);
+  void CopyFrom(const ILineBase* linedef);
   void ApplyVariableLineValues(double time);
   double CalculateVOFSeg(double n1z,double n2z,double hswl)const;
   void ComputeBendingForces();
@@ -250,7 +267,7 @@ public:
   virtual ~ILine();
 
   void LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleL
-    ,const unsigned num_tag,std::vector<IConnection*> connects,ILineBase* lineDef=NULL);
+    ,const unsigned num_tag,std::vector<IConnection*> connects,ILineBase* linedef=NULL);
   static std::string GetXmlFormat();
   double EstimateDtM(double time);
   void Setup(std::string& dir,IEnvironment* env_in,IWaves* waves_in,IBody* body=NULL);

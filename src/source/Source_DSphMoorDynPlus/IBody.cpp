@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -74,16 +74,16 @@ void IBody::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleb,const
 //==============================================================================
 std::string IBody::GetXmlFormat(){
 	std::string fmt=R"xml(		
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Fluid-driven objects in <moordynplus>.<bodies>.							   		 *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-	<bodies>
-		<body ref="45" comment="Fluid-driven object to attach mooring lines.."/>
-		<body ref="50" comment="Fluid-driven object to attach mooring lines.">
-			<depth value="0.5" comment="Water depth for this body. Overrides the global water depth only for its lines." units_comment="m"/>
-		</body>
-	</bodies>
+    <bodies>
+        <body ref="45" comment="Fluid-driven object to attach mooring lines.."/>
+        <body ref="50" comment="Fluid-driven object to attach mooring lines.">
+            <depth value="0.5" comment="Water depth for this body. Overrides the global water depth only for its lines." units_comment="m"/>
+        </body>
+    </bodies>
 </moordynplus>
 )xml";
   return fmt;

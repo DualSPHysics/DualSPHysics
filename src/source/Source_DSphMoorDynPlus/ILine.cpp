@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -92,6 +92,262 @@ JLinearValue* ReadVariableValue(JXml* sxml,TiXmlElement* ele,const std::string& 
   return value;
 }
 
+//==============================================================================
+/// Checks that two mutually exclusive line elements are not defined together.
+//==============================================================================
+void CheckOneLineElement(JXml* sxml,TiXmlElement* ele,const std::string& first
+  ,const std::string& second,const std::string& scope)
+{
+  if(sxml->ExistsElement(ele,first) && sxml->ExistsElement(ele,second))
+    fun::RunExceptioonFun(__FILE__,__LINE__,__func__
+      ,"Define only one of <"+first+"> or <"+second+"> in <"+scope+">.",sxml->ErrGetFileRow(ele));
+}
+
+//==============================================================================
+/// Reads a time-variable scalar from <name>, or the scalar value when present.
+//==============================================================================
+void ReadLineVariableDouble(JXml* sxml,TiXmlElement* ele,const std::string& name
+  ,const std::string& subname,JLinearValue*& timevalue,double& value
+  ,const std::string& subnamealt="")
+{
+  if(!sxml->ExistsElement(ele,name))return;
+  FreeLinearValue(timevalue);
+  timevalue=ReadVariableValue(sxml,ele,name,subname,subnamealt);
+  value=(timevalue? timevalue->GetValue(0):
+    sxml->ReadElementDouble(ele,name,"value",false));
+}
+
+}
+
+//==============================================================================
+/// Reads stiffness from <ea> or <e>.
+//==============================================================================
+void ILineBase::ReadLineStiffness(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  const std::string scope=(linedef? "line": "linedefault");
+  if(linedef){
+    E=linedef->E;
+    Ea=linedef->Ea;
+    FreeLinearValue(EaTime);
+    FreeLinearValue(ETime);
+    EaTime=CloneLinearValue(linedef->EaTime);
+    ETime =CloneLinearValue(linedef->ETime);
+  }
+  const bool useea=sxml->ExistsElement(ele,"ea");
+  const bool usee=sxml->ExistsElement(ele,"e");
+  
+  CheckOneLineElement(sxml,ele,"ea","e",scope);
+
+  if(useea){
+    FreeLinearValue(ETime);
+    E=DBL_MAX;
+    ReadLineVariableDouble(sxml,ele,"ea","c",EaTime,Ea);
+  }
+  else if(usee){
+    FreeLinearValue(EaTime);
+    Ea=DBL_MAX;
+    ReadLineVariableDouble(sxml,ele,"e","c",ETime,E);
+  }
+}
+
+//==============================================================================
+/// Reads volume-equivalent diameter.
+//==============================================================================
+void ILineBase::ReadLineDiameter(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef)D=linedef->D;
+  if(sxml->ExistsElement(ele,"diameter"))
+    D=sxml->ReadElementDouble(ele,"diameter","value",false);
+}
+
+//==============================================================================
+/// Reads line mass per unit length in air.
+//==============================================================================
+void ILineBase::ReadLineMassDenInAir(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef)MassDenInAir=linedef->MassDenInAir;
+  if(sxml->ExistsElement(ele,"massDenInAir"))
+    MassDenInAir=sxml->ReadElementDouble(ele,"massDenInAir","value",false);
+}
+
+//==============================================================================
+/// Reads water depth for the line.
+//==============================================================================
+void ILineBase::ReadLineDepth(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef)Depth=linedef->Depth;
+  if(sxml->ExistsElement(ele,"depth"))
+    Depth=sxml->ReadElementDouble(ele,"depth","value",false);
+}
+
+//==============================================================================
+/// Reads internal damping.
+//==============================================================================
+void ILineBase::ReadLineDamping(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef){
+    C=linedef->C;
+    FreeLinearValue(CTime);
+    CTime=CloneLinearValue(linedef->CTime);
+  }
+  ReadLineVariableDouble(sxml,ele,"ba","c",CTime,C);
+}
+
+//==============================================================================
+/// Reads transverse added mass coefficient.
+//==============================================================================
+void ILineBase::ReadLineCan(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef)Can=linedef->Can;
+  if(sxml->ExistsElement(ele,"can"))Can=sxml->ReadElementDouble(ele,"can","value",false);
+}
+
+//==============================================================================
+/// Reads tangential added mass coefficient.
+//==============================================================================
+void ILineBase::ReadLineCat(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef)Cat=linedef->Cat;
+  if(sxml->ExistsElement(ele,"cat"))Cat=sxml->ReadElementDouble(ele,"cat","value",false);
+}
+
+//==============================================================================
+/// Reads transverse drag coefficient.
+//==============================================================================
+void ILineBase::ReadLineCdn(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef){
+    Cdn=linedef->Cdn;
+    FreeLinearValue(CdnTime);
+    CdnTime=CloneLinearValue(linedef->CdnTime);
+  }
+  ReadLineVariableDouble(sxml,ele,"cdn","c",CdnTime,Cdn);
+}
+
+//==============================================================================
+/// Reads tangential drag coefficient.
+//==============================================================================
+void ILineBase::ReadLineCdt(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef){
+    Cdt=linedef->Cdt;
+    FreeLinearValue(CdtTime);
+    CdtTime=CloneLinearValue(linedef->CdtTime);
+  }
+  ReadLineVariableDouble(sxml,ele,"cdt","c",CdtTime,Cdt);
+}
+
+//==============================================================================
+/// Reads break tension and optional active node range.
+//==============================================================================
+void ILineBase::ReadLineBreakTension(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  const bool hasbreak=sxml->ExistsElement(ele,"breaktension");
+  if(linedef){
+    BkTension=linedef->BkTension;
+    BreakNodeFirst=linedef->BreakNodeFirst;
+    BreakNodeLast=linedef->BreakNodeLast;
+    FreeLinearValue(BkTensionTime);
+    BkTensionTime=CloneLinearValue(linedef->BkTensionTime);
+  }
+  if(!hasbreak)return;
+  TiXmlElement* eleBk=sxml->GetFirstElement(ele,"breaktension");
+  FreeLinearValue(BkTensionTime);
+  ReadLineVariableDouble(sxml,ele,"breaktension","c",BkTensionTime,BkTension);
+  if(BkTensionTime)BkTension=BkTensionTime->GetValue(0);
+  else BkTension=sxml->GetAttributeDouble(eleBk,"value");
+  if(eleBk) {
+    BreakNodeFirst=sxml->GetAttributeUnsigned(eleBk,"firstnode",true,0);
+    BreakNodeLast =sxml->GetAttributeUnsigned(eleBk,"lastnode" ,true,UINT_MAX);
+  }
+}
+
+//==============================================================================
+/// Reads bending definition when present.
+//==============================================================================
+void ILineBase::ReadLineBending(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef){
+    UseBending=linedef->UseBending;
+    BendStiff=linedef->BendStiff;
+    FreeLinearValue(BendStiffTime);
+    BendStiffTime=CloneLinearValue(linedef->BendStiffTime);
+  }
+  if(sxml->ExistsElement(ele,"bending")){
+    TiXmlElement* eleb=sxml->GetFirstElement(ele,"bending");
+    FreeLinearValue(BendStiffTime);
+    BendStiffTime=ReadVariableValue(sxml,ele,"bending","c");
+    BendStiff=(BendStiffTime? BendStiffTime->GetValue(0): sxml->GetAttributeDouble(eleb,"value",true,DBL_MAX));
+    UseBending=(BendStiff!=DBL_MAX && BendStiff>0);
+  }
+}
+
+//==============================================================================
+/// Reads bottom contact definition when present.
+//==============================================================================
+void ILineBase::ReadLineContact(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef)UseContact=linedef->UseContact;
+  if(sxml->ExistsElement(ele,"contact")){
+    TiXmlElement* elec=sxml->GetFirstElement(ele,"contact");
+    UseContact=sxml->GetAttributeBool(elec,"activate",true,true);
+  }
+}
+
+//==============================================================================
+/// Reads line length or pretension.
+//==============================================================================
+void ILineBase::ReadLineLength(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef){
+    UnstrLen=linedef->UnstrLen;
+    Pretension=linedef->Pretension;
+  }
+  CheckOneLineElement(sxml,ele,"length","pretension", linedef? "line": "linedefault");
+  if(sxml->ExistsElement(ele,"length")){
+    UnstrLen=sxml->ReadElementDouble(ele,"length","value",true,DBL_MAX);
+    Pretension=DBL_MAX;
+  }
+  if(sxml->ExistsElement(ele,"pretension")){
+    Pretension=sxml->ReadElementDouble(ele,"pretension","value",true,DBL_MAX);
+    UnstrLen=DBL_MAX;
+  }
+}
+
+//==============================================================================
+/// Reads number of line segments.
+//==============================================================================
+void ILineBase::ReadLineSegments(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef,const unsigned lineid)
+{
+  if(linedef)N=linedef->N;
+  if(sxml->ExistsElement(ele,"segments")){
+    N=sxml->ReadElementUnsigned(ele,"segments","value",true,0);
+    if(N==0)fun::RunExceptioonFun(__FILE__,__LINE__,__func__,fun::PrintStr("The number of segments cannot be 0 (line=%d)",lineid));
+  }
+}
+
+//==============================================================================
+/// Reads node output flags.
+//==============================================================================
+void ILineBase::ReadLineOutputFlags(JXml* sxml,TiXmlElement* ele
+  ,const ILineBase* linedef)
+{
+  if(linedef)Channels=linedef->Channels;
+  if(sxml->ExistsElement(ele,"outputFlags"))Channels=sxml->ReadElementStr(ele,"outputFlags","value",false);
 }
 
 
@@ -153,14 +409,16 @@ void ILineBase::Reset() {
   E=DBL_MAX;
   Ea=DBL_MAX;
   D=DBL_MAX;
-  Can=DBL_MAX;
-  Cat=DBL_MAX;
-  Cdn=DBL_MAX;
-  Cdt=DBL_MAX;
+  Can=1.0;
+  Cat=0.0;
+  Cdn=1.6;
+  Cdt=0.05;
   MassDenInAir=DBL_MAX;
-  C=DBL_MAX;
-  Channels="";
+  C=-0.8;
+  Channels="-";
   BkTension=0.0;
+  BreakNodeFirst=0;
+  BreakNodeLast=UINT_MAX;
   UseBending=false;
   BendStiff=1.0e6;
   UseContact=true;
@@ -184,54 +442,54 @@ void ILineBase::LoadXml(JXml* sxml,const std::string& place) {
 //==============================================================================
 std::string ILineBase::GetXmlFormat(){
   std::string fmt=R"xml(
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Default line properties in <moordynplus>.<lines>.<linedefault>.	   *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-  <lines>
+    <lines>
     <!-- Shared defaults used by every <line> unless a line overrides a property. Only one <linedefault> block is allowed. -->
-		<linedefault comment="Shared properties for each line.">
-			<e value="2.76246e+08" comment="Young's modulus. Alternative to <ea>; EA is calculated as E*Area." units_comment="N/m^2"/>
-			<diameter value="3.656e-3" comment="Volume-equivalent diameter of the line." units_comment="m"/>
-			<massDenInAir value="0.0607" comment="Mass per unit length of the line." units_comment="kg/m"/>
-			<ba value="-0.8" comment="Line internal damping (BA/-zeta). (default=-0.8)" units_comment="Ns"/>
-			<can value="1.0" comment="Transverse added mass coefficient. (default=1.0)"/>
-			<cat value="0.0" comment="Tangential added mass coefficient. (default=0.0)"/>
-			<cdn value="1.6" comment="Transverse drag coefficient. (default=1.6)"/>
-			<cdt value="0.05" comment="Tangential drag coefficient. (default=0.05)"/>
-			<contact activate="true" comment="Enable bottom contact forces for this line. (default=true)"/>
-			<segments value="15" comment="Number of line segments."/>
-			<length value="0.2" comment="Unstretched length. Define only <length> or <pretension>." units_comment="m"/>
-			<breaktension value="120" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/>
-			<outputFlags value="pv" comment="Common node output flags. Use the zoom block below for all flags."/>
-		</linedefault>
+    <linedefault comment="Shared properties for each line.">
+        <e value="2.76246e+08" comment="Young's modulus. Alternative to <ea>; EA is calculated as E*Area." units_comment="N/m^2"/>
+        <diameter value="3.656e-3" comment="Volume-equivalent diameter of the line." units_comment="m"/>
+        <massDenInAir value="0.0607" comment="Mass per unit length of the line." units_comment="kg/m"/>
+        <ba value="-0.8" comment="Line internal damping (BA/-zeta). (default=-0.8)" units_comment="Ns"/>
+        <can value="1.0" comment="Transverse added mass coefficient. (default=1.0)"/>
+        <cat value="0.0" comment="Tangential added mass coefficient. (default=0.0)"/>
+        <cdn value="1.6" comment="Transverse drag coefficient. (default=1.6)"/>
+        <cdt value="0.05" comment="Tangential drag coefficient. (default=0.05)"/>
+        <contact activate="true" comment="Enable bottom contact forces for this line. (default=true)"/>
+        <segments value="15" comment="Number of line segments."/>
+        <length value="0.2" comment="Unstretched length. Define only <length> or <pretension>." units_comment="m"/>
+        <breaktension value="120" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/>
+        <outputFlags value="pv" comment="Common node output flags. Use the zoom block below for all flags."/>
+    </linedefault>
 
-		<!-- Material alternatives, use EA directly and E will be calculated -->
-		<linedefault comment="Shared properties for each line.">
-			<ea value="2.9e3" comment="Line stiffness EA. Alternative to <e>." units_comment="N"/>
-		</linedefault>
+    <!-- Material alternatives, use EA directly and E will be calculated -->
+    <linedefault comment="Shared properties for each line.">
+        <ea value="2.9e3" comment="Line stiffness EA. Alternative to <e>." units_comment="N"/>
+    </linedefault>
 
-		<!-- Pretensioned lines. Use <pretension> instead of <length> and the line will be generated with the initial tension (N) . -->
-		<linedefault comment="Shared properties for each line.">
-			<pretension value="20" comment="Initial target tension used to compute unstretched length." units_comment="N"/>
-		</linedefault>
+    <!-- Pretensioned lines. Use <pretension> instead of <length> and the line will be generated with the initial tension (N) . -->
+    <linedefault comment="Shared properties for each line.">
+        <pretension value="20" comment="Initial target tension used to compute unstretched length." units_comment="N"/>
+    </linedefault>
 
-		<!-- Disable line-bottom contact for lines.-->
-		<linedefault comment="Shared properties for each line.">
-			<contact activate="false" comment="Line ignores bottom contact forces."/>
-		</linedefault>
+    <!-- Disable line-bottom contact for lines.-->
+    <linedefault comment="Shared properties for each line.">
+        <contact activate="false" comment="Line ignores bottom contact forces."/>
+    </linedefault>
 
-		<!-- Break tension. It can be defined fo the whole line or within a range of nodes. -->
-		<linedefault comment="Shared properties for each line.">
-			<breaktension value="120" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/> % This applies to the whole line.
-			<breaktension value="150" firstnode="4" lastnode="14" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/> %This applies only to nodes 1..14.
-		</linedefault>
+    <!-- Break tension. It can be defined fo the whole line or within a range of nodes. -->
+    <linedefault comment="Shared properties for each line.">
+        <breaktension value="120" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/> % This applies to the whole line.
+        <breaktension value="150" firstnode="4" lastnode="14" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/> %This applies only to nodes 1..14.
+    </linedefault>
 
-		<!-- Full output properties for nodes. -->
-		<linedefault comment="Shared properties for each line.">
-			<outputFlags value="pvUDtcbsfdm" comment="[-:None|p:Positions|v:Velocities|U:Wave Velocities|D:Hydrodynamic Drag Force|t:Tension|c:Internal Damping|b:Bottom contact force|s:Strain|f:Fluid velocity|d:Segment strain rate|m:Bending force]"/>
-		</linedefault>
-  </lines>
+    <!-- Full output properties for nodes. -->
+    <linedefault comment="Shared properties for each line.">
+        <outputFlags value="pvUDtcbsfdm" comment="[-:None|p:Positions|v:Velocities|U:Wave Velocities|D:Hydrodynamic Drag Force|t:Tension|c:Internal Damping|b:Bottom contact force|s:Strain|f:Fluid velocity|d:Segment strain rate|m:Bending force]"/>
+    </linedefault>
+    </lines>
 </moordynplus>
 )xml";
   return fmt;
@@ -242,82 +500,72 @@ std::string ILineBase::GetXmlFormat(){
 //==============================================================================
 std::string ILineBase::GetXmlFormatVariableValues(){
   std::string fmt=R"xml(
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Variable line properties definition in <moordynplus>.<lines>.<line>.*** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-  <lines>
-    <!-- Inline time-variable values. Use either <ea> or <e>, not both in the same line.-->
-    <line comment="Inline variable values using EA.">
-			<vessel bodyref="45" x="0.25" y="0.75" z="-1.8" comment="Fairlead linked to body ref=45." units_comment="m"/>
-			<fix x="-1.2" y="0.75" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+    <lines>
+        <!-- Inline time-variable values. Use either <ea> or <e>, not both in the same line.-->
+        <line comment="Inline variable values using EA.">
+            <vessel bodyref="45" x="0.25" y="0.75" z="-1.8" comment="Fairlead linked to body ref=45." units_comment="m"/>
+            <fix x="-1.2" y="0.75" z="-2.5" comment="Fixed anchor." units_comment="m"/>
 
-			<!-- Variable EA -->
-			<ea comment="Variable line stiffness EA. Interpolated linearly in time." units_comment="N">
-				<k time="0" value="2.9e3" comment="Initial EA value." units_comment="time:s, value:N"/>
-				<k time="5" value="3.4e3" comment="EA value at t=5 s." units_comment="time:s, value:N"/>
-			</ea>
+            <!-- Variable EA -->
+            <ea comment="Variable line stiffness EA. Interpolated linearly in time." units_comment="N">
+                <c time="0" value="2.9e3" comment="Initial EA value." units_comment="time:s, value:N"/>
+                <c time="5" value="3.4e3" comment="EA value at t=5 s." units_comment="time:s, value:N"/>
+            </ea>
 
-			<!-- Variable line internal damping -->
-			<ba comment="Variable line internal damping. Negative values are interpreted as damping ratio." units_comment="Ns">
-				<c time="0" value="-0.8" comment="Initial BA value or damping ratio." units_comment="time:s, value:Ns or ratio"/>
-				<c time="5" value="-0.5" comment="BA value or damping ratio at t=5 s." units_comment="time:s, value:Ns or ratio"/>
-			</ba>
+            <!-- Variable E -->
+            <e comment="Variable Young's modulus. Interpolated linearly in time." units_comment="N/m^2">
+                <c time="0" value="2.76246e+08" comment="Initial Young's modulus." units_comment="time:s, value:N/m^2"/>
+                <c time="5" value="3.00000e+08" comment="Young's modulus at t=5 s." units_comment="time:s, value:N/m^2"/>
+            </e>
 
-			<!-- Variable transverse drag coefficient -->
-			<cdn comment="Variable transverse drag coefficient.">
-				<coef time="0" value="1.6" comment="Initial transverse drag coefficient." units_comment="time:s"/>
-				<coef time="5" value="2.0" comment="Transverse drag coefficient at t=5 s." units_comment="time:s"/>
-			</cdn>
+            <!-- Variable line internal damping -->
+            <ba comment="Variable line internal damping. Negative values are interpreted as damping ratio." units_comment="Ns">
+                <c time="0" value="-0.8" comment="Initial BA value or damping ratio." units_comment="time:s, value:Ns or ratio"/>
+                <c time="5" value="-0.5" comment="BA value or damping ratio at t=5 s." units_comment="time:s, value:Ns or ratio"/>
+            </ba>
 
-			<!-- Variable tangential drag coefficient -->
-			<cdt comment="Variable tangential drag coefficient.">
-				<coef time="0" value="0.05" comment="Initial tangential drag coefficient." units_comment="time:s"/>
-				<coef time="5" value="0.08" comment="Tangential drag coefficient at t=5 s." units_comment="time:s"/>
-			</cdt>
+            <!-- Variable transverse drag coefficient -->
+            <cdn comment="Variable transverse drag coefficient.">
+                <c time="0" value="1.6" comment="Initial transverse drag coefficient." units_comment="time:s"/>
+                <c time="5" value="2.0" comment="Transverse drag coefficient at t=5 s." units_comment="time:s"/>
+            </cdn>
 
-			<!-- Variable bending stiffness -->
-			<bending comment="Variable bending stiffness. value<=0 disables bending at that time." units_comment="N*m^2">
-				<stiffness time="0" value="1.0e6" comment="Initial bending stiffness." units_comment="time:s, value:N*m^2"/>
-				<stiffness time="5" value="5.0e5" comment="Bending stiffness at t=5 s." units_comment="time:s, value:N*m^2"/>
-			</bending>
+            <!-- Variable tangential drag coefficient -->
+            <cdt comment="Variable tangential drag coefficient.">
+                <c time="0" value="0.05" comment="Initial tangential drag coefficient." units_comment="time:s"/>
+                <c time="5" value="0.08" comment="Tangential drag coefficient at t=5 s." units_comment="time:s"/>
+            </cdt>
 
-			<!-- Variable break tension -->
-			<breaktension firstnode="1" lastnode="14" comment="Variable break tension. Omit firstnode/lastnode to apply it to the whole line. value=0 disables breaking at that time." units_comment="N">
-				<tension time="0" value="500" comment="Initial break tension." units_comment="time:s, value:N"/>
-				<tension time="5" value="350" comment="Break tension at t=5 s." units_comment="time:s, value:N"/>
-			</breaktension>
-    </line>
+            <!-- Variable bending stiffness -->
+            <bending comment="Variable bending stiffness. value<=0 disables bending at that time." units_comment="N*m^2">
+                <c time="0" value="1.0e6" comment="Initial bending stiffness." units_comment="time:s, value:N*m^2"/>
+                <c time="5" value="5.0e5" comment="Bending stiffness at t=5 s." units_comment="time:s, value:N*m^2"/>
+            </bending>
 
-    <!-- Inline Young's modulus alternative. Use this instead of variable <ea>.-->
-    <line comment="Inline variable Young's modulus alternative.">
-			<vessel bodyref="45" x="0.25" y="-0.75" z="-1.8" comment="Fairlead linked to body ref=45." units_comment="m"/>
-			<fix x="-1.2" y="-0.75" z="-2.5" comment="Fixed anchor." units_comment="m"/>
-			<e comment="Variable Young's modulus. Interpolated linearly in time." units_comment="N/m^2">
-				<e time="0" value="2.76246e+08" comment="Initial Young's modulus." units_comment="time:s, value:N/m^2"/>
-				<e time="5" value="3.00000e+08" comment="Young's modulus at t=5 s." units_comment="time:s, value:N/m^2"/>
-			</e>
-    </line>
+            <!-- Variable break tension -->
+            <breaktension firstnode="1" lastnode="14" comment="Variable break tension. Omit firstnode/lastnode to apply it to the whole line. value=0 disables breaking at that time." units_comment="N">
+                <c time="0" value="500" comment="Initial break tension." units_comment="time:s, value:N"/>
+                <c time="5" value="350" comment="Break tension at t=5 s." units_comment="time:s, value:N"/>
+            </breaktension>
+        </line>
 
-    <!-- File-based time-variable values. File paths are relative to the MoorDynPlus XML file; columns: time value.-->
-    <line comment="File-based variable values using EA.">
-			<vessel bodyref="50" x="0.25" y="0.75" z="-1.8" comment="Fairlead linked to body ref=50." units_comment="m"/>
-			<fix x="-1.2" y="0.75" z="-2.5" comment="Fixed anchor." units_comment="m"/>
-			<ea file="LineEA_Time.csv" comment="Variable line stiffness EA. columns: time value." units_comment="time:s, value:N"/>
-			<ba file="LineBA_Time.csv" comment="Variable line internal damping. Negative values are interpreted as damping ratio. columns: time value." units_comment="time:s, value:Ns or ratio"/>
-			<cdn file="LineCDN_Time.csv" comment="Variable transverse drag coefficient. columns: time value." units_comment="time:s, value:-"/>
-			<cdt file="LineCDT_Time.csv" comment="Variable tangential drag coefficient. columns: time value." units_comment="time:s, value:-"/>
-			<bending file="LineBending_Time.csv" comment="Variable bending stiffness. value<=0 disables bending at that time. columns: time value." units_comment="time:s, value:N*m^2"/>
-			<breaktension file="LineBreakTension_Time.csv" comment="Variable break tension. columns: time value." units_comment="time:s, value:N"/>
-    </line>
-
-    <!-- File-based Young's modulus alternative. Use this instead of <ea file="..."/>.-->
-    <line comment="File-based variable Young's modulus alternative.">
-			<vessel bodyref="50" x="0.25" y="-0.75" z="-1.8" comment="Fairlead linked to body ref=50." units_comment="m"/>
-			<fix x="-1.2" y="-0.75" z="-2.5" comment="Fixed anchor." units_comment="m"/>
-			<e file="LineE_Time.csv" comment="Variable Young's modulus. columns: time value." units_comment="time:s, value:N/m^2"/>
-    </line>
-  </lines>
+        <!-- File-based time-variable values. File paths are relative to the MoorDynPlus XML file; columns: time value.-->
+        <line comment="File-based variable values using EA.">
+            <vessel bodyref="50" x="0.25" y="0.75" z="-1.8" comment="Fairlead linked to body ref=50." units_comment="m"/>
+            <fix x="-1.2" y="0.75" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+            <ea file="LineEA_Time.csv" comment="Variable line stiffness EA. columns: time value." units_comment="time:s, value:N"/>
+            <e file="LineE_Time.csv" comment="Variable Young's modulus. columns: time value." units_comment="time:s, value:N/m^2"/>
+            <ba file="LineBA_Time.csv" comment="Variable line internal damping. Negative values are interpreted as damping ratio. columns: time value." units_comment="time:s, value:Ns or ratio"/>
+            <cdn file="LineCDN_Time.csv" comment="Variable transverse drag coefficient. columns: time value." units_comment="time:s, value:-"/>
+            <cdt file="LineCDT_Time.csv" comment="Variable tangential drag coefficient. columns: time value." units_comment="time:s, value:-"/>
+            <bending file="LineBending_Time.csv" comment="Variable bending stiffness. value<=0 disables bending at that time. columns: time value." units_comment="time:s, value:N*m^2"/>
+            <breaktension file="LineBreakTension_Time.csv" comment="Variable break tension. columns: time value." units_comment="time:s, value:N"/>
+        </line>
+    </lines>
 </moordynplus>
 )xml";
   return fmt;
@@ -328,49 +576,37 @@ std::string ILineBase::GetXmlFormatVariableValues(){
 //==============================================================================
 void ILineBase::ReadXml(JXml* sxml,TiXmlElement* lis,const std::string& place) {
   //-Loads linedefault zone.
-  TiXmlElement* elelDef=lis->FirstChildElement("linedefault");
+  TiXmlElement* elinedef=lis->FirstChildElement("linedefault");
 
-  sxml->CheckElementNames(elelDef,false,"ea e diameter massDenInAir ba can cat cdn cdt breaktension bending contact length pretension segments outputFlags");
+  sxml->CheckElementNames(elinedef,false,"ea e diameter massDenInAir ba can cat cdn cdt breaktension bending contact length pretension segments outputFlags");
 
-  // If wants overwrite default parameters
-  D=sxml->ReadElementDouble(elelDef,"diameter","value",false);
-  EaTime=ReadVariableValue(sxml,elelDef,"ea","k");
-  ETime=ReadVariableValue(sxml,elelDef,"e","e");
-  CTime=ReadVariableValue(sxml,elelDef,"ba","c");
-  Ea=(EaTime? EaTime->GetValue(0): sxml->ReadElementDouble(elelDef,"ea","value",true,DBL_MAX));
-  E=(ETime? ETime->GetValue(0): sxml->ReadElementDouble(elelDef,"e","value",true,DBL_MAX));
-  C=(CTime? CTime->GetValue(0): sxml->ReadElementDouble(elelDef,"ba","value",true,-0.8));
-  Can=sxml->ReadElementDouble(elelDef,"can","value",true,1.0);
-  Cat=sxml->ReadElementDouble(elelDef,"cat","value",true,0.0);
-  CdnTime=ReadVariableValue(sxml,elelDef,"cdn","coef");
-  CdtTime=ReadVariableValue(sxml,elelDef,"cdt","coef");
-  Cdn=(CdnTime? CdnTime->GetValue(0): sxml->ReadElementDouble(elelDef,"cdn","value",true,1.6));
-  Cdt=(CdtTime? CdtTime->GetValue(0): sxml->ReadElementDouble(elelDef,"cdt","value",true,0.05));
-  MassDenInAir=sxml->ReadElementDouble(elelDef,"massDenInAir","value",false);
-  BkTensionTime=ReadVariableValue(sxml,elelDef,"breaktension","tension","bt");
-  BkTension=(BkTensionTime? BkTensionTime->GetValue(0): sxml->ReadElementDouble(elelDef,"breaktension","value",true,0.0));
-  if(sxml->ExistsElement(elelDef,"bending")){
-    TiXmlElement* eleb=sxml->GetFirstElement(elelDef,"bending");
-    BendStiffTime=ReadVariableValue(sxml,elelDef,"bending","stiffness");
-    BendStiff=(BendStiffTime? BendStiffTime->GetValue(0): sxml->GetAttributeDouble(eleb,"value",true,DBL_MAX));
-    UseBending=(BendStiff!=DBL_MAX && BendStiff>0);
-  }
-  if(sxml->ExistsElement(elelDef,"contact")){
-    TiXmlElement* elec=sxml->GetFirstElement(elelDef,"contact");
-    UseContact=sxml->GetAttributeBool(elec,"activate",true,true);
-  }
-  const bool uselength=sxml->ExistsElement(elelDef,"length");
-  const bool usepretension=sxml->ExistsElement(elelDef,"pretension");
-  if(uselength && usepretension)Run_ExceptioonFile("Define only one of <length> or <pretension> in <linedefault>.",sxml->ErrGetFileRow(elelDef));
-  UnstrLen=sxml->ReadElementDouble(elelDef,"length","value",true,DBL_MAX);
-  Pretension=sxml->ReadElementDouble(elelDef,"pretension","value",true,DBL_MAX);
-  N=sxml->ReadElementUnsigned(elelDef,"segments","value",true,0);
-  Channels=sxml->ReadElementStr(elelDef,"outputFlags","value",true,"-");
+  ReadLineProps(sxml,elinedef);
 
-  if(Ea==DBL_MAX && E==DBL_MAX) Run_ExceptioonFile(fun::PrintStr("The parameter <ea> or <e> should be introduced. Just define one of them."),sxml->ErrGetFileRow(elelDef));
-  if(Ea!=DBL_MAX && E!=DBL_MAX) Run_ExceptioonFile(fun::PrintStr("The parameters <ea> and <e> cannot be defined at the same time. Just define one of them."),sxml->ErrGetFileRow(elelDef));
+  if(Ea==DBL_MAX && E==DBL_MAX) Run_ExceptioonFile(fun::PrintStr("The parameter <ea> or <e> should be introduced. Just define one of them."),sxml->ErrGetFileRow(elinedef));
+  if(Ea!=DBL_MAX && E!=DBL_MAX) Run_ExceptioonFile(fun::PrintStr("The parameters <ea> and <e> cannot be defined at the same time. Just define one of them."),sxml->ErrGetFileRow(elinedef));
 
-  CheckChannels(sxml,elelDef);
+  CheckChannels(sxml,elinedef);
+}
+
+//==============================================================================
+/// Reads line properties from the XML element, using linedef for default values when present.
+//==============================================================================
+void ILineBase::ReadLineProps(JXml* sxml,TiXmlElement* ele,const ILineBase* linedef){
+  ReadLineStiffness(sxml,ele,linedef);
+  ReadLineDiameter(sxml,ele,linedef);
+  ReadLineMassDenInAir(sxml,ele,linedef);
+  ReadLineDepth(sxml,ele,linedef);
+  ReadLineDamping(sxml,ele,linedef);
+  ReadLineCan(sxml,ele,linedef);
+  ReadLineCat(sxml,ele,linedef);
+  ReadLineCdn(sxml,ele,linedef);
+  ReadLineCdt(sxml,ele,linedef);
+  ReadLineBreakTension(sxml,ele,linedef);
+  ReadLineBending(sxml,ele,linedef);
+  ReadLineContact(sxml,ele,linedef);
+  ReadLineLength(sxml,ele,linedef);
+  ReadLineSegments(sxml,ele,linedef);
+  ReadLineOutputFlags(sxml,ele,linedef);
 }
 
 //==============================================================================
@@ -447,8 +683,6 @@ void ILine::Reset() {
   BrokenNode=UINT_MAX;
   BrokenSeg=UINT_MAX;
   WarnedICBreak=false;
-  BreakNodeFirst=0;
-  BreakNodeLast=UINT_MAX;
   DragScale=1.0;
   CIsDampingRatio=false;
   CDampingRatio=0.0;
@@ -499,31 +733,34 @@ void ILine::AllocateMemoryVectors() {
 //==============================================================================
 /// Copy the parameters from ILineBase.
 //==============================================================================
-void ILine::CopyFrom(const ILineBase* lineDef){
-  D=lineDef->D;
-  E=lineDef->E;
-  Ea=lineDef->Ea;
-  C=lineDef->C;
-  Can=lineDef->Can;
-  Cat=lineDef->Cat;
-  Cdn=lineDef->Cdn;
-  Cdt=lineDef->Cdt;
-  Channels=lineDef->Channels;
-  MassDenInAir=lineDef->MassDenInAir;
-  BkTension=lineDef->BkTension;
-  UseBending=lineDef->UseBending;
-  BendStiff=lineDef->BendStiff;
-  UseContact=lineDef->UseContact;
-  UnstrLen=lineDef->UnstrLen;
-  Pretension=lineDef->Pretension;
-  N=lineDef->N;
-  FreeLinearValue(EaTime);        EaTime=CloneLinearValue(lineDef->EaTime);
-  FreeLinearValue(ETime);         ETime=CloneLinearValue(lineDef->ETime);
-  FreeLinearValue(CTime);         CTime=CloneLinearValue(lineDef->CTime);
-  FreeLinearValue(CdnTime);       CdnTime=CloneLinearValue(lineDef->CdnTime);
-  FreeLinearValue(CdtTime);       CdtTime=CloneLinearValue(lineDef->CdtTime);
-  FreeLinearValue(BendStiffTime); BendStiffTime=CloneLinearValue(lineDef->BendStiffTime);
-  FreeLinearValue(BkTensionTime); BkTensionTime=CloneLinearValue(lineDef->BkTensionTime);
+void ILine::CopyFrom(const ILineBase* linedef){
+  D=linedef->D;
+  E=linedef->E;
+  Ea=linedef->Ea;
+  C=linedef->C;
+  Can=linedef->Can;
+  Cat=linedef->Cat;
+  Cdn=linedef->Cdn;
+  Cdt=linedef->Cdt;
+  Channels=linedef->Channels;
+  MassDenInAir=linedef->MassDenInAir;
+  Depth=linedef->Depth;
+  BkTension=linedef->BkTension;
+  BreakNodeFirst=linedef->BreakNodeFirst;
+  BreakNodeLast=linedef->BreakNodeLast;
+  UseBending=linedef->UseBending;
+  BendStiff=linedef->BendStiff;
+  UseContact=linedef->UseContact;
+  UnstrLen=linedef->UnstrLen;
+  Pretension=linedef->Pretension;
+  N=linedef->N;
+  FreeLinearValue(EaTime);        EaTime=CloneLinearValue(linedef->EaTime);
+  FreeLinearValue(ETime);         ETime=CloneLinearValue(linedef->ETime);
+  FreeLinearValue(CTime);         CTime=CloneLinearValue(linedef->CTime);
+  FreeLinearValue(CdnTime);       CdnTime=CloneLinearValue(linedef->CdnTime);
+  FreeLinearValue(CdtTime);       CdtTime=CloneLinearValue(linedef->CdtTime);
+  FreeLinearValue(BendStiffTime); BendStiffTime=CloneLinearValue(linedef->BendStiffTime);
+  FreeLinearValue(BkTensionTime); BkTensionTime=CloneLinearValue(linedef->BkTensionTime);
 }
 
 //==============================================================================
@@ -575,12 +812,12 @@ void ILine::ApplyVariableLineValues(double time){
 //==============================================================================
 /// Loads initial conditions of XML object.
 //==============================================================================
-void ILine::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleL,const unsigned lineid,std::vector<IConnection*> connects,ILineBase* lineDef) {
+void ILine::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleL,const unsigned lineid,std::vector<IConnection*> connects,ILineBase* linedef) {
   std::string function="LoadXml";
   //TiXmlNode* node=sxml->GetNode(place,false);
   //if(!node)Run_Exceptioon("Cannot find the element \'"+place+"\'.");
   if(!eleL)Run_Exceptioon("Cannot find the element \'"+place+"\'.");
-  ReadXml(sxml,place,eleL,lineid,connects,lineDef);
+  ReadXml(sxml,place,eleL,lineid,connects,linedef);
 }
 
 //==============================================================================
@@ -588,112 +825,112 @@ void ILine::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleL,const
 //==============================================================================
 std::string ILine::GetXmlFormat(){
   std::string fmt=R"xml(
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Mooring lines structure in <moordynplus>.<lines>.					         *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-  <linedefault/> %Defines shared default properties for all lines.
-  <line/> %Defines each line (one or more) with its own properties and connections.
+    <linedefault/> %Defines shared default properties for all lines.
+    <line/> %Defines each line (one or more) with its own properties and connections.
 </moordynplus>
 )xml";
 
   fmt+=ILineBase::GetXmlFormat();
 
   fmt+=R"xml(
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Mooring line definition in <moordynplus>.<lines>.<line>.	           *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-  <lines>
-		<!-- Typical body-to-anchor line. Exactly two active connection elements are required. -->
-		<line>
-			<vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
-			<fix x="-0.5" y="0.0" z="-2.50" comment="Fixed anchor." units_comment="m"/>
-		</line>
+    <lines>
+        <!-- Body-to-anchor line. Exactly two active connection elements are required. -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <fix x="-0.5" y="0.0" z="-2.50" comment="Fixed anchor." units_comment="m"/>
+        </line>
 
-		<!-- Typical body-to-body line. Exactly two active connection elements are required. -->
-		<line>
-			<vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
-			<vessel bodyref="50" x="0.5" y="0.0" z="-2.50" comment="Fairlead linked to body." units_comment="m"/>
-		</line>
+        <!-- Body-to-body line. Exactly two active connection elements are required. -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <vessel bodyref="50" x="0.5" y="0.0" z="-2.50" comment="Fairlead linked to body." units_comment="m"/>
+        </line>
 
-		<!-- Typical connect-to-connect line. Exactly two active connection elements are required. -->
-		<line>
-			<connect conref="0" comment="Connect connection."/>
-			<connect conref="1" comment="Connect connection."/>
-		</line>
+        <!-- Connect-to-connect line. Exactly two active connection elements are required. -->
+        <line>
+            <connect conref="0" comment="Connect connection."/>
+            <connect conref="1" comment="Connect connection."/>
+        </line>
 
-		<!-- Typical body-to-connect line. Exactly two active connection elements are required. -->
-		<line>
-			<vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
-			<connect conref="1" comment="Connect connection."/>
-		</line>
+        <!-- Body-to-connect line. Exactly two active connection elements are required. -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <connect conref="1" comment="Connect connection."/>
+        </line>
 
-		<!-- Typical body-to-connect line. Exactly two active connection elements are required. -->
-		<line>
-			<vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
-			<connect conref="1" comment="Connect connection."/>
-		</line>
+        <!-- Body-to-connect line. Exactly two active connection elements are required. -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <connect conref="1" comment="Connect connection."/>
+        </line>
 
-		<!-- Typical connect-to-fix line. Exactly two active connection elements are required. -->
-		<line>
-			<connect conref="1" comment="Connect connection."/>
-			<fix x="-0.5" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
-		</line>
+        <!-- Connect-to-fix line. Exactly two active connection elements are required. -->
+        <line>
+            <connect conref="1" comment="Connect connection."/>
+            <fix x="-0.5" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+        </line>
 
-		<!-- Calculate Z-position automatically. It will set the Z-coordinate based on the floor (WaterDepth/depth/floorgeo). -->
-		<line>
-			<vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
-			<fix x="-0.5" y="0.0" z="auto" comment="Fixed anchor." units_comment="m"/> %Use z="auto" to set the Z-coordinate based on the floor.
-		</line>
+        <!-- Calculate Z-position automatically. It will set the Z-coordinate based on the floor (WaterDepth/depth/floorgeo). -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <fix x="-0.5" y="0.0" z="auto" comment="Fixed anchor." units_comment="m"/> %Use z="auto" to set the Z-coordinate based on the floor.
+        </line>
 
-		<!-- Line with local material and drag overrides. -->
-		<line>
-			<vessel bodyref="50" x="-0.55" y="0" z="-2.0" comment="Fairlead linked to body ref=50." units_comment="m"/>
-			<fix x="-0.5" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
-			<length value="1.2" comment="Unstretched length." units_comment="m"/>
-			<segments value="24" comment="Number of line segments."/>
-			<ea value="3.1e3" comment="Per-line stiffness override. Define only <ea> or <e>." units_comment="N"/>
-			<diameter value="2.956e-3" comment="Per-line diameter override." units_comment="m"/>
-			<cdn value="1.8" comment="Per-line transverse drag coefficient override."/>
-			<cdt value="0.08" comment="Per-line tangential drag coefficient override."/>
-		</line>
+        <!-- Line with local material and drag overrides. -->
+        <line>
+            <vessel bodyref="50" x="-0.55" y="0" z="-2.0" comment="Fairlead linked to body ref=50." units_comment="m"/>
+            <fix x="-0.5" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+            <length value="1.2" comment="Unstretched length." units_comment="m"/>
+            <segments value="24" comment="Number of line segments."/>
+            <ea value="3.1e3" comment="Per-line stiffness override. Define only <ea> or <e>." units_comment="N"/>
+            <diameter value="2.956e-3" comment="Per-line diameter override." units_comment="m"/>
+            <cdn value="1.8" comment="Per-line transverse drag coefficient override."/>
+            <cdt value="0.08" comment="Per-line tangential drag coefficient override."/>
+        </line>
 
-		<!-- Shared dynamic connection and pretension instead of length.-->
-		<line>
-			<vesselconnection bodyref="45" x="0.7" y="0.0" z="-2.0" comment="Fairlead linked to body ref=45." units_comment="m"/>
-			<connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
-			<pretension value="10" comment="Alternative to <length>; computes unstretched length from target axial tension." units_comment="N"/>
-			<segments value="10" comment="Number of line segments."/>
-		</line>
+        <!-- Shared dynamic connection and pretension instead of length.-->
+        <line>
+            <vesselconnection bodyref="45" x="0.7" y="0.0" z="-2.0" comment="Fairlead linked to body ref=45." units_comment="m"/>
+            <connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
+            <pretension value="10" comment="Alternative to <length>; computes unstretched length from target axial tension." units_comment="N"/>
+            <segments value="10" comment="Number of line segments."/>
+        </line>
 
-		<!-- Disable output data for a line.-->
-		<line savedata="false">
-			<vesselconnection bodyref="45" x="0.7" y="0.0" z="-2.0" comment="Fairlead linked to body ref=45." units_comment="m"/>
-			<connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
-			<pretension value="10" comment="Alternative to <length>; computes unstretched length from target axial tension." units_comment="N"/>
-			<segments value="10" comment="Number of line segments."/>
-		</line>
+        <!-- Disable output data for a line.-->
+        <line savedata="false">
+            <vesselconnection bodyref="45" x="0.7" y="0.0" z="-2.0" comment="Fairlead linked to body ref=45." units_comment="m"/>
+            <connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
+            <pretension value="10" comment="Alternative to <length>; computes unstretched length from target axial tension." units_comment="N"/>
+            <segments value="10" comment="Number of line segments."/>
+        </line>
 
-		<!-- Disable bottom contact for one line.-->
-		<line>
-			<connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
-			<fixconnection x="0.7" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
-			<length value="0.45" comment="Unstretched length." units_comment="m"/>
-			<contact activate="false" comment="Disable bottom contact only for this line."/>
-		</line>
+        <!-- Disable bottom contact for one line.-->
+        <line>
+            <connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
+            <fixconnection x="0.7" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+            <length value="0.45" comment="Unstretched length." units_comment="m"/>
+            <contact activate="false" comment="Disable bottom contact only for this line."/>
+        </line>
 
-		<!-- Bathymetry-aware anchor, bending and break tension. -->
-		<line savedata="true">
-			<vesselconnection bodyref="50" x="-0.75" y="0" z="-2.0" comment="Fairlead linked to body ref=50." units_comment="m"/>
-			<fixconnection x="1.25" y="0.0" z="auto" comment="z=auto uses floorgeo/bathymetry when available." units_comment="m"/>
-			<length value="1.6" comment="Unstretched length." units_comment="m"/>
-			<segments value="32" comment="Number of line segments."/>
-			<bending value="1.0e6" comment="Per-line bending stiffness override." units_comment="N*m^2"/>
-			<breaktension value="500" firstnode="1" lastnode="31" comment="Break tension and active node range." units_comment="N"/>
-			<outputFlags value="tbsdm" comment="Save tension, bottom contact, strain, strain rate and bending force."/>
-		</line>
-  </lines>
+        <!-- Bathymetry-aware anchor, bending and break tension. -->
+        <line savedata="true">
+            <vesselconnection bodyref="50" x="-0.75" y="0" z="-2.0" comment="Fairlead linked to body ref=50." units_comment="m"/>
+            <fixconnection x="1.25" y="0.0" z="auto" comment="z=auto uses floorgeo/bathymetry when available." units_comment="m"/>
+            <length value="1.6" comment="Unstretched length." units_comment="m"/>
+            <segments value="32" comment="Number of line segments."/>
+            <bending value="1.0e6" comment="Per-line bending stiffness override." units_comment="N*m^2"/>
+            <breaktension value="500" firstnode="1" lastnode="31" comment="Break tension and active node range." units_comment="N"/>
+            <outputFlags value="tbsdm" comment="Save tension, bottom contact, strain, strain rate and bending force."/>
+        </line>
+    </lines>
 </moordynplus>
 )xml";
   fmt+=ILineBase::GetXmlFormatVariableValues();
@@ -703,7 +940,7 @@ std::string ILine::GetXmlFormat(){
 //==============================================================================
 /// Reads list of initial conditions in the XML node.
 //==============================================================================
-void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine,const unsigned lineid,std::vector<IConnection*> connects,ILineBase* lineDef) {
+void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine,const unsigned lineid,std::vector<IConnection*> connects,ILineBase* linedef) {
   std::string function="ReadXml";
   std::string place=place_in;
 
@@ -713,82 +950,8 @@ void ILine::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleLine
 
   //-If there is line tag
   if(eleLine) {
-    //-If there are default parameters
-    if(lineDef) CopyFrom(lineDef);
-
     //-If exists,then overwrites the default parameters
-    const bool useea=sxml->ExistsElement(eleLine,"ea");
-    const bool usee=sxml->ExistsElement(eleLine,"e");
-    if(useea && usee)Run_ExceptioonFile("Define only one of <ea> or <e> in <line>.",sxml->ErrGetFileRow(eleLine));
-    if(sxml->ExistsElement(eleLine,"ea"))           {
-      FreeLinearValue(EaTime);
-      FreeLinearValue(ETime);
-      E=DBL_MAX;
-      EaTime=ReadVariableValue(sxml,eleLine,"ea","k");
-      Ea=(EaTime? EaTime->GetValue(0): sxml->ReadElementDouble(eleLine,"ea","value",false));
-    }
-    if(sxml->ExistsElement(eleLine,"e"))            {
-      FreeLinearValue(ETime);
-      FreeLinearValue(EaTime);
-      Ea=DBL_MAX;
-      ETime=ReadVariableValue(sxml,eleLine,"e","e");
-      E=(ETime? ETime->GetValue(0): sxml->ReadElementDouble(eleLine,"e","value",false));
-    }
-    if(sxml->ExistsElement(eleLine,"massDenInAir")) { MassDenInAir=sxml->ReadElementDouble(eleLine,"massDenInAir","value",false); }
-    if(sxml->ExistsElement(eleLine,"diameter"))     { D=sxml->ReadElementDouble(eleLine,"diameter","value",false); }
-    if(sxml->ExistsElement(eleLine,"ba"))           {
-      FreeLinearValue(CTime);
-      CTime=ReadVariableValue(sxml,eleLine,"ba","c");
-      C=(CTime? CTime->GetValue(0): sxml->ReadElementDouble(eleLine,"ba","value",false));
-    }
-    if(sxml->ExistsElement(eleLine,"can"))          { Can=sxml->ReadElementDouble(eleLine,"can","value",false); }
-    if(sxml->ExistsElement(eleLine,"cat"))          { Cat=sxml->ReadElementDouble(eleLine,"cat","value",false); }
-    if(sxml->ExistsElement(eleLine,"cdn"))          {
-      FreeLinearValue(CdnTime);
-      CdnTime=ReadVariableValue(sxml,eleLine,"cdn","coef");
-      Cdn=(CdnTime? CdnTime->GetValue(0): sxml->ReadElementDouble(eleLine,"cdn","value",false));
-    }
-    if(sxml->ExistsElement(eleLine,"cdt"))          {
-      FreeLinearValue(CdtTime);
-      CdtTime=ReadVariableValue(sxml,eleLine,"cdt","coef");
-      Cdt=(CdtTime? CdtTime->GetValue(0): sxml->ReadElementDouble(eleLine,"cdt","value",false));
-    }
-    if(sxml->ExistsElement(eleLine,"outputFlags"))  { Channels=sxml->ReadElementStr(eleLine,"outputFlags","value",false); }
-    if(sxml->ExistsElement(eleLine, "depth"))       { Depth=sxml->ReadElementDouble(eleLine,"depth","value",true,DBL_MAX); }
-    if(sxml->ExistsElement(eleLine, "segments"))    {
-      N=sxml->ReadElementUnsigned(eleLine,"segments","value",true,0);
-      if(N==0) Run_Exceptioon(fun::PrintStr("The number of segments cannot be 0 (line=%d)",Idl));
-    }
-    if(sxml->ExistsElement(eleLine,"bending")){
-      TiXmlElement* eleb=sxml->GetFirstElement(eleLine,"bending");
-      FreeLinearValue(BendStiffTime);
-      BendStiffTime=ReadVariableValue(sxml,eleLine,"bending","stiffness");
-      BendStiff=(BendStiffTime? BendStiffTime->GetValue(0): sxml->GetAttributeDouble(eleb,"value",true,DBL_MAX));
-      UseBending=(BendStiff!=DBL_MAX && BendStiff>0);
-    }
-    if(sxml->ExistsElement(eleLine,"contact")){
-      TiXmlElement* elec=sxml->GetFirstElement(eleLine,"contact");
-      UseContact=sxml->GetAttributeBool(elec,"activate",true,true);
-    }
-    if(sxml->ExistsElement(eleLine,"breaktension")) {
-      TiXmlElement* eleBk=sxml->GetFirstElement(eleLine,"breaktension");
-      FreeLinearValue(BkTensionTime);
-      BkTensionTime=ReadVariableValue(sxml,eleLine,"breaktension","tension","bt");
-      BkTension=(BkTensionTime? BkTensionTime->GetValue(0): sxml->GetAttributeDouble(eleBk,"value"));
-      BreakNodeFirst=sxml->GetAttributeUnsigned(eleBk,"firstnode",true,0);
-      BreakNodeLast =sxml->GetAttributeUnsigned(eleBk,"lastnode" ,true,UINT_MAX);
-    }
-    const bool uselength=sxml->ExistsElement(eleLine,"length");
-    const bool usepretension=sxml->ExistsElement(eleLine,"pretension");
-    if(uselength && usepretension)Run_ExceptioonFile("Define only one of <length> or <pretension> in <line>.",sxml->ErrGetFileRow(eleLine));
-    if(uselength) {
-      UnstrLen=sxml->ReadElementDouble(eleLine,"length","value",true,DBL_MAX);
-      Pretension=DBL_MAX;
-    }
-    if(usepretension) {
-      Pretension=sxml->ReadElementDouble(eleLine,"pretension","value",true,DBL_MAX);
-      UnstrLen=DBL_MAX;
-    }
+    ReadLineProps(sxml,eleLine,linedef);
 
     //-Checks if the output Channels are right
     CheckChannels(sxml,eleLine);
@@ -1092,6 +1255,8 @@ void ILine::CheckDtMRelationship() {
     Log->Printf("Line %u dtM auto: dtmax=%g dtini=%g N=%u L=%g",
       Idl,dtini,dtnew,N,UnstrLen);
   }
+  if(dtnew<dtini*1e-4)
+    Log->PrintfWarning("Line %u automatic dtM estimate is very small: %g s (requested max dtM=%g s). Bending/contact stiffness may make the simulation slow.",Idl,dtnew,dtini);
 }
 
 //==============================================================================
@@ -1207,7 +1372,7 @@ void ILine::Initialize(double* X) {
   const double Zdist=R[N].z-R[0].z;
   const double ZF=std::abs(Zdist);
   const double Zsign=(Zdist<0? -1.0: 1.0);
-  const double W=((Rho-Env->GetRho_w())*A)*(Env->GetG());
+  const double W=((Rho-Env->GetRho_w())*A)*(Env->GetGMagnitude());
   const double CB=0.;
   const double Tol=0.00001;
   const double Distance=sqrt(XF*XF+ZF*ZF);
@@ -1289,7 +1454,7 @@ double ILine::GetNodeTen(unsigned n)const {
   double NodeTen=0.0;
   if (n>N) Run_Exceptioon(fun::PrintStr("The node %d is out of range for the line %d.",n,Idl));
   const unsigned i=n;
-  if (i==0 || i==N) NodeTen=sqrt(Fnet[i].x*Fnet[i].x+Fnet[i].y*Fnet[i].y+(Fnet[i].z+M[i].a11*(-Env->GetG()))*(Fnet[i].z+M[i].a11*(-Env->GetG())));
+  if (i==0 || i==N) NodeTen=sqrt(Fnet[i].x*Fnet[i].x+Fnet[i].y*Fnet[i].y+(Fnet[i].z+M[i].a11*(-Env->GetGMagnitude()))*(Fnet[i].z+M[i].a11*(-Env->GetGMagnitude())));
   else {
     tdouble3 Tmag_squared=(T[i]+T[i-1])*(T[i]+T[i-1])*0.25;  // take average of tension in adjacent segments
     NodeTen=sqrt(Tmag_squared.x+Tmag_squared.y+Tmag_squared.z);    //     previously used: NodeTen=0.5*(Tmag[i-1]+Tmag[i]); // should add damping in here too <<<<<<<<<<<<<
@@ -1355,9 +1520,9 @@ double ILine::GetNodeStrain(unsigned n)const {
 //==============================================================================
 void ILine::GetFASTtens(float* FairHTen,float* FairVTen,float* AnchHTen,float* AnchVTen){
   *FairHTen=float(sqrt(Fnet[N].x*Fnet[N].x+Fnet[N].y*Fnet[N].y));
-  *FairVTen=float((Fnet[N].z+M[N].a11*(-Env->GetG())));
+  *FairVTen=float((Fnet[N].z+M[N].a11*(-Env->GetGMagnitude())));
   *AnchHTen=float(sqrt(Fnet[0].x*Fnet[0].x+Fnet[0].y*Fnet[0].y));
-  *AnchVTen=float((Fnet[0].z+M[0].a11*(-Env->GetG())));
+  *AnchVTen=float((Fnet[0].z+M[0].a11*(-Env->GetGMagnitude())));
 }
 
 //==============================================================================
@@ -1534,7 +1699,7 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
       for(unsigned i=0; i<=N; i++) {
         double depth=(Env->GetUseFloorGeo()? Env->GetFloorGeoDepth(R[i]): Depth);
         Zeta[i]=Waves->CalculateEtaS(R[i],time,depth);
-        U[i]   =Waves->CalculateWaveVel(Env->GetG(),Zeta[i],depth,TimeStep-tstart,R[i]);
+        U[i]   =Waves->CalculateWaveVel(Env->GetGMagnitude(),Zeta[i],depth,TimeStep-tstart,R[i]);
         //Ud[i]  =TDouble3(U[i].x/dt,0,U[i].z/dt);
       }
       if(Debug && Idl==1)  Log->Printf("t=%.f, U[4][0]= %.f\n",TimeStep,U[4].x);
@@ -1567,7 +1732,8 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
 
   //-Get environmental parameters for hydrodynamic force calculations
   const double rhow=Env->GetRho_w();
-  const double g   =Env->GetG();
+  const double g   =Env->GetGMagnitude();
+  const tdouble3 gv=ToTDouble3(Env->GetG());
   const double kb  =Env->GetKb();
   const double cb  =Env->GetCb();
   const double d2  =D*D;
@@ -1575,9 +1741,9 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
   //-Loop through nodes to calculate hydrodynamic forces and bottom contact forces
   for(unsigned i=0; i<=N; i++) {
     //-Submerged weight (including buoyancy)
-    if     (i==0) W[i].z=PI/8.*(d2*L[i]  *(Rho-F[i]*rhow))  *(-g);
-    else if(i==N) W[i].z=PI/8.*(d2*L[i-1]*(Rho-F[i-1]*rhow))*(-g);// missing the "W[i][2] =" previously!
-    else          W[i].z=PI/8.*(d2*L[i]  *(Rho-F[i]*rhow)+d2*L[i-1]*(Rho-F[i-1]*rhow))*(-g);
+    if     (i==0) W[i]=gv*PI/8.*(d2*L[i]  *(Rho-F[i]*rhow));
+    else if(i==N) W[i]=gv*PI/8.*(d2*L[i-1]*(Rho-F[i-1]*rhow));
+    else          W[i]=gv*PI/8.*(d2*L[i]  *(Rho-F[i]*rhow)+d2*L[i-1]*(Rho-F[i-1]*rhow));
 
     //-Relative velocity calculations
     const tdouble3 vi=(Fvel[i]+U[i])-Rd[i]; // relative flow velocity over node
@@ -1783,25 +1949,35 @@ void ILine::CalculateMassMatrix() {
 /// Shows object configuration using Log.
 //==============================================================================
 void ILine::VisuConfig()const{
+  const char* stiffnessvar=(EaTime || ETime? " (variable)": "");
   Log->Printf("  Line %d:",Idl);
   Log->Printf("    UnstrLength...: %g [m]",UnstrLen);
   Log->Printf("    Segments......: %d",N);
+  Log->Printf("    Depth.........: %g [m]",Depth);
   Log->Printf("    Diameter......: %g [m]",D);
-  Log->Printf("    E (Stiffness).: %g [N/m^2]",E);
+  Log->Printf("    E (Stiffness).: %g [N/m^2]%s",E,stiffnessvar);
   Log->Printf("    Area..........: %g [m^2]",A);
-  Log->Printf("    EA (E*Area)...: %g [N]",Ea);
-  Log->Printf("    ba (Damping)..: %g [Ns]",C);
+  Log->Printf("    EA (E*Area)...: %g [N]%s",Ea,stiffnessvar);
+  Log->Printf("    ba (Damping)..: %g [Ns]%s",C,CTime? " (variable)": "");
   Log->Printf("    MassDenInAir..: %g [kg/m]",MassDenInAir);
   Log->Printf("    Density.......: %g [kg/m^3]",Rho);
-  Log->Printf("    Break Tension.: %g [N]",BkTension);
-  Log->Printf("    Pretension....: %g [N]",Pretension);
-  if(UseBending)Log->Printf("    Bending.......: true  stiffness=%g",BendStiff);
+  if(BkTension>0) {
+    Log->Printf("    Break Tension.: %g [N]%s",BkTension,BkTensionTime? " (variable)": "");
+    if(BreakNodeFirst!=0 || BreakNodeLast!=UINT_MAX)
+      Log->Printf("    Break Range...: nodes %u..%u",BreakNodeFirst,min(BreakNodeLast,N));
+  }
+  else Log->Printf("    Break Tension.: disabled%s",BkTensionTime? " (variable)": "");
+  if(Pretension!=DBL_MAX)Log->Printf("    Pretension....: %g [N]",Pretension);
+  else                  Log->Printf("    Pretension....: disabled");
+  if(UseBending)Log->Printf("    Bending.......: true  stiffness=%g%s",BendStiff,BendStiffTime? " (variable)": "");
   else          Log->Printf("    Bending.......: false");
   Log->Printf("    Bottom contact: %s",UseContact? "true": "false");
   Log->Printf("    Can...........: %g",Can);
   Log->Printf("    Cat...........: %g",Cat);
-  Log->Printf("    Cdn...........: %g",Cdn);
-  Log->Printf("    Cdt...........: %g",Cdt);
+  Log->Printf("    Cdn...........: %g%s",Cdn,CdnTime? " (variable)": "");
+  Log->Printf("    Cdt...........: %g%s",Cdt,CdtTime? " (variable)": "");
+  Log->Printf("    Save data.....: line=%s nodes=%s",SvOutputLine? "true": "false",SvOutputNode? "true": "false");
+  Log->Printf("    Output flags..: %s",Channels.c_str());
   Log->Print ("    Connections...: ");
   Log->Printf("      Type:%s - Point(%s)",StartNode->GetTypeStr().c_str(),fun::Double3gStr(StartNode->GetPositions()).c_str());
   Log->Printf("      Type:%s - Point(%s)",EndNode->GetTypeStr().c_str(),fun::Double3gStr(EndNode->GetPositions()).c_str());

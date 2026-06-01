@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -125,11 +125,9 @@ private:
     ,const unsigned numFts=0,const tdouble3 ftcenter[]=NULL,const tfloat3 ftangles[]=NULL);
   void DoDynamicRelaxIC();
   void AllOutput(double t,double dtC,bool icgen=false);
-  void UpdatePos(const double divisor);
-  void PrintProgress(double time);
-  void PrintHeader();
-  double PrintPercent(double time);
-  void LoadStandaloneFairleadData(const std::vector<std::vector<tdouble3>>& pos0,double time);
+  void UpdateFairPos(const double boost=0);
+  void UpdateFairPos(std::vector<std::vector<tdouble3>>& fairpos)const;
+  void LoadFairData(const std::vector<std::vector<tdouble3>>& pos,double time);
   void ConfigBodies();
   void ConfigConnections(std::vector<IConnection*> connects);
   void CheckFtIds(const unsigned ids[],const unsigned numFt)const;
@@ -137,7 +135,6 @@ private:
   void CheckLine(const unsigned lineid)const;
   void CheckBodyLine(const unsigned ftid,const unsigned lineid)const;
   void VisuConfig()const;
-
   std::vector<ILine*> GetLines(IBody* body)const;
   std::vector<ILine*> GetLines(const unsigned ref)const;
   std::vector<ILine*> GetLinesNoBody()const;
@@ -146,7 +143,7 @@ private:
   std::vector<IConnection*> GetConnections(const TpConnection type)const;
   void AddAttachedLines();
   void RHSmaster(const double X[],double Xd[],double t,double dt,bool icgen=false);
-  double GetDynamicDtM(double time,double dtmax)const;
+  double GetDynamicDtM(double time,double dtmax,bool icgen=false)const;
   double IntegrateTo(double* t0,double dt,bool icgen=false);
   void Rk2(double* t0,double dt,bool icgen=false);
   void CheckBodyRefs();
@@ -158,11 +155,8 @@ public:
   MoorDynPlus();
   virtual ~MoorDynPlus();
 
-  void Run();
   void Run(const std::string filexml,const std::string nodexml="moordynplus"
-    ,const std::string dirout="");
-  void RunStatic(const std::string filexml,const std::string nodexml
-    ,const std::string dirout);
+    ,const std::string dirout="",bool staticmode=false);
   static std::string GetXmlFormat();
   void SaveXmlFormat(const std::string& file)const;
   int LinesInit(double X[],double XD[],const std::string filexml

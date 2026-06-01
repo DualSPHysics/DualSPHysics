@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -74,7 +74,7 @@ void IConnection::Reset() {
   M=M_i=S=TMatrix3d(0);
 
   Attached.clear(); Top.clear();
-}
+}	
 
 //==============================================================================
 /// Loads initial conditions of XML object.
@@ -92,16 +92,17 @@ void IConnection::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* elec
 //==============================================================================
 std::string IConnection::GetXmlFormatConnect(){
 	std::string fmt=R"xml(
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Shared connections in <moordynplus>.<connects>.							   		 *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-	<connects>
-		<connect conref="0" x="-50.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3">
-		<connect conref="1" x="-60.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3">
-			<coeffini cda="0.0" ca="0.0" comment="Optional hydrodynamic coefficients for dynamic connect nodes." units_comment="cda:m^2"/>
-		</connect>
-	</connects>
+    <connects>
+        <connect conref="0" x="-50.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3">
+        <connect conref="1" x="-60.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3">
+            <coeffini cda="0.0" ca="0.0" comment="Optional hydrodynamic coefficients for dynamic connect nodes." units_comment="cda:m^2"/>
+        </connect>
+    </connects>
+</moordynplus>
 )xml";
   return fmt;
 }
@@ -110,9 +111,9 @@ std::string IConnection::GetXmlFormatConnect(){
 /// Returns XML format options for line-local connections.
 //==============================================================================
 std::string IConnection::GetXmlFormatLineConnections(){
-  return R"xml(			<vesselconnection bodyref="45" x="0.5" y="0.0" z="-2.0" M="0" V="0" comment="Fairlead linked to a body reference." units_comment="x/y/z:m, M:kg, V:m^3"/>
-			<fixconnection x="-0.5" y="0.0" z="auto" M="0" V="0" comment="Fixed anchor. z can be numeric or 'auto' when <floorgeo> is enabled." units_comment="x/y/z:m, M:kg, V:m^3"/>
-			<connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
+  return R"xml(        <vesselconnection bodyref="45" x="0.5" y="0.0" z="-2.0" M="0" V="0" comment="Fairlead linked to a body reference." units_comment="x/y/z:m, M:kg, V:m^3"/>
+        <fixconnection x="-0.5" y="0.0" z="auto" M="0" V="0" comment="Fixed anchor. z can be numeric or 'auto' when <floorgeo> is enabled." units_comment="x/y/z:m, M:kg, V:m^3"/>
+        <connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
 )xml";
 }
 
@@ -244,9 +245,10 @@ void IConnection::GetNetForceAndMass() {
 	}
 	PrepareMassVol();
 	// add Constant quantities for IConnection if applicable from input file
-	Fnet.x+=ForceIni.x;
-	Fnet.y+=ForceIni.y;
-	Fnet.z+=ForceIni.z+ConV*(Env->GetRho_w())*(Env->GetG())-ConM*(Env->GetG());
+	const tdouble3 gforce=ToTDouble3(Env->GetG()*(ConV*(Env->GetRho_w())-ConM)); // Buoyancy and weight of the connection
+	Fnet.x+=ForceIni.x+gforce.x;
+	Fnet.y+=ForceIni.y+gforce.y;
+	Fnet.z+=ForceIni.z+gforce.z;
 	M=M+ConM;
 }
 

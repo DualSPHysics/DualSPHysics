@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -56,7 +56,7 @@ private:
 	bool DtMmod;             ///<True if the dtM0 was adjusted.
 	bool DtMauto;            ///<True if the dtM0 is adjusted automatically.
 	double TimeMax;          ///<Time of simulation
-	double G;                ///<Gravity (m/s^2)
+	tfloat3 G;               ///<Gravity vector (m/s^2)
 	double Depth;            ///<Water depth (m)
 	double Rho_w;            ///<Density
 	double Kb;               ///<Bottom stiffness (Pa/m)
@@ -88,7 +88,8 @@ public:
 	bool   GetDtMmod()   const { return DtMmod;          }; ///<Returns if the dtM value was modified.
 	bool   GetDtMauto()  const { return DtMauto;         }; ///<Returns if the dtM value is calculated automatically.
 	double GetTimeMax()  const { return TimeMax;         }; ///<Time of simulation
-	double GetG()        const { return G;               }; ///<Returns the Gravity		
+	tfloat3 GetG()       const { return G;               }; ///<Returns the Gravity vector
+	double GetGMagnitude() const { return std::abs(G.z); }; ///<Returns the magnitude of gravity (absolute Z component)		
 	double GetDepth()		 const { return Depth;           }; ///<Returns the depth of the water
 	double GetRho_w()    const { return Rho_w;           }; ///<Returns the density	
 	double GetKb()       const { return Kb;              }; ///<Returns the bottom stiffness  		
@@ -111,7 +112,7 @@ public:
 	bool   IsInTouchFloorGeo(const tdouble3& p)const; ///<Returns true if point is above or touching seabed.
 
 	void SetDtM0       (const double dtm){ DtM0=dtm; DtMmod=true;}; ///<Sets a new value of Dtm0
-	void SetG          (const tfloat3 g) { G=std::abs(g.z);};       ///<Sets the Gravity		
+	void SetG          (const tfloat3 g) { G=g;};                   ///<Sets the Gravity vector		
 	void SetTimeMax    (const double t)  { TimeMax=t;      };       ///<Sets Time of simulation	
 	void SetFreeSurface(const double fs) { FreeSurface=fs; };       ///<Sets the Z position of water free surface
 };

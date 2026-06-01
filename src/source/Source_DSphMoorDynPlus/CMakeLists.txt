@@ -76,6 +76,7 @@ endif()
 
 if(MOORDYNPLUS_BUILD_EXECUTABLE)
   add_executable(MoorDynPlus main.cpp)
+  target_compile_definitions(LibDSphMoorDynPlus PRIVATE DISABLE_DSPH)
   target_compile_definitions(MoorDynPlus PRIVATE BUILD_EXEC)
   target_include_directories(MoorDynPlus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/..)
   target_link_libraries(MoorDynPlus PRIVATE ${LIBNAME})

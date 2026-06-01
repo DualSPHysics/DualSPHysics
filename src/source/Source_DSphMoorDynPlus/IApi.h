@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -47,14 +47,14 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 class IApi{
 
-#define MOORDYN_VERSION "v2.3.8 (27-05-2026)"
+#define MOORDYN_VERSION "v2.3.9 (31-05-2026)"
 
 public:
 
 static std::string GetLicense() {
   std::string tx="";
-  tx=tx+"\n\n<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez";
-  tx=tx+"\n\nIvan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)";
+  tx=tx+"\n\n<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez";
+  tx=tx+"\n\nIvan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)";
   tx=tx+"\nMatt Hall (github.com/mattEhall)\n";
   tx=tx+"\nThis file is part of MoorDynPlus. MoorDynPlus is free software: you can";
   tx=tx+"\nredistribute it and/or modify it under the terms of the GNU General Public";
@@ -84,14 +84,14 @@ static std::string GetLicense() {
 //==============================================================================
 /// Creates the progress bar during the dynamic relaxation calculation
 //==============================================================================
-static std::string BuildProgressdBar(const unsigned p=100) {
+static std::string BuildIcProgressdBar(const unsigned p=100) {
   std::stringstream ss;
-  /*ss << "Progress: "  << std::setw(3) << percent << "% [";
-  for(unsigned i=0; i<100; i+=2) {
-    if(i <= percent)ss << '#';
-    else ss << '-';
-  }
-  ss << ']';*/
+  //ss << "Progress: "  << std::setw(3) << p << "% [";
+  //for(unsigned i=0; i<100; i+=2) {
+  //  if(i <= p)ss << '#';
+  //  else ss << '-';
+  //}
+  //ss << ']';
   ss << "Computing IC generation [ Progress: "  << std::setw(3) << p << " % ]";
   return ss.str();
 }
@@ -99,8 +99,8 @@ static std::string BuildProgressdBar(const unsigned p=100) {
 //==============================================================================
 /// Prints in console the progress bar
 //==============================================================================
-static void ShowProgressBar(const unsigned p=100) {
-  std::string bar=BuildProgressdBar(p);
+static void ShowIcProgressBar(const unsigned p=100) {
+  std::string bar=BuildIcProgressdBar(p);
   std::string endLine="\r";
   const std::string backspace(bar.size(),'\b');
   if(p >= 100)endLine="\n";
@@ -108,9 +108,80 @@ static void ShowProgressBar(const unsigned p=100) {
 }
 
 //==============================================================================
+/// Progress bar for dynamic relaxation of initial conditions.
+//==============================================================================
+static bool& ProgressHeaderShown() {
+  static bool shown=false;
+  return shown;
+}
+
+//==============================================================================
+/// Maximum time for dynamic relaxation of initial conditions, used to compute the progress percentage.
+//==============================================================================
+static double& ProgressTimeMax() {
+  static double maxTime=0.0;
+  return maxTime;
+}
+
+//==============================================================================
+/// Sets the maximum time for dynamic relaxation of initial conditions, 
+/// used to compute the progress percentage.
+//==============================================================================
+static void SetProgressTimeMax(double timeMax) {
+  ProgressTimeMax()=timeMax;
+  ProgressHeaderShown()=false;
+}
+
+//==============================================================================
+/// Prints the header for the progress bar of dynamic relaxation of initial conditions.
+//==============================================================================
+static std::string PrintHeader() {
+  const unsigned width=58;
+  std::ostringstream ss;
+  ss << std::string(width, '=') << '\n';
+  ss << std::left << std::setw(18) << "Time [s]"
+     << std::setw(18) << "TimeMax [s]"
+     << std::setw(18) << "Progress [%]" << '\n';
+  ss << std::string(width, '=');
+  return ss.str();
+}
+
+//==============================================================================
+/// Computes the percentage of progress for dynamic relaxation of initial conditions.
+//==============================================================================
+static double PrintPercent(double time) {
+  const double timeMax=ProgressTimeMax();
+  return (timeMax > 0.0 ? 100.0 * time / timeMax : 0.0);
+}
+
+//==============================================================================
+/// Prints the progress for dynamic relaxation of initial conditions,
+/// including the header and the percentage.
+//==============================================================================
+static std::string PrintProgress(double time) {
+  std::ostringstream ss;
+
+  if(!ProgressHeaderShown()) {
+    ss << PrintHeader() << '\n';
+    ProgressHeaderShown()=true;
+  }
+
+  std::ostringstream percent;
+  percent << std::fixed << std::setprecision(2)
+    << PrintPercent(time) << " %";
+
+  ss << std::left << std::fixed << std::setprecision(2)
+    << std::setw(18) << time
+    << std::setw(18) << ProgressTimeMax()
+    << std::setw(18) << percent.str();
+
+  return ss.str();
+}
+
+//==============================================================================
 /// Saves an XML format file.
 //==============================================================================
-//#define SAVE_XML  ///<Enable or disable the saving of XML format files for debugging purposes.
+#define SAVE_XML  ///<Enable or disable the saving of XML format files for debugging purposes.
 static bool SaveXmlFormat(const std::string& file,const std::string& xml,std::string& error) {
 #ifdef SAVE_XML
   error="";
@@ -130,6 +201,7 @@ static bool SaveXmlFormat(const std::string& file,const std::string& xml,std::st
   return false;
 #endif // SAVE_XML
 }
+
 
 };
 #endif

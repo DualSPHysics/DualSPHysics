@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -196,18 +196,18 @@ void IOutputManager::LoadXml(JXml* sxml,const std::string& place,std::vector<ILi
 //==============================================================================
 std::string IOutputManager::GetXmlFormat(){
   std::string fmt=R"xml(
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Line output section in <moordynplus>.<savedata>.                    *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-	<savedata comment="Saves CSV with connection properties. <output> is also accepted for compatibility with old versions.">
-		<time starTime="0" endTime="4" dtOut="0.01" comment="dtOut=0 saves all steps. Defaults: starTime=0; endTime=TimeMax; dtOut=TimeOut." units_comment="s"/>
-		<tension value="true" comment="Stores tensions at the connections. (default=true when element exists)"/>
-		<force value="true" comment="Stores forces at the connections. (default=true when element exists)"/>
-		<velocity value="true" comment="Stores velocities at the connections. (default=true when element exists)"/>
-		<position value="true" comment="Stores positions at the connections. (default=true when element exists)"/>
-		<bending value="true" comment="Stores bending forces at the connections. (default=true when element exists)"/>
-	</savedata>
+    <savedata comment="Saves CSV with connection properties. <output> is also accepted for compatibility with old versions.">
+        <time starTime="0" endTime="4" dtOut="0.01" comment="dtOut=0 saves all steps. Defaults: starTime=0; endTime=TimeMax; dtOut=TimeOut." units_comment="s"/>
+        <tension value="true" comment="Stores tensions at the connections. (default=true when element exists)"/>
+        <force value="true" comment="Stores forces at the connections. (default=true when element exists)"/>
+        <velocity value="true" comment="Stores velocities at the connections. (default=true when element exists)"/>
+        <position value="true" comment="Stores positions at the connections. (default=true when element exists)"/>
+        <bending value="true" comment="Stores bending forces at the connections. (default=true when element exists)"/>
+    </savedata>
 </moordynplus>
 )xml";
   return fmt;

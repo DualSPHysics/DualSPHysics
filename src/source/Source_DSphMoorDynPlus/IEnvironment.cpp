@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -59,7 +59,7 @@ IEnvironment::~IEnvironment() {
 /// Initialization of variables.
 //==============================================================================
 void IEnvironment::Reset() {
-	G=0.0; // gravity
+	G={0,0,0}; // gravity vector (m/s^2)
 	TimeMax=0.0; // Time of simulation
 	Depth=DBL_MAX; // Water depth
 	Rho_w=0.0; // density
@@ -95,54 +95,54 @@ void IEnvironment::LoadXml(JXml* sxml,const std::string& place) {
 //==============================================================================
 std::string IEnvironment::GetXmlFormat(){
   std::string fmt=R"xml(
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Solver options in <moordynplus>.<solver>.													 *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-	<solver>
-		<!-- A complete example. -->
-		<depth value="0.5" comment="Water depth. Required when <floorgeo> is not defined." units_comment="m"/>
-		<freesurface value="0" comment="Z position of the water free surface. (default=0)" units_comment="m"/>
-		<rho value="1000" comment="Water density. (default=1000)" units_comment="kg/m^3"/>
-		<dtM value="0.0001" auto="true" comment="Maximum mooring model time step. auto=true reduces it dynamically when needed. (default=0.0001, auto=true)" units_comment="s"/>
-		<kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM." units_comment="Pa/m"/>
-		<cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit." units_comment="Pa*s/m"/>
-		<friction value="0" comment="General bottom friction coefficient. (default=0.0)"/>
-		<fricDamp value="200" comment="Damping coefficient used to model friction with speeds near zero. (default=200.0)" units_comment="N*s/m"/>
-		<statDynFricScale value="1.0" comment="Ratio between static and dynamic friction. (default=1.0)"/>
-		<dtIC value="1.0" comment="Period to analyse convergence of dynamic relaxation for initial conditions. (default=1.0)" units_comment="s"/>
-		<cdScaleIC value="5" comment="Factor to scale drag coefficients during dynamic relaxation for initial conditions. (default=5)"/>
-		<threshIC value="0.001" comment="Convergence threshold for initial conditions. (default=0.001)"/>
-		<tmaxIC value="1" comment="Maximum time for initial conditions without convergence. (default=0)" units_comment="s"/>
-	</solver>
+    <!-- A complete example. -->
+    <solver>
+        <gravity x="0" y="0" z="-9.81" comment="Gravity vector (x,y,z). (default=0,0,-9.81). Legacy scalar syntax: <gravity value=\"9.81\"/>." units_comment="m/s^2"/>
+        <depth value="0.5" comment="Water depth. Required when <floorgeo> is not defined." units_comment="m"/>
+        <freesurface value="0" comment="Z position of the water free surface. (default=0)" units_comment="m"/>
+        <rho value="1000" comment="Water density. (default=1000)" units_comment="kg/m^3"/>
+        <dtM value="0.0001" auto="true" comment="Maximum mooring model time step. auto=true reduces it dynamically when needed. (default=0.0001, auto=true)" units_comment="s"/>
+        <kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM." units_comment="Pa/m"/>
+        <cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit." units_comment="Pa*s/m"/>
+        <friction value="0" comment="General bottom friction coefficient. (default=0.0)"/>
+        <fricDamp value="200" comment="Damping coefficient used to model friction with speeds near zero. (default=200.0)" units_comment="N*s/m"/>
+        <statDynFricScale value="1.0" comment="Ratio between static and dynamic friction. (default=1.0)"/>
+        <dtIC value="1.0" comment="Period to analyse convergence of dynamic relaxation for initial conditions. (default=1.0)" units_comment="s"/>
+        <cdScaleIC value="5" comment="Factor to scale drag coefficients during dynamic relaxation for initial conditions. (default=5)"/>
+        <threshIC value="0.001" comment="Convergence threshold for initial conditions. (default=0.001)"/>
+        <tmaxIC value="1" comment="Maximum time for initial conditions without convergence. (default=0)" units_comment="s"/>
+    </solver>
 
-	<!-- dtM automatic control. -->
-	<solver>
-		<!-- auto=true  -> dtM value is only a maximum. MoorDynPlus can reduce the internal substep from the current line stiffness, bending stiffness and bottom-contact damping. -->
-		<!-- auto=false -> dtM value is fixed. Use only after checking stability for the selected line discretisation and contact parameters. -->
-		<!-- Typical robust option for contact-heavy cases: -->
-		<dtM value="0.001" auto="true" comment="MoorDynPlus internal step." units_comment="s"/>
-		<!-- Fixed-step option: -->
-		<dtM value="3.0e-5" auto="false" comment="MoorDynPlus internal step." units_comment="s"/>
-	</solver>
+    <!-- dtM automatic control. -->
+    <solver>
+        <!-- auto=true  -> dtM value is only a maximum. MoorDynPlus can reduce the internal substep from the current line stiffness, bending stiffness and bottom-contact damping. -->
+        <!-- auto=false -> dtM value is fixed. Use only after checking stability for the selected line discretisation and contact parameters. -->
+        <!-- Typical robust option for contact-heavy cases: -->
+        <dtM value="0.001" auto="true" comment="MoorDynPlus internal step." units_comment="s"/>
+        <!-- Fixed-step option: -->
+        <dtM value="3.0e-5" auto="false" comment="MoorDynPlus internal step." units_comment="s"/>
+    </solver>
 
-	<!-- Bottom contact model used when <contact activate="true"/> is enabled in a line. -->
-	<solver>
-		<kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM." units_comment="Pa/m"/>
-		<cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit." units_comment="Pa*s/m"/>
-		<friction value="0" comment="General bottom friction coefficient. (default=0.0)"/>
-		<fricDamp value="200" comment="Damping coefficient used to model friction with speeds near zero. (default=200.0)" units_comment="N*s/m"/>
-		<statDynFricScale value="1.0" comment="Ratio between static and dynamic friction. (default=1.0)"/>
-	</solver>
+    <!-- Bottom contact model used when <contact activate="true"/> is enabled in a line. -->
+    <solver>
+        <kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM." units_comment="Pa/m"/>
+        <cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit." units_comment="Pa*s/m"/>
+        <friction value="0" comment="General bottom friction coefficient. (default=0.0)"/>
+        <fricDamp value="200" comment="Damping coefficient used to model friction with speeds near zero. (default=200.0)" units_comment="N*s/m"/>
+        <statDynFricScale value="1.0" comment="Ratio between static and dynamic friction. (default=1.0)"/>
+    </solver>
 
-	<!-- Initial-condition dynamic relaxation. -->
-	<solver>
-		<dtIC value="1.0" comment="Period to analyse convergence of dynamic relaxation for initial conditions. (default=1.0)" units_comment="s"/>
-		<cdScaleIC value="5" comment="Factor to scale drag coefficients during dynamic relaxation for initial conditions. (default=5)"/>
-		<threshIC value="0.001" comment="Convergence threshold for initial conditions. (default=0.001)"/>
-		<tmaxIC value="0" comment="Maximum time for initial conditions without convergence. (default=0)" units_comment="s"/>
-	</solver>
-
+    <!-- Initial-condition dynamic relaxation. -->
+    <solver>
+        <dtIC value="1.0" comment="Period to analyse convergence of dynamic relaxation for initial conditions. (default=1.0)" units_comment="s"/>
+        <cdScaleIC value="5" comment="Factor to scale drag coefficients during dynamic relaxation for initial conditions. (default=5)"/>
+        <threshIC value="0.001" comment="Convergence threshold for initial conditions. (default=0.001)"/>
+        <tmaxIC value="0" comment="Maximum time for initial conditions without convergence. (default=0)" units_comment="s"/>
+    </solver>
 )xml";
   fmt+=IFloorGeo::GetXmlFormat();
 	fmt+="</moordynplus>\n";
@@ -160,7 +160,7 @@ void IEnvironment::ReadXml(JXml* sxml,TiXmlElement* lis) {
 	if(ele) { //Only one solverOptions or solver
 #ifdef DISABLE_DSPH
 		sxml->CheckElementNames(ele,false,"gravity timeMax waterDepth kBot cBot waveKin writeUnits friction frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface floorgeo");
-		G=std::abs(sxml->ReadElementDouble(ele,"gravity","value",true,9.81));
+		G=TFloat3(0,0,-float(std::abs(sxml->ReadElementDouble(ele,"gravity","value",true,9.81))));
 		TimeMax=sxml->ReadElementDouble(ele,"timeMax","value",true,UINT32_MAX);  // Time of simulation
 #else
 		sxml->CheckElementNames(ele,false,"waterDepth depth kBot cBot waveKin writeUnits friction frictionCoefficient fricDamp statDynFricScale rho cdScaleIC dtIC tmaxIC threshIC dtM freesurface floorgeo");
@@ -247,5 +247,5 @@ void IEnvironment::VisuConfig()const{
   if(GetUseFloorGeo())FloorGeo->VisuConfig();
   else Log->Printf("  Water Depth..: %g [m]",Depth);
   Log->Printf("  Free Surface.: %g [m]",FreeSurface);
-  Log->Printf("  Z Gravity....: %g [m/s^2]",G);
+  Log->Printf("  Gravity......: (%g, %g, %g) [m/s^2]",G.x,G.y,G.z);
 }

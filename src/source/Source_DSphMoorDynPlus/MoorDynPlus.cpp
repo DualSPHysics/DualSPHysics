@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -141,37 +141,37 @@ void MoorDynPlus::CreateLog(){
 //==============================================================================
 std::string MoorDynPlus::GetXmlFormat(){
   std::string fmt=R"xml(<?xml version="1.0" encoding="UTF-8" ?>
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** XML format for DualSPHysics-MoorDynPlus coupling.                   *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <special>
-	<moorings active="true">
-		<start value="4" ramptime="0" comment="Start time of the application of mooring forces with configurable ramp time. (default ramptime=0)" units_comment="s"/>
-		<savevtk_lines value="true" comment="Saves VTK with mooring lines. (default=true)"/>
-		<savevtk_moorings value="true" comment="Saves VTK with moorings. (default=true)"/>
-		<savecsv_points value="true" comment="Saves CSV with link points. (default=true)"/>
-		<savevtk_points value="false" comment="Saves VTK with link points. (default=false)"/>
-		<savevtk_nodes value="true" comment="Saves VTK with node data. (default=true)"/>
-		<reset_moorings value="false" comment="Restores fairlead positions in MoorDynPlus after creating force points. (default=false)"/>
-		<sphfluidvel value="true" minkersum="0.1" comment="Applies the SPH velocity on nodes. minkersum must be between 0 and 1. (default=false)"/>
-		<mooredfloatings>
-			<floating active="true" mkbound="45" comment="Mkbound of the floating body the mooring is linked to"/>
-			<floating active="true" mkbound="50" comment="Mkbound of the floating body the mooring is linked to"/>
-		</mooredfloatings>
-		<moordynplus active="true" file="moordynplus.xml" comment="MoorDynPlus configuration file"/>
-	</moorings>
+    <moorings active="true">
+        <start value="4" ramptime="0" comment="Start time of the application of mooring forces with configurable ramp time. (default ramptime=0)" units_comment="s"/>
+        <savevtk_lines value="true" comment="Saves VTK with mooring lines. (default=true)"/>
+        <savevtk_moorings value="true" comment="Saves VTK with moorings. (default=true)"/>
+        <savecsv_points value="true" comment="Saves CSV with link points. (default=true)"/>
+        <savevtk_points value="false" comment="Saves VTK with link points. (default=false)"/>
+        <savevtk_nodes value="true" comment="Saves VTK with node data. (default=true)"/>
+        <reset_moorings value="false" comment="Restores fairlead positions in MoorDynPlus after creating force points. (default=false)"/>
+        <sphfluidvel value="true" minkersum="0.1" comment="Applies the SPH velocity on nodes. minkersum must be between 0 and 1. (default=false)"/>
+        <mooredfloatings>
+            <floating active="true" mkbound="45" comment="Mkbound of the floating body the mooring is linked to"/>
+            <floating active="true" mkbound="50" comment="Mkbound of the floating body the mooring is linked to"/>
+        </mooredfloatings>
+        <moordynplus active="true" file="moordynplus.xml" comment="MoorDynPlus configuration file"/>
+    </moorings>
 </special>
 
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Complete structure in <moordynplus>.                                *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-	<solver/> %Global solver options (or <solverOptions/>)
-	<waves/> %Regular waves
-	<bodies/> %Fluid-driven objects
-	<connects/> %Virtual connections
-	<lines/> %Mooring lines
-	<savedata/> %CSV output data
+    <solver/> %Global solver options (or <solverOptions/>)
+    <waves/> %Regular waves
+    <bodies/> %Fluid-driven objects
+    <connects/> %Virtual connections
+    <lines/> %Mooring lines
+    <savedata/> %CSV output data
 </moordynplus>
 )xml";
   fmt+=IEnvironment::GetXmlFormat();
@@ -615,7 +615,7 @@ void MoorDynPlus::Setup() {
   for(unsigned c=0;c<ConnectionCount;c++)if(Connections[c])Connections[c]->Setup(Env);
 
   //-Setup of Waves
-  if(UseWaves && Waves)Waves->Setup(Env->GetG());
+  if(UseWaves && Waves)Waves->Setup(Env->GetGMagnitude());
 
   //-Setup of Sea Floor Geometry
   Env->SaveFloorGeoVtk(Dirout);
@@ -732,10 +732,17 @@ void MoorDynPlus::DoDynamicRelaxIC() {
   double dtM=Env->GetDtM0();  // last mooring model time step size (s)
   int iic; //Main loop iterator
   std::vector< std::vector<double>> fairTension; //Store [time,FairTension] for each step
+  if(niic>0) {
+    const double dtmic=GetDynamicDtM(0.0,Env->GetDtM0(),true);
+    const double substeps=ceil(Env->GetICdt()/dtmic);
+    Log->Printf("  IC dtM estimate: %g s (~%.0f substeps per dtIC=%g s).",dtmic,substeps,Env->GetICdt());
+    if(substeps>1000000.0)
+      Run_Exceptioon(fun::PrintStr("IC generation would require %.0f MoorDynPlus substeps per dtIC. Reduce bending/contact stiffness, reduce line segments, or disable automatic dtM only after checking stability.",substeps));
+  }
   // loop through IC generation time analysis time steps
   for(iic=0; iic<niic; iic++) {
     progress=iic*100/niic;  // Get current generation progress
-    IApi::ShowProgressBar(progress);    // Show progress by console
+    IApi::ShowIcProgressBar(progress);    // Show progress by console
     const double ttarget=(iic+1)*Env->GetICdt();
     dtM=IntegrateTo(&t,ttarget-t,true);
 
@@ -773,7 +780,7 @@ void MoorDynPlus::DoDynamicRelaxIC() {
       }
     }
   }
-  IApi::ShowProgressBar();
+  IApi::ShowIcProgressBar();
   if(converged) Log->Printf("\nFairlead tensions converged to %.4g %% after %.6g seconds.",Env->GetICthresh()*100.0,t);
   else if(niic) Log->PrintfWarning("Fairlead tensions did not converge after %.6g seconds.",t);
   for(unsigned l=0; l<LineCount; l++) {
@@ -803,12 +810,13 @@ void MoorDynPlus::DoDynamicRelaxIC() {
 //==============================================================================
 /// Runge-Kutta 2 integration routine (integrates X0 and time)
 //==============================================================================
-double MoorDynPlus::GetDynamicDtM(double time,double dtmax)const{
+double MoorDynPlus::GetDynamicDtM(double time,double dtmax,bool icgen)const{
   double dtm=dtmax;
   if(Env->GetDtMauto()){
+    const double proptime=(icgen? 0.0: time);
     for(unsigned l=0;l<LineCount;l++){
       ILine* line=Lines[l];
-      if(line && !line->GetDisabled())dtm=std::min(dtm,line->EstimateDtM(time));
+      if(line && !line->GetDisabled())dtm=std::min(dtm,line->EstimateDtM(proptime));
     }
   }
   if(!std::isfinite(dtm) || dtm<=0)Run_Exceptioon(fun::PrintStr("Invalid MoorDynPlus time step %g at t=%g.",dtm,time));
@@ -823,7 +831,7 @@ double MoorDynPlus::IntegrateTo(double* t0,double dt,bool icgen){
   const double tend=tini+dt;
   double dtlast=std::min(std::abs(dt),Env->GetDtM0());
   while(*t0<tend){
-    double dtm=GetDynamicDtM(*t0,Env->GetDtM0());
+    double dtm=GetDynamicDtM(*t0,Env->GetDtM0(),icgen);
     dtm=std::min(dtm,tend-*t0);
     if(dtm<=0 || !std::isfinite(dtm))Run_Exceptioon(fun::PrintStr("Invalid MoorDynPlus substep %g at t=%g.",dtm,*t0));
     Rk2(t0,dtm,icgen);
@@ -1346,10 +1354,14 @@ int MoorDynPlus::LinesClose() {
 }
 
 //==================================================================================
-/// Main function of MoorDynPlus. Order the necessaries executions.
-/// This function is executed when this library isn't coupling to external software.
+/// Runs a standalone MoorDynPlus case from an XML file.
 //==================================================================================
-void MoorDynPlus::Run() {
+void MoorDynPlus::Run(const std::string filexml,const std::string nodexml
+  ,const std::string dirout,bool staticmode)
+{
+  FileIN=filexml;
+  RootNodeXml=nodexml;
+  if(!dirout.empty())Dirout=dirout;
   //Only calls CreateOutDirectory() function if executes this library how module.
   //When is coupling with DSPH,use the DSPH output directory
   Coupled=false;
@@ -1364,33 +1376,42 @@ void MoorDynPlus::Run() {
   double* XD=new double[6]; //Velocities
   std::memset(X,0,sizeof(double)*6);
   std::memset(XD,0,sizeof(double)*6);
-  //********************************
+  //******************************** INIT AND IC ***********************************
   InitSystem(X,XD);
   VisuConfig();
   DoDynamicRelaxIC();
   VisuIniTen();
+  if(staticmode) {
+    delete[] X; delete[] XD;
+    LinesClose();
+    Log->Print("\nStatic MoorDynPlus calculation completed successfully.");
+    return;
+  }
   //*********************************
   AllocateArrays();
-  std::vector<std::vector<tdouble3>> fairpos0(BodyCount);
+  std::vector<std::vector<tdouble3>> fairpos(BodyCount);
   for(unsigned c=0;c<BodyCount;c++) {
     const IBody* b=Bodies[c];
     const unsigned nFairs=b->GetNFairs();
     std::vector<IConnection*> fairs=b->GetFairs();
-    fairpos0[c].resize(nFairs,TDouble3(0));
-    for(unsigned cp=0;cp<nFairs;cp++)fairpos0[c][cp]=fairs[cp]->GetPositions();
+    fairpos[c].resize(nFairs,TDouble3(0));
+    for(unsigned cp=0;cp<nFairs;cp++)fairpos[c][cp]=fairs[cp]->GetPositions();
   }
   //*********************************** FAIRLEADS CALC ***********************************
   double t=NextTime=0; ///<Initial time
   TimeMax=(OutManager && Env->GetTimeMax()>1e9? OutManager->GetEndTime(): Env->GetTimeMax()); ///<Initial time
   Env->SetTimeMax(TimeMax);
+  IApi::SetProgressTimeMax(TimeMax);
   DtOut=(OutManager? OutManager->GetDtOut(): Env->GetDtM0()); ///<Out time step
   double dtm=Env->GetDtM0(); ///<Time step
-  while(t<Env->GetTimeMax()+dtm) {//loop time
-    LoadStandaloneFairleadData(fairpos0,t);
+  
+  //-Loop
+  while(t<Env->GetTimeMax()+dtm) {
+    UpdateFairPos(fairpos);
+    LoadFairData(fairpos,t);
     FairleadsCalc(BodyCount,FairleadPos,FairleadVel,FairleadFor,&t,&dtm);
-
     if((NextTime<=t) || (t>=Env->GetTimeMax())) {
-      PrintProgress(t);  // if output should print to console
+      Log->Print(IApi::PrintProgress(t));  // if output should print to console
       NextTime+=DtOut;
     }
     t+=dtm;
@@ -1400,50 +1421,6 @@ void MoorDynPlus::Run() {
   LinesClose();
   Log->Print("\n Execution completed successfully.");
   return;
-}
-
-//==================================================================================
-/// Runs a standalone MoorDynPlus case from an XML file.
-//==================================================================================
-void MoorDynPlus::Run(const std::string filexml,const std::string nodexml
-  ,const std::string dirout)
-{
-  FileIN=filexml;
-  RootNodeXml=nodexml;
-  if(!dirout.empty())Dirout=dirout;
-  Run();
-}
-
-//==================================================================================
-/// Executes a static MoorDynPlus calculation from XML without DualSPHysics.
-//==================================================================================
-void MoorDynPlus::RunStatic(const std::string filexml,const std::string nodexml
-  ,const std::string dirout)
-{
-  Coupled=false;
-  FileIN=filexml;
-  RootNodeXml=nodexml;
-  if(!dirout.empty())Dirout=dirout;
-  CreateOutDirectory();
-  if(!Log)CreateLog();
-  Log->Print(IApi::GetLicense());
-  if(!XmlReaded)LoadXml();
-  Setup();
-  PrepareState();
-
-  double* X=new double[6];
-  double* XD=new double[6];
-  std::memset(X,0,sizeof(double)*6);
-  std::memset(XD,0,sizeof(double)*6);
-  InitSystem(X,XD);
-  delete[] X;  X=NULL;
-  delete[] XD; XD=NULL;
-
-  VisuConfig();
-  DoDynamicRelaxIC();
-  VisuIniTen();
-  LinesClose();
-  Log->Print("\nStatic MoorDynPlus calculation completed successfully.");
 }
 
 //==================================================================================
@@ -1474,16 +1451,31 @@ void MoorDynPlus::AllocateArrays(){
       Run_Exceptioon("Could not allocate the requested memory.");
     }
 }
+
+//==================================================================================
+/// Updates the positions of the fairleads in the input vector from the current state of the model.
+//==================================================================================
+void MoorDynPlus::UpdateFairPos(std::vector<std::vector<tdouble3>>& fairpos)const{
+  for(unsigned c=0;c<BodyCount;c++) {
+    const IBody* b=Bodies[c];
+    const unsigned nFairs=b->GetNFairs();
+    std::vector<IConnection*> fairs=b->GetFairs();
+    for(unsigned cp=0;cp<nFairs;cp++)
+      fairpos[c][cp]=fairs[cp]->GetPositions();
+  }
+}
+
 //==================================================================================
 /// Function for simulated the driven-object floating
 //==================================================================================
-void MoorDynPlus::UpdatePos(const double divisor) {
-  for(unsigned b=0; b<BodyCount; b++) {
-    const IBody* body=Bodies[b];
-    for(unsigned l=0; l<body->GetNFairs(); l++) {
-      IConnection* fairlead=body->GetFairs()[l];
+void MoorDynPlus::UpdateFairPos(const double boost) {
+  for(unsigned c=0;c<BodyCount;c++) {
+    const IBody* b=Bodies[c];
+    const unsigned nFairs=b->GetNFairs();
+    for(unsigned cp=0;cp<nFairs;cp++) {
+      IConnection* fairlead=b->GetFairs()[cp];
       const tdouble3 currentPos=fairlead->GetPositions();
-      fairlead->SetPositions(TDouble3(currentPos.x,currentPos.y,(currentPos.z+divisor)));
+      fairlead->SetPositions(TDouble3(currentPos.x,currentPos.y,(currentPos.z+boost)));
     }
   }
 }
@@ -1491,41 +1483,14 @@ void MoorDynPlus::UpdatePos(const double divisor) {
 //==================================================================================
 /// Loads fairlead positions and velocities prescribed in standalone XML mode.
 //==================================================================================
-void MoorDynPlus::LoadStandaloneFairleadData(const std::vector<std::vector<tdouble3>>& pos0,double time){
+void MoorDynPlus::LoadFairData(const std::vector<std::vector<tdouble3>>& pos,double time){
   for(unsigned c=0;c<BodyCount;c++) {
     const IBody* b=Bodies[c];
-    const tdouble3 disp=TDouble3(0.01,0,0.01);
+    const tdouble3 disp=TDouble3(0.00001,0,0.00001);
     const unsigned nFairs=b->GetNFairs();
     for(unsigned cp=0;cp<nFairs;cp++) {
-      const tdouble3 pos=pos0[c][cp]+disp;
-      FairleadPos[c][cp][0]=pos.x;  FairleadPos[c][cp][1]=pos.y;  FairleadPos[c][cp][2]=pos.z;
+      const tdouble3 npos=pos[c][cp]+disp;
+      FairleadPos[c][cp][0]=npos.x;  FairleadPos[c][cp][1]=npos.y;  FairleadPos[c][cp][2]=npos.z;
     }
   }
-}
-
-//==============================================================================
-/// Prints the execution progress in the console
-//==============================================================================
-void MoorDynPlus::PrintProgress(double time) {
-  if(!HeaderProg) {
-    PrintHeader();
-    HeaderProg=true;
-  }
-  Log->Printf("%.2f\t\t%.2f\t\t%.2f %%",time,Env->GetTimeMax(),PrintPercent(time));
-}
-
-//==============================================================================
-/// Prints the header for the execution progress
-//==============================================================================
-void MoorDynPlus::PrintHeader() {
-  Log->Print("\n==================================================");
-  Log->Print("Time [s]\tTimeMax [s]\tProgress [%]");
-  Log->Print("==================================================");
-}
-
-//==============================================================================
-/// Prints the completed perecent of the simulation
-//==============================================================================
-double MoorDynPlus::PrintPercent(double time) {
-  return(100*  time)/Env->GetTimeMax();
 }

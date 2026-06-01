@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -80,17 +80,17 @@ void IWaves::LoadXml(JXml* sxml,const std::string& place) {
 //==============================================================================
 std::string IWaves::GetXmlFormat(){
   std::string fmt=R"xml(		
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <!-- *** Regular waves in <moordynplus>.<waves>.							   						 *** -->
-<!--------------------------------------------------------------------------------->
+<!-- --------------------------------------------------------------------------- -->
 <moordynplus>
-  <waves>
+    <waves>
     <start value="4" comment="Start time. (default=0)" units_comment="s"/>
     <depth value="8" comment="Fluid depth for wave generation." units_comment="m"/>
     <pistonpos x="-15.5" y="0" z="0" comment="Position of the piston-type wavemaker. (default=(1,0,0))" units_comment="m"/>
     <waveheight value="2" comment="Regular wave height." units_comment="m"/>
     <waveperiod value="4" comment="Regular wave period." units_comment="s"/>
-	</waves>
+    </waves>
 </moordynplus>
  )xml";
   return fmt;
