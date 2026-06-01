@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.15)
 
 project(LibDSphMoorDynPlus LANGUAGES C CXX)
 
+option(MOORDYNPLUS_BUILD_EXECUTABLE "Build the standalone MoorDynPlus executable" OFF)
+
 # Define build type defaults solo si no existe 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose the type of build." FORCE) 
@@ -39,8 +41,8 @@ include_directories( ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/.. 
 #--------------------------------------------------------------
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
   message(STATUS "GCC version: ${CMAKE_CXX_COMPILER_VERSION}")
-  set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -c -O3 -static -static-libgcc -DLINUX ")
-  set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++0x -c -O3 -static -static-libgcc -std=gnu++0x -DLINUX ")
+  set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -static -static-libgcc -DLINUX ")
+  set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -static -static-libgcc -std=gnu++0x -DLINUX ")
   if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER 4.9.9) 
     set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -D_GLIBCXX_USE_CXX11_ABI=0 ")
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_GLIBCXX_USE_CXX11_ABI=0 -static-libstdc++ ")
@@ -58,7 +60,6 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     OUTPUT_NAME "dsphmoordynplus_64")
 elseif(MSVC)
   add_library(${LIBNAME} STATIC ${LibDSphMoorDynPlus_FILES}) 
-  target_compile_definitions(${LIBNAME} PRIVATE DISABLE_DSPH)
   foreach(CONFIG_TYPE Debug Release RelWithDebInfo MinSizeRel)
     string(TOUPPER "${CONFIG_TYPE}" CONFIG_TYPE_UPPER)
     set_target_properties(${LIBNAME} PROPERTIES 
@@ -68,7 +69,35 @@ elseif(MSVC)
   endforeach() 
   foreach(CPP_FLAGS CMAKE_CXX_FLAGS CXX_FLAGS_MoorDynPlus) 
     if(${CPP_FLAGS} MATCHES "/MD")
-      string(REGEX REPLACE "/MD" "/MT" ${CPP_FLAGS} "${CPP_FLAGS}")
+      string(REGEX REPLACE "/MD" "/MT" ${CPP_FLAGS} "${${CPP_FLAGS}}")
     endif()
   endforeach(CPP_FLAGS)
+endif()
+
+if(MOORDYNPLUS_BUILD_EXECUTABLE)
+  add_executable(MoorDynPlus main.cpp)
+  target_compile_definitions(MoorDynPlus PRIVATE BUILD_EXEC)
+  target_include_directories(MoorDynPlus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/..)
+  target_link_libraries(MoorDynPlus PRIVATE ${LIBNAME})
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set(MOORDYNPLUS_PLATFORM linux)
+    set(MOORDYNPLUS_OUTPUT_NAME_RELEASE MoorDynPlus_linux64)
+    set(MOORDYNPLUS_OUTPUT_NAME_DEBUG MoorDynPlus_linux64_debug)
+  elseif(MSVC)
+    set(MOORDYNPLUS_PLATFORM windows)
+    set(MOORDYNPLUS_OUTPUT_NAME_RELEASE MoorDynPlus_win64)
+    set(MOORDYNPLUS_OUTPUT_NAME_DEBUG MoorDynPlus_win64_debug)
+  endif()
+  set_target_properties(MoorDynPlus PROPERTIES
+    OUTPUT_NAME ${MOORDYNPLUS_OUTPUT_NAME_RELEASE}
+    OUTPUT_NAME_RELEASE ${MOORDYNPLUS_OUTPUT_NAME_RELEASE}
+    OUTPUT_NAME_RELWITHDEBINFO ${MOORDYNPLUS_OUTPUT_NAME_RELEASE}
+    OUTPUT_NAME_MINSIZEREL ${MOORDYNPLUS_OUTPUT_NAME_RELEASE}
+    OUTPUT_NAME_DEBUG ${MOORDYNPLUS_OUTPUT_NAME_DEBUG}
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../../bin/${MOORDYNPLUS_PLATFORM}")
+  foreach(CONFIG_TYPE Debug Release RelWithDebInfo MinSizeRel)
+    string(TOUPPER "${CONFIG_TYPE}" CONFIG_TYPE_UPPER)
+    set_target_properties(MoorDynPlus PROPERTIES
+      RUNTIME_OUTPUT_DIRECTORY_${CONFIG_TYPE_UPPER} "${CMAKE_CURRENT_SOURCE_DIR}/../../../bin/${MOORDYNPLUS_PLATFORM}")
+  endforeach()
 endif()

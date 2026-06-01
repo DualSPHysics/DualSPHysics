@@ -88,21 +88,23 @@ if(ENABLE_CUDA)
       set(CMAKE_CUDA_FLAGS_RELEASECPU "${CMAKE_CUDA_FLAGS_RELEASE}" CACHE STRING "CUDA flags for ReleaseCPU" FORCE)
       set(CMAKE_CUDA_FLAGS_DEBUGCPU   "${CMAKE_CUDA_FLAGS_DEBUG}"   CACHE STRING "CUDA flags for DebugCPU" FORCE)
     endif()
-    if(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS "7.5")
-      message("Using CUDA version <7.5")
-      set(CMAKE_CUDA_ARCHITECTURES 20 CACHE STRING "CUDA architectures" FORCE)
-    elseif(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS "9.1")
-      message("Using CUDA version >=7.5 and <9.1")
-      set(CMAKE_CUDA_ARCHITECTURES 20 30 35 37 50 52 CACHE STRING "CUDA architectures" FORCE)
-    elseif(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS "11.0")
-      message("Using CUDA version >=9.1 and <11.0")
-      set(CMAKE_CUDA_ARCHITECTURES 30 35 50 52 61 70 CACHE STRING "CUDA architectures" FORCE)
-    elseif(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS "12.0")
-      message("Using CUDA version >=11.0 and <12.0")
-      set(CMAKE_CUDA_ARCHITECTURES 35 50 52 61 70 75 80 CACHE STRING "CUDA architectures" FORCE)
-    else()
-      message("Using CUDA version >=12.0")
-      set(CMAKE_CUDA_ARCHITECTURES 61 70 75 80 86 89 90 CACHE STRING "CUDA architectures" FORCE)
+    if(NOT CMAKE_CUDA_ARCHITECTURES)
+      if(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS "7.5")
+        message("Using CUDA version <7.5")
+        set(CMAKE_CUDA_ARCHITECTURES 20 CACHE STRING "CUDA architectures")
+      elseif(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS "9.1")
+        message("Using CUDA version >=7.5 and <9.1")
+        set(CMAKE_CUDA_ARCHITECTURES 20 30 35 37 50 52 CACHE STRING "CUDA architectures")
+      elseif(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS "11.0")
+        message("Using CUDA version >=9.1 and <11.0")
+        set(CMAKE_CUDA_ARCHITECTURES 30 35 50 52 61 70 CACHE STRING "CUDA architectures")
+      elseif(CMAKE_CUDA_COMPILER_VERSION VERSION_LESS "12.0")
+        message("Using CUDA version >=11.0 and <12.0")
+        set(CMAKE_CUDA_ARCHITECTURES 35 50 52 61 70 75 80 CACHE STRING "CUDA architectures")
+      else()
+        message("Using CUDA version >=12.0")
+        set(CMAKE_CUDA_ARCHITECTURES 61 70 75 80 86 89 90 CACHE STRING "CUDA architectures")
+      endif()
     endif()
   else()
     message(FATAL_ERROR "ENABLE_CUDA is ON, but no CUDA compiler was found. Disable ENABLE_CUDA or install/configure CUDA.")
@@ -190,16 +192,14 @@ set(DSPH_GPU_OUTPUT_NAME_DEBUG ${DSPH_EXEC_BASENAME}_${DSPH_PLATFORM_SUFFIX}_deb
 
 set(DSPH_CPU_SOURCES ${OBJXML} ${OBJSPHMOTION} ${OBCOMMON} ${OBCOMMONDSPH} ${OBSPH} ${OBSPHSINGLE} ${OBWAVEGEN} ${OBWAVERZ} ${OBWAVERZGPU} ${OBCHRONO} ${OBCHRONOFEA} ${OBMOORDYNPLUS} ${OBINOUT} ${OBMESH} ${OBVRES} ${OBFLEXSTRUC})
 set(DSPH_GPU_ONLY_SOURCES ${OBCOMMONGPU} ${OBSPHGPU} ${OBSPHSINGLEGPU} ${OBCUDA} ${OBCUDAFEA} ${OBWAVERZCUDA} ${OBINOUTGPU} ${OBVRESGPU})
-set(DSPH_SOURCES ${DSPH_CPU_SOURCES})
+add_executable(${DSPH_TARGET_NAME} ${DSPH_CPU_SOURCES})
 
 if(DSPH_USE_CUDA)
-  list(APPEND DSPH_SOURCES ${DSPH_GPU_ONLY_SOURCES})
-  if(CMAKE_GENERATOR MATCHES "Visual Studio")
-    set_source_files_properties(${DSPH_GPU_ONLY_SOURCES} PROPERTIES
-      VS_SETTINGS "ExcludedFromBuild=$<OR:$<CONFIG:ReleaseCPU>,$<CONFIG:DebugCPU>>")
-  endif()
+  foreach(DSPH_GPU_SOURCE IN LISTS DSPH_GPU_ONLY_SOURCES)
+    target_sources(${DSPH_TARGET_NAME} PRIVATE
+      "$<$<OR:$<CONFIG:Release>,$<CONFIG:Debug>>:${DSPH_GPU_SOURCE}>")
+  endforeach()
 endif()
-add_executable(${DSPH_TARGET_NAME} ${DSPH_SOURCES})
 
 set_target_properties(${DSPH_TARGET_NAME} PROPERTIES
   OUTPUT_NAME_RELEASE ${DSPH_GPU_OUTPUT_NAME_RELEASE}
@@ -277,7 +277,14 @@ endif(ENABLE_MOORDYNPLUS)
 #------------------------------------------------------------------
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   target_link_libraries(${DSPH_TARGET_NAME} PRIVATE ${LINKER_FLAGS})
-  set_target_properties(${DSPH_TARGET_NAME} PROPERTIES COMPILE_FLAGS "-use_fast_math -O3 -D_WITHMR -fPIC -std=c++0x")
+  target_compile_definitions(${DSPH_TARGET_NAME} PRIVATE _WITHMR)
+  target_compile_options(${DSPH_TARGET_NAME} PRIVATE
+    $<$<COMPILE_LANGUAGE:C>:-O3>
+    $<$<COMPILE_LANGUAGE:C>:-fPIC>
+    $<$<COMPILE_LANGUAGE:CXX>:-O3>
+    $<$<COMPILE_LANGUAGE:CXX>:-fPIC>
+    $<$<COMPILE_LANGUAGE:CXX>:-std=c++11>
+    $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-fPIC>)
   if(DSPH_USE_CUDA)
     target_compile_definitions(${DSPH_TARGET_NAME} PRIVATE $<$<OR:$<CONFIG:Release>,$<CONFIG:Debug>>:_WITHGPU>)
   endif(DSPH_USE_CUDA)
