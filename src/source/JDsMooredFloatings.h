@@ -35,6 +35,9 @@
 //:# - Objeto JXml pasado como const para operaciones de lectura. (19-03-2020)  
 //:# - Comprueba opcion active en elementos de primer y segundo nivel. (19-03-2020)  
 //:# - Cambio de nombre de J.MooredFloatings a J.DsMooredFloatings. (28-06-2020)
+//:# - Permite incorporar la interaccion del fluido con los amarres. (24-12-2025)
+//:# - Permite visualizar magnitudes fisicas de los amarres en VTK. (24-12-2025)
+//:# - Permite reestablecer la simulacion de los amarres. (02-06-2026)
 //:#############################################################################
 
 /// \file JDsMooredFloatings.h \brief Declares the class \ref JDsMooredFloatings.
@@ -57,6 +60,7 @@
 
 class JLog2;
 class JXml;
+class JBinaryData;
 class TiXmlElement;
 class JDsFtForcePoints;
 
@@ -117,6 +121,36 @@ public:
 class JDsMooredFloatings : protected JObject
 {
 private:
+  struct StMdpConfig{
+    unsigned nftm;
+
+    unsigned* ftmkb;
+    tdouble3* ftvellin;
+    tdouble3* ftvelang;
+    tdouble3* ftcenter;
+    tfloat3*  ftangles;
+
+    std::string filexml;
+    std::string nodexml;
+
+    StMdpConfig() {
+      nftm=0;
+      ftmkb=NULL;
+      ftvellin=NULL;
+      ftvelang=NULL;
+      ftcenter=NULL;
+      ftangles=NULL;
+    }
+
+    void Free()  {
+      delete[] ftmkb;    ftmkb=NULL;
+      delete[] ftvellin; ftvellin=NULL;
+      delete[] ftvelang; ftvelang=NULL;
+      delete[] ftcenter; ftcenter=NULL;
+      delete[] ftangles; ftangles=NULL;
+    }
+  };
+
   JLog2* Log;
   const std::string DirCase;
   const std::string CaseName;
@@ -191,7 +225,10 @@ public:
   ~JDsMooredFloatings();
   void Reset();
   void LoadXml(const JXml* sxml,const std::string& place);
+  void PreConfig(unsigned ftcount,const StFloatingData* ftdata,tdouble3 domposmin,tdouble3 domposmax,StMdpConfig& cfg);
+  void PostConfig(JDsFtForcePoints* forcepoints,StMdpConfig& cfg);
   void Config(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax);
+  void ConfigRestart(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax,JBinaryData* restartdata);
   void InitFairleadPos(JDsFtForcePoints* forcepoints);
 
   void VisuConfig(std::string txhead,std::string txfoot)const;

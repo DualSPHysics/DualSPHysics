@@ -49,7 +49,7 @@ CCFLAGS+= -I$(DIRTOOLS)
 
 #=============== Files to compile ===============
 OBJSMOORDYNPLUS=MoorDynPlus.o IBody.o IConnection.o ILine.o IWaves.o Misc.o kiss_fft.o IEnvironment.o DSphMoorDynPlus.o IOutput.o IQSlines.o FunMoorDynPlus.o IBathymetryContact.o IFloorGeo.o JBathymetryPos.o JTrianglesMesh.o
-DSPH_TOOLS=$(DIRTOOLS)Functions.cpp $(DIRTOOLS)FunGeo3d.cpp $(DIRTOOLS)JDataArrays.cpp $(DIRTOOLS)JException.cpp $(DIRTOOLS)JLinearValue.cpp $(DIRTOOLS)JLog2.cpp $(DIRTOOLS)JObject.cpp $(DIRTOOLS)JReadDatafile.cpp $(DIRTOOLS)JSaveCsv2.cpp $(DIRTOOLS)JRangeFilter.cpp $(DIRTOOLS)JSpVtkData.cpp $(DIRTOOLS)JSpVtkShape.cpp $(DIRTOOLS)JXml.cpp $(DIRTOOLS)tinystr.cpp $(DIRTOOLS)tinyxml.cpp $(DIRTOOLS)tinyxmlerror.cpp $(DIRTOOLS)tinyxmlparser.cpp
+DSPH_TOOLS=$(DIRTOOLS)Functions.cpp $(DIRTOOLS)FunGeo3d.cpp $(DIRTOOLS)JBinaryData.cpp $(DIRTOOLS)JDataArrays.cpp $(DIRTOOLS)JException.cpp $(DIRTOOLS)JLinearValue.cpp $(DIRTOOLS)JLog2.cpp $(DIRTOOLS)JObject.cpp $(DIRTOOLS)JReadDatafile.cpp $(DIRTOOLS)JSaveCsv2.cpp $(DIRTOOLS)JRangeFilter.cpp $(DIRTOOLS)JSpVtkData.cpp $(DIRTOOLS)JSpVtkShape.cpp $(DIRTOOLS)JXml.cpp $(DIRTOOLS)tinystr.cpp $(DIRTOOLS)tinyxml.cpp $(DIRTOOLS)tinyxmlerror.cpp $(DIRTOOLS)tinyxmlparser.cpp
 OBJTOOLS=$(addprefix Tools_,$(notdir $(DSPH_TOOLS:.cpp=.o)))
 OBJECTS=$(OBJSMOORDYNPLUS) $(OBJTOOLS)
 

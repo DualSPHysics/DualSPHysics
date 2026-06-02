@@ -36,6 +36,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 //-Tools from DualSPHysics
 #include "FunGeo3d.h"
+#include "JBinaryData.h"
 #include "JLog2.h"
 
 //-Standard libraries
@@ -43,6 +44,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include <time.h>
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 //==============================================================================
 /// Constructor.
@@ -917,6 +919,159 @@ int MoorDynPlus::LinesInit(double X[],double XD[],const std::string filexml
 }
 
 //==================================================================================
+/// Initializes MoorDynPlus from a saved restart state.
+//==================================================================================
+int MoorDynPlus::LinesInitRestart(const std::string filexml
+  ,const std::string nodexml,const char* dir,const tfloat3 gravity
+  ,const double tmax,const double dtout,const unsigned ftmkbound[]
+  ,const unsigned numFts,JBinaryData* data)
+{
+  std::string function="LinesInitRestart";
+  std::string dir_in=dir;
+  if((numFts==0) || (!ftmkbound)) Run_Exceptioon("The number of driven-object floatings cannot be 0.");
+  if(!data)Run_Exceptioon("MoorDynPlus restart data is not available.");
+  if(dir_in!="") Dirout=dir;
+  else CreateOutDirectory();
+  if(!Log)CreateLog();
+  Log->Print(IApi::GetLicense());
+  FileIN=filexml;
+  RootNodeXml=nodexml;
+  TimeMax=tmax;
+  DtOut=dtout;
+  if(!XmlReaded) LoadXml();
+  Env->SetG(gravity);
+  Env->SetTimeMax(tmax);
+  Setup();
+  CheckFtIds(ftmkbound,numFts);
+  PrepareState();
+  LoadRestartState(data);
+  VisuConfig();
+  Log->Printf("MoorDynPlus restart state loaded at t=%g s.",data->GetvDouble("MdpTimeStep"));
+  return 0;
+}
+
+//==================================================================================
+/// Saves MoorDynPlus dynamic state for restart.
+//==================================================================================
+void MoorDynPlus::SaveRestartState(JBinaryData* data)const{
+  if(!data)Run_Exceptioon("JBinaryData object is not available.");
+  data->SetvBool("MdpRestart",true);
+  data->SetvUint("MdpBodyCount",BodyCount);
+  data->SetvUint("MdpLineCount",LineCount);
+  data->SetvUint("MdpConnectionCount",ConnectionCount);
+  data->SetvUint("MdpFairCount",FairCount);
+  data->SetvUint("MdpConnCount",ConnCount);
+  data->SetvUint("MdpNX",NX);
+  data->SetvUint("MdpPart",Part);
+  data->SetvDouble("MdpNextTime",NextTime);
+  data->SetvDouble("MdpDtOut",DtOut);
+  const double timestep=data->GetvDouble("TimeStep",true,0);
+  data->SetvDouble("MdpTimeStep",timestep);
+
+  if(NX){
+    double* vx=data->CreateArrayDouble("MdpX0",NX,false);
+    std::copy(X0,X0+NX,vx);
+  }
+
+  if(LineCount){
+    byte* disabled=data->CreateArrayByte("MdpLineDisabled",LineCount,false);
+    byte* broken  =data->CreateArrayByte("MdpLineBroken"  ,LineCount,false);
+    unsigned* bnode=data->CreateArrayUint("MdpLineBrokenNode",LineCount,false);
+    unsigned* bseg =data->CreateArrayUint("MdpLineBrokenSeg" ,LineCount,false);
+    for(unsigned cl=0;cl<LineCount;cl++){
+      const ILine* line=Lines[cl];
+      disabled[cl]=(line->GetDisabled()? 1: 0);
+      broken  [cl]=(line->GetBroken  ()? 1: 0);
+      bnode[cl]=line->GetBrokenNode();
+      bseg [cl]=line->GetBrokenSeg();
+    }
+  }
+
+  if(ConnectionCount){
+    byte* disabled=data->CreateArrayByte("MdpConnDisabled",ConnectionCount,false);
+    tdouble3* pos =data->CreateArrayDouble3("MdpConnPos" ,ConnectionCount,false);
+    tdouble3* vel =data->CreateArrayDouble3("MdpConnVel" ,ConnectionCount,false);
+    tdouble3* fnet=data->CreateArrayDouble3("MdpConnFnet",ConnectionCount,false);
+    tdouble3* rhs =data->CreateArrayDouble3("MdpConnRhs" ,ConnectionCount,false);
+    tdouble3* rves=data->CreateArrayDouble3("MdpConnRves",ConnectionCount,false);
+    tdouble3* rdves=data->CreateArrayDouble3("MdpConnRdves",ConnectionCount,false);
+    double* t0=data->CreateArrayDouble("MdpConnT0",ConnectionCount,false);
+    double* ctime=data->CreateArrayDouble("MdpConnTime",ConnectionCount,false);
+    for(unsigned cc=0;cc<ConnectionCount;cc++){
+      const IConnection* conn=Connections[cc];
+      disabled[cc]=(conn->GetDisabled()? 1: 0);
+      pos [cc]=conn->GetPositions();
+      vel [cc]=conn->GetVelocity();
+      fnet[cc]=conn->GetFnet();
+      rhs [cc]=conn->GetRhs();
+      rves[cc]=conn->GetVesselPosition();
+      rdves[cc]=conn->GetVesselVelocity();
+      t0[cc]=conn->GetT0();
+      ctime[cc]=conn->GetTime();
+    }
+  }
+}
+
+//==================================================================================
+/// Loads MoorDynPlus dynamic state for restart.
+//==================================================================================
+void MoorDynPlus::LoadRestartState(JBinaryData* data){
+  if(!data || !data->GetvBool("MdpRestart",true,false))
+    Run_Exceptioon("MoorDynPlus restart data is missing.");
+  if(data->GetvUint("MdpBodyCount")!=BodyCount
+    || data->GetvUint("MdpLineCount")!=LineCount
+    || data->GetvUint("MdpConnectionCount")!=ConnectionCount
+    || data->GetvUint("MdpFairCount")!=FairCount
+    || data->GetvUint("MdpConnCount")!=ConnCount
+    || data->GetvUint("MdpNX")!=NX)
+    Run_Exceptioon("MoorDynPlus restart data does not match the XML configuration.");
+
+  Part=data->GetvUint("MdpPart",true,0);
+  NextTime=data->GetvDouble("MdpNextTime",true,0);
+  DtOut=data->GetvDouble("MdpDtOut",true,DtOut);
+  const double timestep=data->GetvDouble("MdpTimeStep");
+
+  if(NX)data->CopyArrayData("MdpX0",NX,X0);
+
+  if(LineCount){
+    std::vector<byte> disabled(LineCount);
+    std::vector<byte> broken(LineCount);
+    std::vector<unsigned> bnode(LineCount);
+    std::vector<unsigned> bseg(LineCount);
+    data->CopyArrayData("MdpLineDisabled",LineCount,disabled.data());
+    data->CopyArrayData("MdpLineBroken"  ,LineCount,broken.data());
+    data->CopyArrayData("MdpLineBrokenNode",LineCount,bnode.data());
+    data->CopyArrayData("MdpLineBrokenSeg" ,LineCount,bseg.data());
+    for(unsigned cl=0;cl<LineCount;cl++)
+      Lines[cl]->SetRestartState(disabled[cl]!=0,broken[cl]!=0,bnode[cl],bseg[cl],timestep);
+  }
+
+  if(ConnectionCount){
+    std::vector<byte> disabled(ConnectionCount);
+    std::vector<tdouble3> pos(ConnectionCount),vel(ConnectionCount),fnet(ConnectionCount);
+    std::vector<tdouble3> rhs(ConnectionCount),rves(ConnectionCount),rdves(ConnectionCount);
+    std::vector<double> t0(ConnectionCount),ctime(ConnectionCount);
+    data->CopyArrayData("MdpConnDisabled",ConnectionCount,disabled.data());
+    data->CopyArrayData("MdpConnPos" ,ConnectionCount,pos.data());
+    data->CopyArrayData("MdpConnVel" ,ConnectionCount,vel.data());
+    data->CopyArrayData("MdpConnFnet",ConnectionCount,fnet.data());
+    data->CopyArrayData("MdpConnRhs" ,ConnectionCount,rhs.data());
+    data->CopyArrayData("MdpConnRves",ConnectionCount,rves.data());
+    data->CopyArrayData("MdpConnRdves",ConnectionCount,rdves.data());
+    data->CopyArrayData("MdpConnT0",ConnectionCount,t0.data());
+    data->CopyArrayData("MdpConnTime",ConnectionCount,ctime.data());
+    for(unsigned cc=0;cc<ConnectionCount;cc++)
+      Connections[cc]->SetRestartState(disabled[cc]!=0,pos[cc],vel[cc],fnet[cc]
+        ,rhs[cc],rves[cc],rdves[cc],t0[cc],ctime[cc]);
+  }
+
+  if(NX){
+    RHSmaster(X0,F0,timestep,Env->GetDtM0(),false);
+    for(unsigned cc=0;cc<ConnectionCount;cc++)Connections[cc]->GetNetForceAndMass();
+  }
+}
+
+//==================================================================================
 /// This function now handles the assignment of fairlead boundary conditions, time stepping, and collection of resulting forces at fairleads
 /// It can also be called externally for fairlead-centric coupling.
 //==================================================================================
@@ -1357,7 +1512,8 @@ int MoorDynPlus::LinesClose() {
 /// Runs a standalone MoorDynPlus case from an XML file.
 //==================================================================================
 void MoorDynPlus::Run(const std::string filexml,const std::string nodexml
-  ,const std::string dirout,bool staticmode)
+  ,const std::string dirout,bool staticmode,const std::string restartfile
+  ,const std::string saverestartfile)
 {
   FileIN=filexml;
   RootNodeXml=nodexml;
@@ -1371,17 +1527,35 @@ void MoorDynPlus::Run(const std::string filexml,const std::string nodexml
   if(!XmlReaded) LoadXml();
   Setup();
   PrepareState();
+  JBinaryData restartdata("JDsRestartDataBi4");
+  const bool restart=!restartfile.empty();
   //****** For init the lines ******
   double* X=new double[6]; //Positions
   double* XD=new double[6]; //Velocities
   std::memset(X,0,sizeof(double)*6);
   std::memset(XD,0,sizeof(double)*6);
   //******************************** INIT AND IC ***********************************
-  InitSystem(X,XD);
-  VisuConfig();
-  DoDynamicRelaxIC();
-  VisuIniTen();
+  if(restart){
+    restartdata.LoadFile(restartfile);
+    LoadRestartState(&restartdata);
+    VisuConfig();
+    Log->Printf("MoorDynPlus standalone restart loaded from %s at t=%g s."
+      ,restartfile.c_str(),restartdata.GetvDouble("MdpTimeStep"));
+  }
+  else{
+    InitSystem(X,XD);
+    VisuConfig();
+    DoDynamicRelaxIC();
+    VisuIniTen();
+  }
   if(staticmode) {
+    if(!saverestartfile.empty()){
+      JBinaryData savedata("JDsRestartDataBi4");
+      savedata.SetvDouble("TimeStep",restart? restartdata.GetvDouble("MdpTimeStep"): 0.0);
+      SaveRestartState(&savedata);
+      savedata.SaveFile(saverestartfile,false,true);
+      Log->Printf("MoorDynPlus restart state saved: %s",saverestartfile.c_str());
+    }
     delete[] X; delete[] XD;
     LinesClose();
     Log->Print("\nStatic MoorDynPlus calculation completed successfully.");
@@ -1398,23 +1572,33 @@ void MoorDynPlus::Run(const std::string filexml,const std::string nodexml
     for(unsigned cp=0;cp<nFairs;cp++)fairpos[c][cp]=fairs[cp]->GetPositions();
   }
   //*********************************** FAIRLEADS CALC ***********************************
-  double t=NextTime=0; ///<Initial time
+  double t=(restart? restartdata.GetvDouble("MdpTimeStep"): 0.0); ///<Initial time
+  if(!restart)NextTime=0;
   TimeMax=(OutManager && Env->GetTimeMax()>1e9? OutManager->GetEndTime(): Env->GetTimeMax()); ///<Initial time
   Env->SetTimeMax(TimeMax);
   IApi::SetProgressTimeMax(TimeMax);
   DtOut=(OutManager? OutManager->GetDtOut(): Env->GetDtM0()); ///<Out time step
   double dtm=Env->GetDtM0(); ///<Time step
+  double statetime=t; ///<Time represented by the current state vector.
   
   //-Loop
   while(t<Env->GetTimeMax()+dtm) {
     UpdateFairPos(fairpos);
     LoadFairData(fairpos,t);
     FairleadsCalc(BodyCount,FairleadPos,FairleadVel,FairleadFor,&t,&dtm);
+    statetime=t;
     if((NextTime<=t) || (t>=Env->GetTimeMax())) {
       Log->Print(IApi::PrintProgress(t));  // if output should print to console
       NextTime+=DtOut;
     }
     t+=dtm;
+  }
+  if(!saverestartfile.empty()){
+    JBinaryData savedata("JDsRestartDataBi4");
+    savedata.SetvDouble("TimeStep",statetime);
+    SaveRestartState(&savedata);
+    savedata.SaveFile(saverestartfile,false,true);
+    Log->Printf("MoorDynPlus restart state saved: %s",saverestartfile.c_str());
   }
   delete[] X; delete[] XD;
 

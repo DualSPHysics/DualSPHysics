@@ -44,6 +44,8 @@ int main(int argc,char** argv){
   std::string filexml="moordynplus.xml";
   std::string nodexml="moordynplus";
   std::string dirout="";
+  std::string restartfile="";
+  std::string saverestartfile="";
   std::string fmtfile="_FmtXML_MoorDynPlus.xml";
   bool staticmode=false;
   bool savefmt=false;
@@ -52,8 +54,10 @@ int main(int argc,char** argv){
     const std::string arg=argv[c];
     const std::string arglow=fun::StrLower(arg);
     if(arglow=="-h" || arglow=="--help" || arglow=="-help"){
-      std::cout << "Usage: MoorDynPlus [xmlfile] [-root:<xml_node>] [-dirout:<output_dir>] [-static] [-fmt[:file]]\n";
+      std::cout << "Usage: MoorDynPlus [xmlfile] [-root:<xml_node>] [-dirout:<output_dir>] [-static] [-restart:<file>] [-saverestart:<file>] [-fmt[:file]]\n";
       std::cout << "Example: MoorDynPlus moordynplus.xml -dirout:MoorDynPlus_out\n";
+      std::cout << "Example: MoorDynPlus moordynplus.xml -dirout:MoorDynPlus_part1 -saverestart:restart.bi4\n";
+      std::cout << "Example: MoorDynPlus moordynplus.xml -dirout:MoorDynPlus_part2 -restart:restart.bi4\n";
       std::cout << "Example: MoorDynPlus -fmt:doc/xml_format/_FmtXML_MoorDynPlus.xml\n";
       return 0;
     }
@@ -65,6 +69,10 @@ int main(int argc,char** argv){
     else if(fun::StrEqualBegin(arglow,"--savefmt:")){savefmt=true; fmtfile=arg.substr(10);}
     else if(fun::StrEqualBegin(arglow,"-root:"))nodexml=arg.substr(6);
     else if(fun::StrEqualBegin(arglow,"-dirout:"))dirout=arg.substr(8);
+    else if(fun::StrEqualBegin(arglow,"-restart:"))restartfile=arg.substr(9);
+    else if(fun::StrEqualBegin(arglow,"--restart:"))restartfile=arg.substr(10);
+    else if(fun::StrEqualBegin(arglow,"-saverestart:"))saverestartfile=arg.substr(13);
+    else if(fun::StrEqualBegin(arglow,"--saverestart:"))saverestartfile=arg.substr(14);
     else filexml=arg;
   }
 
@@ -74,7 +82,7 @@ int main(int argc,char** argv){
       moordynplus->SaveXmlFormat(fmtfile);
       std::cout << "MoorDynPlus XML format saved: " << fmtfile << std::endl;
     }
-    else moordynplus->Run(filexml,nodexml,dirout,staticmode);
+    else moordynplus->Run(filexml,nodexml,dirout,staticmode,restartfile,saverestartfile);
     delete moordynplus;
     errcode=0;
   }

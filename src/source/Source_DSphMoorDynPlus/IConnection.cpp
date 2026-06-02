@@ -199,6 +199,24 @@ void IConnection::AddLineToConnect(ILine* line) {
 	}
 }
 
+//==============================================================================
+/// Restores dynamic state for restart.
+//==============================================================================
+void IConnection::SetRestartState(bool disabled,const tdouble3& pos
+  ,const tdouble3& vel,const tdouble3& fnet,const tdouble3& rhs
+  ,const tdouble3& rves,const tdouble3& rdves,double t0,double timestep)
+{
+  Disabled=disabled;
+  R=pos;
+  Rd=vel;
+  Fnet=fnet;
+  RHS=rhs;
+  R_ves=rves;
+  Rd_ves=rdves;
+  T0=t0;
+  TimeStep=timestep;
+}
+
 ////==============================================================================
 ///// Function to return net force on fairlead (just to allow public reading of Fnet)
 ////==============================================================================

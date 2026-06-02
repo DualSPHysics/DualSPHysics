@@ -271,73 +271,82 @@ void JDsMooredFloatings::ConfigFloatings(unsigned ftcount
 }
 
 //==============================================================================
-/// Configures object.
+/// Common pre-configuration for MoorDynPlus.
 //==============================================================================
-void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
-  ,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax)
+void JDsMooredFloatings::PreConfig(unsigned ftcount,const StFloatingData* ftdata
+  ,tdouble3 domposmin,tdouble3 domposmax,StMdpConfig& cfg)
 {
   DomPosMin=domposmin;
   DomPosMax=domposmax;
+
   //-Asocia moorings con floatings y los reordena.
   ConfigFloatings(ftcount,ftdata);
-  const unsigned nftm=FtCount();
+
+  cfg.nftm=FtCount();
+
   //-Checks errors.
-  if(nftm<1)Run_Exceptioon("There are not moored floatings.");
-  
-  //-Initilizes MoorDynPlus moorings.
-  {
-    //-Prepares data to initialize moorings.
-    unsigned* ftmkb=new unsigned[nftm];
-    tdouble3* ftvellin=new tdouble3[nftm];
-    tdouble3* ftvelang=new tdouble3[nftm];
-    tdouble3* ftcenter=new tdouble3[nftm];
-    tfloat3* ftangles=new tfloat3[nftm];
-    for(unsigned cfm=0;cfm<nftm;cfm++){
-      const unsigned ftid=Floatings[cfm]->GetFtId();
-      ftmkb   [cfm]=Floatings[cfm]->FloatingMkBound;
-      ftvellin[cfm]=ToTDouble3(ftdata[ftid].fvel);
-      ftvelang[cfm]=ToTDouble3(ftdata[ftid].fomega);
-      if(ftdata[ftid].usefea){
-        ftcenter[cfm]=TDouble3(0);
-        ftangles[cfm]=TFloat3(0);
-      }
-      else{
-        ftcenter[cfm]=ftdata[ftid].center;
-        ftangles[cfm]=ftdata[ftid].angles;
-      }
-    }
-    //-Initilizes MoorDynPlus.
-    string filexml=FileLines;
-    string nodexml="moordynplus";
-    if(filexml.empty()){
-      filexml=DirCase+CaseName+".xml";
-      nodexml="case.execution.special.moorings.moordynplus";
-    }
-    if(Gravity.z==0)Run_Exceptioon("Gravity.z equal to zero is not allowed.");
-    if(Gravity.x || Gravity.y)Log->PrintfWarning("Gravity.x or Gravity.y are not zero but only gravity.z=%f is used for MoorDynPlus.",fabs(Gravity.z));
-    if(MoorDynPlus_LinesInit(filexml,nodexml,MdpDir,nftm,ftmkb,ftvellin,ftvelang,Gravity,TimeMax,DtOut,ftcenter,ftangles))
-      Run_Exceptioon("Error initializing moorings in MoorDynPlus library.");
+  if(cfg.nftm<1)Run_Exceptioon("There are not moored floatings.");
 
-    //-Stores the setup
-    LineCount=MoorDynPlus_LinesCount();
-    NodeCount=MoorDynPlus_SegsCount()+LineCount;
-    MoorDynPlusReady=true;
+  //-Prepares data to initialize moorings.
+  cfg.ftmkb   =new unsigned[cfg.nftm];
+  cfg.ftvellin=new tdouble3[cfg.nftm];
+  cfg.ftvelang=new tdouble3[cfg.nftm];
+  cfg.ftcenter=new tdouble3[cfg.nftm];
+  cfg.ftangles=new tfloat3 [cfg.nftm];
 
-    //-Free memory.
-    delete[] ftmkb;    ftmkb   =NULL;
-    delete[] ftvellin; ftvellin=NULL;
-    delete[] ftvelang; ftvelang=NULL;
-    delete[] ftcenter; ftcenter=NULL;
-    delete[] ftangles; ftangles=NULL;
+  for(unsigned cfm=0;cfm<cfg.nftm;cfm++){
+    const unsigned ftid=Floatings[cfm]->GetFtId();
+
+    cfg.ftmkb   [cfm]=Floatings[cfm]->FloatingMkBound;
+    cfg.ftvellin[cfm]=ToTDouble3(ftdata[ftid].fvel);
+    cfg.ftvelang[cfm]=ToTDouble3(ftdata[ftid].fomega);
+
+    if(ftdata[ftid].usefea){
+      cfg.ftcenter[cfm]=TDouble3(0);
+      cfg.ftangles[cfm]=TFloat3(0);
+    }
+    else{
+      cfg.ftcenter[cfm]=ftdata[ftid].center;
+      cfg.ftangles[cfm]=ftdata[ftid].angles;
+    }
   }
 
+  //-XML configuration.
+  cfg.filexml=FileLines;
+  cfg.nodexml="moordynplus";
+
+  if(cfg.filexml.empty()){
+    cfg.filexml=DirCase+CaseName+".xml";
+    cfg.nodexml="case.execution.special.moorings.moordynplus";
+  }
+
+  //-Gravity checks.
+  if(Gravity.z==0)Run_Exceptioon("Gravity.z equal to zero is not allowed.");
+
+  if(Gravity.x || Gravity.y)
+    Log->PrintfWarning("Gravity.x or Gravity.y are not zero but only gravity.z=%f is used for MoorDynPlus.",fabs(Gravity.z));
+}
+
+//==============================================================================
+/// Common post-configuration for MoorDynPlus. Stores data from moorings.
+//==============================================================================
+void JDsMooredFloatings::PostConfig(JDsFtForcePoints* forcepoints,StMdpConfig& cfg)
+{
+  //-Stores the setup.
+  LineCount=MoorDynPlus_LinesCount();
+  NodeCount=MoorDynPlus_SegsCount()+LineCount;
+  MoorDynPlusReady=true;
+
+  //-Free memory.
+  cfg.Free();
+
   //-Adds link positions for each floating.
-  for(unsigned cfm=0;cfm<nftm;cfm++){
+  for(unsigned cfm=0;cfm<cfg.nftm;cfm++){
     const unsigned ftid=Floatings[cfm]->GetFtId();
     const word     ftmkb=Floatings[cfm]->FloatingMkBound;
     const unsigned nfairleads=MoorDynPlus_FairsCount(cfm);
+
     for(unsigned ck=0;ck<nfairleads;ck++){
-      const unsigned nodes=MoorDynPlus_SegsCount(cfm,ck);
       const tdouble3 pos=MoorDynPlus_GetNodePosLink(cfm,ck);
       const word ptid=forcepoints->AddPoint(ftid,ftmkb,pos);
       Floatings[cfm]->AddFairlead(ck,pos,ptid);
@@ -346,6 +355,49 @@ void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
 
   //-Configures savedata in JDsFtForcePoints object.
   forcepoints->SetSaveData(SvCsvPoints,SvVtkPoints);
+}
+
+//==============================================================================
+/// Configures object.
+//==============================================================================
+void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
+  ,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax)
+{
+  //-Pre-configuration for MoorDynPlus.
+  StMdpConfig cfg;
+  PreConfig(ftcount,ftdata,domposmin,domposmax,cfg);
+
+  //-Initializes moorings in MoorDynPlus library.
+  if(MoorDynPlus_LinesInit(cfg.filexml,cfg.nodexml,MdpDir,cfg.nftm,cfg.ftmkb
+    ,cfg.ftvellin,cfg.ftvelang,Gravity,TimeMax,DtOut,cfg.ftcenter,cfg.ftangles)){
+    cfg.Free();
+    Run_Exceptioon("Error initializing moorings in MoorDynPlus library.");
+  }
+
+  //-Common post-configuration for MoorDynPlus.
+  PostConfig(forcepoints,cfg);
+}
+
+
+//=============================================================================
+/// Configures object with restart data.
+//=============================================================================
+void JDsMooredFloatings::ConfigRestart(unsigned ftcount,const StFloatingData* ftdata
+  ,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax
+  ,JBinaryData* restartdata)
+{
+  //-Pre-configuration for MoorDynPlus.
+  StMdpConfig cfg;
+  PreConfig(ftcount,ftdata,domposmin,domposmax,cfg);
+  
+  //-Initializes moorings in MoorDynPlus library with restart data.
+  if(MoorDynPlus_LinesInitRestart(cfg.filexml,cfg.nodexml,MdpDir,cfg.nftm
+    ,cfg.ftmkb,Gravity,TimeMax,DtOut,restartdata)){
+    cfg.Free();
+    Run_Exceptioon("Error initializing moorings in MoorDynPlus library.");
+  }
+  //-Common post-configuration for MoorDynPlus.
+  PostConfig(forcepoints,cfg);
 }
 
 //==============================================================================
@@ -577,7 +629,7 @@ void JDsMooredFloatings::FreeFairMemory(){
 void JDsMooredFloatings::FreeNodeMemory(){
   delete[] NodePos; NodePos=NULL;
   delete[] NodeVel; NodeVel=NULL;
-  delete[] NodeIdB; NodePos=NULL;
+  delete[] NodeIdB; NodeIdB=NULL;
   NodeArrays=false;
 }
 

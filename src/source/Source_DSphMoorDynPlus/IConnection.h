@@ -105,6 +105,12 @@ public:
   virtual void Setup(IEnvironment* env_in);
   void GetConnectState(tdouble3& r_out,tdouble3& rd_out){r_out=R; rd_out=Rd;} ///<Function to return connection position and velocity to ILine object
   tdouble3 GetFnet()const{return Fnet;} ///<Function to return net force on fairlead (just to allow public reading of Fnet)
+  tdouble3 GetVelocity()const{return Rd;} ///<Returns node velocity.
+  tdouble3 GetVesselPosition()const{return R_ves;} ///<Returns prescribed vessel-node position.
+  tdouble3 GetVesselVelocity()const{return Rd_ves;} ///<Returns prescribed vessel-node velocity.
+  tdouble3 GetRhs()const{return RHS;} ///<Returns RHS vector.
+  double GetT0()const{return T0;} ///<Returns BC start time.
+  double GetTime()const{return TimeStep;} ///<Returns current time.
   virtual void InitFairlead(const tdouble3 pX,const tmatrix3d& transMat);
   virtual void InitConnect(double* X);
   virtual void GetNetForceAndMass();
@@ -117,6 +123,9 @@ public:
   void AddLineToConnect(ILine* line);
   tdouble3 GetPositions()const {return R;}  ///<Return a TDouble3 with th positions of connection
   void SetPositions(const tdouble3& pos) {  R=pos;} ///<Stores the new positions [X Y Z]
+  void SetVelocity(const tdouble3& vel) { Rd=vel; } ///<Stores the new velocity.
+  void SetVesselState(const tdouble3& pos,const tdouble3& vel,double t0){ R_ves=pos; Rd_ves=vel; T0=t0; } ///<Stores prescribed fairlead state.
+  void SetRestartState(bool disabled,const tdouble3& pos,const tdouble3& vel,const tdouble3& fnet,const tdouble3& rhs,const tdouble3& rves,const tdouble3& rdves,double t0,double timestep);
   void ResetTension(){Fnet=TDouble3(0);}    ///<Restores the tension for the IConnection when it is disabled; 
   
   unsigned     GetId()const       { return Idn;    } ///<Returns the number of IConnection

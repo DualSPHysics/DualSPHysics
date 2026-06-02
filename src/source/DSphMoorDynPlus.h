@@ -39,6 +39,8 @@
 //-Standard library
 #include <string>
 
+class JBinaryData;
+
 //#define DISABLE_MOORDYNPLUS     ///<It allows compile without DSphMoorDynPlus library.
 
 #ifdef DISABLE_MOORDYNPLUS
@@ -52,6 +54,18 @@ bool MoorDynPlus_LinesInit(const std::string filexml,const std::string nodexml
   ,const tdouble3 vellin[],const tdouble3 velang[],const tfloat3 gravity
   ,const double tmax,const double dtout,const tdouble3 ftcenter[]=NULL
   ,const tfloat3 ftangles[]=NULL);
+
+//==============================================================================
+/// Initializes MoorDynPlus from restart data and returns true in case of error.
+//==============================================================================
+bool MoorDynPlus_LinesInitRestart(const std::string filexml,const std::string nodexml
+  ,const std::string dirout,const unsigned numFts,const unsigned ftmkbound[]
+  ,const tfloat3 gravity,const double tmax,const double dtout,JBinaryData* data);
+
+//==============================================================================
+/// Saves MoorDynPlus state for restart and returns true in case of error.
+//==============================================================================
+bool MoorDynPlus_SaveRestartState(JBinaryData* data);
 
 //==============================================================================
 /// Deallocates the variables used by MoorDynPlus (returns true in case of error).

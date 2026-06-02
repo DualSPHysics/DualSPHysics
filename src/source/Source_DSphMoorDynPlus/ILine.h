@@ -321,6 +321,8 @@ public:
   double   GetLength()const              { return UnstrLen;        } ///<Returns the length
   bool     GetDisabled()const            { return Disabled;        } ///<Returns the break tension value
   bool     GetBroken()const              { return Broken;          } ///<Returns true when a segment is broken
+  unsigned GetBrokenNode()const          { return BrokenNode;      } ///<Returns the broken node.
+  unsigned GetBrokenSeg()const           { return BrokenSeg;       } ///<Returns the broken segment.
   double   GetBreakTension()const        { return BkTension;       } ///<Returns true if the line is broken,else returns false
   bool     GetUseConnect()const          { return ConnectFlag;     } ///<Returns true if this line has a connect connection
   bool     GetUseFair()const             { return FairFlag;        } ///<Returns true if this line has a fair connection
@@ -342,6 +344,7 @@ public:
 
   void SetIndex(const unsigned index){ StartIndex=index; } ///<Stores the new Index
   void SetDisabled(const bool b)     { Disabled=b;       } ///<Stores the new value for Disabled variable
+  void SetRestartState(bool disabled,bool broken,unsigned brokennode,unsigned brokenseg,double timestep);
   void SetDtOut(const double d)      { DtOut=d;          } ///<Stores the new value for time step to write node properties
   void SetTime(double time)          { TimeStep=time;    } /// Function to reset time after IC generation
 

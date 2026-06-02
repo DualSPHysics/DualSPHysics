@@ -126,6 +126,8 @@ MoorDynPlus [options] [xmlfile]
 | `-root:<node>` | `moordynplus` | Root XML node name |
 | `-dirout:<dir>` | `./MoorDynPlus_out` | Output directory for results |
 | `-static` | - | Compute static/initial configuration only (no time-stepping) |
+| `-restart:<file>` | - | Load standalone MoorDynPlus restart state from a BI4 file |
+| `-saverestart:<file>` | - | Save standalone MoorDynPlus restart state to a BI4 file at the end of the run |
 | `-fmt[:file]` | - | Generate/save XML format reference file |
 
 ### Usage Examples
@@ -168,7 +170,23 @@ Windows:
 ```
 Useful for obtaining equilibrium configuration before dynamic simulation
 
-**4. Generate XML format reference:**
+**4. Save and restart a standalone run:**
+
+Linux:
+```bash
+./bin/linux/MoorDynPlus_linux64 moordynplus.xml -dirout:./run_part1 -saverestart:restart.bi4
+./bin/linux/MoorDynPlus_linux64 moordynplus.xml -dirout:./run_part2 -restart:restart.bi4
+```
+
+Windows:
+```powershell
+.\bin\windows\MoorDynPlus_win64.exe moordynplus.xml -dirout:.\run_part1 -saverestart:restart.bi4
+.\bin\windows\MoorDynPlus_win64.exe moordynplus.xml -dirout:.\run_part2 -restart:restart.bi4
+```
+
+The first run writes the state at the final simulation time. Use an XML with the desired first-stage `timeMax`; the restarted run continues from that saved state.
+
+**5. Generate XML format reference:**
 
 Linux:
 ```bash

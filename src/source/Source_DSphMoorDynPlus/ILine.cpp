@@ -1602,6 +1602,19 @@ void ILine::SetNodeFluidVel(std::vector<tdouble3> vvel){
 }
 
 //==============================================================================
+/// Restores line status for restart.
+//==============================================================================
+void ILine::SetRestartState(bool disabled,bool broken,unsigned brokennode
+  ,unsigned brokenseg,double timestep)
+{
+  Disabled=disabled;
+  Broken=broken;
+  BrokenNode=brokennode;
+  BrokenSeg=brokenseg;
+  TimeStep=timestep;
+}
+
+//==============================================================================
 /// Function for boosting drag coefficients during IC generation
 //==============================================================================
 void ILine::ScaleDrag(double scaler) {

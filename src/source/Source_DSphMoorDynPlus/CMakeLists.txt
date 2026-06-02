@@ -10,6 +10,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif() 
 # Forzar uso de /MT o /MTd si estás en Visual Studio 
 if(MSVC) 
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /MT") 
   set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /MTd") 
 endif() 
@@ -21,8 +22,8 @@ set(SRC DSphMoorDynPlus.cpp FunMoorDynPlus.cpp IBathymetryContact.cpp IBody.cpp 
 set(HEADER FunMoorDynPlus.h IApi.h IBathymetryContact.h IBody.h IConnection.h IEnvironment.h IFloorGeo.h ILine.h IQSlines.h IOutput.h IWaves.h JBathymetryPos.h JTrianglesMesh.h TypesMoorDynPlus.h Misc.h MoorDynPlus.h )
 set(SRC_EXTRA kiss_fft.c)
 set(HEADER_EXTRA _kiss_fft_guts.h kiss_fft.h kissfft.hh)
-set(DSPH_SRC ../Functions.cpp ../FunGeo3d.cpp ../JDataArrays.cpp ../JException.cpp ../JLinearValue.cpp ../JLog2.cpp ../JObject.cpp ../JReadDatafile.cpp ../JSaveCsv2.cpp ../JSpVtkData.cpp ../JSpVtkShape.cpp ../JRangeFilter.cpp ../JXml.cpp ../tinystr.cpp ../tinyxml.cpp ../tinyxmlerror.cpp ../tinyxmlparser.cpp )
-set(DSPH_HEADERS ../DualSphDef.h ../Functions.h ../FunGeo3d.h ../FunctionsMath.h ../JDataArrays.h ../JException.h ../JLinearValue.h ../JLinearValueDef.h ../JLog2.h ../JMatrix4.h ../JObject.h ../JReadDatafile.h ../JSaveCsv2.h ../JRangeFilter.h ../JSpVtkData.h ../JSpVtkShape.h ../JXml.h ../JXmlDef.h ../RunExceptionDef.h ../tinystr.h ../tinyxml.h )
+set(DSPH_SRC ../Functions.cpp ../FunGeo3d.cpp ../JBinaryData.cpp ../JDataArrays.cpp ../JException.cpp ../JLinearValue.cpp ../JLog2.cpp ../JObject.cpp ../JReadDatafile.cpp ../JSaveCsv2.cpp ../JSpVtkData.cpp ../JSpVtkShape.cpp ../JRangeFilter.cpp ../JXml.cpp ../tinystr.cpp ../tinyxml.cpp ../tinyxmlerror.cpp ../tinyxmlparser.cpp )
+set(DSPH_HEADERS ../DualSphDef.h ../Functions.h ../FunGeo3d.h ../FunctionsMath.h ../JBinaryData.h ../JDataArrays.h ../JException.h ../JLinearValue.h ../JLinearValueDef.h ../JLog2.h ../JMatrix4.h ../JObject.h ../JReadDatafile.h ../JSaveCsv2.h ../JRangeFilter.h ../JSpVtkData.h ../JSpVtkShape.h ../JXml.h ../JXmlDef.h ../RunExceptionDef.h ../tinystr.h ../tinyxml.h )
 
 # --------------------------
 # 2. Folder organisation files

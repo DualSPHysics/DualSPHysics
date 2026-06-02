@@ -7,6 +7,17 @@ All notable changes to MoorDynPlus are documented in this file.
 ## Changes since v2.3.0
 **MoorDynPlus v2.3.X - May 21, 2026 - Ivan Martinez Estevez**
 
+### [2.3.10] - 2026-06-02
+
+### Added
+- Restart state export/import API for MoorDynPlus using `JBinaryData`
+- DualSPHysics restart support for MoorDynPlus through `restartdata/PartExtra_XXXX.bi4`
+- Restart persistence for the MoorDynPlus integration state vector, line break state and connection state
+
+### Improved
+- Moorings configuration can now be restored during DualSPHysics `-partbegin` runs when MoorDynPlus restart data is available
+- ForcePoints are reconfigured during mooring restart to recover fairlead coupling points
+
 ### [2.3.9] - 2026-05-31
 
 ### Added

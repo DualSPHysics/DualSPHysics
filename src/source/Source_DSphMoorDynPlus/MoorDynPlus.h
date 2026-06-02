@@ -46,6 +46,8 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #include <stdio.h>
 #include <string>
 
+class JBinaryData;
+
  class MoorDynPlus : protected JObject
 {
 private:
@@ -156,13 +158,19 @@ public:
   virtual ~MoorDynPlus();
 
   void Run(const std::string filexml,const std::string nodexml="moordynplus"
-    ,const std::string dirout="",bool staticmode=false);
+    ,const std::string dirout="",bool staticmode=false
+    ,const std::string restartfile="",const std::string saverestartfile="");
   static std::string GetXmlFormat();
   void SaveXmlFormat(const std::string& file)const;
   int LinesInit(double X[],double XD[],const std::string filexml
     ,const std::string nodexml,const char* dir,const tfloat3 gravity
     ,const double tmax,const double dtout,const unsigned ftmkbound[]=NULL
     ,const unsigned numFts=0,const tdouble3 ftcenter[]=NULL,const tfloat3 ftangles[]=NULL);
+  int LinesInitRestart(const std::string filexml,const std::string nodexml
+    ,const char* dir,const tfloat3 gravity,const double tmax,const double dtout
+    ,const unsigned ftmkbound[],const unsigned numFts,JBinaryData* data);
+  void SaveRestartState(JBinaryData* data)const;
+  void LoadRestartState(JBinaryData* data);
   int FairleadsCalc(const unsigned numFts,double*** rFairIn,double*** rdFairIn,double*** fFairIn,double* t_in,double* dt_in);
   int FairleadsInit(const unsigned numFts,double*** rFairIn,double*** rdFairIn);
   unsigned GetNFairs(const unsigned ftid)const;

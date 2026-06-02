@@ -80,6 +80,9 @@ protected:
   //-MkInfo with MK domain limits computed from PartBegin data.
   JSphMk* MkInfoBegin;
 
+  //-MoorDynPlus restart data.
+  JBinaryData* MoorDynPlusData;
+
 protected:
   static std::string GetFileNameInit();
   static std::string GetFileNamePart(int cpart);
@@ -107,6 +110,7 @@ public:
 
   void GetNormals(unsigned nbound,tfloat3* boundnor)const;
   void GetFtData(unsigned ftcount,StFloatingData* ftobjs)const;
+  JBinaryData* GetMoorDynPlusData()const{ return(MoorDynPlusData); }
 
   double GetPartBeginTimeStep()const{ return(PartBeginTimeStep); }
   ullong GetPartBeginTotalNp()const{  return(PartBeginTotalNp);  }

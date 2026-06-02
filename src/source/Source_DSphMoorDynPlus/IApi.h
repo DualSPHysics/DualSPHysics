@@ -47,7 +47,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 class IApi{
 
-#define MOORDYN_VERSION "v2.3.9 (31-05-2026)"
+#define MOORDYN_VERSION "v2.3.10 (02-06-2026)"
 
 public:
 

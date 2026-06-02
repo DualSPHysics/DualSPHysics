@@ -40,6 +40,25 @@ bool MoorDynPlus_LinesInit(const std::string filexml,const std::string nodexml
 }
 
 //==============================================================================
+/// Initializes MoorDynPlus from restart data (returns true in case of error).
+//==============================================================================
+bool MoorDynPlus_LinesInitRestart(const std::string filexml
+                      ,const std::string nodexml,const std::string dirout
+                      ,const unsigned numFt,const unsigned ftmkbound[]
+                      ,const tfloat3 gravity,const double tmax
+                      ,const double dtout,JBinaryData* data) {
+  return (moordynplus.LinesInitRestart(filexml,nodexml,dirout.c_str(),gravity,tmax,dtout,ftmkbound,numFt,data) != 0);
+}
+
+//==============================================================================
+/// Saves MoorDynPlus state for restart (returns true in case of error).
+//==============================================================================
+bool MoorDynPlus_SaveRestartState(JBinaryData* data) {
+  moordynplus.SaveRestartState(data);
+  return false;
+}
+
+//==============================================================================
 /// Deallocates the variables used by MoorDynPlus (returns true in case of error).
 //==============================================================================
 bool MoorDynPlus_LinesClose() {
