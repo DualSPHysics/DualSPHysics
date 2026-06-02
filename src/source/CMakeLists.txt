@@ -6,6 +6,11 @@ cmake_minimum_required(VERSION 3.18)
 
 PROJECT(DualSPHysics LANGUAGES C CXX)
 
+if(MSVC)
+  # Force static runtime library (/MT or /MTd) to match manual VS project settings and prevent RuntimeLibrary mismatch errors
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<OR:$<CONFIG:Debug>,$<CONFIG:DebugCPU>>:Debug>")
+endif()
+
 #------------------------------------------------------------------
 # Coupling options
 #------------------------------------------------------------------
