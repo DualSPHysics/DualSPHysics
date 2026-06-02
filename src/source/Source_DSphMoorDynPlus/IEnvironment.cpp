@@ -43,7 +43,6 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 IEnvironment::IEnvironment(JLog2* log):Log(log) {
 	Reset();
 	ClassName="IEnvironment";
-	FloorGeo=new IFloorGeo(log);
 }
 
 //==============================================================================
@@ -51,7 +50,7 @@ IEnvironment::IEnvironment(JLog2* log):Log(log) {
 //==============================================================================
 IEnvironment::~IEnvironment() {
 	Reset();
-	delete FloorGeo; FloorGeo=NULL;
+	if(FloorGeo)delete FloorGeo; FloorGeo=NULL;
 	Log=NULL;
 }
 
@@ -78,7 +77,7 @@ void IEnvironment::Reset() {
 	FreeSurface=0.0;
 	DtMmod=false;
 	DtMauto=true;
-	if(FloorGeo)FloorGeo->Reset();
+	FloorGeo=NULL;
 }
 
 //==============================================================================
@@ -196,8 +195,12 @@ void IEnvironment::ReadXml(JXml* sxml,TiXmlElement* lis) {
 		if(WaveKin)Log->PrintfWarning("Option \'<waveKin>\' is deprecated. Use section <waves> instead to add wave kinematics.");
 		
     //-Loads floor geometry, if defined.
-		FloorGeo->LoadXml(sxml,ele,FreeSurface,Depth);
+		if(sxml->ExistsElement(ele,"floorgeo")){
+			FloorGeo=new IFloorGeo(Log);
+			FloorGeo->LoadXml(sxml,ele,FreeSurface,Depth);
+		}
 		
+		//-Next xml elemnt
 		ele=ele->NextSiblingElement();
 	}
 	if(Depth==DBL_MAX && !GetUseFloorGeo())Run_Exceptioon("Water depth or an external sea floor geometry must be defined.");

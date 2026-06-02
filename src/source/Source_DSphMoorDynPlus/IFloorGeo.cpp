@@ -61,7 +61,6 @@ IFloorGeo::~IFloorGeo(){
 /// Initialization of variables.
 //==============================================================================
 void IFloorGeo::Reset(){
-  delete BathyContact; BathyContact=NULL;
   FileName="";
   MkFilter="";
   VtkName="FloorGeo";
@@ -74,6 +73,7 @@ void IFloorGeo::Reset(){
   Enabled=false;
   Interpolate=true;
   SaveVtk=true;
+  if(BathyContact) delete BathyContact; BathyContact=NULL;
 }
 
 //==============================================================================

@@ -1504,7 +1504,7 @@ void MoorDynPlus::VisuConfig()const{
 //==================================================================================
 int MoorDynPlus::LinesClose() {
   //PRINT
-  Log->Print("\nLines Close.");
+  Log->Print("MoorDynPlus execution finished.");
   return 0;
 }
 
