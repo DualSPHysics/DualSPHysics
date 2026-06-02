@@ -245,7 +245,8 @@ void IConnection::GetNetForceAndMass() {
 	}
 	PrepareMassVol();
 	// add Constant quantities for IConnection if applicable from input file
-	const tdouble3 gforce=ToTDouble3(Env->GetG()*(ConV*(Env->GetRho_w())-ConM)); // Buoyancy and weight of the connection
+	const float buoyancy=float(ConV*(Env->GetRho_w())-ConM);
+	const tdouble3 gforce=ToTDouble3((Env->GetG())*buoyancy); // Buoyancy and weight of the connection
 	Fnet.x+=ForceIni.x+gforce.x;
 	Fnet.y+=ForceIni.y+gforce.y;
 	Fnet.z+=ForceIni.z+gforce.z;
