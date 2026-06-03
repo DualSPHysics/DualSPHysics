@@ -14,7 +14,9 @@ else
   LIBS_DIRECTORIES:=$(LIBS_DIRECTORIES) -L../lib/linux_gcc
 endif
 
-EXECNAME=DualSPHysics6.0CPU_linux64
+EXEC_BASE=DualSPHysics6.0
+EXEC_PLATFORM=linux64
+EXECNAME=$(EXEC_BASE)CPU_$(EXEC_PLATFORM)
 EXECS_DIRECTORY=../../bin/linux
 ifeq ($(GCC), 7)
   EXECS_DIRECTORY=../../bin/linux/DSGcc7
@@ -109,7 +111,7 @@ endif
 
 compile_libs:
 ifeq ($(COMPILE_MOORDYNPLUS), YES)
-	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus $(MAKEFLAGS)
+	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES $(MAKEFLAGS)
 endif
 
 $(EXECS_DIRECTORY)/$(EXECNAME):  $(OBJECTS)
@@ -123,7 +125,7 @@ $(WAVEGEN_DIR)/%.o: $(WAVEGEN_DIR)/%.cpp
 
 clean:
 ifeq ($(COMPILE_MOORDYNPLUS), YES)
-	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus clean $(MAKEFLAGS)
+	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES clean $(MAKEFLAGS)
 endif
 	rm -rf *.o $(WAVEGEN_DIR)/*.o
 	rm -rf $(EXECS_DIRECTORY)/$(EXECNAME) $(EXECS_DIRECTORY)/$(EXECNAME)_debug

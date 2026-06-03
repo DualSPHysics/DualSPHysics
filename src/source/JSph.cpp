@@ -2409,17 +2409,19 @@ void JSph::InitRun(){
   if(Moorings){
     Log->Print("Moorings configuration:");
     if(!PartBegin)Moorings->Config(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax);
-    else Run_Exceptioon("Simulation restart is not supported when moorings are used.");
+    else Moorings->ConfigRestart(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax
+      ,PartBeginData? PartBeginData->GetMoorDynPlusData(): NULL);
     Moorings->VisuConfig(""," ");
   }
 
   //-Prepares ForcePoints configuration.
   if(ForcePoints){
     Log->Printf("ForcePoints configuration:");
-    if(!PartBegin){
+    if(!PartBegin || Moorings){
       ForcePoints->Config(FtCount,FtObjs,PeriActive,PeriX,PeriY,PeriZ,PeriXinc,PeriYinc,PeriZinc);
       ForcePoints->CheckPoints(MkInfo,np0,pos0);
       if(ChronoObjectsFEA)ChronoObjectsFEA->ConfigMooringForcePoints(ForcePoints);
+      if(Moorings && !PartBegin)Moorings->InitFairleadPos(ForcePoints);
       ForcePoints->VisuConfig(""," ",FtCount,FtObjs);
     }
     else Run_Exceptioon("Simulation restart is not supported when FtForces is used.");
@@ -3503,6 +3505,8 @@ void JSph::SaveRestartData(unsigned nsave,const unsigned* idp,const tfloat3* bno
     if(SvRestartData->GetVarNorSize())SvRestartData->AddNormals(nsave,idp,bnor);
     //-Saves floating data.
     if(FtCount)SvRestartData->AddFtData(FtCount,FtObjs);
+    //-Saves MoorDynPlus data.
+    if(Moorings)SvRestartData->AddMoorDynPlusData();
     //-Saves file.
     SvRestartData->SavePartData();
   }

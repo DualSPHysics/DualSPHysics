@@ -22,6 +22,38 @@ You should have received a copy of the GNU General Public License, along with Du
 #include "Functions.h"
 #include "FunctionsCuda.h"
 
+
+#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 600)
+//------------------------------------------------------------------------------
+/// Atomic add for double precision numbers for devices with compute capability < 6.0.
+/// Suma atomica para numeros de doble precision en dispositivos con capacidad de 
+/// computo < 6.0.
+//------------------------------------------------------------------------------
+/// \param address  Pointer to the value to which the addition is performed.
+/// \param val      Value to add.
+/// \return         The old value at the address before the addition.
+//------------------------------------------------------------------------------
+__device__ double atomicAdd(double* address, double val)
+{
+  unsigned long long int* address_as_ull =
+    reinterpret_cast<unsigned long long int*>(address);
+
+  unsigned long long int old = *address_as_ull;
+  unsigned long long int assumed;
+
+  do {
+    assumed = old;
+    old = atomicCAS(
+      address_as_ull,
+      assumed,
+      __double_as_longlong(val + __longlong_as_double(assumed))
+    );
+  } while (assumed != old);
+
+  return __longlong_as_double(old);
+}
+#endif 
+
 namespace cuchfea{
 #include "FunctionsBasic_iker.h"
 

@@ -20,6 +20,7 @@
 
 #include "JDsRestartSave.h"
 #include "JBinaryData.h"
+#include "DSphMoorDynPlus.h"
 #include "JLog2.h"
 #include "Functions.h"
 #include "JRangeFilter.h"
@@ -267,6 +268,15 @@ void JDsRestartSave::AddFtData(unsigned ftcount,const StFloatingData* ftobjs){
       faceang[cf]=fobj->faceang;
     }
   }
+}
+
+//==============================================================================
+/// Add MoorDynPlus restart data.
+//==============================================================================
+void JDsRestartSave::AddMoorDynPlusData(){
+  if(!Data)Run_Exceptioon("Restart PART data is not configured.");
+  if(MoorDynPlus_SaveRestartState(Data))
+    Run_Exceptioon("Error saving MoorDynPlus restart data.");
 }
 
 //==============================================================================

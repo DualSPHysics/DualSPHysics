@@ -2465,7 +2465,7 @@ void JSphCpu::ComputeSymplecticPre_Fluid(double dt){
 
         #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
         float rpsicleannew=0;
-        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*dt05;
+        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*float(dt05);
         #endif                    //<vs_divclean_end>
         //-Restore data of inout particles.
         if(InOut && CODE_IsFluidInout(rcode)){
@@ -2625,7 +2625,7 @@ void JSphCpu::ComputeSymplecticCorr_Fluid(double dt){
         } //<vs_advshift_end>
         #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
         float rpsicleannew=0;
-        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*dt05;
+        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*float(dt05);
         #endif                     //<vs_divclean_end>
         bool outrho=(rhonew<RhopOutMin || rhonew>RhopOutMax);
         //-Restore data of inout particles.

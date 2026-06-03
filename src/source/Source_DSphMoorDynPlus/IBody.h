@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -33,12 +33,14 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _Body_
 #define _Body_
 
-#include "JXml.h"
 #include "ILine.h"
 #include "IEnvironment.h"
 #include "IConnection.h"
-#include "JObject.h"
 #include "TypesMoorDynPlus.h"
+
+//-Tools from DualSPHysics
+#include "JObject.h"
+#include "JXml.h"
 
 class IBody : protected JObject
 {
@@ -65,6 +67,7 @@ public:
 	
 	void LoadXml(JXml* sxml,const std::string& place
 	  ,TiXmlElement* eleb,const unsigned num_tag);
+  static std::string GetXmlFormat();
 	void Setup(std::string& dir,IEnvironment* env_in
 	  ,std::vector<ILine*> lines); 
 

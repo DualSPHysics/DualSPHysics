@@ -90,6 +90,7 @@ public:
   void ConfigPartData(int cpart,double timestep,int nstep);
   void AddNormals(unsigned nsave,const unsigned* idp,const tfloat3* boundnor);
   void AddFtData(unsigned ftcount,const StFloatingData* ftobjs);
+  void AddMoorDynPlusData();
   void SavePartData();
 };
 
