@@ -284,7 +284,6 @@ protected:
   unsigned PartBeginFirst;       ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
   double PartBeginTimeStep;      ///<Initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
   JDsRestartLoad* PartBeginData; ///<Initial data to restart simulation.
-  bool RestartChrono;            ///<Allows restart with Chrono active (default=0).
 
   JDsPartsOut* PartsOut;        ///<Stores excluded particles until they are saved. | Almacena las particulas excluidas hasta su grabacion.
   bool WrnPartsOut;           ///<Active warning according to number of out particles (default=1).

@@ -20,6 +20,8 @@
 #ifndef _JChronoObjectsUndef_
 #define _JChronoObjectsUndef_
 
+class JBinaryData;
+
 //##############################################################################
 //# JChronoObjects
 //##############################################################################
@@ -63,6 +65,8 @@ public:
   void RunChrono(unsigned nstep, double timestep, double dt, bool predictor){};
 
   void SavePart(int part){};
+  void SaveRestartState(JBinaryData* data)const{};
+  void LoadRestartState(JBinaryData* data){};
 
   //<vs_chronofea_ini>
   DSPHChronoLib* GetChronoLib() const{ return(NULL); };

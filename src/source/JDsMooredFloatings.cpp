@@ -273,7 +273,7 @@ void JDsMooredFloatings::ConfigFloatings(unsigned ftcount
 //==============================================================================
 /// Common pre-configuration for MoorDynPlus.
 //==============================================================================
-void JDsMooredFloatings::PreConfig(unsigned ftcount,const StFloatingData* ftdata
+void JDsMooredFloatings::PreInit(unsigned ftcount,const StFloatingData* ftdata
   ,tdouble3 domposmin,tdouble3 domposmax,StMdpConfig& cfg)
 {
   DomPosMin=domposmin;
@@ -330,7 +330,7 @@ void JDsMooredFloatings::PreConfig(unsigned ftcount,const StFloatingData* ftdata
 //==============================================================================
 /// Common post-configuration for MoorDynPlus. Stores data from moorings.
 //==============================================================================
-void JDsMooredFloatings::PostConfig(JDsFtForcePoints* forcepoints,StMdpConfig& cfg)
+void JDsMooredFloatings::PostInit(JDsFtForcePoints* forcepoints,StMdpConfig& cfg)
 {
   //-Stores the setup.
   LineCount=MoorDynPlus_LinesCount();
@@ -360,12 +360,12 @@ void JDsMooredFloatings::PostConfig(JDsFtForcePoints* forcepoints,StMdpConfig& c
 //==============================================================================
 /// Configures object.
 //==============================================================================
-void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
+void JDsMooredFloatings::Init(unsigned ftcount,const StFloatingData* ftdata
   ,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax)
 {
   //-Pre-configuration for MoorDynPlus.
   StMdpConfig cfg;
-  PreConfig(ftcount,ftdata,domposmin,domposmax,cfg);
+  PreInit(ftcount,ftdata,domposmin,domposmax,cfg);
 
   //-Initializes moorings in MoorDynPlus library.
   if(MoorDynPlus_LinesInit(cfg.filexml,cfg.nodexml,MdpDir,cfg.nftm,cfg.ftmkb
@@ -375,29 +375,37 @@ void JDsMooredFloatings::Config(unsigned ftcount,const StFloatingData* ftdata
   }
 
   //-Common post-configuration for MoorDynPlus.
-  PostConfig(forcepoints,cfg);
+  PostInit(forcepoints,cfg);
 }
 
 
 //=============================================================================
 /// Configures object with restart data.
 //=============================================================================
-void JDsMooredFloatings::ConfigRestart(unsigned ftcount,const StFloatingData* ftdata
+void JDsMooredFloatings::LoadRestartState(unsigned ftcount,const StFloatingData* ftdata
   ,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax
   ,JBinaryData* restartdata)
 {
   //-Pre-configuration for MoorDynPlus.
   StMdpConfig cfg;
-  PreConfig(ftcount,ftdata,domposmin,domposmax,cfg);
+  PreInit(ftcount,ftdata,domposmin,domposmax,cfg);
   
   //-Initializes moorings in MoorDynPlus library with restart data.
   if(MoorDynPlus_LinesInitRestart(cfg.filexml,cfg.nodexml,MdpDir,cfg.nftm
-    ,cfg.ftmkb,Gravity,TimeMax,DtOut,restartdata)){
+                                  ,cfg.ftmkb,Gravity,TimeMax,DtOut,restartdata)){
     cfg.Free();
     Run_Exceptioon("Error initializing moorings in MoorDynPlus library.");
   }
   //-Common post-configuration for MoorDynPlus.
-  PostConfig(forcepoints,cfg);
+  PostInit(forcepoints,cfg);
+}
+
+//==============================================================================
+/// Saves MoorDynPlus state for restart.
+//==============================================================================
+void JDsMooredFloatings::SaveRestartState(JBinaryData* data)const{
+  if(MoorDynPlus_SaveRestartState(data))
+    Run_Exceptioon("Error saving MoorDynPlus restart state.");
 }
 
 //==============================================================================

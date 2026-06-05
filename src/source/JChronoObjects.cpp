@@ -20,6 +20,7 @@
 #include "JChronoObjects.h"
 #include "DSPHChronoLib.h"
 #include "JChronoData.h"
+#include "JBinaryData.h"
 #include "Functions.h"
 #include "FunGeo3d.h"
 #include "JLog2.h"
@@ -721,8 +722,11 @@ JChNodeFea* JChronoObjects::ReadSingleNode(const JXml* sxml,TiXmlElement* lis,co
   bool fixed=sxml->GetAttributeBool(lis,"fixed",true,false);
   double mass=sxml->GetAttributeDouble(lis,"mass",true,0.0);
   //-Initial conditions
-  tfloat3 linearVelini =sxml->ReadElementFloat3(lis,(sxml->ExistsElement(lis,"linearvelini" )? "linearvelini" : "velini"  ),true);
-  tfloat3 angularVelini=sxml->ReadElementFloat3(lis,(sxml->ExistsElement(lis,"angularvelini")? "angularvelini": "omegaini"),true);
+  const std::string linivel=(sxml->ExistsElement(lis,"linearvelini")? "linearvelini": "velini");
+  const std::string angivel=(sxml->ExistsElement(lis,"angularvelini")? "angularvelini":
+    (sxml->ExistsElement(lis,"angularini")? "angularini": "omegaini"));
+  tfloat3 linearVelini =sxml->ReadElementFloat3(lis,linivel,true);
+  tfloat3 angularVelini=sxml->ReadElementFloat3(lis,angivel,true);
   
   return ChronoDataXml->AddNodeFea(xmlrow,ref,pos,mass,fixed,linearVelini,angularVelini);
 }
@@ -1239,6 +1243,86 @@ void JChronoObjects::RunChrono(unsigned nstep,double timestep,double dt,bool pre
     //-Saves forces for each body and link (link_forces.csv, body_forces.csv).
     ChronoLib->SaveForces();
   }
+}
+
+//==============================================================================
+/// Saves Chrono state to restart data.
+//==============================================================================
+void JChronoObjects::SaveRestartState(JBinaryData* data)const{
+  if(!data)Run_Exceptioon("Restart PART data is not configured.");
+  if(!ChronoLib)Run_Exceptioon("Chrono library is not configured.");
+  const JChronoData* chdata=ChronoLib->GetChronoData();
+  const unsigned nb=chdata->GetBodyCount();
+  data->SetvBool("ChRestart",true);
+  data->SetvUint("ChronoBodyCount",nb);
+  data->SetvUint("ChronoLinkCount",chdata->GetLinkCount());
+  double chtime=0;
+  unsigned* types=data->CreateArrayUint("ChronoBodyType",nb,true);
+  unsigned* mkbounds=data->CreateArrayUint("ChronoBodyMkBound",nb,true);
+  tdouble3* pos=data->CreateArrayDouble3("ChronoBodyPos",nb,true);
+  double* rot=data->CreateArrayDouble("ChronoBodyRot",nb*4,true);
+  tdouble3* vel=data->CreateArrayDouble3("ChronoBodyVel",nb,true);
+  tdouble3* omega=data->CreateArrayDouble3("ChronoBodyOmega",nb,true);
+  ChronoLib->GetRestartState(chtime,nb,types,mkbounds,pos,rot,vel,omega);
+  data->SetvDouble("ChronoTime",chtime);
+
+  //Obtains the state of FEA bodies.
+  const unsigned nfea=chdata->GetNodeCount();
+  if(nfea>0){
+    data->SetvUint("ChronoFeaNodeCount",nfea);
+    unsigned* fearefs=data->CreateArrayUint("ChronoFeaNodeRef",nfea,true);
+    tdouble3* feapos=data->CreateArrayDouble3("ChronoFeaNodePos",nfea,true);
+    double* fearot=data->CreateArrayDouble("ChronoFeaNodeRot",nfea*4,true);
+    tdouble3* feavel=data->CreateArrayDouble3("ChronoFeaNodeVel",nfea,true);
+    tdouble3* feaomega=data->CreateArrayDouble3("ChronoFeaNodeOmega",nfea,true);
+    tdouble3* feaacc=data->CreateArrayDouble3("ChronoFeaNodeAcc",nfea,true);
+    tdouble3* fearotacc=data->CreateArrayDouble3("ChronoFeaNodeRotAcc",nfea,true);
+    ChronoLib->GetRestartStateFEA(nfea,fearefs,feapos,fearot,feavel,feaomega,feaacc,fearotacc);
+  }
+}
+
+//==============================================================================
+/// Loads Chrono state from restart data.
+//==============================================================================
+void JChronoObjects::LoadRestartState(JBinaryData* data){
+  if(!data || !data->GetvBool("ChRestart",true,false))
+    Run_Exceptioon("Chrono restart data is missing.");
+  if(!ChronoLib)Run_Exceptioon("Chrono library is not configured.");
+  const JChronoData* chdata=ChronoLib->GetChronoData();
+  const unsigned nb=data->GetvUint("ChronoBodyCount");
+  if(nb!=chdata->GetBodyCount() || data->GetvUint("ChronoLinkCount")!=chdata->GetLinkCount())
+    Run_Exceptioon("Chrono restart data does not match the XML configuration.");
+  std::vector<unsigned> types(nb),mkbounds(nb);
+  std::vector<tdouble3> pos(nb),vel(nb),omega(nb);
+  std::vector<double> rot(nb*4);
+  data->CopyArrayData("ChronoBodyType",nb,types.data());
+  data->CopyArrayData("ChronoBodyMkBound",nb,mkbounds.data());
+  data->CopyArrayData("ChronoBodyPos",nb,pos.data());
+  data->CopyArrayData("ChronoBodyRot",nb*4,rot.data());
+  data->CopyArrayData("ChronoBodyVel",nb,vel.data());
+  data->CopyArrayData("ChronoBodyOmega",nb,omega.data());
+  ChronoLib->SetRestartState(data->GetvDouble("ChronoTime"),nb,types.data()
+    ,mkbounds.data(),pos.data(),rot.data(),vel.data(),omega.data());
+
+  //Loads the state of FEA bodies.
+  const unsigned nfea=chdata->GetNodeCount();
+  if (nfea>0) {
+    const unsigned saved_nfea=data->GetvUint("ChronoFeaNodeCount");
+    if(saved_nfea != nfea) Run_Exceptioon("Chrono FEA restart data does not match the XML configuration.");
+    std::vector<unsigned> fearefs(nfea);
+    std::vector<tdouble3> feapos(nfea),feavel(nfea),feaomega(nfea),feaacc(nfea),fearotacc(nfea);
+    std::vector<double> fearot(nfea*4);
+    data->CopyArrayData("ChronoFeaNodeRef",nfea,fearefs.data());
+    data->CopyArrayData("ChronoFeaNodePos",nfea,feapos.data());
+    data->CopyArrayData("ChronoFeaNodeRot",nfea*4,fearot.data());
+    data->CopyArrayData("ChronoFeaNodeVel",nfea,feavel.data());
+    data->CopyArrayData("ChronoFeaNodeOmega",nfea,feaomega.data());
+    data->CopyArrayData("ChronoFeaNodeAcc",nfea,feaacc.data());
+    data->CopyArrayData("ChronoFeaNodeRotAcc",nfea,fearotacc.data());
+    ChronoLib->SetRestartStateFEA(nfea,fearefs.data(),feapos.data(),fearot.data(),feavel.data(),feaomega.data(),feaacc.data(),fearotacc.data());
+  }
+
+  Log->Printf("Chrono restart state loaded at t=%g s.",data->GetvDouble("ChronoTime"));
 }
 
 //==============================================================================

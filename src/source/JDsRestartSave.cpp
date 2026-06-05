@@ -21,6 +21,8 @@
 #include "JDsRestartSave.h"
 #include "JBinaryData.h"
 #include "DSphMoorDynPlus.h"
+#include "JChronoObjects.h"
+#include "JDsMooredFloatings.h"
 #include "JLog2.h"
 #include "Functions.h"
 #include "JRangeFilter.h"
@@ -273,10 +275,17 @@ void JDsRestartSave::AddFtData(unsigned ftcount,const StFloatingData* ftobjs){
 //==============================================================================
 /// Add MoorDynPlus restart data.
 //==============================================================================
-void JDsRestartSave::AddMoorDynPlusData(){
+void JDsRestartSave::AddMoorDynPlusData(const JDsMooredFloatings* moorings){
   if(!Data)Run_Exceptioon("Restart PART data is not configured.");
-  if(MoorDynPlus_SaveRestartState(Data))
-    Run_Exceptioon("Error saving MoorDynPlus restart data.");
+  if(moorings)moorings->SaveRestartState(Data);
+}
+
+//==============================================================================
+/// Add Chrono restart data.
+//==============================================================================
+void JDsRestartSave::AddChronoData(const JChronoObjects* chrono){
+  if(!Data)Run_Exceptioon("Restart PART data is not configured.");
+  if(chrono)chrono->SaveRestartState(Data);
 }
 
 //==============================================================================

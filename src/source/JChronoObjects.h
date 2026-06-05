@@ -35,6 +35,7 @@
 //:# - Lectura de la etiqueta link_pointframe que permite conectar nodos FEA
 //:#   a objetos rigidos. (09-11-2020).
 //:# - Permite escalar fuerzas usando la etiqueta <scaleforce> (10-03-2021).
+//:# - Permite reestablecer la simulacion a un estado guardado con SaveRestartState y LoadRestartState (03-06-2026).
 //:#############################################################################
 
 /// \file JChronoObjects.h \brief Declares the class \ref JChronoObjects.
@@ -59,6 +60,7 @@ class JSphMk;
 class JXml;
 class JSpVtkShape;
 class TiXmlElement;
+class JBinaryData;
 class JChronoData;
 class JChValues;
 class JChBody;
@@ -187,6 +189,8 @@ public:
   void RunChrono(unsigned nstep,double timestep,double dt,bool predictor);
 
   void SavePart(int part);
+  void SaveRestartState(JBinaryData* data)const;
+  void LoadRestartState(JBinaryData* data);
 
   //<vs_chronofea_ini>
   DSPHChronoLib* GetChronoLib() const{ return(ChronoLib);     }

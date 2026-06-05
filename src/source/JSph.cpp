@@ -261,7 +261,6 @@ void JSph::InitVars(){
   PartBeginDir=""; 
   PartBegin=PartBeginFirst=0;
   PartBeginTimeStep=0; 
-  RestartChrono=false;
 
   WrnPartsOut=true;
 
@@ -581,7 +580,6 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   PartBeginDir=cfg->PartBeginDir; 
   PartBegin=cfg->PartBegin; 
   PartBeginFirst=cfg->PartBeginFirst;
-  RestartChrono=cfg->RestartChrono;
 
   //-Output options:
   CsvSepComa=cfg->CsvSepComa;
@@ -2393,24 +2391,21 @@ void JSph::InitRun(){
   //-Prepares ChronoObjects configuration.
   if(ChronoObjects){
     Log->Print("Chrono Objects configuration:");
-    if(PartBegin){
-      if(!RestartChrono)Run_Exceptioon("Simulation restart not allowed when Chrono is used.");
-      else Log->PrintWarning("Be careful as restart mode is not fully supported by Chrono.");
-    }
+    if(PartBegin)Log->Print("Chrono restart mode is enabled.");
     ChronoObjects->Init(MkInfo);
     ChronoObjects->VisuConfig(""," ");
-    //<vs_chronofea_ini>
-    if(ChronoObjectsFEA)ChronoObjectsFEA->Init(FtObjs,FtCount,CaseNpb,ChronoObjects->GetChronoLib(),TimeMax); //<vs_chronofea>
-    if(ChronoObjectsFEA)ChronoObjectsFEA->VisuConfig(""," ");
-    //<vs_chronofea_end>
+    if(ChronoObjectsFEA)ChronoObjectsFEA->Init(FtObjs,FtCount,CaseNpb,ChronoObjects->GetChronoLib(), TimeMax); //<vs_chronofea>
+    if(PartBegin)ChronoObjects->LoadRestartState(PartBeginData?PartBeginData->GetPartData():NULL);
+    ChronoObjects->VisuConfig(""," ");
+    if(ChronoObjectsFEA)ChronoObjectsFEA->VisuConfig(""," ");//<vs_chronofea>
   }
 
   //-Prepares Moorings configuration.
   if(Moorings){
     Log->Print("Moorings configuration:");
-    if(!PartBegin)Moorings->Config(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax);
-    else Moorings->ConfigRestart(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax
-      ,PartBeginData? PartBeginData->GetMoorDynPlusData(): NULL);
+    if(!PartBegin)Moorings->Init(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax);
+    else Moorings->LoadRestartState(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax
+      ,PartBeginData?PartBeginData->GetPartData():NULL);
     Moorings->VisuConfig(""," ");
   }
 
@@ -3506,7 +3501,9 @@ void JSph::SaveRestartData(unsigned nsave,const unsigned* idp,const tfloat3* bno
     //-Saves floating data.
     if(FtCount)SvRestartData->AddFtData(FtCount,FtObjs);
     //-Saves MoorDynPlus data.
-    if(Moorings)SvRestartData->AddMoorDynPlusData();
+    if(Moorings)SvRestartData->AddMoorDynPlusData(Moorings);
+    //-Saves Chrono data.
+    if(ChronoObjects)SvRestartData->AddChronoData(ChronoObjects);
     //-Saves file.
     SvRestartData->SavePartData();
   }

@@ -225,11 +225,12 @@ public:
   ~JDsMooredFloatings();
   void Reset();
   void LoadXml(const JXml* sxml,const std::string& place);
-  void PreConfig(unsigned ftcount,const StFloatingData* ftdata,tdouble3 domposmin,tdouble3 domposmax,StMdpConfig& cfg);
-  void PostConfig(JDsFtForcePoints* forcepoints,StMdpConfig& cfg);
-  void Config(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax);
-  void ConfigRestart(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax,JBinaryData* restartdata);
+  void PreInit(unsigned ftcount,const StFloatingData* ftdata,tdouble3 domposmin,tdouble3 domposmax,StMdpConfig& cfg);
+  void PostInit(JDsFtForcePoints* forcepoints,StMdpConfig& cfg);
+  void Init(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax);
   void InitFairleadPos(JDsFtForcePoints* forcepoints);
+  void LoadRestartState(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax,JBinaryData* restartdata);
+  void SaveRestartState(JBinaryData* data)const;
 
   void VisuConfig(std::string txhead,std::string txfoot)const;
 

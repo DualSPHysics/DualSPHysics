@@ -83,12 +83,14 @@
 //:# - FEA: Aplicar velocidades iniciales en los nodos (v6.22 / 21-06-2022).
 //:# - FEA: Aplicar cargas lineales a lo largo de los segmentos (v6.23 / 27-06-2022).
 //<vs_chronofea_end>
-//:# -   Uso de coeficiente de escalado de fuerzas variable (v6.24 / 29-06-2022).
+//:# - Uso de coeficiente de escalado de fuerzas variable (v6.24 / 29-06-2022).
 //<vs_chronofea_ini>
 //:# - Acoplamiento con chrono-8.0.0 (8.00 / 02-03-2023).
 //:# - Agrega 'link_free' y la posibilidad de usar restricciones lineales y torsionales para otros links (8.01 / 02-03-2023).
 //:# - Acoplamiento con chrono-9.0.0 (9.0.0 / 02-03-2023).
 //<vs_chronofea_end>
+//:# - Permite restablecer la simulacion a su estado inicial (v9.1.0 / 03-06-2026).
+//:# - FEA: Exporta rotaciones nodales como cuaterniones para actualizar torsion de particulas (v9.1.1 / 03-06-2026).
 //:#############################################################################
 
 /// \file DSPHChronoLib.h \brief Declares the class \ref DSPHChronoLib which is the interface between DualSPHysics and Chrono.
@@ -239,6 +241,22 @@ public:
 
   /// Loads motion data to calculate coupling with Chrono.
   bool SetMovingData(word mkbound,bool simple,const tdouble3 &msimple,const tmatrix4d &mmatrix,double stepdt);
+
+  /// Saves Chrono rigid body state for DualSPHysics restart.
+  virtual void GetRestartState(double& chtime,unsigned bodycount,unsigned* types
+    ,unsigned* mkbounds,tdouble3* pos,double* rot,tdouble3* vel
+    ,tdouble3* omega)const=0;
+
+  /// Restores Chrono rigid body state for DualSPHysics restart.
+  virtual void SetRestartState(double chtime,unsigned bodycount,const unsigned* types
+    ,const unsigned* mkbounds,const tdouble3* pos,const double* rot
+    ,const tdouble3* vel,const tdouble3* omega)=0;
+
+  /// Saves Chrono FEA node state for DualSPHysics restart.
+  virtual void GetRestartStateFEA(unsigned feanodecount, unsigned* fearefs, tdouble3* feapos, double* fearot, tdouble3* feavel, tdouble3* feaomega, tdouble3* feaacc, tdouble3* fearotacc)const=0;
+
+  /// Restores Chrono FEA node state for DualSPHysics restart.
+  virtual void SetRestartStateFEA(unsigned feanodecount, const unsigned* fearefs, const tdouble3* feapos, const double* fearot, const tdouble3* feavel, const tdouble3* feaomega, const tdouble3* feaacc, const tdouble3* fearotacc)=0;
 };
 
 //##############################################################################
@@ -301,5 +319,21 @@ public:
 
   /// Obtains center of body.
   bool GetBodyCenter(const std::string &bodyname,tdouble3 &pcen)const;
+
+  /// Saves Chrono rigid body state for DualSPHysics restart.
+  void GetRestartState(double& chtime,unsigned bodycount,unsigned* types
+    ,unsigned* mkbounds,tdouble3* pos,double* rot,tdouble3* vel
+    ,tdouble3* omega)const;
+
+  /// Restores Chrono rigid body state for DualSPHysics restart.
+  void SetRestartState(double chtime,unsigned bodycount,const unsigned* types
+    ,const unsigned* mkbounds,const tdouble3* pos,const double* rot
+    ,const tdouble3* vel,const tdouble3* omega);
+
+  /// Saves Chrono FEA node state for DualSPHysics restart.
+  void GetRestartStateFEA(unsigned feanodecount, unsigned* fearefs, tdouble3* feapos, double* fearot, tdouble3* feavel, tdouble3* feaomega, tdouble3* feaacc, tdouble3* fearotacc)const;
+
+  /// Restores Chrono FEA node state for DualSPHysics restart.
+  void SetRestartStateFEA(unsigned feanodecount, const unsigned* fearefs, const tdouble3* feapos, const double* fearot, const tdouble3* feavel, const tdouble3* feaomega, const tdouble3* feaacc, const tdouble3* fearotacc);
 };
 #endif //!DSPHCHRONOLIB_H
