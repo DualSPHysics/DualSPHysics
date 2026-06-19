@@ -1,4 +1,33 @@
-﻿DualSPHysics Package v5.4 (20-03-2025)
+﻿DualSPHysics Package v6.0.20 beta (12-06-2026)
+==============================================
+Other improvements in DualSPHysics solver:
+- Chrono: added restart mode.
+- Chrono & FEA: added restart export/import through JBinaryData and DualSPHysics restart support through restartdata/PartExtra_XXXX.bi4.
+- Chrono: added generic element-or-attribute readers in JXml and uses them from Chrono configuration parsing.
+- Chrono: added new options to setup collision detection with Chrono.
+- FEA: added rotations to compute deformations.
+- FEA: added new FEA-rigid body links.
+- FEA: added GPU version for ComputeForces.
+- FEA: added VTK generation of FEA geometry during the simulation.
+- FEA: added 3-D bending and stress calculations.
+- FEA: improved 2-D bending and stress calculations.
+- FEA: improved beam inertia/stress handling for circular sections and made 2-D/3-D beam helper calls explicit.
+- FEA: added FEA-mooring coupling.
+- FEA: beam stress now uses Chrono nodal rotations when userot is enabled, keeping stress consistent with rotated beam sections.
+- FEA: beam particles are assigned using the closest current beam segment, improving restart robustness for already deformed beams.
+- MoorDynPlus: added restart mode.
+- MoorDynPlus: added restart export/import through JBinaryData and DualSPHysics restart support through restartdata/PartExtra_XXXX.bi4.
+- MoorDynPlus: added time-variable line properties for EA/E, BA, drag coefficients, bending stiffness and break tension using inline XML values or file-based time tables.
+- MoorDynPlus: added connect-connect lines.
+- MoorDynPlus: added optional line pretension, automatic anchor Z positioning and irregular sea floor geometry for bottom contact.
+- MoorDynPlus: added support to restore the initial fairlead positions after initial condition generation.
+- MoorDynPlus: added per-line bottom contact activation/deactivation and discrete bending force support.
+- MoorDynPlus: improved automatic dtM substepping using current stiffness, bending stiffness, bottom-contact damping, inertial line mass and axial added mass.
+- MoorDynPlus: improved line breaking behaviour, line dynamics, bottom-contact/VOF calculations, XML format generation and output writer structure.
+- MoorDynPlus: fixed line representation when it is created in the -Z direction.
+- MoorDynPlus: added validation checks for NaN/infinite values and fixed division-by-zero risks in line dynamics and contact calculations.
+
+DualSPHysics Package v5.4 (20-03-2025)
 ======================================
 Major SPH Solver novelties:
 • New variable resolution model.
@@ -583,4 +612,3 @@ DualSPHysics Package v4.2 (11-05-2018)
   - Developers and companies can integrate LGPL software into their software without being required to release the source code of their own software-parts
   - Libraries linked to DualSPHysics can be closed source
   - LGPL can be used in commercial applications
-  

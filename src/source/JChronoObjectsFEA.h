@@ -44,13 +44,17 @@ You should have received a copy of the GNU General Public License, along with Du
 //:# - Se computa la rotacion de las particulas en funcion de la rotacion de los nodos para GPU (12-04-2021).
 //:# - Calculo de stress en el beam (31-01-2023).
 //:# - Simulacion del beam en cualquier direccion (23-10-2023).
+//:# - Se incorpora la sincronizacion de puntos de amarre con nodos FEA (05-05-2026).
+//:# - Se agregan salidas CSV/VTK de depuracion para comparar geometria y fuerzas FEA (12-05-2026).
+//:# - Se corrige la actualizacion de posicion de particulas FEA usando desplazamientos en CPU/GPU (19-05-2026).
+//:# - Se evalua la geometria FEA en frame local de cada beam para evitar dependencias de ejes globales (19-05-2026).
 //:###############################################################################################
 
-/// \file JChronoObjectsFEA.h \brief Declares the class \ref JChronoObjectsFEA.
+/// \file JChronoObjectsFea.h \brief Declares the class \ref JChronoObjectsFea.
 
 //<vs_chronofea_ini>
-#ifndef _JChronoObjectsFEA_
-#define _JChronoObjectsFEA_
+#ifndef _JChronoObjectsFea_
+#define _JChronoObjectsFea_
 
 #include "JLog2.h"
 #include "JCaseParts.h"
@@ -69,11 +73,12 @@ You should have received a copy of the GNU General Public License, along with Du
 #include <float.h>
 #include <climits>
 
-class JChronoObjectFEA;
+class JChronoObjectFea;
 class DSPHChronoLib;
-class JChBodyFEA;
+class JChBodyFea;
 class JChronoData;
 class JSphCpu;
+class JDsFtForcePoints;
 
 struct StSaveData{
   double start;
@@ -88,14 +93,14 @@ struct StSaveData{
 };
 
 #ifdef DISABLE_CHRONO
-#include "JChronoObjectsFEAUndef.h"
+#include "JChronoObjectsFeaUndef.h"
 #else
 //##############################################################################
-//# JChronoObjectsFEA
+//# JChronoObjectsFea
 //##############################################################################
-/// \brief Manages a set of JChronoObjectFEA
+/// \brief Manages a set of JChronoObjectFea
 
-class JChronoObjectsFEA : protected JObject
+class JChronoObjectsFea : protected JObject
 {
 private:
   static JChronoData* ChronoDataXml; ///<Chrono data loaded from XML. | Datos de Chrono cargados del XML.
@@ -109,23 +114,23 @@ private:
   const JSphMk* MkInfo;		   ///<Stores information for the Mk of the particles. | Almacena informacion para el Mk de las particulas.
   const tfloat3 Gravity;     ///<Gravity acceleration [m/s^2]. | Aceleracion de la gravedad [m/s^2].
 
-  unsigned ChObjFeaCount;	   ///<Number of JChronoObjectFEA stored in the vector. | Numero de JChronoObjectFEA almacenados en el vector.
+  unsigned ChObjFeaCount;	   ///<Number of JChronoObjectFea stored in the vector. | Numero de JChronoObjectFea almacenados en el vector.
  
-  std::vector<JChronoObjectFEA*> ChFeaList;	///<Vector of JChronoObjectFEA objects. | Vector de objetos JChronoObjectFEA.
+  std::vector<JChronoObjectFea*> ChFeaList;	///<Vector of JChronoObjectFea objects. | Vector de objetos JChronoObjectFea.
   
   void Reset();
   void LoadXml(const JXml* sxml,const std::string &place);
   void ReadXml(const JXml* sxml,TiXmlElement* lis);
 
 public:
-  JChronoObjectsFEA(const JXml* sxml,const std::string &place
+  JChronoObjectsFea(const JXml* sxml,const std::string &place
     ,bool cpu,bool simulate2D,double dp,unsigned casenfixed
     ,const JSphMk* mkinfo,JChronoData* chronodataxml,tfloat3 g);
-  ~JChronoObjectsFEA();
+  ~JChronoObjectsFea();
 
-  static JChronoData* GetChronoData(){ return(ChronoDataXml); }
+  static JChronoData* GetChronoData() { return(ChronoDataXml); } /// Returns the Chrono data loaded from XML. | Devuelve los datos de Chrono cargados del XML.
 
-  unsigned GetChObjFeaCount()const{ return(ChObjFeaCount); }  /// Returns the number of JChronoObjectFEA objects. | Devuelve el numero de objetos JChronoObjectsFEA.
+  unsigned GetChObjFeaCount()const{ return(ChObjFeaCount); }  /// Returns the number of JChronoObjectFea objects. | Devuelve el numero de objetos JChronoObjectsFea.
   
   void Init(const StFloatingData* ftobjs,const unsigned ftcount
     ,const unsigned casnpb,DSPHChronoLib* chronolib,const double timemax);
@@ -137,18 +142,23 @@ public:
 
   bool UseFea(const word mkbound)const;   
 
+  void VisuConfig(std::string txhead,std::string txfoot)const;
+
   void ComputeForcesCpu(const tfloat3* acec,const unsigned* ridpmot
-    ,const double timestep,const double dt);
+    ,JDsFtForcePoints* ftpoints,const double timestep);
+
+  void ConfigMooringForcePoints(JDsFtForcePoints* ftpoints);
+  void SyncMooringForcePoints(JDsFtForcePoints* ftpoints);
 
   void RunMotionCpu(double dt,const JSphCpu* sphcpu,const unsigned* ridpmot
     ,const unsigned* idp,tdouble3* pos,unsigned* dcell,tfloat4* velrho
     ,typecode* code,tfloat3* boundnor,unsigned nstep,double timestep);
 
 #ifdef _WITHGPU
-  void ComputeForcesGpu(const unsigned np,const float3* aceg,const unsigned* ridpmot
-      ,const unsigned npmovft,const double timestep,const double dt);
+  void ComputeForcesGpu(const float3* aceg,const unsigned* ridpmot
+    ,JDsFtForcePoints* ftpoints,const double timestep);
 
-  void RunMotionGpu(bool periactive,double dt,const unsigned* ridpmot,double2* posxy
+  void RunMotionGpu(bool periactive,double dt,const unsigned* ridpmot,const unsigned* idp,double2* posxy
     ,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor
     ,unsigned nstep,double timestep);
 #endif	
@@ -157,11 +167,11 @@ public:
 };
 
 //##############################################################################
-//# JChronoObjectFEA
+//# JChronoObjectFea
 //##############################################################################
 /// \brief Manages the particles of a Chrono FEA
 
-class JChronoObjectFEA : protected JObject
+class JChronoObjectFea : protected JObject
 {
 private:  
   static const bool FullOut=false; ///<To give extra information by console. | Para dar informacion extra por consola.
@@ -182,10 +192,13 @@ private:
   const unsigned CaseNfixed; ///<Number of fixed boundary particles. 
   const bool SvCsv;          ///<Indicates if node data will be saved in csv file.| Indica si los datos de nodos seran guardados en un csv.
   const bool SvVtkNodes;     ///<Indicates if node vtk will be generated. | Indica si los vtk de nodos seran generados.
+  const bool SvVtkGeometry;  ///<Indicates if geometry vtk will be generated. | Indica si los vtk de geometria seran generados.
   const tfloat3 Gravity;     ///<Gravity acceleration [m/s^2]. | Aceleracion de la gravedad [m/s^2].
   const bool UseChrono;      ///<Indicates if chrono will be called to solve the movement. | Indica si se llamara a chrono para resolver el movimiento.
+  const bool UseRot;         ///<Uses Chrono node rotations for FEA particle torsion. | Usa rotaciones de nodos Chrono para torsion de particulas FEA.
   const std::string DataDir; ///<Path where the FEA data will be stored. | Ruta donde se almacenaran los datos FEA.
- //-Configurations
+
+  //-Configurations
   double Yref;               ///<The Y-Position of the beam for 2D cases. | Posicion Y de la viga en casos 2D.
   bool Backward;             ///<Indicates if the first node is the higher of the beam. | Indica si el primer nodo de la viga es el mas alto.
   bool UseGravity;           ///<Indicates if the gravity will be computed by each beam particle. | Indica si se computara la gravedad en cada particula de la viga.
@@ -195,12 +208,11 @@ private:
   //-Pointer to from other classes
   JLinearValue*  LinearForce;///<Used to read forces from a file. | Usado para leer fuerzas desde un fichero.
   JLinearValue*  LinearLoad; ///<Used to read loads from a file. | Usado para leer cargas desde un fichero.
-  JChBodyFEA*    BodyFEA;      ///<Object FEA that contains the user-defined features by the XML.| Objeto FEA que contiene las caracteristicas definidas por el usuario en el XML.
-  DSPHChronoLib* ChronoLib; ///<Object for the integration wuth Chrono Engine Library. | Objeto para integracion con libreria de Chrono Engine.
-
+  JChBodyFea*    BodyFea;    ///<Object FEA that contains the user-defined features by the XML.| Objeto FEA que contiene las caracteristicas definidas por el usuario en el XML.
   //-Parameters for loading external data.
-  std::string FileName;    ///<File to load external forces. | Fichero para cargar fuerzas externas.
-  //unsigned ForceCount;      ///<Number of force vectors to load. | Numero de vectores de fuerzas a cargar.
+  std::string ForceFileName;///<File to load external forces. | Fichero para cargar fuerzas externas.
+  std::string LoadFileName; ///<File to load external loads. | Fichero para cargar cargas externas.
+  //unsigned ForceCount;    ///<Number of force vectors to load. | Numero de vectores de fuerzas a cargar.
   bool UseExtForce;         ///<Indicates if the force application is from file. | Indica si la aplicacion de fuerzas es desde fichero.
   bool UseExtLoad;          ///<Indicates if the load application is from file. | Indica si la aplicacion de cargas es desde fichero.
   bool FromSph;             ///<Indicates if the forces are calculated by SPH formulation. | Indica si las fuerzas se calculan por la formulacion de SPH.
@@ -232,11 +244,12 @@ private:
   typecode Code;           ///<Code of Body. | Codigo del cuerpo.
   unsigned Count;          ///<Number of particles. | Numero de particulas.
   unsigned IdBegin;        ///<First id of particles. | Primer id de las particulas.
-  unsigned Np;              ///<Number of particles in the domain. | Numero de particulas en el dominio.
+  unsigned Np;             ///<Number of particles in the domain. | Numero de particulas en el dominio.
 
   //-Temporary arrays for initialisation (they are freed after initialisation). 
   tdouble3* InitPos;       ///<Initial position of particle [Count].
   tfloat3*  InitBoundNor;  ///<Initial normal of particle [Count].
+  tdouble3* DebugInitPos;  ///<Initial position kept for debug CSV [Count].
 
   //-Particle data accoring to beam element (constant during the simulation). 
   unsigned* PartNodNum;    ///<Id of node in beam [Count].
@@ -253,60 +266,69 @@ private:
   tdouble3* NodVec1;       ///<Space vectors of nodes [NodeCount].
   tdouble3* NodVec2;       ///<Space vectors of nodes [NodeCount].
   tdouble3* NodInitPos;    ///<Initial node position [NodeCount].
+  tdouble3* NodInitVec1;   ///<Initial section vector 1 of nodes [NodeCount].
+  tdouble3* NodInitVec2;   ///<Initial section vector 2 of nodes [NodeCount].
+  tdouble4* NodInitRot;    ///<Initial Chrono node rotations [NodeCount].
+  tdouble3* SegTan0;       ///<Precomputed tangent at the first node of each segment [NodeCount-1].
+  tdouble3* SegTan1;       ///<Precomputed tangent at the second node of each segment [NodeCount-1].
+  double*   SegFrameLen;   ///<Precomputed segment length for Hermite reconstruction [NodeCount-1].
 
 #ifdef _WITHGPU
   //-Auxiliary CPU memory to GPU transfer. 
   tdouble2* CpyPosxy;      ///<New position x,y [Count].
   double*   CpyPosz;       ///<New position z [Count].
   tfloat3*  CpyBoundNor;   ///<New normal [Count].
-  //-Auxiliary GPU memory to GPU transfer. 
   double2*  CpyPosxyg;     ///<New position x,y [Count].
   double*   CpyPoszg;      ///<New position z [Count].
   float3*   CpyBoundNorg;  ///<New normal [Count].
+  double3*  NodPosg;       ///<Current node positions on GPU [NodeCount].
+  double3*  NodVec1g;      ///<Current node section vector 1 on GPU [NodeCount].
+  double3*  NodVec2g;      ///<Current node section vector 2 on GPU [NodeCount].
+  double3*  SegTan0g;      ///<Current first segment tangent on GPU [NodeCount-1].
+  double3*  SegTan1g;      ///<Current second segment tangent on GPU [NodeCount-1].
+  double*   SegFrameLeng;  ///<Current segment length on GPU [NodeCount-1].
+  tdouble3* SphForce;      ///<Reusable CPU buffer for SPH forces/loads [SphForceCount].
+  double3*  SphForceg;     ///<Reusable GPU buffer for SPH forces/loads [SphForceCount].
+  unsigned  SphForceCount; ///<Allocated size of SphForce and SphForceg.
 #endif // _WITHGPU
 
   //-Arrays for particles
   unsigned* Idp;            ///<Identifier of particle of the current body [Count].
-  tfloat3*  Ace;            ///<Particle accelerations of the current body [Count].
-  tfloat3*  Vel;            ///<Particle velocities of the current body [Count].
-
   //-Arrays for blocks
   tdouble3* BlockPos;       ///<Positions of each block [m] [BlockCount]. | Posiciones de cada bloque [m] [BlockCount].
   unsigned* Blockp;         ///<Block asignation of each particle. [Count] | Bloque asignado a cada particula.
+  //-Arrays for mooring points
+  word MooringPtCount;      ///<Number of force points in MooringPtNode. | Numero de puntos de fuerza en MooringPtNode.
+  unsigned* MooringPtNode;  ///<Nearest FEA node for each mooring force point [MooringPtCount]. | Nodo FEA mas cercano para cada punto de amarre [MooringPtCount].
+  tdouble3* MooringPtOffset;///<Initial offset from mooring point to assigned FEA node [MooringPtCount]. | Desfase inicial del punto de amarre respecto al nodo FEA asignado [MooringPtCount].
   
-  //-Arrays for GPU
-#ifdef _WITHGPU
-  unsigned* Blockpg;  ///<Block asignation of each particle for GPU [BlockCount]. | Bloque asignado a cada particula para GPU [BlockCount].
-  unsigned* Idpg;     ///<Identifier of particle of the current body for GPU [Count]. | Identificador de particula del cuerpo actual para GPU  [Count].
-  float3*  Aceg;      ///<Particle accelerations of the current body for GPU [Count].
-#endif // _WITHGPU
-
   void Reset();
   void FreeMemory();
   void AllocateParticleArray(bool usenormals);
   void AllocateBlockArray();
+  void FreeMooringForcePoints();
+#ifdef _WITHGPU
+  void FreeGpuForceBuffer();
+#endif
   void ReadXml(const JXml* sxml,TiXmlElement* lis);
   void ConfigChronoLib();
   void ConfigBlocks();
 
   unsigned GetBlockByPos (const tdouble3 pos)const;
-  //unsigned GetBlockByPos2 (const tdouble3 pos)const;
 
   void ReadExtForcesFile(double timestep);
   void ReadExtLoadsFile (double timestep);
 
-  void ComputeForcesSph();
-  void ComputeLoadsSph ();
-
-  void ComputeForcesSphCpu();
-  void ComputeLoadsSphCpu ();
+  void ComputeSphCpu(const tfloat3* acec,const unsigned* ridpmot);
+  void ApplyForcesLoads(tdouble3* values,unsigned vcount,const tdouble3* nodpos);
+  void ComputeExtForceMoorings(JDsFtForcePoints* ftpoints);
 
   void SaveCsv(double dt,unsigned nstep,double timestep)const;
+  void SaveDebugCompareCsv(double dt,unsigned nstep,double timestep,const tdouble3* pos=NULL,bool posbycid=false)const;
   void SaveDebugCsv(const double dt,const unsigned nstep
     ,const double timestep,const unsigned* idpc
-    ,const tfloat4* velrho,const typecode* codec)const;
+    ,const tfloat4* velrho,const typecode* codec,const tfloat3* acec=NULL)const;
  
-
   void SetSaveData(const StSaveData& s); 
   void SaveVtkBeam(std::string fname,int fnum=-1)const;
   void SaveVtkNodeForces(unsigned part)const;
@@ -315,16 +337,15 @@ private:
 
 
 #ifdef _WITHGPU
-  void AllocateArrayGpu(bool resize=true);
-  //void ComputeForcesSphGpu();
+  void ComputeSphGpu(const float3* aceg,const unsigned* ridpmotg);
 #endif
 
 public:
-  JChronoObjectFEA(const JXml* sxml,TiXmlElement* lis,word mkbound
+  JChronoObjectFea(const JXml* sxml,TiXmlElement* lis,word mkbound
     ,bool cpu,bool simulate2d,double dp,unsigned casenfixed
-    ,tfloat3 g,bool savecsv,bool savevtk,const StSaveData& s
-    ,std::string path,bool usechrono=true,bool debug=false);
-  ~JChronoObjectFEA();
+    ,tfloat3 g,bool savecsv,bool savevtknodes,bool savevtkgeometry,const StSaveData& s
+    ,std::string path,bool usechrono=true,bool userot=true,bool debug=false);
+  ~JChronoObjectFea();
 
   word        GetMkBound()   const{ return(Mkbound);} ///<Returns the Mkbound value. | Devuelve el valor de Mkbound
   std::string GetMkBoundTxt()const{ return(Mkbtxt); } ///<Returns the Mkbound value as a text. | Devuelve el valor de Mkbound como texto.
@@ -337,20 +358,27 @@ public:
     ,const JSphMk* mkinfo,const StFloatingData ftobj
     ,const unsigned ftidx,const unsigned casnpb);
  
+  unsigned GetNodeByPos(const tdouble3 pos) const;
+
   void SavePart(unsigned part)const;
+
+  void VisuConfig()const;
     
   void ComputeForcesCpu(const tfloat3* acec,const unsigned* ftridp
-    ,const double timestep,const double dt);
+    ,JDsFtForcePoints* ftpoints,const double timestep);
+
+  void ConfigMooringForcePoints(JDsFtForcePoints* ftpoints);
+  void SyncMooringForcePoints(JDsFtForcePoints* ftpoints);
 
   void RunMotionCpu(double dt,const JSphCpu* sphcpu,const unsigned* ftridp,const unsigned* idp
     ,tdouble3* pos,unsigned* dcell,tfloat4* velrho,typecode* code,tfloat3* boundnor
     ,unsigned nstep,double timestep);
 #ifdef _WITHGPU
 
- void ComputeForcesGpu(const tfloat3* acec,const unsigned* ftridp
-   ,const double timestep,const double dt);
+  void ComputeForcesGpu(const float3* aceg,const unsigned* ftridp
+    ,JDsFtForcePoints* ftpoints,const double timestep);
 
-  void RunMotionGpu(bool periactive,double dt,const unsigned* ftridp,double2* posxy
+  void RunMotionGpu(bool periactive,double dt,const unsigned* ftridp,const unsigned* idp,double2* posxy
     ,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor
     ,unsigned nstep,double timestep);
 #endif
@@ -359,5 +387,5 @@ public:
 
 };
 #endif //DISABLE_CHRONO
-#endif //!_JChronoObjectsFEA_
+#endif //!_JChronoObjectsFea_
 //<vs_chronofea_end>

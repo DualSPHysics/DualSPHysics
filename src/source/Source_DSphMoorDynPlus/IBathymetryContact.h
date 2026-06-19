@@ -1,5 +1,5 @@
-<MOORDYN>     Copyright (c) 2014-2018 by Matt Hall
-<MOORDYNPLUS> Copyright (c) 2018-2025 by Ivan Martinez-Estevez
+/*===================================================================================
+<MOORDYNPLUS> Copyright (c) 2026 by I. Martinez-Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -26,3 +26,39 @@ FOR A PARTICULAR PURPOSE. See the GNU General Public License for details.
 
 You should have received a copy of the GNU General Public License along with
 MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
+===================================================================================*/
+
+/// \file IBathymetryContact.h \brief Defines the class \ref IBathymetryContact.
+
+#ifndef _IBathymetryContact_
+#define _IBathymetryContact_
+
+//-Tools from DualSPHysics
+#include "JBathymetryPos.h"
+
+//-Standard library
+#include <string>
+
+//##############################################################################
+//# IBathymetryContact
+//##############################################################################
+/// \brief MoorDynPlus seabed contact bathymetry from external VTK geometry.
+
+class IBathymetryContact : public JBathymetryPos
+{
+protected:
+  bool Interpolate;  ///<Uses bilinear interpolation when querying Z.
+
+public:
+  IBathymetryContact();
+  ~IBathymetryContact();
+
+  void Config(std::string file,double scell,double zmindef,bool interpolate=true
+    ,std::string mkfilter="");
+  double GetBottomZ(double px,double py)const{ return(Interpolate? GetPoszInterpolate(px,py): GetPosz(px,py)); }
+  unsigned GetCellCount()const{ return(Ncx*Ncy); }
+  bool IsConfigured()const{ return(PosZ!=NULL && Ncx && Ncy); }
+  void SaveVtkSurface(std::string file)const;
+};
+
+#endif

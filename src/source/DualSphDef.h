@@ -49,25 +49,15 @@
 
 
 //-Removes dependencies from precompiled libraries.
-//#define DISABLE_CHRONO     ///<It allows compile without ChronoLib library (dsphchrono.dll, ChronoEngine.dll and ChronoEngine_parallel.dll).
-#define DISABLE_CHRONO_OMP   ///<It allows compile without parallel module of Chrono (ignores ChronoEngine_parallel.dll).
+//#define DISABLE_CHRONO     ///<It allows compile without ChronoLib library (dsphchrono.dll, Chrono_core.dll).
 //#define DISABLE_MOORDYNPLUS    ///<It allows compile without LibDSphMoorDynPlus library.
 
 
-//-Defines AVAILABLE_CHRONO and AVAILABLE_CHRONO_OMP when these features are compiled.
+//-Defines AVAILABLE_CHRONO when these features are compiled.
 #ifdef DISABLE_CHRONO
-  #ifndef DISABLE_CHRONO_OMP
-	  #define DISABLE_CHRONO_OMP
-  #endif
   #define AVAILABLE_CHRONO false
-  #define AVAILABLE_CHRONO_OMP false
 #else
   #define AVAILABLE_CHRONO true
-  #ifdef DISABLE_CHRONO_OMP
-    #define AVAILABLE_CHRONO_OMP false
-  #else
-    #define AVAILABLE_CHRONO_OMP true
-  #endif  
 #endif
 
 //-Defines AVAILABLE_MOORDYNPLUS when this feature is compiled.

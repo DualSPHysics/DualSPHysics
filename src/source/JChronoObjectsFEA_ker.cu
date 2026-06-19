@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
-<DUALSPHYSICS> Copyright (c) 2025 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
+<DUALSPHYSICS> Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
 
 EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
 
@@ -18,12 +18,53 @@ You should have received a copy of the GNU General Public License, along with Du
 /// \file JChronoObjectsFea_ker.cu \brief Implements functions and CUDA kernels for FEA objects.
 
 //<vs_chronofea_ini>
-#include "JChronoObjectsFEA_ker.h"
+#include "JChronoObjectsFea_ker.h"
 #include "Functions.h"
 #include "FunctionsCuda.h"
 
+
+#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 600)
+//------------------------------------------------------------------------------
+/// Atomic add for double precision numbers for devices with compute capability < 6.0.
+/// Suma atomica para numeros de doble precision en dispositivos con capacidad de 
+/// computo < 6.0.
+//------------------------------------------------------------------------------
+/// \param address  Pointer to the value to which the addition is performed.
+/// \param val      Value to add.
+/// \return         The old value at the address before the addition.
+//------------------------------------------------------------------------------
+__device__ double atomicAdd(double* address, double val)
+{
+  unsigned long long int* address_as_ull =
+    reinterpret_cast<unsigned long long int*>(address);
+
+  unsigned long long int old = *address_as_ull;
+  unsigned long long int assumed;
+
+  do {
+    assumed = old;
+    old = atomicCAS(
+      address_as_ull,
+      assumed,
+      __double_as_longlong(val + __longlong_as_double(assumed))
+    );
+  } while (assumed != old);
+
+  return __longlong_as_double(old);
+}
+#endif 
+
 namespace cuchfea{
 #include "FunctionsBasic_iker.h"
+
+  //------------------------------------------------------------------------------
+  /// Adds a double3 value atomically.
+  //------------------------------------------------------------------------------
+  __device__ void KerAtomicAddDouble3(double3* values,unsigned n,const double3 v){
+    atomicAdd(&values[n].x,v.x);
+    atomicAdd(&values[n].y,v.y);
+    atomicAdd(&values[n].z,v.z);
+  }
 
   //------------------------------------------------------------------------------
   /// Updates the position and velocity of each particle.
@@ -104,6 +145,40 @@ namespace cuchfea{
   }
 }
 
+  //------------------------------------------------------------------------------
+  /// Computes nodal forces from SPH accelerations.
+  /// Calcula fuerzas nodales a partir de aceleraciones SPH.
+  //------------------------------------------------------------------------------
+  __global__ void KerComputeForcesSph(unsigned count,unsigned fpini,unsigned np,float massp
+    ,bool uselinloads,unsigned nodecount,const unsigned* ridpmotg
+    ,const unsigned* partnodnumg,const float3* partnodposg,const float3* aceg
+    ,double3* forceg)
+  {
+    const unsigned cp=threadIdx.x+blockDim.x*blockIdx.x;
+    if(cp<count){
+      const unsigned p=ridpmotg[fpini+cp];
+      if(p!=0xffffffffu && p<np){
+        const unsigned cn=partnodnumg[cp];
+        if(cn+1>=nodecount)return;
+        const float3 lpos=partnodposg[cp];
+        //-partnodpos format is geometry/load local data: x/y=section offsets, z=s.
+        // Stress uses PartRelPos on CPU with format x=s, y=local y, z=local z.
+        const double sz=double(lpos.z);
+        const double w1=(sz<0.? 0.: (sz>1.? 1.: sz));
+        const double w0=1.-w1;
+        const float3 ace=aceg[p];
+        const double3 face=make_double3(double(ace.x)*double(massp),double(ace.y)*double(massp),double(ace.z)*double(massp));
+        if(uselinloads)KerAtomicAddDouble3(forceg,cn,face);
+        else{
+          const double3 f0=make_double3(face.x*w0,face.y*w0,face.z*w0);
+          const double3 f1=make_double3(face.x*w1,face.y*w1,face.z*w1);
+          KerAtomicAddDouble3(forceg,cn,f0);
+          KerAtomicAddDouble3(forceg,cn+1,f1);
+        }
+      }
+    }
+  }
+
   //==============================================================================
   /// Updates the position and velocity of each particle.
   /// Actualiza la posicion y velocidad de cada particula.
@@ -139,6 +214,21 @@ namespace cuchfea{
       KerComputeMotion<<<sgrid,SPHBSIZE>>>(idpg,posxyg,poszg,velrhog,ptpospg,movpg,idb
         ,simulate2d,pcount,np,dt,timestep,scell,domcellcode
         ,dcellc,maprealposminx,maprealposminy,maprealposminz);
+    }
+  }
+
+  //==============================================================================
+  /// Computes nodal forces from SPH accelerations.
+  /// Calcula fuerzas nodales a partir de aceleraciones SPH.
+  //==============================================================================
+  void ComputeForcesSph(unsigned count,unsigned fpini,unsigned np,float massp,bool uselinloads
+    ,unsigned nodecount,const unsigned* ridpmotg,const unsigned* partnodnumg
+    ,const float3* partnodposg,const float3* aceg,double3* forceg)
+  {
+    if(count){
+      dim3 sgrid=GetSimpleGridSize(count,SPHBSIZE);
+      KerComputeForcesSph<<<sgrid,SPHBSIZE>>>(count,fpini,np,massp,uselinloads,nodecount
+        ,ridpmotg,partnodnumg,partnodposg,aceg,forceg);
     }
   }
 }//namespace cuchfear

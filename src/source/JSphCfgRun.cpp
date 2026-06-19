@@ -86,7 +86,6 @@ void JSphCfgRun::Reset(){
   PartBegin=0;
   PartBeginFirst=0;
   PartBeginDir="";
-  RestartChrono=false;
   CFLnumber=-1;
   RhopOutModif=false;
   RhopOutMin=700;
@@ -475,7 +474,6 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         }
         PartBeginDir=optlis[c+1]; c++; 
       }
-      else if(txword=="RESTARTCHRONO")RestartChrono=OptIsEnabled(txoptfull);
       else if(txword=="RHOPOUT"){ 
         RhopOutMin=float(atof(txopt1.c_str())); 
         RhopOutMax=float(atof(txopt2.c_str())); 

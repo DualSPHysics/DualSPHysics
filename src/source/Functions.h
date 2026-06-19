@@ -110,6 +110,7 @@
 //:# - Nuevo parametro de activacion en funciones KnumStr(),KintStr(). (12-04-2024)
 //:# - Error corregido en uso de vsnprintf(). (24-07-2024)
 //:# - Revision de funciones isNAN(). (09-04-2026)
+//:# - Nueva funcion Clamp01() para evitar uso de min/max macros. (12-06-2026)
 //:#############################################################################
 
 /// \file Functions.h \brief Declares basic/general functions for the entire application.
@@ -462,6 +463,8 @@ bool IsEqual(const tdouble4& v1,const tdouble4& v2,double tolerance);
 
 tdouble3 Double3ToAbs(const tdouble3 v);
 
+inline double Clamp01(double v){return(v<0.? 0. :(v>1.? 1.: v));} ///< Clamps a value between 0 and 1 without relying on min/max macros.
+
 //-For debug
 namespace dg{
 void PrintSimpleList(const unsigned* list,const unsigned size,const char* msg);
@@ -474,7 +477,6 @@ void PrintSimpleCmpList(const unsigned* list0,const unsigned* list1,const unsign
 void PrintSimpleCmpList(const double* list0,const double* list1,const unsigned size,const char* msg);
 void PrintDouble3CmpList(const tdouble3* list0,const tdouble3* list1,const unsigned size,const char* msg);
 void PrintFloat3CmpList(const tfloat3* list0,const tfloat3* list1,const unsigned size,const char* msg);
-void PrintFloat3CmpList(const tdouble3* list0,const tfloat3* list1,const unsigned size,const char* msg);
 void PrintFloat3CmpList(const tfloat3* list0,const tdouble3* list1,const unsigned size,const char* msg);
 void PrintFloat4CmpList(const tfloat4* list0,const tfloat4* list1,const unsigned size,const char* msg);
 }

@@ -73,7 +73,7 @@ class JGaugeSystem;
 class JPartsLoad4;
 class JCasePartBlock;
 class JChronoObjects;
-class JChronoObjectsFEA; //<vs_chronofea>
+class JChronoObjectsFea; //<vs_chronofea>
 class JDsMooredFloatings;
 class JDsFtForcePoints;
 class JSphInOut;
@@ -284,7 +284,6 @@ protected:
   unsigned PartBeginFirst;       ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
   double PartBeginTimeStep;      ///<Initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
   JDsRestartLoad* PartBeginData; ///<Initial data to restart simulation.
-  bool RestartChrono;            ///<Allows restart with Chrono active (default=0).
 
   JDsPartsOut* PartsOut;        ///<Stores excluded particles until they are saved. | Almacena las particulas excluidas hasta su grabacion.
   bool WrnPartsOut;           ///<Active warning according to number of out particles (default=1).
@@ -316,7 +315,7 @@ protected:
   JChronoObjects* ChronoObjects;  ///<Object for integration with Chrono Engine.
   //<vs_chronofea_ini>
   bool UseChronoFea;  ///<Use Chrono library for flexible body dynamics.
-  JChronoObjectsFEA* ChronoObjectsFEA;	///<Object to manage the Finite Element Analysis (FEA).
+  JChronoObjectsFea* ChronoObjectsFea;	///<Object to manage the Finite Element Analysis (FEA).
   //<vs_chronofea_end>
 
   //<vs_flexstruc_ini>
