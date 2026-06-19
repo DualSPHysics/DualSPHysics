@@ -54,7 +54,8 @@ JDsRestartLoad::JDsRestartLoad(unsigned casenbound,unsigned casenfixed
   FtAceAng=NULL;
   //-MkInfo from PartBegin data.
   MkInfoBegin=NULL;
-  MoorDynPlusData=NULL;
+  //-PART data for external libraries.
+  PartData=NULL;
   Reset();
 }
 
@@ -77,7 +78,9 @@ void JDsRestartLoad::Reset(){
   ResetFtData();
   LoadBeginVars(0,0,0,0);
   LoadMkInfoBegin(NULL);
-  delete MoorDynPlusData; MoorDynPlusData=NULL;
+  //-PART data for external libraries.
+  if(PartData)delete PartData;
+  PartData=NULL;
 }
 
 //==============================================================================
@@ -255,8 +258,10 @@ void JDsRestartLoad::LoadPartData(std::string dir,int cpart){
   LoadFileData(FileData,data);
   LoadVarNormals(data);
   LoadFtPartData(data);
-  //-Keeps MoorDynPlus data when available.
-  if(data->GetvBool("MdpRestart",true,false))MoorDynPlusData=data;
+  //-Keeps coupling restart data when available.
+  const bool mdprestart=data->GetvBool("MdpRestart",true,false);
+  const bool chrestart=data->GetvBool("ChRestart",true,false);
+  if(mdprestart || chrestart) PartData=data;
   else{ delete data; data=NULL; }
 }
 

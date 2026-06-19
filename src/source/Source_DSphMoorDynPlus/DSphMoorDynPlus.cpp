@@ -36,7 +36,8 @@ bool MoorDynPlus_LinesInit(const std::string filexml,const std::string nodexml
   // double vel[6]={vellin.x,vellin.y,vellin.z,velang.x,velang.y,velang.z};
   double pos[6]={ 0,0,0,0,0,0 };
   double vel[6]={ 0,0,0,0,0,0 };
-  return (moordynplus.LinesInit(pos,vel,filexml,nodexml,dirout.c_str(),gravity,tmax,dtout,ftmkbound,numFt,ftcenter,ftangles) != 0);
+  return (moordynplus.LinesInit(pos,vel,filexml,nodexml,dirout.c_str(),gravity,tmax
+                                ,dtout,ftmkbound,numFt,ftcenter,ftangles) != 0);
 }
 
 //==============================================================================
@@ -47,7 +48,8 @@ bool MoorDynPlus_LinesInitRestart(const std::string filexml
                       ,const unsigned numFt,const unsigned ftmkbound[]
                       ,const tfloat3 gravity,const double tmax
                       ,const double dtout,JBinaryData* data) {
-  return (moordynplus.LinesInitRestart(filexml,nodexml,dirout.c_str(),gravity,tmax,dtout,ftmkbound,numFt,data) != 0);
+  return (moordynplus.LinesInitRestart(filexml,nodexml,dirout.c_str(),gravity
+                                       ,tmax,dtout,ftmkbound,numFt,data)!=0);
 }
 
 //==============================================================================
@@ -68,14 +70,17 @@ bool MoorDynPlus_LinesClose() {
 //==============================================================================
 /// Force calculation of moorings by MoorDynPlus (returns true in case of error).
 //==============================================================================
-bool MoorDynPlus_FairleadsCalc(const unsigned numFts,double*** fairpos,double*** fairvel,double*** fairforce,double t,double dt) {
+bool MoorDynPlus_FairleadsCalc(const unsigned numFts,double*** fairpos
+  ,double*** fairvel,double*** fairforce,double t,double dt) {
   return (moordynplus.FairleadsCalc(numFts,fairpos,fairvel,fairforce,&t,&dt)!=0);
 }
 
 //==============================================================================
-/// Initializes fairlead positions without advancing MoorDynPlus (returns true in case of error).
+/// Initializes fairlead positions without advancing MoorDynPlus
+/// (returns true in case of error).
 //==============================================================================
-bool MoorDynPlus_FairleadsInit(const unsigned numFts,double*** fairpos,double*** fairvel) {
+bool MoorDynPlus_FairleadsInit(const unsigned numFts,double*** fairpos
+  ,double*** fairvel) {
   return (moordynplus.FairleadsInit(numFts,fairpos,fairvel)!=0);
 }
 

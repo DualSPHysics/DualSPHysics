@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
-<DUALSPHYSICS> Copyright (c) 2025 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
+<DUALSPHYSICS> Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
 
 EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
 
@@ -18,7 +18,7 @@ You should have received a copy of the GNU General Public License, along with Du
 /// \file JChronoObjectsFea_ker.cu \brief Implements functions and CUDA kernels for FEA objects.
 
 //<vs_chronofea_ini>
-#include "JChronoObjectsFEA_ker.h"
+#include "JChronoObjectsFea_ker.h"
 #include "Functions.h"
 #include "FunctionsCuda.h"
 
@@ -56,6 +56,15 @@ __device__ double atomicAdd(double* address, double val)
 
 namespace cuchfea{
 #include "FunctionsBasic_iker.h"
+
+  //------------------------------------------------------------------------------
+  /// Adds a double3 value atomically.
+  //------------------------------------------------------------------------------
+  __device__ void KerAtomicAddDouble3(double3* values,unsigned n,const double3 v){
+    atomicAdd(&values[n].x,v.x);
+    atomicAdd(&values[n].y,v.y);
+    atomicAdd(&values[n].z,v.z);
+  }
 
   //------------------------------------------------------------------------------
   /// Updates the position and velocity of each particle.
@@ -140,19 +149,32 @@ namespace cuchfea{
   /// Computes nodal forces from SPH accelerations.
   /// Calcula fuerzas nodales a partir de aceleraciones SPH.
   //------------------------------------------------------------------------------
-  __global__ void KerComputeForcesSph(unsigned count,unsigned fpini,float massp
-    ,const unsigned* ridpmotg,const unsigned* blockpg,const float3* aceg
+  __global__ void KerComputeForcesSph(unsigned count,unsigned fpini,unsigned np,float massp
+    ,bool uselinloads,unsigned nodecount,const unsigned* ridpmotg
+    ,const unsigned* partnodnumg,const float3* partnodposg,const float3* aceg
     ,double3* forceg)
   {
     const unsigned cp=threadIdx.x+blockDim.x*blockIdx.x;
     if(cp<count){
       const unsigned p=ridpmotg[fpini+cp];
-      if(p!=0xffffffffu){
-        const unsigned n=blockpg[cp];
+      if(p!=0xffffffffu && p<np){
+        const unsigned cn=partnodnumg[cp];
+        if(cn+1>=nodecount)return;
+        const float3 lpos=partnodposg[cp];
+        //-partnodpos format is geometry/load local data: x/y=section offsets, z=s.
+        // Stress uses PartRelPos on CPU with format x=s, y=local y, z=local z.
+        const double sz=double(lpos.z);
+        const double w1=(sz<0.? 0.: (sz>1.? 1.: sz));
+        const double w0=1.-w1;
         const float3 ace=aceg[p];
-        atomicAdd(&forceg[n].x,double(ace.x)*double(massp));
-        atomicAdd(&forceg[n].y,double(ace.y)*double(massp));
-        atomicAdd(&forceg[n].z,double(ace.z)*double(massp));
+        const double3 face=make_double3(double(ace.x)*double(massp),double(ace.y)*double(massp),double(ace.z)*double(massp));
+        if(uselinloads)KerAtomicAddDouble3(forceg,cn,face);
+        else{
+          const double3 f0=make_double3(face.x*w0,face.y*w0,face.z*w0);
+          const double3 f1=make_double3(face.x*w1,face.y*w1,face.z*w1);
+          KerAtomicAddDouble3(forceg,cn,f0);
+          KerAtomicAddDouble3(forceg,cn+1,f1);
+        }
       }
     }
   }
@@ -199,13 +221,14 @@ namespace cuchfea{
   /// Computes nodal forces from SPH accelerations.
   /// Calcula fuerzas nodales a partir de aceleraciones SPH.
   //==============================================================================
-  void ComputeForcesSph(unsigned count,unsigned fpini,float massp
-    ,const unsigned* ridpmotg,const unsigned* blockpg,const float3* aceg
-    ,double3* forceg)
+  void ComputeForcesSph(unsigned count,unsigned fpini,unsigned np,float massp,bool uselinloads
+    ,unsigned nodecount,const unsigned* ridpmotg,const unsigned* partnodnumg
+    ,const float3* partnodposg,const float3* aceg,double3* forceg)
   {
     if(count){
       dim3 sgrid=GetSimpleGridSize(count,SPHBSIZE);
-      KerComputeForcesSph<<<sgrid,SPHBSIZE>>>(count,fpini,massp,ridpmotg,blockpg,aceg,forceg);
+      KerComputeForcesSph<<<sgrid,SPHBSIZE>>>(count,fpini,np,massp,uselinloads,nodecount
+        ,ridpmotg,partnodnumg,partnodposg,aceg,forceg);
     }
   }
 }//namespace cuchfear

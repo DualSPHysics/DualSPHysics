@@ -1,6 +1,6 @@
 //HEAD_DSTOOLS
 /*
-<DUALSPHYSICS> Copyright (c) 2025 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
+<DUALSPHYSICS> Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
 
 EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
 
@@ -22,19 +22,150 @@ You should have received a copy of the GNU General Public License, along with Du
 #include "Functions.h"
 #include "FunGeo3d.h"
 
-#include <cstring>
-#include <climits>
 #include <algorithm>
+#include <cfloat>
+#include <cmath>
+#include <vector>
 
-using namespace std;
-
-#pragma warning(disable:4018) //Cancels signed/unsigned mismatch.
-
-#define BEAM_NORMALMODESMOOTH //-Use smooth mode since non-smooth mode is not finished!
 
 //##############################################################################
 //# JBeamPoints
 //##############################################################################
+// Local beam-frame convention used in this file:
+// - local x or s is the axial coordinate in the current segment.
+// - local y is the first section coordinate, aligned with vec1/ey.
+// - local z is the second section coordinate, aligned with vec2/ez.
+// - relpos is the stress format: relpos.x=s, relpos.y=local y, relpos.z=local z.
+// - partnodpos is the geometry format: partnodpos.x=local y, partnodpos.y=local z,
+//   partnodpos.z=s. Do not pass partnodpos directly to ComputeBeamStress.
+
+
+//==============================================================================
+/// Returns true when a floating-point value is finite.
+//==============================================================================
+static bool IsFiniteValue(const double v){
+  return(!fun::IsNAN(v) && !fun::IsInfinity(v));
+}
+
+//==============================================================================
+/// Returns zero for invalid floating-point values.
+//==============================================================================
+static double GetSafeValue(const double v){
+  return(IsFiniteValue(v)? v: 0.);
+}
+
+//==============================================================================
+/// Removes round-off stress that only becomes visible with automatic colour maps.
+//==============================================================================
+static double GetCleanStressValue(const double v,double tol=1e-9){
+  const double sv=GetSafeValue(v);
+  return(std::abs(sv)<tol? 0.: sv);
+}
+
+//==============================================================================
+/// Clamps a local segment coordinate after rejecting real out-of-range values.
+//==============================================================================
+static double ClampBeamSegmentS(const double s,const double tol,const char* msg){
+  if(!IsFiniteValue(s))fun::Run_ExceptioonFun("Beam local coordinate is invalid.");
+  if(s<-tol || s>1.+tol)fun::Run_ExceptioonFun(msg);
+  return(fun::Clamp01(s));
+}
+
+//==============================================================================
+/// Computes one segment local section frame at the given local coordinate.
+//==============================================================================
+static void ComputeSegmentLocalFrame(const unsigned seg,const unsigned nodcount
+  ,const tdouble3* nodpos,const tdouble3* vec1n,const tdouble3* vec2n
+  ,const double s,const bool simulate2d,tdouble3& tangent,tdouble3& vec1,tdouble3& vec2)
+{
+  if(!nodpos || !vec1n || !vec2n)fun::Run_ExceptioonFun("Invalid beam local frame input.");
+  if(seg+1>=nodcount)fun::Run_ExceptioonFun("Invalid beam segment.");
+  const tdouble3 chord=nodpos[seg+1]-nodpos[seg];
+  tangent=fgeo::VecUnitary(chord);
+  if(simulate2d)tangent.y=0.;
+  if(!JBeamPoints::IsValidSectionVector(tangent))tangent=TDouble3(1,0,0);
+  tangent=fgeo::VecUnitary(tangent);
+
+  vec1=JBeamPoints::ProjectSectionVector(vec1n[seg]*(1.-s)+vec1n[seg+1]*s,tangent);
+  if(!JBeamPoints::IsValidSectionVector(vec1))vec1=JBeamPoints::ProjectSectionVector(vec1n[seg],tangent);
+  if(!JBeamPoints::IsValidSectionVector(vec1))vec1=vec1n[seg];
+  if(simulate2d)vec1.y=0.;
+  if(!JBeamPoints::IsValidSectionVector(vec1))vec1=TDouble3(-tangent.z,0.,tangent.x);
+  vec1=fgeo::VecUnitary(vec1);
+
+  if(simulate2d)vec2=TDouble3(0,1,0);
+  else{
+    vec2=fgeo::VecUnitary(fgeo::ProductVec(vec1,tangent));
+    if(!JBeamPoints::IsValidSectionVector(vec2)){
+      vec2=JBeamPoints::ProjectSectionVector(vec2n[seg]*(1.-s)+vec2n[seg+1]*s,tangent);
+      if(!JBeamPoints::IsValidSectionVector(vec2))vec2=vec2n[seg];
+    }
+    if(!JBeamPoints::IsValidSectionVector(vec2))vec2=fgeo::VecUnitary(fgeo::ProductVec(vec1,tangent));
+  }
+}
+
+//==============================================================================
+/// Computes Euler-Bernoulli bending stiffness for one beam element.
+//==============================================================================
+static double ComputeBeamElementStiffness(const unsigned iseg,const unsigned nodcount
+  ,const double* beamdx,const double young,const double inertia)
+{
+  const unsigned id=std::min(iseg,nodcount-1);
+  const double dx=beamdx[id];
+  return(dx? young*inertia/dx: 0.);
+}
+
+//==============================================================================
+/// Computes element tangent rotations in the XZ plane from nodal displacements.
+//==============================================================================
+static void ComputeElementRot2D(const unsigned nodcount,const tdouble3* nodinitpos
+  ,const tdouble3* nodpos,std::vector<double>& elemrot,std::vector<double>& elemdx)
+{
+  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
+  elemrot.assign(nodcount-1,0.);
+  elemdx .assign(nodcount-1,0.);
+  double refang=0.;
+  for(unsigned seg=0;seg+1<nodcount;seg++){
+    tdouble3 seg0=nodinitpos[seg+1]-nodinitpos[seg];
+    seg0.y=0.;
+    tdouble3 axis0=fgeo::VecUnitary(seg0);
+    if(fun::IsEqual(axis0,TDouble3(0),DBL_EPSILON))axis0=TDouble3(1,0,0);
+    axis0=fgeo::VecUnitary(axis0);
+    const tdouble3 trans0=TDouble3(-axis0.z,0.,axis0.x);
+    const double dx=std::abs(fgeo::ProductScalar(seg0,axis0));
+    if(dx<=DBL_EPSILON)fun::Run_ExceptioonFun("Invalid node spacing (zero or too small).");
+
+    tdouble3 segnow=nodpos[seg+1]-nodpos[seg];
+    segnow.y=0.;
+    const double sx=fgeo::ProductScalar(segnow,axis0);
+    const double sz=fgeo::ProductScalar(segnow,trans0);
+    double rphi=std::atan2(sz,sx);
+    if(seg)rphi=JBeamPoints::UnwrapAngle(rphi,refang);
+    refang=rphi;
+    elemrot[seg]=GetSafeValue(rphi);
+    elemdx [seg]=dx;
+  }
+}
+
+//==============================================================================
+/// Converts element rotations to nodal rotations using the same convention as
+/// nodal Chrono rotations: end nodes use their adjacent element and internal
+/// nodes use the mean of both adjacent element tangents.
+//==============================================================================
+static void ComputeNodeRotFromElementRot2D(const unsigned nodcount
+  ,const std::vector<double>& elemrot,const std::vector<double>& elemdx
+  ,double* beamrot,double* beamdx)
+{
+  if(!beamrot)fun::Run_ExceptioonFun("Invalid beam rotation output.");
+  if(elemrot.size()+1!=nodcount || elemdx.size()+1!=nodcount)
+    fun::Run_ExceptioonFun("Invalid beam element rotation data.");
+  for(unsigned idn=0;idn<nodcount;idn++){
+    if(!idn)beamrot[idn]=elemrot[0];
+    else if(idn+1>=nodcount)beamrot[idn]=elemrot[nodcount-2];
+    else beamrot[idn]=0.5*(elemrot[idn-1]+elemrot[idn]);
+    if(beamdx)beamdx[idn]=(idn+1<nodcount? elemdx[idn]: elemdx[nodcount-2]);
+  }
+}
 
 //==============================================================================
 /// Computes scalar bending moments from rotations and element lengths.
@@ -44,27 +175,22 @@ static void ComputeBendingMomentComponent(const unsigned nodcount,const bool paf
   ,const double* relrot,double* bendingm)
 {
   for(unsigned idn=0;idn<nodcount;idn++)bendingm[idn]=0;
-  const auto safevalue=[](double v){ return(fun::IsNAN(v)||fun::IsInfinity(v)? 0.: v); };
-  const auto elemstiffness=[&](unsigned iseg){
-    const unsigned id=std::min(iseg,nodcount-1);
-    const double dx=beamdx[id];
-    return(dx? young*inertia/dx: 0.);
-  };
 
   //-A fixed support imposes zero rotation and therefore provides the maximum
   // stiffness at the boundary node. A free support cannot transmit moment.
-  if(paf) bendingm[0]=safevalue(2.*elemstiffness(0)*relrot[0]);
+  //-The factor 2 at fixed ends is kept as the current beam model convention.
+  if(paf) bendingm[0]=GetSafeValue(2.*ComputeBeamElementStiffness(0,nodcount,beamdx,young,inertia)*relrot[0]);
   else    bendingm[0]=0.;
 
   for(unsigned idn=1;idn+1<nodcount;idn++){
-    const double kpre=elemstiffness(idn-1);
-    const double kpos=elemstiffness(idn);
+    const double kpre=ComputeBeamElementStiffness(idn-1,nodcount,beamdx,young,inertia);
+    const double kpos=ComputeBeamElementStiffness(idn  ,nodcount,beamdx,young,inertia);
     const double bendpre=kpre*(relrot[idn]-relrot[idn-1]);
     const double bendpos=kpos*(relrot[idn+1]-relrot[idn]);
-    bendingm[idn]=safevalue(0.5*(bendpre+bendpos));
+    bendingm[idn]=GetSafeValue(0.5*(bendpre+bendpos));
   }
 
-  if(pbf) bendingm[nodcount-1]=safevalue(-2.*elemstiffness(nodcount-2)*relrot[nodcount-1]);
+  if(pbf) bendingm[nodcount-1]=GetSafeValue(-2.*ComputeBeamElementStiffness(nodcount-2,nodcount,beamdx,young,inertia)*relrot[nodcount-1]);
   else    bendingm[nodcount-1]=0.;
 }
 
@@ -186,43 +312,86 @@ void JBeamPoints::ComputePartDataNode(const unsigned nodcount,const tdouble3* no
 }
 
 //==============================================================================
-/// Computes particles data in beam starting from initial particles data.
+/// Computes partnodpos local coordinates using one beam segment.
+/// partnodpos format: x=offset along vec1, y=offset along vec2, z=s.
+/// This is not the stress relpos format, where x=s, y=local y and z=local z.
 //==============================================================================
-void JBeamPoints::ComputePartDataNode2D(const unsigned nodcount,const tdouble3* nodpos
+static tfloat3 ComputeLocalOnSegment(unsigned seg,const unsigned nodcount
+  ,const tdouble3* nodpos,const tdouble3* vec1,const tdouble3* vec2
+  ,const tdouble3& ps,bool simulate2d)
+{
+  if(seg+1>=nodcount)fun::Run_ExceptioonFun("Invalid beam segment.");
+  const tdouble3 p0=nodpos[seg];
+  const tdouble3 p1=nodpos[seg+1];
+  const tdouble3 chord=p1-p0;
+  const double len2=fgeo::ProductScalar(chord,chord);
+  if(len2<=DBL_EPSILON)fun::Run_ExceptioonFun("Invalid node spacing (zero or too small).");
+  const double s=fun::Clamp01(fgeo::ProductScalar(ps-p0,chord)/len2);
+  const tdouble3 center=p0+chord*s;
+  tdouble3 tangent,v1,v2;
+  ComputeSegmentLocalFrame(seg,nodcount,nodpos,vec1,vec2,s,simulate2d,tangent,v1,v2);
+  const tdouble3 rel=ps-center;
+  const double localx=fgeo::ProductScalar(rel,v1);
+  double localy=0.;
+  if(!simulate2d)localy=fgeo::ProductScalar(rel,v2);
+  return(TFloat3(float(localx),float(localy),float(s)));
+}
+
+//==============================================================================
+/// Finds the closest beam segment to a point.
+//==============================================================================
+static unsigned FindNearestBeamSegment(const unsigned nodcount,const tdouble3* nodpos
+  ,const tdouble3& ps,bool simulate2d)
+{
+  unsigned bestseg=0;
+  double bestdist=DBL_MAX;
+  bool found=false;
+  for(unsigned seg=0;seg+1<nodcount;seg++){
+    const tdouble3 p0=nodpos[seg];
+    const tdouble3 p1=nodpos[seg+1];
+    const tdouble3 chord=p1-p0;
+    const double len2=fgeo::ProductScalar(chord,chord);
+    if(len2<=DBL_EPSILON)continue;
+    const double s=fun::Clamp01(fgeo::ProductScalar(ps-p0,chord)/len2);
+    const tdouble3 center=p0+chord*s;
+    tdouble3 rel=ps-center;
+    if(simulate2d)rel.y=0.;
+    const double dist=fgeo::ProductScalar(rel,rel);
+    if(!found || dist<bestdist){
+      found=true;
+      bestdist=dist;
+      bestseg=seg;
+    }
+  }
+  if(!found)fun::Run_ExceptioonFun("Invalid beam geometry.");
+  return(bestseg);
+}
+
+//==============================================================================
+/// Computes particles local beam coordinates using 2D or 3D segment frames.
+//==============================================================================
+static void ComputePartDataNodeImpl(const unsigned nodcount,const tdouble3* nodpos
   ,unsigned np,const tdouble3* pos,const tfloat3* nor
-  ,unsigned* partnodnum,tfloat3* partnodpos,tfloat3* partnodnor){ 
+  ,unsigned* partnodnum,tfloat3* partnodpos,tfloat3* partnodnor,bool simulate2d)
+{
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
   const bool normals=(nor!=NULL && partnodnor!=NULL);
-  const tdouble3 p1=nodpos[0];
-  const tdouble3 p1vec=nodpos[1]-p1;
-  const tdouble3 plast=nodpos[nodcount-1];
-  const double dnode=fgeo::PointDist(p1vec);
-  if(dnode<=DBL_EPSILON) fun::Run_ExceptioonFun("Invalid node spacing (zero or too small).");
-  const double invdnode=1.0/dnode;
-  const tplane3d pla=fgeo::PlanePtVec(p1,p1vec);
-  const double dismax=fgeo::PlaneDistSign(pla,plast);
-  const double tolerance=dnode*0.000001;
-  tdouble3 vec1,vec2;
-  tdouble3 dir=fgeo::VecUnitary(plast-p1);
-  ComputeNodeVectors2D(0,nodcount,nodpos,dir,vec1,vec2);
-  const tplane3d plavec1=fgeo::PlanePtVec(p1,vec1);
-  const unsigned maxcn=(nodcount>=2)? nodcount-2u : 0u;
+  std::vector<tdouble3> vec1(nodcount);
+  std::vector<tdouble3> vec2(nodcount);
+  if(simulate2d)JBeamPoints::ComputeAllNodeVectors2D(nodcount,nodpos,vec1.data(),vec2.data());
+  else          JBeamPoints::ComputeAllNodeVectors3D(nodcount,nodpos,vec1.data(),vec2.data());
+
   for(unsigned p=0;p<np;p++){
     const tdouble3 ps=pos[p];
-    unsigned cn=0; double localz=0.0;
-    ComputeNodeIndexLocalZ(pla,dismax,tolerance,dnode,invdnode,maxcn,ps,cn,localz);
-    const double localx=fgeo::PlaneDistSign(plavec1,ps);
-    const tdouble3 psn=TDouble3(localx,0.0,localz);
-    partnodpos[p]=ToTFloat3(psn);
+    const unsigned cn=FindNearestBeamSegment(nodcount,nodpos,ps,simulate2d);
+    partnodpos[p]=ComputeLocalOnSegment(cn,nodcount,nodpos,vec1.data(),vec2.data(),ps,simulate2d);
     partnodnum[p]=cn;
 
     if(normals){
       const tfloat3 nn=nor[p];
       if(nn!=TFloat3(0)){
         const tdouble3 psg=ps+ToTDouble3(nn);
-        const double distg=fgeo::PlaneDistSign(pla,psg);
-        const tdouble3 psgn=TDouble3(fgeo::PlaneDistSign(plavec1,psg),0.0,(distg-dnode*double(cn))*invdnode);
-        partnodnor[p]=ToTFloat3(psgn);
+        partnodnor[p]=ComputeLocalOnSegment(cn,nodcount,nodpos,vec1.data(),vec2.data(),psg,simulate2d);
       }
       else partnodnor[p]=TFloat3(FLT_MAX);
     }
@@ -230,51 +399,22 @@ void JBeamPoints::ComputePartDataNode2D(const unsigned nodcount,const tdouble3* 
 }
 
 //==============================================================================
-/// Computes particles data in beam starting from initial particles data.
+/// Computes particles data in beam from the closest segment of the current beam.
+//==============================================================================
+void JBeamPoints::ComputePartDataNode2D(const unsigned nodcount,const tdouble3* nodpos
+  ,unsigned np,const tdouble3* pos,const tfloat3* nor
+  ,unsigned* partnodnum,tfloat3* partnodpos,tfloat3* partnodnor){
+  ComputePartDataNodeImpl(nodcount,nodpos,np,pos,nor,partnodnum,partnodpos,partnodnor,true);
+}
+
+//==============================================================================
+/// Computes particles data in beam from the closest segment of the current beam.
 //==============================================================================
 void JBeamPoints::ComputePartDataNode3D(const unsigned nodcount,const tdouble3* nodpos
   ,unsigned np,const tdouble3* pos,const tfloat3* nor
   ,unsigned* partnodnum,tfloat3* partnodpos,tfloat3* partnodnor)
 { 
-  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
-  const bool normals=(nor!=NULL && partnodnor!=NULL);
-  const tdouble3 p1=nodpos[0];
-  const tdouble3 p1vec=nodpos[1]-p1;
-  const tdouble3 plast=nodpos[nodcount-1];
-  const double dnode=fgeo::PointDist(p1vec);
-  if(dnode<=DBL_EPSILON) fun::Run_ExceptioonFun("Invalid node spacing (zero or too small).");
-  const double invdnode=1.0/dnode;
-  const tplane3d pla=fgeo::PlanePtVec(p1,p1vec);
-  const double dismax=fgeo::PlaneDistSign(pla,plast);
-  const double tolerance=dnode*0.000001;
-  tdouble3 vec1,vec2;
-  tdouble3 dir=fgeo::VecUnitary(plast-p1);
-  ComputeNodeVectors3D(0,nodcount,nodpos,dir,vec1,vec2);
-  const tplane3d plavec1=fgeo::PlanePtVec(p1,vec1);
-  const tplane3d plavec2=fgeo::PlanePtVec(p1,vec2);
-  const unsigned maxcn=(nodcount>=2)? nodcount-2u : 0u;
-  for(unsigned p=0;p<np;p++){
-    const tdouble3 ps=pos[p];
-    unsigned cn=0; double localz=0.0;
-    ComputeNodeIndexLocalZ(pla,dismax,tolerance,dnode,invdnode,maxcn,ps,cn,localz);
-    const double localx=fgeo::PlaneDistSign(plavec1,ps);
-    const double localy=fgeo::PlaneDistSign(plavec2,ps);
-    const tdouble3 psn=TDouble3(localx, localy, localz);
-    partnodpos[p]=ToTFloat3(psn);
-    partnodnum[p]=cn;
-
-    if(normals){
-      const tfloat3 nn=nor[p];
-      if(nn!=TFloat3(0)){
-        const tdouble3 psg=ps+ToTDouble3(nn);
-        const double distg=fgeo::PlaneDistSign(pla,psg);
-        const tdouble3 psgn=TDouble3(fgeo::PlaneDistSign(plavec1,psg)
-          ,fgeo::PlaneDistSign(plavec2,psg),(distg-dnode*double(cn))*invdnode);
-        partnodnor[p]=ToTFloat3(psgn);
-      }
-      else partnodnor[p]=TFloat3(FLT_MAX);
-    }
-  }
+  ComputePartDataNodeImpl(nodcount,nodpos,np,pos,nor,partnodnum,partnodpos,partnodnor,false);
 }
 //==============================================================================
 /// Computes current particles data starting from nodes positions
@@ -287,30 +427,22 @@ void JBeamPoints::ComputePartData2D(const unsigned nodcount,const tdouble3* nodp
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
   const bool normals=(nor!=NULL && partnodnor!=NULL);
   for(unsigned p=0;p<np;p++){
-    //const bool DG=(p==215);
     const tfloat3 pnp=partnodpos[p];
     const unsigned cn=partnodnum[p];
+    if(cn+1>=nodcount)fun::Run_ExceptioonFun("Beam particle segment id is out of range.");
     const tdouble3 pn1=nodpos[cn];
     const tdouble3 pn2=nodpos[cn+1];
     const tdouble3 pn1b=pn1+nodvec1[cn  ]*pnp.x;
     const tdouble3 pn2b=pn2+nodvec1[cn+1]*pnp.x;
     const tdouble3 ps=pn1b + (pn2b-pn1b)*pnp.z;
     pos[p]=ps;
-    //if(DG)printf("\nB-> pos[%d]:(%f,%f,%f) cn:%d dis0:%f dis1:%f\n",p,ps.x,ps.y,ps.z,cn,pnp.z,pnp.x);
     if(normals){
       const tfloat3 pnpg=partnodnor[p];
-      //if(DG)printf("B---> Normal: dis0:%f dis1:%f\n",pnpg.z,pnpg.x);
       if(pnpg.x!=FLT_MAX){
-        #ifdef BEAM_NORMALMODESMOOTH
-          const tdouble3 pn1bg=pn1+nodvec1[cn  ]*pnpg.x;
-          const tdouble3 pn2bg=pn2+nodvec1[cn+1]*pnpg.x;
-          const tdouble3 psg=pn1bg + (pn2bg-pn1bg)*pnpg.z;
-          nor[p]=ToTFloat3(psg-ps);
-        #else 
-          const tdouble3 v0=fgeo::VecUnitary(pn2b-pn1b);
-          const tdouble3 v1=TDouble3(v0.z,0,-v0.x);
-          nor[p]=ToTFloat3(v1*(pnpg.x-pnp.x) + v0*(pnpg.z-pnp.z));
-        #endif    
+        const tdouble3 pn1bg=pn1+nodvec1[cn  ]*pnpg.x;
+        const tdouble3 pn2bg=pn2+nodvec1[cn+1]*pnpg.x;
+        const tdouble3 psg=pn1bg + (pn2bg-pn1bg)*pnpg.z;
+        nor[p]=ToTFloat3(psg-ps);
       }
       else nor[p]=TFloat3(0,0,0);
     }
@@ -318,61 +450,40 @@ void JBeamPoints::ComputePartData2D(const unsigned nodcount,const tdouble3* nodp
 }
 
 //==============================================================================
-/// Computes the rotation on each node according to the displacement.
+/// Computes the rotation on each node according to the displacement in 2D.
 //==============================================================================
-void JBeamPoints::ComputeBeamRot(const unsigned nodcount,const tdouble3* nodinitpos
-  ,const tdouble3* nodpos,const tdouble3 size,double* beamrot,double* beamdx,bool simulate2d)
+void JBeamPoints::ComputeBeamRot2D(const unsigned nodcount,const tdouble3* nodinitpos
+  ,const tdouble3* nodpos,double* beamrot,double* beamdx)
 {
-  if(simulate2d)ComputeBeamRot2D(nodcount,nodinitpos,nodpos,size,beamrot,beamdx);
-  else{
-    tdouble3* beamrot3d=new tdouble3[nodcount];
-    ComputeBeamRot3D(nodcount,nodinitpos,nodpos,size,beamrot3d,beamdx);
-    for(unsigned idn=0;idn<nodcount;idn++)
-      beamrot[idn]=sqrt(beamrot3d[idn].y*beamrot3d[idn].y+beamrot3d[idn].z*beamrot3d[idn].z);
-    delete[] beamrot3d; beamrot3d=NULL;
-  }
+  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
+  if(!nodinitpos || !nodpos || !beamrot)fun::Run_ExceptioonFun("Invalid beam rotation input.");
+
+  std::vector<double> elemrot;
+  std::vector<double> elemdx;
+  ComputeElementRot2D(nodcount,nodinitpos,nodpos,elemrot,elemdx);
+  ComputeNodeRotFromElementRot2D(nodcount,elemrot,elemdx,beamrot,beamdx);
 }
 
 //==============================================================================
 /// Computes the rotation on each node according to the displacement in 2D.
 //==============================================================================
-void JBeamPoints::ComputeBeamRot2D(const unsigned nodcount,const tdouble3* nodinitpos
-  ,const tdouble3* nodpos,const tdouble3 size,double* beamrot,double* beamdx) 
+void JBeamPoints::ComputeBeamRot(const unsigned nodcount,const tdouble3* nodinitpos
+  ,const tdouble3* nodpos,double* beamrot,double* beamdx)
 {
-  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
-
-  //-Compute relative rotations for each node
-  for(unsigned idn=0;idn<nodcount;idn++) {
-    const tdouble3 pt=nodpos[idn]; //-Node position
-    const tdouble3 ptpre=(idn>0?         nodpos[idn-1]:pt); //-Previous node position
-    const tdouble3 ptpos=(idn+1<nodcount?nodpos[idn+1]:pt); //-Next node position
-    const tdouble3 pt0=nodinitpos[idn]; //-Next node position
-    const tdouble3 ptpre0=(idn>0         ?nodinitpos[idn-1]:pt0); //<Next initial node position
-    const tdouble3 ptpos0=(idn+1<nodcount?nodinitpos[idn+1]:pt); //-Next node position
-    const tdouble3 seg0=(idn>=nodcount-1? pt0-ptpre0: ptpos0-pt0);
-    tdouble3 axis0=fgeo::VecUnitary(seg0);
-    axis0.y=0.0;
-    if(fun::IsEqual(axis0,TDouble3(0),DBL_EPSILON))axis0=TDouble3(1,0,0);
-    axis0=fgeo::VecUnitary(axis0);
-    const tdouble3 trans0=TDouble3(-axis0.z,0.0,axis0.x);
-    double dx=fgeo::ProductScalar(seg0,axis0);
-    const double dz=fgeo::ProductScalar((idn>=nodcount-1? pt-ptpre: pt-ptpos),trans0);
-    dx=std::abs(dx);
-    double rphi=dx?std::asin(dz/dx):0;
-    if(fun::IsNAN(rphi)||fun::IsInfinity(rphi))rphi=0;
-    beamrot[idn]=rphi;
-    if(beamdx)beamdx [idn]=dx; 
-  }
+  ComputeBeamRot2D(nodcount,nodinitpos,nodpos,beamrot,beamdx);
 }
 
 //==============================================================================
 /// Computes the rotation on each node according to the displacement in 3D.
 //==============================================================================
 void JBeamPoints::ComputeBeamRot3D(const unsigned nodcount,const tdouble3* nodinitpos
-  ,const tdouble3* nodpos,const tdouble3 size,tdouble3* beamrot,double* beamdx)
+  ,const tdouble3* nodpos,tdouble3* beamrot,double* beamdx)
 {
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
-  const tdouble3 dir0=fgeo::VecUnitary(nodinitpos[nodcount-1]-nodinitpos[0]);
+  if(!nodinitpos || !nodpos || !beamrot)fun::Run_ExceptioonFun("Invalid beam rotation input.");
+  std::vector<tdouble3> vec1n(nodcount);
+  std::vector<tdouble3> vec2n(nodcount);
+  ComputeAllNodeVectors3D(nodcount,nodinitpos,vec1n.data(),vec2n.data());
   for(unsigned idn=0;idn<nodcount;idn++){
     const tdouble3 pt   =nodpos[idn];
     const tdouble3 ptpre=(idn>0?          nodpos[idn-1]:pt);
@@ -384,8 +495,12 @@ void JBeamPoints::ComputeBeamRot3D(const unsigned nodcount,const tdouble3* nodin
     const tdouble3 seg =(idn>=nodcount-1? pt -ptpre : ptpos -pt );
     const tdouble3 axis=fgeo::VecUnitary(seg0);
     tdouble3 vec1,vec2;
-    ComputeNodeVectors3D(idn,nodcount,nodinitpos,dir0,vec1,vec2);
+    vec1=ProjectSectionVector(vec1n[idn],axis);
+    if(!IsValidSectionVector(vec1))vec1=vec1n[idn];
+    vec2=ProjectSectionVector(vec2n[idn],axis);
+    if(!IsValidSectionVector(vec2))vec2=vec2n[idn];
     const double dx=fgeo::PointDist(seg0);
+    if(dx<=DBL_EPSILON)fun::Run_ExceptioonFun("Invalid node spacing (zero or too small).");
     const double sx=fgeo::ProductScalar(seg,axis);
     const double sy=fgeo::ProductScalar(seg,vec1);
     const double sz=fgeo::ProductScalar(seg,vec2);
@@ -399,447 +514,326 @@ void JBeamPoints::ComputeBeamRot3D(const unsigned nodcount,const tdouble3* nodin
 }
 
 //==============================================================================
-/// Computes the bending moment on each node according to the displacement.
+/// Computes 2D bending rotations from Chrono node rotations.
 //==============================================================================
-void JBeamPoints::ComputeBendingMoment(const unsigned nodcount,const tdouble3* nodinitpos
-  ,const tdouble3* nodpos,const bool paf,const bool pbf,const tdouble3 size
-  ,const double young,double* bendingm,bool simulate2d)
+void JBeamPoints::ComputeBeamRot2DFromNodeRot(const unsigned nodcount,const tdouble3* nodinitpos
+  ,const tdouble4* nodinitrot,const tdouble4* nodrot,double* beamrot,double* beamdx)
 {
-  if(simulate2d)ComputeBendingMoment2D(nodcount,nodinitpos,nodpos,paf,pbf,size,young,bendingm);
-  else{
-    tdouble3* bendingm3d=new tdouble3[nodcount];
-    ComputeBendingMoment3D(nodcount,nodinitpos,nodpos,paf,pbf,size,young,bendingm3d);
-    for(unsigned idn=0;idn<nodcount;idn++)
-      bendingm[idn]=sqrt(bendingm3d[idn].y*bendingm3d[idn].y+bendingm3d[idn].z*bendingm3d[idn].z);
-    delete[] bendingm3d; bendingm3d=NULL;
+  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
+  if(!nodinitpos || !nodinitrot || !nodrot || !beamrot)fun::Run_ExceptioonFun("Invalid beam rotation input.");
+  double refang=0.;
+  for(unsigned idn=0;idn<nodcount;idn++){
+    const tdouble3 pt0=nodinitpos[idn];
+    const tdouble3 ptpre0=(idn>0?          nodinitpos[idn-1]:pt0);
+    const tdouble3 ptpos0=(idn+1<nodcount? nodinitpos[idn+1]:pt0);
+    tdouble3 seg0=(idn>=nodcount-1? pt0-ptpre0: ptpos0-pt0);
+    tdouble3 axis0=fgeo::VecUnitary(seg0);
+    axis0.y=0.;
+    if(fun::IsEqual(axis0,TDouble3(0),DBL_EPSILON))axis0=TDouble3(1,0,0);
+    axis0=fgeo::VecUnitary(axis0);
+    const tdouble3 trans0=TDouble3(-axis0.z,0.,axis0.x);
+    double dx=fgeo::ProductScalar(seg0,axis0);
+    dx=std::abs(dx);
+    if(dx<=DBL_EPSILON)fun::Run_ExceptioonFun("Invalid node spacing (zero or too small).");
+
+    const tdouble4 qrel=ComputeRelativeNodeRotation(idn,nodrot,nodinitrot);
+    tdouble3 rtangent=QuatRotate(qrel,axis0);
+    rtangent.y=0.;
+    if(!IsValidSectionVector(rtangent))rtangent=axis0;
+    rtangent=fgeo::VecUnitary(rtangent);
+    double rphi=std::atan2(fgeo::ProductScalar(rtangent,trans0),fgeo::ProductScalar(rtangent,axis0));
+    if(idn)rphi=UnwrapAngle(rphi,refang);
+    refang=rphi;
+    beamrot[idn]=GetSafeValue(rphi);
+    if(beamdx)beamdx[idn]=dx;
   }
+}
+
+//==============================================================================
+/// Computes 3D bending rotations from Chrono node rotations.
+//==============================================================================
+void JBeamPoints::ComputeBeamRot3DFromNodeRot(const unsigned nodcount,const tdouble3* nodinitpos
+  ,const tdouble4* nodinitrot,const tdouble4* nodrot,tdouble3* beamrot,double* beamdx)
+{
+  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
+  if(!nodinitpos || !nodinitrot || !nodrot || !beamrot)fun::Run_ExceptioonFun("Invalid beam rotation input.");
+  std::vector<tdouble3> vec1n(nodcount);
+  std::vector<tdouble3> vec2n(nodcount);
+  ComputeAllNodeVectors3D(nodcount,nodinitpos,vec1n.data(),vec2n.data());
+  double refy=0.;
+  double refz=0.;
+  for(unsigned idn=0;idn<nodcount;idn++){
+    const tdouble3 pt0=nodinitpos[idn];
+    const tdouble3 ptpre0=(idn>0?          nodinitpos[idn-1]:pt0);
+    const tdouble3 ptpos0=(idn+1<nodcount? nodinitpos[idn+1]:pt0);
+    const tdouble3 seg0=(idn>=nodcount-1? pt0-ptpre0: ptpos0-pt0);
+    const tdouble3 axis0=fgeo::VecUnitary(seg0);
+    if(!IsValidSectionVector(axis0))fun::Run_ExceptioonFun("Invalid node spacing (zero or too small).");
+    tdouble3 vec1=ProjectSectionVector(vec1n[idn],axis0);
+    if(!IsValidSectionVector(vec1))vec1=vec1n[idn];
+    tdouble3 vec2=ProjectSectionVector(vec2n[idn],axis0);
+    if(!IsValidSectionVector(vec2))vec2=vec2n[idn];
+    const double dx=fgeo::PointDist(seg0);
+    if(dx<=DBL_EPSILON)fun::Run_ExceptioonFun("Invalid node spacing (zero or too small).");
+
+    const tdouble4 qrel=ComputeRelativeNodeRotation(idn,nodrot,nodinitrot);
+    tdouble3 rtangent=fgeo::VecUnitary(QuatRotate(qrel,axis0));
+    if(!IsValidSectionVector(rtangent))rtangent=axis0;
+    const double sx=fgeo::ProductScalar(rtangent,axis0);
+    double roty=std::atan2(fgeo::ProductScalar(rtangent,vec2),sx);
+    double rotz=-std::atan2(fgeo::ProductScalar(rtangent,vec1),sx);
+    if(idn){
+      roty=UnwrapAngle(roty,refy);
+      rotz=UnwrapAngle(rotz,refz);
+    }
+    refy=roty;
+    refz=rotz;
+    beamrot[idn]=TDouble3(0,GetSafeValue(roty),GetSafeValue(rotz));
+    if(beamdx)beamdx[idn]=dx;
+  }
+}
+
+//==============================================================================
+/// Computes the rotation on each node according to the displacement in 3D.
+//==============================================================================
+void JBeamPoints::ComputeBeamRot(const unsigned nodcount,const tdouble3* nodinitpos
+  ,const tdouble3* nodpos,tdouble3* beamrot,double* beamdx)
+{
+  ComputeBeamRot3D(nodcount,nodinitpos,nodpos,beamrot,beamdx);
 }
 
 //==============================================================================
 /// Computes the bending moment on each node according to the displacement in 2D.
 //==============================================================================
 void JBeamPoints::ComputeBendingMoment2D(const unsigned nodcount,const tdouble3* nodinitpos
-  ,const tdouble3* nodpos,const bool paf,const bool pbf,const tdouble3 size
-  ,const double young,double* bendingm) 
+  ,const tdouble3* nodpos,const bool paf,const bool pbf,const tdouble3 inertia
+  ,const double young,double* bendingm)
 {
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
+  if(!nodinitpos || !nodpos || !bendingm)fun::Run_ExceptioonFun("Invalid bending moment input.");
 
-  //-Arrays for beam rotations and displacement
-  double* beamrot=new double[nodcount];
-  double* beamdx =new double[nodcount];
-  memset(beamrot,0,sizeof(double)*nodcount);
-  memset(beamdx ,0,sizeof(double)*nodcount);
-
-  //-Compute rotations amd displacements.
-  ComputeBeamRot2D(nodcount,nodinitpos,nodpos,size,beamrot,beamdx);
-
-  // Beam along X-axis
-  const double sy=size.y; // width  (in Y)
-  const double sz=size.z; // height (in Z)
-
-  // Second moments of area for a rectangular section (Y-Z plane)
-  const double Iyy=sy*(sz*sz*sz)/12.0;  //<Bending about Y-axis
-  const double Izz=sz*(sy*sy*sy)/12.0;  //<Bending about Z-axis
-
-  //===================================
-  //----------------------------
-  //- Node A: Fixed
-  //- Node B: Free
-  //----------------------------
-  if(paf && !pbf){
-    //-Compute total rotations and bending moment.
-    for(int idn=nodcount-1;idn>=0;idn--){
-      //-Initial positions
-      const tdouble3 pt0   =nodinitpos[idn];                        //<Initial node position
-      const tdouble3 ptpre0=(idn>0         ?nodinitpos[idn-1]:pt0); //<Next initial node position
-      const tdouble3 ptpos0=(idn+1<nodcount?nodinitpos[idn+1]:pt0); //<Next initial node position
-      //-Node rotations
-      const double rot   =beamrot[idn];                         //<Node rotation
-      const double rotpre=(idn>0?          beamrot[idn-1]:rot); //<Previous node rotation
-      const double rotpos=(idn+1<nodcount? beamrot[idn+1]:rot); //<Next node rotation
-      double phi=(rot-rotpre); //<Converts relative rotations to total rotations along the beam (backward).
-      if(!idn           ) phi=paf?rotpos:0;
-      if(idn>=nodcount-1) phi=pbf?rotpre:0;
-      if(fun::IsNAN(phi)||fun::IsInfinity(phi))phi=0;
-      beamrot[idn]=phi;
-      const double dx=beamdx[idn];
-      const double k=young*Iyy/dx; //<Stiffness of the beam.
-      double bendnod=phi*k; //<Bending moment along the beam length.
-      if(!idn           ) bendnod=paf?bendnod*2:0;
-      if(idn>=nodcount-1) bendnod=pbf?bendnod*2:0;
-      if(fun::IsNAN(bendnod)||fun::IsInfinity(bendnod))bendnod=0;
-      bendingm[idn]=bendnod;
-    }
-    //-Interpolate
-    for(unsigned idn=0;idn<nodcount;idn++) {
-      //-Node rotations
-      const double bend =bendingm[idn];                         //<Node rotation
-      const double bendpre=(idn>0?          bendingm[idn-1]:bend); //<Previous node rotation
-      const double bendpos=(idn+1<nodcount? bendingm[idn+1]:bend); //<Next node rotation
-      double intbend=idn>=nodcount-1?(bend+bendpre)/2:(bend+bendpos)/2; //<Linear interpolation of the rotations.
-      if(fun::IsNAN(intbend)||fun::IsInfinity(intbend))intbend=0;
-      if(idn>=nodcount-1 && !pbf)intbend=0; 
-      bendingm[idn]=intbend;
-    }
-  }
-  //----------------------------
-  //- Node A: Free
-  //- Node B: Fixed
-  //----------------------------
-  if(!paf && pbf){
-    //-Compute total rotations and bending moment.
-    for(unsigned idn=0;idn<nodcount;idn++){
-      //-Initial positions
-      const tdouble3 pt0   =nodinitpos[idn];                        //<Initial node position
-      const tdouble3 ptpre0=(idn>0         ?nodinitpos[idn-1]:pt0); //<Next initial node position
-      const tdouble3 ptpos0=(idn+1<nodcount?nodinitpos[idn+1]:pt0); //<Next initial node position
-      //-Node rotations
-      const double rot   =beamrot[idn];                         //<Node rotation
-      const double rotpre=(idn>0?          beamrot[idn-1]:rot); //<Previous node rotation
-      const double rotpos=(idn+1<nodcount? beamrot[idn+1]:rot); //<Next node rotation
-      double phi=-(rot-rotpos); //<Converts relative rotations to total rotations along the beam (backward). //Negative because it goes on the contrary direction.
-      if(!idn           ) phi=paf?rotpos:0;
-      if(idn>=nodcount-1) phi=pbf?rotpre:0;
-      if(fun::IsNAN(phi)||fun::IsInfinity(phi))phi=0;
-      beamrot[idn]=phi;
-      const double dx=beamdx[idn];
-      const double k=young*Iyy/dx; //<Stiffness of the beam.
-      double bendnod=phi*k; //<Bending moment along the beam length.
-      if(!idn           ) bendnod=paf?bendnod*2:0;
-      if(idn>=nodcount-1) bendnod=pbf?bendnod*2:0;
-      if(fun::IsNAN(bendnod)||fun::IsInfinity(bendnod))bendnod=0;
-      bendingm[idn]=bendnod;
-    }
-    //-Interpolate
-    for(unsigned idn=0;idn<nodcount;idn++) {
-      //-Node rotations
-      const double bend =bendingm[idn];                         //<Node rotation
-      const double bendpre=(idn>0?          bendingm[idn-1]:bend); //<Previous node rotation
-      const double bendpos=(idn+1<nodcount? bendingm[idn+1]:bend); //<Next node rotation
-      double intbend=idn>=nodcount-1?(bend+bendpre)/2:(bend+bendpos)/2; //<Linear interpolation of the rotations.
-      if(fun::IsNAN(intbend)||fun::IsInfinity(intbend))intbend=0;
-      if(!idn && !pbf)intbend=0; 
-      bendingm[idn]=intbend;
-    }
-  }
-  //----------------------------
-  //- Node A: Fixed
-  //- Node B: Fixed
-  //----------------------------
-  else if(paf && pbf){
-    //-Compute total rotations and bending moment.
-    {
-      //-From the middle to the first element (backward)
-      for(int idn=nodcount/2;idn>=0;idn--){
-        //-Initial positions
-        const tdouble3 pt0   =nodinitpos[idn];                        //<Initial node position
-        const tdouble3 ptpre0=(idn>0         ?nodinitpos[idn-1]:pt0); //<Next initial node position
-        const tdouble3 ptpos0=(idn+1<nodcount?nodinitpos[idn+1]:pt0); //<Next initial node position
-        //-Node rotations
-        const double rot   =beamrot[idn];                         //<Node rotation
-        const double rotpre=(idn>0?          beamrot[idn-1]:rot); //<Previous node rotation
-        const double rotpos=(idn+1<nodcount? beamrot[idn+1]:rot); //<Next node rotation
-        double phi=(rot-rotpre); //<Converts relative rotations to total rotations along the beam (backward).
-        if(!idn           ) phi=paf?rotpos*2:0;
-        if(idn>=nodcount-1) phi=pbf?rotpre*2:0;
-        if(fun::IsNAN(phi)||fun::IsInfinity(phi))phi=0;
-        beamrot[idn]=phi;
-        const double dx=beamdx[idn];
-        const double k=young*Iyy/dx; //<Stiffness of the beam.
-        double bendnod=phi*k; //<Bending moment along the beam length.
-        if(!idn           ) bendnod=paf?bendnod*2:0;
-        if(idn>=nodcount-1) bendnod=pbf?bendnod*2:0;
-        if(fun::IsNAN(bendnod)||fun::IsInfinity(bendnod))bendnod=0;
-        bendingm[idn]=bendnod;
-      }
-      //-From the middle to the las element (forward)
-      for(unsigned idn=nodcount/2+1;idn<nodcount;idn++){
-        //-Initial positions
-        const tdouble3 pt0   =nodinitpos[idn];                        //<Initial node position
-        const tdouble3 ptpre0=(idn>0         ?nodinitpos[idn-1]:pt0); //<Next initial node position
-        const tdouble3 ptpos0=(idn+1<nodcount?nodinitpos[idn+1]:pt0); //<Next initial node position
-        //-Node rotations
-        const double rot   =beamrot[idn];                         //<Node rotation
-        const double rotpre=(idn>0?          beamrot[idn-1]:rot); //<Previous node rotation
-        const double rotpos=(idn+1<nodcount? beamrot[idn+1]:rot); //<Next node rotation
-        double phi=-(rot-rotpos); //<Converts relative rotations to total rotations along the beam (backward).
-        if(!idn           ) phi=paf?rotpos*2:0;
-        if(idn>=nodcount-1) phi=pbf?rotpre*2:0;
-        if(fun::IsNAN(phi)||fun::IsInfinity(phi))phi=0;
-        beamrot[idn]=phi;
-        const double dx=beamdx[idn];
-        const double k=young*Iyy/dx; //<Stiffness of the beam.
-        double bendnod=phi*k; //<Bending moment along the beam length.
-        if(!idn           ) bendnod=paf?bendnod*2:0;
-        if(idn>=nodcount-1) bendnod=pbf?bendnod*2:0;
-        if(fun::IsNAN(bendnod)||fun::IsInfinity(bendnod))bendnod=0;
-        bendingm[idn]=bendnod;
-      }
-      //-Interpolate bending moments.
-      for(unsigned idn=0;idn<nodcount;idn++) {
-        //-Node rotations
-        const double bend =bendingm[idn];                         //<Node rotation
-        const double bendpre=(idn>0?          bendingm[idn-1]:bend); //<Previous node rotation
-        const double bendpos=(idn+1<nodcount? bendingm[idn+1]:bend); //<Next node rotation
-        double intbend=idn>=nodcount-1?(bend+bendpre)/2:(bend+bendpos)/2; //<Linear interpolation of the rotations.
-        if(fun::IsNAN(intbend)||fun::IsInfinity(intbend))intbend=0;
-        if(idn>=nodcount-1 && !pbf)intbend=0; 
-        bendingm[idn]=intbend;
-      }
-    }
-  }
-  //----------------------------
-  //- Node A: Free
-  //- Node B: Free
-  //----------------------------
-  if(!paf && !pbf){
-    //-Compute total rotations and bending moment.
-    {
-      //-From the middle to the first element (backward)
-      for(int idn=nodcount/2;idn>=0;idn--){
-        //-Initial positions
-        const tdouble3 pt0   =nodinitpos[idn];                        //<Initial node position
-        const tdouble3 ptpre0=(idn>0         ?nodinitpos[idn-1]:pt0); //<Next initial node position
-        const tdouble3 ptpos0=(idn+1<nodcount?nodinitpos[idn+1]:pt0); //<Next initial node position
-        //-Node rotations
-        const double rot   =beamrot[idn];                         //<Node rotation
-        const double rotpre=(idn>0?          beamrot[idn-1]:rot); //<Previous node rotation
-        const double rotpos=(idn+1<nodcount? beamrot[idn+1]:rot); //<Next node rotation
-        double phi=(rot-rotpre); //<Converts relative rotations to total rotations along the beam (backward).
-        if(!idn           ) phi=paf?rotpos*2:0;
-        if(idn>=nodcount-1) phi=pbf?rotpre*2:0;
-        if(fun::IsNAN(phi)||fun::IsInfinity(phi))phi=0;
-        beamrot[idn]=phi;
-        const double dx=beamdx[idn];
-        const double k=young*Iyy/dx; //<Stiffness of the beam.
-        double bendnod=phi*k; //<Bending moment along the beam length.
-        if(!idn           ) bendnod=paf?bendnod*2:0;
-        if(idn>=nodcount-1) bendnod=pbf?bendnod*2:0;
-        if(fun::IsNAN(bendnod)||fun::IsInfinity(bendnod))bendnod=0;
-        bendingm[idn]=bendnod;
-      }
-      //-From the middle to the las element (forward)
-      for(unsigned idn=nodcount/2+1;idn<nodcount;idn++){
-        //-Initial positions
-        const tdouble3 pt0   =nodinitpos[idn];                        //<Initial node position
-        const tdouble3 ptpre0=(idn>0         ?nodinitpos[idn-1]:pt0); //<Previous initial node position
-        const tdouble3 ptpos0=(idn+1<nodcount?nodinitpos[idn+1]:pt0); //<Next initial node position
-        //-Node rotations
-        const double rot   =beamrot[idn];                         //<Node rotation
-        const double rotpre=(idn>0?          beamrot[idn-1]:rot); //<Previous node rotation
-        const double rotpos=(idn+1<nodcount? beamrot[idn+1]:rot); //<Next node rotation
-        double phi=-(rot-rotpos); //<Converts relative rotations to total rotations along the beam (backward).
-        if(!idn           ) phi=paf?rotpos*2:0;
-        if(idn>=nodcount-1) phi=pbf?rotpre*2:0;
-        if(fun::IsNAN(phi)||fun::IsInfinity(phi))phi=0;
-        beamrot[idn]=phi;
-        const double dx=beamdx[idn];
-        const double k=young*Iyy/dx; //<Stiffness of the beam.
-        double bendnod=phi*k; //<Bending moment along the beam length.
-        if(!idn           ) bendnod=paf?bendnod*2:0;
-        if(idn>=nodcount-1) bendnod=pbf?bendnod*2:0;
-        if(fun::IsNAN(bendnod)||fun::IsInfinity(bendnod))bendnod=0;
-        bendingm[idn]=bendnod;
-      }
-      //-Interpolate bending moments.
-      for(unsigned idn=0;idn<nodcount;idn++) {
-        //-Node rotations
-        const double bend =bendingm[idn];                         //<Node rotation
-        const double bendpre=(idn>0?          bendingm[idn-1]:bend); //<Previous node rotation
-        const double bendpos=(idn+1<nodcount? bendingm[idn+1]:bend); //<Next node rotation
-        double intbend=idn>=nodcount-1?(bend+bendpre)/2:(bend+bendpos)/2; //<Linear interpolation of the rotations.
-        if(fun::IsNAN(intbend)||fun::IsInfinity(intbend))intbend=0;
-        if(!idn            && !paf)intbend=0; 
-        if(idn>=nodcount-1 && !pbf)intbend=0; 
-        bendingm[idn]=intbend;
-      }
-    }
-  }
-
-  //-For debug
-  //if(1){
-  //  for(unsigned idn=0;idn<nodcount;idn++) {
-  //    const tdouble3 pt=nodpos[idn]; //-Node position
-  //    const double rot=beamrot[idn]; //-Node position
-  //    const double bmoment=bendingm[idn]; //-Node position
-  //    printf("Data for node: %d\n",idn);
-  //    printf("   POS: (%s) \n",fun::Double3gStr(pt).c_str());
-  //    printf("   ROT: (%g) \n",rot);
-  //    printf("   bmoment=%g \n\n",bmoment);
-  //  }
-  //  getchar();
-  //}
-  delete[] beamrot; beamrot=NULL;
-  delete[] beamdx;  beamdx=NULL;
+  //-2D beams are evaluated in the XZ plane. bendingm2D is the moment
+  // associated with inertia.y, and relpos.z is the stress lever arm.
+  std::vector<double> beamrot(nodcount,0.);
+  std::vector<double> beamdx(nodcount,0.);
+  ComputeBeamRot2D(nodcount,nodinitpos,nodpos,beamrot.data(),beamdx.data());
+  ComputeBendingMomentComponent(nodcount,paf,pbf,young,inertia.y,beamdx.data(),beamrot.data(),bendingm);
 }
 
 //==============================================================================
 /// Computes biaxial bending moment on each node according to the displacement in 3D.
 //==============================================================================
 void JBeamPoints::ComputeBendingMoment3D(const unsigned nodcount,const tdouble3* nodinitpos
-  ,const tdouble3* nodpos,const bool paf,const bool pbf,const tdouble3 size
+  ,const tdouble3* nodpos,const bool paf,const bool pbf,const tdouble3 inertia
   ,const double young,tdouble3* bendingm)
 {
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
-  tdouble3* beamrot=new tdouble3[nodcount];
-  double* beamdx=new double[nodcount];
-  double* roty=new double[nodcount];
-  double* rotz=new double[nodcount];
-  double* bendy=new double[nodcount];
-  double* bendz=new double[nodcount];
-  memset(beamrot,0,sizeof(tdouble3)*nodcount);
-  memset(beamdx ,0,sizeof(double  )*nodcount);
-  memset(roty   ,0,sizeof(double  )*nodcount);
-  memset(rotz   ,0,sizeof(double  )*nodcount);
-  memset(bendy  ,0,sizeof(double  )*nodcount);
-  memset(bendz  ,0,sizeof(double  )*nodcount);
+  if(!nodinitpos || !nodpos || !bendingm)fun::Run_ExceptioonFun("Invalid bending moment input.");
 
-  ComputeBeamRot3D(nodcount,nodinitpos,nodpos,size,beamrot,beamdx);
+  //-3D beams use tangent as longitudinal axis. bendingm.y is associated with
+  // inertia.y and bendingm.z with inertia.z.
+  std::vector<tdouble3> beamrot(nodcount,TDouble3(0));
+  std::vector<double> beamdx(nodcount,0.);
+  std::vector<double> roty(nodcount,0.);
+  std::vector<double> rotz(nodcount,0.);
+  std::vector<double> bendy(nodcount,0.);
+  std::vector<double> bendz(nodcount,0.);
+
+  ComputeBeamRot3D(nodcount,nodinitpos,nodpos,beamrot.data(),beamdx.data());
   for(unsigned idn=0;idn<nodcount;idn++){
     roty[idn]=beamrot[idn].y;
     rotz[idn]=beamrot[idn].z;
   }
 
-  const double sy=size.y;
-  const double sz=size.z;
-  const double Iyy=sy*(sz*sz*sz)/12.0;
-  const double Izz=sz*(sy*sy*sy)/12.0;
-  ComputeBendingMomentComponent(nodcount,paf,pbf,young,Iyy,beamdx,roty,bendy);
-  ComputeBendingMomentComponent(nodcount,paf,pbf,young,Izz,beamdx,rotz,bendz);
+  ComputeBendingMomentComponent(nodcount,paf,pbf,young,inertia.y,beamdx.data(),roty.data(),bendy.data());
+  ComputeBendingMomentComponent(nodcount,paf,pbf,young,inertia.z,beamdx.data(),rotz.data(),bendz.data());
   for(unsigned idn=0;idn<nodcount;idn++)bendingm[idn]=TDouble3(0,bendy[idn],bendz[idn]);
-
-  delete[] beamrot; beamrot=NULL;
-  delete[] beamdx;  beamdx =NULL;
-  delete[] roty;    roty   =NULL;
-  delete[] rotz;    rotz   =NULL;
-  delete[] bendy;   bendy  =NULL;
-  delete[] bendz;   bendz  =NULL;
 }
 
 //==============================================================================
-/// Computes the stress on a particle according to the bending moment of each node.
+/// Computes bending moment using Chrono node rotations in 2D.
 //==============================================================================
-//void JBeamPoints::ComputeBeamStress(const unsigned nodcount,const unsigned idn,const double* bendingm,const tdouble3 posp
-//  ,const tdouble3 size,const tfloat3 relpos,double &beamstress,bool simulate2d)
-//{
-//  if(simulate2d)ComputeBeamStress2D(nodcount,idn,bendingm,posp,size,relpos,beamstress);
-//  else ComputeBeamStress3D(nodcount,idn,(const tdouble3*)bendingm,posp,size,relpos,beamstress);
-//}
+void JBeamPoints::ComputeBendingMoment2DFromNodeRot(const unsigned nodcount
+  ,const tdouble3* nodinitpos,const tdouble4* nodinitrot,const tdouble4* nodrot
+  ,const bool paf,const bool pbf,const tdouble3 inertia,const double young
+  ,double* bendingm)
+{
+  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
+  if(!nodinitpos || !nodinitrot || !nodrot || !bendingm)fun::Run_ExceptioonFun("Invalid bending moment input.");
+
+  std::vector<double> beamrot(nodcount,0.);
+  std::vector<double> beamdx(nodcount,0.);
+  ComputeBeamRot2DFromNodeRot(nodcount,nodinitpos,nodinitrot,nodrot,beamrot.data(),beamdx.data());
+  ComputeBendingMomentComponent(nodcount,paf,pbf,young,inertia.y,beamdx.data(),beamrot.data(),bendingm);
+}
+
+//==============================================================================
+/// Computes biaxial bending moment using Chrono node rotations in 3D.
+//==============================================================================
+void JBeamPoints::ComputeBendingMoment3DFromNodeRot(const unsigned nodcount
+  ,const tdouble3* nodinitpos,const tdouble4* nodinitrot,const tdouble4* nodrot
+  ,const bool paf,const bool pbf,const tdouble3 inertia,const double young
+  ,tdouble3* bendingm)
+{
+  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
+  if(!nodinitpos || !nodinitrot || !nodrot || !bendingm)fun::Run_ExceptioonFun("Invalid bending moment input.");
+
+  std::vector<tdouble3> beamrot(nodcount,TDouble3(0));
+  std::vector<double> beamdx(nodcount,0.);
+  std::vector<double> roty(nodcount,0.);
+  std::vector<double> rotz(nodcount,0.);
+  std::vector<double> bendy(nodcount,0.);
+  std::vector<double> bendz(nodcount,0.);
+
+  ComputeBeamRot3DFromNodeRot(nodcount,nodinitpos,nodinitrot,nodrot,beamrot.data(),beamdx.data());
+  for(unsigned idn=0;idn<nodcount;idn++){
+    roty[idn]=beamrot[idn].y;
+    rotz[idn]=beamrot[idn].z;
+  }
+  ComputeBendingMomentComponent(nodcount,paf,pbf,young,inertia.y,beamdx.data(),roty.data(),bendy.data());
+  ComputeBendingMomentComponent(nodcount,paf,pbf,young,inertia.z,beamdx.data(),rotz.data(),bendz.data());
+  for(unsigned idn=0;idn<nodcount;idn++)bendingm[idn]=TDouble3(0,bendy[idn],bendz[idn]);
+}
+
+//==============================================================================
+/// Computes the stress on a particle according to the bending moment of each node. in 2D.
+/// 2D convention: beam lies in XZ, Y is out of plane. relpos.x=s is the
+/// longitudinal coordinate in the segment and relpos.z is the section lever arm.
+//==============================================================================
+void JBeamPoints::ComputeBeamStress2D(const unsigned nodcount,const unsigned idn
+  ,const double* bendingm,const tdouble3 posp,const tdouble3 inertia
+  ,const tfloat3 relpos,double &beamstress)
+{
+  (void)posp;
+  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
+  if(!bendingm)fun::Run_ExceptioonFun("Invalid bending moment input.");
+  const unsigned seg=idn;
+  if(seg+1>=nodcount) fun::Run_ExceptioonFun("Beam stress segment id is out of range.");
+
+  //-relpos format for stress: x=s along segment, y=local y, z=local z.
+  // Do not pass partnodpos here; partnodpos uses x/y=offsets and z=s.
+  //-Expected formula:
+  // M = bendingm[seg] + s * (bendingm[seg+1] - bendingm[seg])
+  // stress = -M * z / inertia.y
+  const double s=relpos.x;
+  const double y=relpos.y;
+  const double z=relpos.z;
+  (void)y;
+  if(!IsFiniteValue(s)||!IsFiniteValue(z))  fun::Run_ExceptioonFun("Beam stress local coordinate is invalid.");
+  if(s<-1e-6 || s>1.+1e-6) fun::Run_ExceptioonFun("Beam stress local coordinate is out of range.");
+  const double sc=ClampBeamSegmentS(s,1e-6,"Beam stress local coordinate is out of range.");
+  const double bend=bendingm[seg];
+  const double bendpos=bendingm[seg+1];
+  const double bendp=bend+sc*(bendpos-bend);
+  const double Iyy=inertia.y;
+  beamstress=GetCleanStressValue(Iyy? -bendp/Iyy*z: 0.);
+}
 
 //==============================================================================
 /// Computes the stress on a particle according to the bending moment of each node. in 2D.
 //==============================================================================
-void JBeamPoints::ComputeBeamStress2D(const unsigned nodcount,const unsigned idn
-  ,const double* bendingm,const tdouble3 posp,const tdouble3 size
+void JBeamPoints::ComputeBeamStress(const unsigned nodcount,const unsigned idn
+  ,const double* bendingm,const tdouble3 posp,const tdouble3 inertia
   ,const tfloat3 relpos,double &beamstress)
 {
+  ComputeBeamStress2D(nodcount,idn,bendingm,posp,inertia,relpos,beamstress);
+}
+
+//==============================================================================
+/// Computes the stress on a particle according to biaxial bending moment in 3D.
+/// 3D convention: tangent is longitudinal, relpos.y follows vec1 and relpos.z
+/// follows vec2. inertia.y is paired with relpos.z, inertia.z with relpos.y.
+//==============================================================================
+void JBeamPoints::ComputeBeamStress3D(const unsigned nodcount,const unsigned idn
+  ,const tdouble3* bendingm,const tdouble3 posp,const tdouble3 inertia
+  ,const tfloat3 relpos,double &beamstress)
+{
+  (void)posp;
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
-  if(idn<0 || idn>=nodcount)fun::Run_ExceptioonFun("Not enough idn is out of the range.");
+  if(!bendingm)fun::Run_ExceptioonFun("Invalid bending moment input.");
+  const unsigned seg=idn;
+  if(seg+1>=nodcount) fun::Run_ExceptioonFun("Beam stress segment id is out of range.");
 
-  //-Current rotations
-  const double bend   =bendingm[idn];                         //<Node rotation
-  const double bendpos=(idn+1<nodcount?bendingm[idn+1]:bend); //<Next node rotation
-  //-Linear interpolation of the angle for a particle.
-  const double bendp=bend+relpos.x*(bendpos-bend); //<Interpolate angle.
-  //-Computes the distances.
-  const double dz=relpos.z; //<Distance in Z to the axis.
-  //-Gets the size of the beam.
-  const double sx=size.x;
-  const double sy=size.y;
-  const double sz=size.z;
-  //-Computes the moments of inertia.
-  const double Ixx=sx*(sz*sz*sz)/12; //<First moment of inertia
-  const double Iyy=sy*(sz*sz*sz)/12; //<Second moment of inertia
-  const double Izz=sz*(sx*sx*sx)/12; //<Third moment of inertia
-  //-Computes the stess.
-  beamstress=Iyy?-bendp/Iyy*dz:0;//<Beam stress
-  if(fun::IsInfinity(beamstress)||fun::IsNAN(beamstress))beamstress=0;
-
-  //-For debug
-  //if(1){
-  //  if(beamstress){
-  //    printf("Data for particle: %s\n",fun::Double3gStr(posp).c_str());
-  //    printf("   bend: (%g,%g) \n",bend,bendpos);
-  //    printf("   posp: (%s) \n",fun::Double3gStr(posp).c_str());
-  //    printf("   relpos: (%s) \n",fun::Float3gStr(relpos).c_str());
-  //    printf("   sx=%g, sy=%g, sz=%g \n",sx,sy,sz);
-  //    printf("   Ixx=%g, Iyy=%g, Izz=%g \n",Ixx,Iyy,Izz);
-  //    printf("   dz=%g, beamstress=%g \n\n",dz,beamstress);
-  //    getchar();
-  //  }
-  //}
+  //-relpos format for stress: x=s along segment, y=local y, z=local z.
+  // Do not pass partnodpos here; partnodpos uses x/y=offsets and z=s.
+  //-Expected formula:
+  // M = bendingm[seg] + s * (bendingm[seg+1] - bendingm[seg])
+  // stress = -M.y * z / inertia.y + M.z * y / inertia.z
+  const double s=relpos.x;
+  const double y=relpos.y;
+  const double z=relpos.z;
+  if(!IsFiniteValue(s)||!IsFiniteValue(y)||!IsFiniteValue(z)) fun::Run_ExceptioonFun("Beam stress local coordinate is invalid.");
+  if(s<-1e-6 || s>1.+1e-6) fun::Run_ExceptioonFun("Beam stress local coordinate is out of range.");
+  const double sc=ClampBeamSegmentS(s,1e-6,"Beam stress local coordinate is out of range.");
+  const tdouble3 bend=bendingm[seg];
+  const tdouble3 bendpos=bendingm[seg+1];
+  const tdouble3 bendp=bend+(bendpos-bend)*sc;
+  const double Iyy=inertia.y;
+  const double Izz=inertia.z;
+  const double stressy=(Iyy? -bendp.y/Iyy*z: 0.);
+  const double stressz=(Izz?  bendp.z/Izz*y: 0.);
+  beamstress=GetCleanStressValue(stressy+stressz);
 }
 
 //==============================================================================
 /// Computes the stress on a particle according to biaxial bending moment in 3D.
 //==============================================================================
-void JBeamPoints::ComputeBeamStress3D(const unsigned nodcount,const unsigned idn
-  ,const tdouble3* bendingm,const tdouble3 posp,const tdouble3 size
+void JBeamPoints::ComputeBeamStress(const unsigned nodcount,const unsigned idn
+  ,const tdouble3* bendingm,const tdouble3 posp,const tdouble3 inertia
   ,const tfloat3 relpos,double &beamstress)
 {
-  if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
-  if(idn>=nodcount)fun::Run_ExceptioonFun("Node id is out of the range.");
-
-  const tdouble3 bend   =bendingm[idn];
-  const tdouble3 bendpos=(idn+1<nodcount? bendingm[idn+1]: bend);
-  const double s=relpos.x;
-  const tdouble3 bendp=bend+(bendpos-bend)*s;
-
-  const double y=relpos.y;
-  const double z=relpos.z;
-  const double sy=size.y;
-  const double sz=size.z;
-  const double Iyy=sy*(sz*sz*sz)/12.0;
-  const double Izz=sz*(sy*sy*sy)/12.0;
-  const double stressy=(Iyy? -bendp.y/Iyy*z: 0.);
-  const double stressz=(Izz?  bendp.z/Izz*y: 0.);
-  beamstress=stressy+stressz;
-  if(fun::IsInfinity(beamstress)||fun::IsNAN(beamstress))beamstress=0;
+  ComputeBeamStress3D(nodcount,idn,bendingm,posp,inertia,relpos,beamstress);
 }
 
 //==============================================================================
-/// Computes the the relative position of a given particle to the beam axis.
+/// Computes the relative position of a given particle to the beam axis for stress.
+/// relpos format: x=s, y=local y and z=local z. This intentionally differs from
+/// partnodpos, whose x/y are section offsets and z is the longitudinal coordinate.
 //==============================================================================
 void JBeamPoints::ComputePartRelPos(const unsigned nodcount,const tdouble3* nodpos
   ,const unsigned np,const unsigned* partnodnum,const tdouble3* initpos,tfloat3* relpos
   ,bool simulate2d)
 {
   if(nodcount<2)fun::Run_ExceptioonFun("Not enough nodes available.");
-  if(!simulate2d){
-    const tdouble3 dir=fgeo::VecUnitary(nodpos[nodcount-1]-nodpos[0]);
-    for(unsigned p=0;p<np;p++){
-      const tdouble3 posp=initpos[p];
-      const unsigned idn=partnodnum[p];
-      const tdouble3 pt=nodpos[idn];
-      const tdouble3 ptpos=(idn+1<nodcount? nodpos[idn+1]: pt);
-      const tdouble3 axis=fgeo::VecUnitary(ptpos-pt);
-      tdouble3 vec1,vec2;
-      ComputeNodeVectors3D(idn,nodcount,nodpos,dir,vec1,vec2);
-      const tdouble3 r=posp-pt;
-      const double seglen=fgeo::PointDist(ptpos-pt);
-      const double s=(seglen? fgeo::ProductScalar(r,axis)/seglen: 0.);
-      relpos[p]=TFloat3(float(s),float(fgeo::ProductScalar(r,vec1)),float(fgeo::ProductScalar(r,vec2)));
-    }
-    return;
-  }
+  if(!nodpos || !partnodnum || !initpos || !relpos)fun::Run_ExceptioonFun("Invalid beam particle relative-position input.");
+  std::vector<tdouble3> vec1n(nodcount);
+  std::vector<tdouble3> vec2n(nodcount);
+  if(simulate2d)ComputeAllNodeVectors2D(nodcount,nodpos,vec1n.data(),vec2n.data());
+  else          ComputeAllNodeVectors3D(nodcount,nodpos,vec1n.data(),vec2n.data());
+
   for(unsigned p=0;p<np;p++) {
     //-Particle data.
     const tdouble3 posp=initpos[p];   //<Particle position.
     const unsigned idn=partnodnum[p]; //<Node id.
+    if(idn+1>=nodcount)fun::Run_ExceptioonFun("Beam particle segment id is out of range.");
 
     //-Current positions
     const tdouble3 pt   =nodpos[idn];                        //<Node position
-    const tdouble3 ptpos=(idn+1<nodcount? nodpos[idn+1]:pt); //<Next node position
-    const double tol=1e-5;//<Tolerance to set 0
-    tdouble3 axis=fgeo::VecUnitary(ptpos-pt);
-    axis.y=0.0;
-    if(fun::IsEqual(axis,TDouble3(0),DBL_EPSILON))axis=TDouble3(1,0,0);
-    axis=fgeo::VecUnitary(axis);
-    const tdouble3 trans=TDouble3(-axis.z,0.0,axis.x);
+    const tdouble3 ptpos=nodpos[idn+1];                       //<Next node position
+    const tdouble3 chord=ptpos-pt;
+    double seglen=fgeo::PointsDist(pt,ptpos);
+    if(simulate2d){
+      const tdouble3 chordxz=TDouble3(chord.x,0.,chord.z);
+      seglen=fgeo::PointDist(chordxz);
+    }
+    if(seglen<=DBL_EPSILON)fun::Run_ExceptioonFun("Invalid node spacing (zero or too small).");
     const tdouble3 r=posp-pt;
-    const double seglen=fgeo::ProductScalar(ptpos-pt,axis);
-    tfloat3 relp=TFloat3(float(seglen? fgeo::ProductScalar(r,axis)/seglen: 0.)
-      ,float(posp.y-pt.y),float(fgeo::ProductScalar(r,trans)));
+    tdouble3 axis=fgeo::VecUnitary(simulate2d? TDouble3(chord.x,0.,chord.z): chord);
+    if(!IsValidSectionVector(axis))axis=TDouble3(1,0,0);
+    const double sraw=fgeo::ProductScalar(r,axis)/seglen;
+    const double s=ClampBeamSegmentS(sraw,1e-5,"Beam particle local coordinate is out of range.");
+    const tdouble3 center=pt+chord*s;
+    tdouble3 tangent,vec1,vec2;
+    ComputeSegmentLocalFrame(idn,nodcount,nodpos,vec1n.data(),vec2n.data(),s,simulate2d,tangent,vec1,vec2);
+    const tdouble3 rel=posp-center;
+
+    //-relpos is stress-local: x=s, y=local y, z=local z.
+    // 2D: local z is the transverse lever arm in XZ; local y is out of plane.
+    // 3D: local y follows vec1, local z follows vec2.
+    tfloat3 relp=(simulate2d?
+      TFloat3(float(s),float(posp.y-center.y),float(fgeo::ProductScalar(rel,vec1))):
+      TFloat3(float(s),float(fgeo::ProductScalar(rel,vec1)),float(fgeo::ProductScalar(rel,vec2))));
+    const double tol=1e-5;//<Tolerance to set 0
     relp.x=std::abs(relp.x)<tol?0:relp.x;
     relp.y=std::abs(relp.y)<tol?0:relp.y;
     relp.z=std::abs(relp.z)<tol?0:relp.z;
@@ -860,4 +854,474 @@ void JBeamPoints::ComputeNodeIndexLocalZ(const tplane3d &pla,const double dismax
   if(cn > maxcn) cn=maxcn;
   localz=(dist-dnode*(double)cn) * invdnode;
   if(localz < 0.0) localz=0.0; else if(localz>1.0) localz=1.0;
+}
+
+//==============================================================================
+/// Normalizes a quaternion stored as (e0,e1,e2,e3).
+//==============================================================================
+tdouble4 JBeamPoints::QuatNormalize(const tdouble4& q){
+  const double qmod=sqrt(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w);
+  return(qmod>DBL_EPSILON? TDouble4(q.x/qmod,q.y/qmod,q.z/qmod,q.w/qmod): TDouble4(1,0,0,0));
+}
+
+//==============================================================================
+/// Returns the conjugate of a quaternion stored as (e0,e1,e2,e3).
+//==============================================================================
+tdouble4 JBeamPoints::QuatConjugate(const tdouble4& q){
+  return(TDouble4(q.x,-q.y,-q.z,-q.w));
+}
+
+//==============================================================================
+/// Multiplies two quaternions stored as (e0,e1,e2,e3).
+//==============================================================================
+tdouble4 JBeamPoints::QuatMultiply(const tdouble4& a,const tdouble4& b){
+  return(TDouble4(
+    a.x*b.x - a.y*b.y - a.z*b.z - a.w*b.w,
+    a.x*b.y + a.y*b.x + a.z*b.w - a.w*b.z,
+    a.x*b.z - a.y*b.w + a.z*b.x + a.w*b.y,
+    a.x*b.w + a.y*b.z - a.z*b.y + a.w*b.x));
+}
+
+//==============================================================================
+/// Returns a vector projected on the plane normal to tangent.
+//==============================================================================
+tdouble3 JBeamPoints::ProjectSectionVector(const tdouble3& v,const tdouble3& tangent){
+  return(fgeo::VecUnitary(v-tangent*fgeo::ProductScalar(v,tangent)));
+}
+
+//==============================================================================
+/// Returns whether the vector is usable as a section axis.
+//==============================================================================
+bool JBeamPoints::IsValidSectionVector(const tdouble3& v){
+  return(!fun::IsEqual(v,TDouble3(0),DBL_EPSILON));
+}
+
+//==============================================================================
+/// Rotates a vector using a quaternion stored as (e0,e1,e2,e3).
+//==============================================================================
+tdouble3 JBeamPoints::QuatRotate(const tdouble4& q,const tdouble3& v){
+  const tdouble4 qn=QuatNormalize(q);
+  const double s=qn.x;
+  const tdouble3 u=TDouble3(qn.y,qn.z,qn.w);
+  const tdouble3 uv=fgeo::ProductVec(u,v);
+  const tdouble3 uuv=fgeo::ProductVec(u,uv);
+  return(v + uv*(2.*s) + uuv*2.);
+}
+
+//==============================================================================
+/// Rotates a vector around a unit axis using Rodrigues' formula.
+//==============================================================================
+tdouble3 JBeamPoints::RotateAroundAxis(const tdouble3& v,const tdouble3& axis,double angle){
+  const tdouble3 ax=fgeo::VecUnitary(axis);
+  if(!IsValidSectionVector(ax))return(v);
+  const double ca=cos(angle);
+  const double sa=sin(angle);
+  return(v*ca + fgeo::ProductVec(ax,v)*sa + ax*(fgeo::ProductScalar(ax,v)*(1.-ca)));
+}
+
+//==============================================================================
+/// Returns the signed angle from a to b around tangent after planar projection.
+//==============================================================================
+double JBeamPoints::SignedAngleAroundTangent(const tdouble3& a,const tdouble3& b,const tdouble3& tangent){
+  const tdouble3 av=ProjectSectionVector(a,tangent);
+  const tdouble3 bv=ProjectSectionVector(b,tangent);
+  if(!IsValidSectionVector(av) || !IsValidSectionVector(bv))return(0.);
+  const double s=fgeo::ProductScalar(tangent,fgeo::ProductVec(av,bv));
+  const double c=fgeo::ProductScalar(av,bv);
+  return(atan2(s,c));
+}
+
+//==============================================================================
+/// Keeps angle continuous with respect to a reference angle.
+//==============================================================================
+double JBeamPoints::UnwrapAngle(double angle,double ref){
+  const double pi=acos(-1.);
+  const double twopi=2.*pi;
+  while(angle-ref> pi)angle-=twopi;
+  while(angle-ref<-pi)angle+=twopi;
+  return(angle);
+}
+
+//==============================================================================
+/// Computes cumulative node distance along the beam.
+//==============================================================================
+void JBeamPoints::ComputeNodeArcLength(unsigned nodecount,const tdouble3* nodpos,std::vector<double>& spos){
+  spos.assign(nodecount,0.);
+  for(unsigned n=1;n<nodecount;n++){
+    const double ds=fgeo::PointsDist(nodpos[n-1],nodpos[n]);
+    spos[n]=spos[n-1]+(ds>DBL_EPSILON? ds: 1.);
+  }
+  if(nodecount>1 && spos[nodecount-1]<=DBL_EPSILON)
+    for(unsigned n=0;n<nodecount;n++)spos[n]=double(n);
+}
+
+//==============================================================================
+/// Interpolates sparse nodal twist angles along the beam.
+//==============================================================================
+void JBeamPoints::InterpolateTwistAngles(unsigned nodecount,const std::vector<double>& spos
+  ,const std::vector<double>& rawang,const std::vector<unsigned>& active
+  ,std::vector<double>& twist){
+  twist.assign(nodecount,0.);
+  if(active.empty() || !nodecount)return;
+  const unsigned last=nodecount-1;
+  if(active.size()==1){
+    const unsigned ia=active[0];
+    const double aa=rawang[ia];
+    if(!ia){
+      const double den=spos[last]-spos[0];
+      for(unsigned n=0;n<nodecount;n++){
+        const double f=(den>DBL_EPSILON? (spos[n]-spos[0])/den: 0.);
+        twist[n]=aa*(1.-f);
+      }
+    }
+    else if(ia==last){
+      const double den=spos[last]-spos[0];
+      for(unsigned n=0;n<nodecount;n++){
+        const double f=(den>DBL_EPSILON? (spos[n]-spos[0])/den: 0.);
+        twist[n]=aa*f;
+      }
+    }
+    else{
+      for(unsigned n=0;n<nodecount;n++){
+        if(n<=ia){
+          const double den=spos[ia]-spos[0];
+          const double f=(den>DBL_EPSILON? (spos[n]-spos[0])/den: 0.);
+          twist[n]=aa*f;
+        }
+        else{
+          const double den=spos[last]-spos[ia];
+          const double f=(den>DBL_EPSILON? (spos[n]-spos[ia])/den: 0.);
+          twist[n]=aa*(1.-f);
+        }
+      }
+    }
+    return;
+  }
+  for(unsigned n=0;n<nodecount;n++){
+    if(n<=active.front()){
+      const unsigned ia=active.front();
+      if(!ia)twist[n]=rawang[ia];
+      else{
+        const double den=spos[ia]-spos[0];
+        const double f=(den>DBL_EPSILON? (spos[n]-spos[0])/den: 0.);
+        twist[n]=rawang[ia]*f;
+      }
+    }
+    else if(n>=active.back()){
+      const unsigned ia=active.back();
+      if(ia==last)twist[n]=rawang[ia];
+      else{
+        const double den=spos[last]-spos[ia];
+        const double f=(den>DBL_EPSILON? (spos[n]-spos[ia])/den: 0.);
+        twist[n]=rawang[ia]*(1.-f);
+      }
+    }
+    else{
+      unsigned ca=0;
+      while(ca+1<active.size() && n>active[ca+1])ca++;
+      const unsigned ia=active[ca];
+      const unsigned ib=active[ca+1];
+      const double den=spos[ib]-spos[ia];
+      const double f=(den>DBL_EPSILON? (spos[n]-spos[ia])/den: 0.);
+      twist[n]=rawang[ia]*(1.-f)+rawang[ib]*f;
+    }
+  }
+}
+
+//==============================================================================
+/// Computes section vectors from Chrono node rotations when available.
+//==============================================================================
+void JBeamPoints::ComputeCurrentNodeVectors(unsigned nodecount,const tdouble3* nodpos,const tdouble4* nodrot
+  ,const tdouble3* nodinitvec1,const tdouble3* nodinitvec2,const tdouble4* nodinitrot
+  ,tdouble3* vec1,tdouble3* vec2,bool simulate2d,bool userot){
+  JBeamPoints::ComputeAllNodeVectors(nodecount,nodpos,vec1,vec2,simulate2d);
+  if(simulate2d || !userot || !nodrot || !nodinitrot || !nodinitvec1 || !nodinitvec2)return;
+  std::vector<double> rawang(nodecount,0.);
+  std::vector<unsigned> active;
+  active.reserve(nodecount);
+  const double atol=1e-8;
+  for(unsigned n=0;n<nodecount;n++){
+    const tdouble3 tangent=JBeamPoints::ComputeNodeTangent(n,nodecount,nodpos);
+    const tdouble4 qnow=QuatNormalize(nodrot[n]);
+    const tdouble4 qini=QuatNormalize(nodinitrot[n]);
+    const tdouble4 qrel=QuatNormalize(QuatMultiply(qnow,QuatConjugate(qini)));
+    tdouble3 v1=ProjectSectionVector(QuatRotate(qrel,nodinitvec1[n]),tangent);
+    if(!IsValidSectionVector(v1)){
+      const tdouble3 v2=ProjectSectionVector(QuatRotate(qrel,nodinitvec2[n]),tangent);
+      if(IsValidSectionVector(v2))v1=fgeo::VecUnitary(fgeo::ProductVec(tangent,v2));
+    }
+    if(IsValidSectionVector(v1)){
+      rawang[n]=SignedAngleAroundTangent(vec1[n],v1,tangent);
+      if(!active.empty())rawang[n]=UnwrapAngle(rawang[n],rawang[active.back()]);
+      if(std::fabs(rawang[n])>atol)active.push_back(n);
+    }
+  }
+  if(active.empty())return;
+  std::vector<double> spos,twist;
+  ComputeNodeArcLength(nodecount,nodpos,spos);
+  InterpolateTwistAngles(nodecount,spos,rawang,active,twist);
+  for(unsigned n=0;n<nodecount;n++){
+    const tdouble3 tangent=JBeamPoints::ComputeNodeTangent(n,nodecount,nodpos);
+    tdouble3 v1=ProjectSectionVector(RotateAroundAxis(vec1[n],tangent,twist[n]),tangent);
+    if(IsValidSectionVector(v1)){
+      vec1[n]=v1;
+      const tdouble3 v2=fgeo::VecUnitary(fgeo::ProductVec(v1,tangent));
+      if(IsValidSectionVector(v2))vec2[n]=v2;
+    }
+  }
+}
+
+//==============================================================================
+/// Computes reusable segment data for particle frame reconstruction.
+//==============================================================================
+void JBeamPoints::ComputeSegmentFrameData(unsigned nodecount,const tdouble3* nodpos,const tdouble4* nodrot
+  ,const tdouble3* nodinitpos,const tdouble4* nodinitrot,bool userot
+  ,tdouble3* segtan0,tdouble3* segtan1,double* seglen){
+  if(!segtan0 || !segtan1 || !seglen)return;
+  for(unsigned seg=0;seg+1<nodecount;seg++){
+    const tdouble3 p0=nodpos[seg];
+    const tdouble3 p1=nodpos[seg+1];
+    tdouble3 tangent=fgeo::VecUnitary(p1-p0);
+    if(!IsValidSectionVector(tangent))tangent=TDouble3(1,0,0);
+    double len=fgeo::PointsDist(p0,p1);
+    if(len<=DBL_EPSILON && nodinitpos)len=fgeo::PointsDist(nodinitpos[seg],nodinitpos[seg+1]);
+    seglen [seg]=len;
+    segtan0[seg]=(userot? ComputeRotatedSegmentTangent(seg,seg  ,nodecount,nodpos,nodrot,nodinitpos,nodinitrot,userot): tangent);
+    segtan1[seg]=(userot? ComputeRotatedSegmentTangent(seg,seg+1,nodecount,nodpos,nodrot,nodinitpos,nodinitrot,userot): tangent);
+  }
+}
+
+//==============================================================================
+/// Returns the relative Chrono rotation of a node from its initial orientation.
+//==============================================================================
+tdouble4 JBeamPoints::ComputeRelativeNodeRotation(unsigned node,const tdouble4* nodrot,const tdouble4* nodinitrot){
+  const tdouble4 qnow=QuatNormalize(nodrot[node]);
+  const tdouble4 qini=QuatNormalize(nodinitrot[node]);
+  return(QuatNormalize(QuatMultiply(qnow,QuatConjugate(qini))));
+}
+
+//==============================================================================
+/// Computes a segment tangent using node rotation when available.
+//==============================================================================
+tdouble3 JBeamPoints::ComputeRotatedSegmentTangent(unsigned seg,unsigned node,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble4* nodrot,const tdouble3* nodinitpos
+  ,const tdouble4* nodinitrot,bool userot){
+  if(!nodpos || seg+1>=nodecount)return(TDouble3(1,0,0));
+  const tdouble3 chord=nodpos[seg+1]-nodpos[seg];
+  tdouble3 tangent=fgeo::VecUnitary(chord);
+  if(!IsValidSectionVector(tangent))tangent=TDouble3(1,0,0);
+  if(!userot || !nodrot || !nodinitrot || !nodinitpos || node>=nodecount)return(tangent);
+  tdouble3 initseg=nodinitpos[seg+1]-nodinitpos[seg];
+  tdouble3 inittangent=fgeo::VecUnitary(initseg);
+  if(!IsValidSectionVector(inittangent))inittangent=tangent;
+  const tdouble4 qrel=ComputeRelativeNodeRotation(node,nodrot,nodinitrot);
+  tdouble3 rtangent=fgeo::VecUnitary(QuatRotate(qrel,inittangent));
+  return(IsValidSectionVector(rtangent)? rtangent: tangent);
+}
+
+//==============================================================================
+/// Computes a curved centerline point inside a segment using nodal rotations.
+//==============================================================================
+tdouble3 JBeamPoints::ComputeSegmentCenterPoint(unsigned seg,double localz,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble4* nodrot,const tdouble3* nodinitpos
+  ,const tdouble4* nodinitrot,bool userot,tdouble3* tangentout){
+  if(!nodpos || seg+1>=nodecount){
+    if(tangentout)*tangentout=TDouble3(1,0,0);
+    return(nodpos && nodecount? nodpos[std::min(seg,nodecount-1)]: TDouble3(0));
+  }
+  const double s=fun::Clamp01(localz);
+  const tdouble3 p0=nodpos[seg];
+  const tdouble3 p1=nodpos[seg+1];
+  tdouble3 tangent=fgeo::VecUnitary(p1-p0);
+  if(!IsValidSectionVector(tangent))tangent=TDouble3(1,0,0);
+  tdouble3 center=p0+(p1-p0)*s;
+  if(userot && nodrot && nodinitrot && nodinitpos && seg+1<nodecount){
+    tdouble3 t0=ComputeRotatedSegmentTangent(seg,seg,nodecount,nodpos,nodrot,nodinitpos,nodinitrot,userot);
+    tdouble3 t1=ComputeRotatedSegmentTangent(seg,seg+1,nodecount,nodpos,nodrot,nodinitpos,nodinitrot,userot);
+    double len=fgeo::PointsDist(p0,p1);
+    if(len<=DBL_EPSILON)len=fgeo::PointsDist(nodinitpos[seg],nodinitpos[seg+1]);
+    const double s2=s*s;
+    const double s3=s2*s;
+    const double h00= 2.*s3-3.*s2+1.;
+    const double h10=    s3-2.*s2+s;
+    const double h01=-2.*s3+3.*s2;
+    const double h11=    s3-   s2;
+    center=p0*h00 + t0*(h10*len) + p1*h01 + t1*(h11*len);
+    const tdouble3 deriv=p0*(6.*s2-6.*s) + t0*((3.*s2-4.*s+1.)*len)
+      + p1*(-6.*s2+6.*s) + t1*((3.*s2-2.*s)*len);
+    const tdouble3 htangent=fgeo::VecUnitary(deriv);
+    if(IsValidSectionVector(htangent))tangent=htangent;
+  }
+  if(tangentout)*tangentout=tangent;
+  return(center);
+}
+
+//==============================================================================
+/// Computes a centerline point using precomputed segment data.
+//==============================================================================
+static tdouble3 ComputeSegmentCenterPointFast(unsigned seg,double localz,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble3* segtan0,const tdouble3* segtan1,const double* seglen
+  ,bool userot,tdouble3* tangentout)
+{
+  if(!nodpos || seg+1>=nodecount){
+    if(tangentout)*tangentout=TDouble3(1,0,0);
+    return(nodpos && nodecount? nodpos[std::min(seg,nodecount-1)]: TDouble3(0));
+  }
+  const double s=fun::Clamp01(localz);
+  const tdouble3 p0=nodpos[seg];
+  const tdouble3 p1=nodpos[seg+1];
+  tdouble3 tangent=fgeo::VecUnitary(p1-p0);
+  if(!JBeamPoints::IsValidSectionVector(tangent))tangent=TDouble3(1,0,0);
+  tdouble3 center=p0+(p1-p0)*s;
+  if(userot && segtan0 && segtan1 && seglen){
+    const tdouble3 t0=segtan0[seg];
+    const tdouble3 t1=segtan1[seg];
+    const double len=seglen[seg];
+    if(len>DBL_EPSILON){
+      const double s2=s*s;
+      const double s3=s2*s;
+      const double h00= 2.*s3-3.*s2+1.;
+      const double h10=    s3-2.*s2+s;
+      const double h01=-2.*s3+3.*s2;
+      const double h11=    s3-   s2;
+      center=p0*h00 + t0*(h10*len) + p1*h01 + t1*(h11*len);
+      const tdouble3 deriv=p0*(6.*s2-6.*s) + t0*((3.*s2-4.*s+1.)*len)
+        + p1*(-6.*s2+6.*s) + t1*((3.*s2-2.*s)*len);
+      const tdouble3 htangent=fgeo::VecUnitary(deriv);
+      if(JBeamPoints::IsValidSectionVector(htangent))tangent=htangent;
+    }
+  }
+  if(tangentout)*tangentout=tangent;
+  return(center);
+}
+
+//==============================================================================
+/// Computes a planar particle point from beam local coordinates and nodal section frames.
+//==============================================================================
+tdouble3 JBeamPoints::ComputeBeamFramePoint2D(unsigned seg,const tfloat3& local,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble4* nodrot,const tdouble3* nodinitpos
+  ,const tdouble4* nodinitrot,const tdouble3* vec1,const tdouble3* vec2,bool userot){
+  (void)vec2;
+  if(!nodpos || !vec1 || seg+1>=nodecount)
+    return(nodpos && nodecount? nodpos[std::min(seg,nodecount-1)]: TDouble3(0));
+  const double s=fun::Clamp01(double(local.z));
+  tdouble3 tangent;
+  const tdouble3 center=ComputeSegmentCenterPoint(seg,s,nodecount,nodpos,nodrot,nodinitpos,nodinitrot,userot,&tangent);
+  tdouble3 v10=ProjectSectionVector(vec1[seg],tangent);
+  tdouble3 v11=ProjectSectionVector(vec1[seg+1],tangent);
+  tdouble3 v1=ProjectSectionVector(v10*(1.-s)+v11*s,tangent);
+  if(!IsValidSectionVector(v1))v1=ProjectSectionVector(vec1[seg]*(1.-s)+vec1[seg+1]*s,tangent);
+  if(!IsValidSectionVector(v1))v1=ProjectSectionVector(vec1[seg],tangent);
+  if(!IsValidSectionVector(v1))v1=vec1[seg];
+  return(center + v1*double(local.x));
+}
+
+//==============================================================================
+/// Computes a planar particle point using precomputed segment data.
+//==============================================================================
+tdouble3 JBeamPoints::ComputeBeamFramePoint2D(unsigned seg,const tfloat3& local,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble3* segtan0,const tdouble3* segtan1,const double* seglen
+  ,const tdouble3* vec1,const tdouble3* vec2,bool userot){
+  (void)vec2;
+  if(!nodpos || !vec1 || seg+1>=nodecount)
+    return(nodpos && nodecount? nodpos[std::min(seg,nodecount-1)]: TDouble3(0));
+  const double s=fun::Clamp01(double(local.z));
+  tdouble3 tangent;
+  const tdouble3 center=ComputeSegmentCenterPointFast(seg,s,nodecount,nodpos,segtan0,segtan1,seglen,userot,&tangent);
+  tdouble3 v10=ProjectSectionVector(vec1[seg],tangent);
+  tdouble3 v11=ProjectSectionVector(vec1[seg+1],tangent);
+  tdouble3 v1=ProjectSectionVector(v10*(1.-s)+v11*s,tangent);
+  if(!IsValidSectionVector(v1))v1=ProjectSectionVector(vec1[seg]*(1.-s)+vec1[seg+1]*s,tangent);
+  if(!IsValidSectionVector(v1))v1=ProjectSectionVector(vec1[seg],tangent);
+  if(!IsValidSectionVector(v1))v1=vec1[seg];
+  return(center + v1*double(local.x));
+}
+
+//==============================================================================
+/// Computes a 3D particle point from beam local coordinates and nodal section frames.
+//==============================================================================
+tdouble3 JBeamPoints::ComputeBeamFramePoint3D(unsigned seg,const tfloat3& local,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble4* nodrot,const tdouble3* nodinitpos
+  ,const tdouble4* nodinitrot,const tdouble3* vec1,const tdouble3* vec2,bool userot){
+  if(!nodpos || !vec1 || !vec2 || seg+1>=nodecount)
+    return(nodpos && nodecount? nodpos[std::min(seg,nodecount-1)]: TDouble3(0));
+  const double s=fun::Clamp01(double(local.z));
+  tdouble3 tangent;
+  const tdouble3 center=ComputeSegmentCenterPoint(seg,s,nodecount,nodpos,nodrot,nodinitpos,nodinitrot,userot,&tangent);
+  tdouble3 v10=ProjectSectionVector(vec1[seg],tangent);
+  tdouble3 v11=ProjectSectionVector(vec1[seg+1],tangent);
+  tdouble3 v1=TDouble3(0);
+  if(IsValidSectionVector(v10) && IsValidSectionVector(v11)){
+    const double twist=SignedAngleAroundTangent(v10,v11,tangent);
+    v1=ProjectSectionVector(RotateAroundAxis(v10,tangent,twist*s),tangent);
+  }
+  if(!IsValidSectionVector(v1))v1=ProjectSectionVector(vec1[seg]*(1.-s)+vec1[seg+1]*s,tangent);
+  if(!IsValidSectionVector(v1))v1=ProjectSectionVector(vec1[seg],tangent);
+  if(!IsValidSectionVector(v1))v1=vec1[seg];
+  tdouble3 v2=fgeo::VecUnitary(fgeo::ProductVec(v1,tangent));
+  if(!IsValidSectionVector(v2)){
+    v2=ProjectSectionVector(vec2[seg]*(1.-s)+vec2[seg+1]*s,tangent);
+    if(!IsValidSectionVector(v2))v2=vec2[seg];
+  }
+  return(center + v1*double(local.x) + v2*double(local.y));
+}
+
+//==============================================================================
+/// Computes a 3D particle point using precomputed segment data.
+//==============================================================================
+tdouble3 JBeamPoints::ComputeBeamFramePoint3D(unsigned seg,const tfloat3& local,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble3* segtan0,const tdouble3* segtan1,const double* seglen
+  ,const tdouble3* vec1,const tdouble3* vec2,bool userot){
+  if(!nodpos || !vec1 || !vec2 || seg+1>=nodecount)
+    return(nodpos && nodecount? nodpos[std::min(seg,nodecount-1)]: TDouble3(0));
+  const double s=fun::Clamp01(double(local.z));
+  tdouble3 tangent;
+  const tdouble3 center=ComputeSegmentCenterPointFast(seg,s,nodecount,nodpos,segtan0,segtan1,seglen,userot,&tangent);
+  tdouble3 v10=ProjectSectionVector(vec1[seg],tangent);
+  tdouble3 v11=ProjectSectionVector(vec1[seg+1],tangent);
+  tdouble3 v1=TDouble3(0);
+  if(IsValidSectionVector(v10) && IsValidSectionVector(v11)){
+    const double twist=SignedAngleAroundTangent(v10,v11,tangent);
+    v1=ProjectSectionVector(RotateAroundAxis(v10,tangent,twist*s),tangent);
+  }
+  if(!IsValidSectionVector(v1))v1=ProjectSectionVector(vec1[seg]*(1.-s)+vec1[seg+1]*s,tangent);
+  if(!IsValidSectionVector(v1))v1=ProjectSectionVector(vec1[seg],tangent);
+  if(!IsValidSectionVector(v1))v1=vec1[seg];
+  tdouble3 v2=fgeo::VecUnitary(fgeo::ProductVec(v1,tangent));
+  if(!IsValidSectionVector(v2)){
+    v2=ProjectSectionVector(vec2[seg]*(1.-s)+vec2[seg+1]*s,tangent);
+    if(!IsValidSectionVector(v2))v2=vec2[seg];
+  }
+  return(center + v1*double(local.x) + v2*double(local.y));
+}
+
+//==============================================================================
+/// Computes a particle point from beam local coordinates and nodal section frames.
+//==============================================================================
+tdouble3 JBeamPoints::ComputeBeamFramePoint(unsigned seg,const tfloat3& local,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble4* nodrot,const tdouble3* nodinitpos
+  ,const tdouble4* nodinitrot,const tdouble3* vec1,const tdouble3* vec2,bool simulate2d,bool userot){
+  return(simulate2d?
+    ComputeBeamFramePoint2D(seg,local,nodecount,nodpos,nodrot,nodinitpos,nodinitrot,vec1,vec2,userot):
+    ComputeBeamFramePoint3D(seg,local,nodecount,nodpos,nodrot,nodinitpos,nodinitrot,vec1,vec2,userot));
+}
+
+//==============================================================================
+/// Computes a particle point using precomputed segment data.
+//==============================================================================
+tdouble3 JBeamPoints::ComputeBeamFramePoint(unsigned seg,const tfloat3& local,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble3* segtan0,const tdouble3* segtan1,const double* seglen
+  ,const tdouble3* vec1,const tdouble3* vec2,bool simulate2d,bool userot){
+  return(simulate2d?
+    ComputeBeamFramePoint2D(seg,local,nodecount,nodpos,segtan0,segtan1,seglen,vec1,vec2,userot):
+    ComputeBeamFramePoint3D(seg,local,nodecount,nodpos,segtan0,segtan1,seglen,vec1,vec2,userot));
+}
+
+//==============================================================================
+/// Computes a 3D particle point from beam local coordinates and nodal section frames.
+//==============================================================================
+tdouble3 JBeamPoints::ComputeBeamFramePoint(unsigned seg,const tfloat3& local,unsigned nodecount
+  ,const tdouble3* nodpos,const tdouble4* nodrot,const tdouble3* nodinitpos
+  ,const tdouble4* nodinitrot,const tdouble3* vec1,const tdouble3* vec2,bool userot){
+  return ComputeBeamFramePoint3D(seg,local,nodecount,nodpos,nodrot,nodinitpos,nodinitrot,vec1,vec2,userot);
 }

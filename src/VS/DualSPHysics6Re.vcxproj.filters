@@ -568,13 +568,13 @@
     <ClInclude Include="..\source\JBeamPoints.h">
       <Filter>Common</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JChronoObjectsFEA.h">
+    <ClInclude Include="..\source\JChronoObjectsFea.h">
       <Filter>Src_Chrono</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JChronoObjectsFEAUndef.h">
+    <ClInclude Include="..\source\JChronoObjectsFeaUndef.h">
       <Filter>Src_Chrono</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\JChronoObjectsFEA_ker.h">
+    <ClInclude Include="..\source\JChronoObjectsFea_ker.h">
       <Filter>Cuda</Filter>
     </ClInclude>
     <ClInclude Include="..\source\JDsRestartLoad.h">
@@ -1023,7 +1023,7 @@
     <ClCompile Include="..\source\JBeamPoints.cpp">
       <Filter>Common</Filter>
     </ClCompile>
-    <ClCompile Include="..\source\JChronoObjectsFEA.cpp">
+    <ClCompile Include="..\source\JChronoObjectsFea.cpp">
       <Filter>Src_Chrono</Filter>
     </ClCompile>
     <ClCompile Include="..\source\JDsRestartLoad.cpp">
@@ -1177,7 +1177,7 @@
     <CudaCompile Include="..\source\JSphGpu_flexstruc_iker.cu">
       <Filter>Cuda</Filter>
     </CudaCompile>
-    <CudaCompile Include="..\source\JChronoObjectsFEA_ker.cu">
+    <CudaCompile Include="..\source\JChronoObjectsFea_ker.cu">
       <Filter>Cuda</Filter>
     </CudaCompile>
   </ItemGroup>
