@@ -1,5 +1,5 @@
 /*
-<DUALSPHYSICS> Copyright (c) 2025 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
+<DUALSPHYSICS> Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
 
 EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
 
@@ -44,11 +44,11 @@ You should have received a copy of the GNU General Public License, along with Du
 //:# - Se computa la rotacion de las particulas en funcion de la rotacion de los nodos para GPU (12-04-2021).
 //:###############################################################################################
 
-/// \file JChronoObjectsFEA.h \brief Declares the class \ref JChronoObjectsFEA.
+/// \file JChronoObjectsFea.h \brief Declares the class \ref JChronoObjectsFea.
 
 //<vs_chronofea_ini>
-#ifndef _JChronoObjectsFEAUndef_
-#define _JChronoObjectsFEAUndef_
+#ifndef _JChronoObjectsFeaUndef_
+#define _JChronoObjectsFeaUndef_
 
 #ifdef DISABLE_CHRONO
 #include "JObject.h"
@@ -67,9 +67,9 @@ class JXml;
 class JSphMk;
 class JSphMkBlock;
 class TiXmlElement;
-class JChronoObjectFEA;
+class JChronoObjectFea;
 class DSPHChronoLib;
-class JChBodyFEA;
+class JChBodyFea;
 class JChronoData;
 class JSphCpu;
 class JDsFtForcePoints;
@@ -77,23 +77,23 @@ struct StSaveData;
 
 
 //##############################################################################
-//# JChronoObjectsFEA
+//# JChronoObjectsFea
 //##############################################################################
-/// \brief Manages a set of JChronoObjectFEA
+/// \brief Manages a set of JChronoObjectFea
 
-class JChronoObjectsFEA : protected JObject
+class JChronoObjectsFea : protected JObject
 {
 private:
   static JChronoData *ChronoDataXml; ///<Chrono data loaded from XML. | Datos de Chrono cargados del XML.
 public:
-JChronoObjectsFEA(const JXml* sxml,const std::string &place
+JChronoObjectsFea(const JXml* sxml,const std::string &place
     ,bool cpu,bool simulate2D,double dp,unsigned casenfixed
     ,const JSphMk* mkinfo,JChronoData* chronodataxml,tfloat3 g){};
-  ~JChronoObjectsFEA(){};
+  ~JChronoObjectsFea(){};
 
   static JChronoData* GetChronoData(){ return(NULL); }
 
-  unsigned GetChObjFeaCount()const{ return(0); }  /// Returns the number of JChronoObjectFEA objects. | Devuelve el numero de objetos JChronoObjectsFEA.
+  unsigned GetChObjFeaCount()const{ return(0); }  /// Returns the number of JChronoObjectFea objects. | Devuelve el numero de objetos JChronoObjectsFea.
   
   void Init(const StFloatingData* ftobjs,const unsigned ftcount
     ,const unsigned casnpb,DSPHChronoLib* chronolib,const double timemax){};
@@ -155,19 +155,19 @@ JChronoObjectsFEA(const JXml* sxml,const std::string &place
 };
 
 //##############################################################################
-//# JChronoObjectFEA
+//# JChronoObjectFea
 //##############################################################################
 /// \brief Manages the particles of a Chrono FEA
 
-class JChronoObjectFEA : protected JObject
+class JChronoObjectFea : protected JObject
 {
 private:  
  public:
-  JChronoObjectFEA(const JXml* sxml,TiXmlElement* lis,word mkbound
+  JChronoObjectFea(const JXml* sxml,TiXmlElement* lis,word mkbound
     ,bool cpu,bool simulate2d,double dp,unsigned casenfixed
     ,tfloat3 g,bool savecsv,bool savevtknodes,bool savevtkgeometry,const StSaveData& s
     ,std::string path,bool usechrono=true,bool debug=false){};
-  ~JChronoObjectFEA(){};
+  ~JChronoObjectFea(){};
 
   word        GetMkBound()   const{ return(0);} ///<Returns the Mkbound value. | Devuelve el valor de Mkbound
   std::string GetMkBoundTxt()const{ return(""); } ///<Returns the Mkbound value as a text. | Devuelve el valor de Mkbound como texto.
@@ -229,5 +229,5 @@ private:
   void GetStress(const unsigned np,const unsigned* idp,const tdouble3* pos,double* stress){};
 };
 #endif //DISABLE_CHRONO
-#endif //!_JChronoObjectsFEA_
+#endif //!_JChronoObjectsFea_
 //<vs_chronofea_end>

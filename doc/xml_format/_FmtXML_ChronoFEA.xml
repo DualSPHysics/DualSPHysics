@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics [ChronoFea] v6.0 (15-01-2026) *** -->
-<!-- *** class: JChronoObjectsFEA *** -->
-<!------------------------------------------------------------------------------->
-<!------------------------------------------------------------------------------->
+<!-- *** DualSPHysics [ChronoFea] v6.0 (16-06-2026) *** -->
+<!-- *** class: JChronoObjectsFea *** -->
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
 <!-- *** Example to define the Finite Elements using Chrono *** -->
 <casedef>
 	...
@@ -43,20 +43,24 @@
 		<chrono>
 			<!-- Define a list of FEA bodies -->
 			<configfea>
-				<savedata value="0.01" comment="Saves CSV with node positions, forces and isplacements (0=all steps)" />
-				
-				<savedata value="0.01" comment="Saves CSV with node positions and node forces (0=all steps)" >
+				<savedata value="0.01" comment="Saves CSV with node positions, forces, velocities, accelerations and rotations (0=all steps)">
 					<start value="0" comment="Start time to save data. (default=0)" />
 					<finish value="10" comment="End time to save data. (default=#TimeMax)" />
-				<savedata/>
+					<precision value="6" comment="CSV precision (default=6)" />
+				</savedata>
 				
-				<savevtk value="true" comment="Saves vtk with nodes and force points (default=false)" />
-			    <!-- Define each FEA body as moving -->
-				<floating mkbound="51-53"/>
+				<savevtk value="true" comment="Saves VTK nodes and geometry (default=false)" />
+				<savevtk_nodes value="true" comment="Saves VTK nodes (default=savevtk)" />
+				<savevtk_geo value="true" comment="Saves VTK beam geometry (default=savevtk)" />
+			    <!-- Define each FEA body -->
+			    <!-- userot=true enable the node rotations to compute the deformation/bendinf of the structure -->
+				<floating mkbound="51" userot="true" />
+			    <!-- userot=false disable the node rotations; it uses the node positions to compute the deformation/bendinf of the structure -->
+				<floating mkbound="52-53" userot="false" />
 				<!-- Load external forces from csv file-->
 				<!--*** onlyfile indicates which forces will be applied to the FEA object.              ***-->
 				<!--*** To apply only forces loaded from file (using onlyfile="true" or onlyfile="1")   ***--> 
-				<!--*** To caculate forces by the sumation of the particle interaction and the forces   ***-->
+				<!--*** To calculate forces by the summation of the particle interaction and the forces ***-->
 				<!--*** loaded from a the file (using onlyfile="false" or onlyfile="0").                ***--> 
 				<!--*** It is an optional. Default=false                                                ***-->
 				<floating mkbound="53">
@@ -65,13 +69,13 @@
 				<!-- Load external loads from csv file-->
 				<!--*** onlyfile indicates which forces will be applied to the FEA object.              ***-->
 				<!--*** To apply only loads loaded from file (using onlyfile="true" or onlyfile="1")    ***--> 
-				<!--*** To caculate forces/loads by the sumation of the particle interaction and the    ***-->
+				<!--*** To calculate forces/loads by the summation of the particle interaction and the  ***-->
 				<!--*** forces loaded from a the file (using onlyfile="false" or onlyfile="0").         ***--> 
 				<!--*** It is an optional. Default=false                                                ***-->
 				<floating mkbound="53">
 					<loadloads onlyfile="false" file="CaseExternalLoads.csv" units_comment="N/m"/>
 				</floating>
-				<!-- Apply linear loads along the beans-->
+				<!-- Apply linear loads along the beams-->
 				<!--*** Uses the ChLoadBeamWrenchDistributed object to apply them        .              ***-->
 				<!--*** It is an optional. Default=false                                                ***-->
 				<floating mkbound="54">
@@ -102,7 +106,7 @@
 			<!-- Define a FEA body floating (FEA Body)-->
 			<feafloating id="cylinder1" mkbound="51" modelfile="AutoActual">
 				<!-- Define type of FEA Body -->
-				<beamIGA segments="10" order="3" comment="Number of nodes=#segments+order">
+				<beamEuler segments="10" comment="Number of nodes=Segments+1. Euler beams only use linear order.">
 					<pointA noderef="0" comment="Start of beam"/>
 					<pointB noderef="1" comment="End of beam"/>
 					<!-- Define the section properties -->
@@ -114,12 +118,21 @@
 						<youngmodulus value="210e6" comment=" Young elastic modulus." units_comment="N/m^2"/> 
 						<rgdamping value="0.0" comment="Rayleigh damping ratio."/>
 					</section>
-				</beamIGA>
+				</beamEuler>
 			</feafloating>
+
+			<!-- Connect a FEA node to a 3D hinge fixed in space.  If rotpoint is omitted, the initial position of noderef is used as hinge point. -->
+			<link_feahinge idbody1="cylinder1" noderef="0">
+				<rotpoint x="0" y="0" z="0" comment="Point for rotation in global coordinates (optional)" />
+				<rotvector x="0" y="0" z="1" comment="Hinge axis in global coordinates" />
+				<rotstiffness value="500" comment="Rotational stiffness around hinge axis [Nm/rad]" />
+				<rotdamping value="10" comment="Rotational damping around hinge axis [Nms/rad]" />
+			</link_feahinge>
+
 			<!-- Define a FEA body floating (FEA Body)-->
 			<feafloating id="rectangle1" mkbound="52" modelfile="AutoActual">
 				<!-- Define type of FEA Body -->
-				<beamEuler segments="10" comment="Number of nodes= Segments+1. Euler beams only use Linear order (Order=1)">
+				<beamEuler segments="10" comment="Number of nodes=Segments+1. Euler beams only use linear order.">
 					<pointA noderef="2" comment="Start of beam"/>
 					<pointB noderef="1" comment="End of beam"/>
 					<!-- Define the section properties -->
@@ -139,9 +152,9 @@
 			<!-- Define a FEA body floating (FEA Body)-->
 			<feafloating id="rectangle1" mkbound="53" modelfile="AutoActual">
 				<!-- Define type of FEA Body -->
-				<beamEuler segments="10" comment="Number of nodes= Segments+1. Euler beams only use Linear order (Order=1)">
+				<beamEuler segments="10" comment="Number of nodes=Segments+1. Euler beams only use linear order.">
 					<pointA noderef="3" comment="Start of beam"/>
-					<pointB fixed="true" x="0.0" y="0" z="-0.35" /> %Unique node. This is not shared
+					<pointB fixed="true" x="0.0" y="0" z="-0.35" comment="Unique node. This is not shared." />
 					<!-- Define the section properties -->
 					<!-- Rectangular beam -->
 					<section shape="1" comment="Shape 0:Circular, 1:Rectangular. (default=0)">
@@ -161,32 +174,43 @@
 	...
 </execution>
 
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!-- *** Alternative Chrono FEA collision definitions ***                -->
+<!-- *** FEA bodies require SMC contacts when collisions are enabled.*** -->
+<chrono>
+	<collision activate="true">
+		<distancedp value="0.5" comment="Allowed collision overlap according Dp (default=0.5)" />
+		<contactmethod value="1" comment="Contact method type. 0:NSC, 1:SMC. SMC is required for FEA collisions.">
+			<kn value="1.0e6" comment="SMC normal stiffness." />
+			<gn value="100" comment="SMC normal damping." />
+			<adhesion value="0" comment="SMC adhesion." />
+		</contactmethod>
+		<feacollision mode="mesh-rigidbody" overlap="0"
+			comment="mode=mesh-rigidbody|mesh-mesh. overlap=0 uses beam radius/half-size as node-cloud contact radius." />
+	</collision>
+</chrono>
 
-<!------------------------------------------------------------------------------->
-<!--*** Types of beams                                                      ***-->
-<!------------------------------------------------------------------------------->
-<beamEuler segments="10" comment="Number of nodes= Segments+1. Euler beams use Linear order (Order=1)">
-	...
-</beamEuler>
-
-<!------------------------------------------------------------------------------->
-<!--*** Shapes of beams                                                     ***-->
-<!------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!--*** Beam shapes ***-->
 <section shape="0" comment="Shape 0:Circular, 1:Rectangular. (default=0)">
 	<radius value="0.03" comment="Radius of cylinder." units_comment="m"/>
 	...
 </section>
+
 <!-- Rectangular -->
 <section shape="1" comment="Shape 0:Circular, 1:Rectangular. (default=0)">
-	<size x="0.35" y="0.04" z="0.04" comment="Size of the beam." units_comment="m"/>
+	<width value="0.04" comment="Width of the beam section (Y-direction)." units_comment="m"/>
+	<thickness value="0.04" comment="Thickness of the beam section (Z-direction)." units_comment="m"/>
 	...
 </section>
 
-<!------------------------------------------------------------------------------->
-<!--*** Building modes                                                      ***-->
-<!------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!--*** Building modes  ***-->
 <!-- Automatic using ChBuilder. Define a number of segments, pointA and PointB -->
-<beamEuler segments="10" comment="Number of nodes= Segments+1. Euler beams use Linear order (Order=1)">
+<beamEuler segments="10" comment="Number of nodes=Segments+1. Euler beams use linear order.">
 	<pointA fixed="true" x="0" y="0" z="0" comment="Start of beam"/>
 	<pointB fixed="false" x="0.35" y="0" z="0" comment="End of beam"/>
 	...

@@ -1,5 +1,5 @@
 #==================================================================
-# DualSPHysics GPU/CPU v6.0.13 18-05-2026
+# DualSPHysics GPU/CPU v6.0.20 18-06-2026
 #==================================================================
 
 cmake_minimum_required(VERSION 3.18)
@@ -36,7 +36,7 @@ set(OBCOMMONGPU FunctionsCuda.cpp JObjectGpu.cpp)
 set(OBSPHGPU JArraysGpu.cpp JDebugSphGpu.cpp JCellDivGpu.cpp JSphGpu.cpp JDsGpuInfo.cpp)
 set(OBSPHSINGLEGPU JCellDivGpuSingle.cpp JSphGpuSingle.cpp)
 set(OBCUDA JCellDivGpu_ker.cu JCellDivGpuSingle_ker.cu JDsPips_ker.cu JDsGauge_ker.cu JReduSum_ker.cu JSphShifting_ker.cu JDsAccInput_ker.cu JSphGpu_ker.cu JSphGpuSimple_ker.cu JWaveOrder2_ker.cu)
-set(OBCUDAFEA JChronoObjectsFEA_ker.cu)
+set(OBCUDAFEA JChronoObjectsFea_ker.cu)
 set(OBVRESGPU JSphGpuSingle_VRes.cpp)
 set(OBWAVERZGPU JMLPistonsGpu.cpp JRelaxZonesGpu.cpp)
 set(OBINOUTGPU JSphGpuSingle_InOut.cpp)
@@ -44,7 +44,7 @@ set(OBINOUTGPU JSphGpuSingle_InOut.cpp)
 # Other Objects
 set(OBWAVERZCUDA JRelaxZone_ker.cu)
 set(OBCHRONO JChronoGeoObj.cpp JChronoObjects.cpp)
-set(OBCHRONOFEA JChronoObjectsFEA.cpp JBeamPoints.cpp)
+set(OBCHRONOFEA JChronoObjectsFea.cpp JBeamPoints.cpp)
 set(OBMOORDYNPLUS JDsMooredFloatings.cpp JDsFtForcePoints.cpp)
 set(OBINOUT JSphCpu_InOut.cpp JSphCpuSingle_InOut.cpp JSphInOut.cpp JSphInOutZone.cpp JSphInOutGridData.cpp JSphInOutPoints.cpp JSphInOutVel.cpp JSphInOutVelAwas.cpp JSphInOutZsurf.cpp JSimpleNeigs.cpp)
 set(OBMESH JMeshData.cpp JMeshTDatas.cpp JMeshTDatasLoad.cpp JMeshTDatasSave.cpp JMeshTDatasDsVel.cpp JMeshTDatasXml.cpp)
@@ -250,7 +250,7 @@ if(ENABLE_CHRONO)
   message(STATUS "Using Chrono_core Module")
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set(LINKER_FLAGS ${LINKER_FLAGS} Chrono_core dsphchrono)
-  elseif(MSVC) 
+  elseif(MSVC)
     set(LINKER_FLAGS ${LINKER_FLAGS} dsphchrono)
   endif()
 else()
@@ -293,7 +293,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   if(DSPH_USE_CUDA)
     target_compile_definitions(${DSPH_TARGET_NAME} PRIVATE $<$<OR:$<CONFIG:Release>,$<CONFIG:Debug>>:_WITHGPU>)
   endif(DSPH_USE_CUDA)
-  
+
 elseif(MSVC)
   # MSVC 2022
   set_target_properties(${DSPH_TARGET_NAME} PROPERTIES COMPILE_FLAGS "/D _WITHMR")
@@ -301,7 +301,7 @@ elseif(MSVC)
   if(DSPH_USE_CUDA)
     target_compile_definitions(${DSPH_TARGET_NAME} PRIVATE $<$<OR:$<CONFIG:Release>,$<CONFIG:Debug>>:_WITHGPU>)
   endif(DSPH_USE_CUDA)
-  
+
   foreach(CPP_FLAGS CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE CMAKE_CXX_FLAGS_MINSIZEREL CMAKE_CXX_FLAGS_RELWITHDEBINFO)
     if(${CPP_FLAGS} MATCHES "/MD")
       string(REGEX REPLACE "/MD" "/MT" ${CPP_FLAGS} "${${CPP_FLAGS}}")

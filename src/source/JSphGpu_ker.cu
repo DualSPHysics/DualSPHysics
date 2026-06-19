@@ -1773,7 +1773,7 @@ void MoveMatBound(byte periactive,bool simulate2d,unsigned np,unsigned ini
 /// Applies a matrix movement to a set of particles.
 /// Aplica un movimiento matricial a un conjunto de particulas.
 //------------------------------------------------------------------------------
-template<bool periactive,bool simulate2d> __global__ void KerMovePartsFEA(unsigned n,unsigned ini,double dt
+template<bool periactive,bool simulate2d> __global__ void KerMovePartsFea(unsigned n,unsigned ini,double dt
   ,const unsigned *ftridp,const unsigned *idp,const unsigned idbegin
   ,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
   ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code,float3 *boundnor)
@@ -1806,18 +1806,197 @@ template<bool periactive,bool simulate2d> __global__ void KerMovePartsFEA(unsign
 /// Applies a matrix movement to a set of particles.
 /// Aplica un movimiento matricial a un conjunto de particulas.
 //==============================================================================
-void MovePartsFEA(byte periactive,bool simulate2d,unsigned np,unsigned ini,unsigned idbegin,double dt
+void MovePartsFea(byte periactive,bool simulate2d,unsigned np,unsigned ini,unsigned idbegin,double dt
   ,const unsigned *ftridp,const unsigned *idp,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
   ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code,float3 *boundnor)
 {
   dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
   if(periactive){ const bool peri=true;
-    if(simulate2d)KerMovePartsFEA<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
-    else          KerMovePartsFEA<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    if(simulate2d)KerMovePartsFea<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFea<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
   }
   else{ const bool peri=false;
-    if(simulate2d)KerMovePartsFEA<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
-    else          KerMovePartsFEA<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    if(simulate2d)KerMovePartsFea<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFea<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+  }
+}
+
+//------------------------------------------------------------------------------
+/// Projects a section vector onto the plane normal to the beam tangent.
+//------------------------------------------------------------------------------
+__device__ inline double3 KerProjectSectionVector(const double3 v,const double3 tangent){
+  const double projection=cumath::DotDouble3(v,tangent);
+  const double3 parallel=cumath::MulDouble3(tangent,projection);
+  const double3 projected=cumath::SubDouble3(v,parallel);
+  return(cumath::UnitDouble3(projected));
+}
+
+//------------------------------------------------------------------------------
+/// Rotates a vector around a unit axis.
+//------------------------------------------------------------------------------
+__device__ inline double3 KerRotateAroundAxis(const double3 v,const double3 axis,const double angle){
+  const double c=cos(angle);
+  const double s=sin(angle);
+  const double3 termcos=cumath::MulDouble3(v,c);
+  const double3 termsin=cumath::MulDouble3(cumath::CrossDouble3(axis,v),s);
+  const double3 termaxis=cumath::MulDouble3(axis,cumath::DotDouble3(axis,v)*(1.-c));
+  const double3 rotatedplane=cumath::AddDouble3(termcos,termsin);
+  return(cumath::AddDouble3(rotatedplane,termaxis));
+}
+
+//------------------------------------------------------------------------------
+/// Returns the signed angle from a to b around the beam tangent.
+//------------------------------------------------------------------------------
+__device__ inline double KerSignedAngleAroundTangent(const double3 a,const double3 b,const double3 tangent){
+  const double sinang=cumath::DotDouble3(tangent,cumath::CrossDouble3(a,b));
+  const double cosang=cumath::DotDouble3(a,b);
+  return(atan2(sinang,cosang));
+}
+
+//------------------------------------------------------------------------------
+/// Computes a particle point from beam local coordinates using precomputed frames.
+//------------------------------------------------------------------------------
+template<bool simulate2d> __device__ double3 KerFeaBeamFramePoint(unsigned seg
+  ,const float3 local,unsigned nodecount,bool userot,const double3* nodpos
+  ,const double3* nodvec1,const double3* nodvec2,const double3* segtan0
+  ,const double3* segtan1,const double* seglen)
+{
+  if(seg+1>=nodecount)return(nodpos[seg<nodecount?seg:nodecount-1]);
+  const double s=cumath::Clamp01(double(local.z));
+  const double3 p0=nodpos[seg];
+  const double3 p1=nodpos[seg+1];
+  double3 chord=cumath::SubDouble3(p1,p0);
+  double3 tangent=cumath::UnitDouble3(chord);
+  if(!cumath::IsValidDouble3(tangent))tangent=make_double3(1,0,0);
+  double3 center=cumath::AddDouble3(p0,cumath::MulDouble3(chord,s));
+
+  //-Use cubic Hermite data when node rotations are available.
+  if(userot && segtan0 && segtan1 && seglen){
+    const double len=seglen[seg];
+    if(len>1e-12){
+      const double3 t0=segtan0[seg];
+      const double3 t1=segtan1[seg];
+      const double s2=s*s;
+      const double s3=s2*s;
+      const double h00= 2.*s3-3.*s2+1.;
+      const double h10=    s3-2.*s2+s;
+      const double h01=-2.*s3+3.*s2;
+      const double h11=    s3-   s2;
+      const double3 c0=cumath::MulDouble3(p0,h00);
+      const double3 c1=cumath::MulDouble3(t0,h10*len);
+      const double3 c2=cumath::MulDouble3(p1,h01);
+      const double3 c3=cumath::MulDouble3(t1,h11*len);
+      const double3 c01=cumath::AddDouble3(c0,c1);
+      const double3 c23=cumath::AddDouble3(c2,c3);
+      center=cumath::AddDouble3(c01,c23);
+
+      const double3 d0=cumath::MulDouble3(p0,6.*s2-6.*s);
+      const double3 d1=cumath::MulDouble3(t0,(3.*s2-4.*s+1.)*len);
+      const double3 d2=cumath::MulDouble3(p1,-6.*s2+6.*s);
+      const double3 d3=cumath::MulDouble3(t1,(3.*s2-2.*s)*len);
+      const double3 d01=cumath::AddDouble3(d0,d1);
+      const double3 d23=cumath::AddDouble3(d2,d3);
+      const double3 deriv=cumath::AddDouble3(d01,d23);
+      const double3 htangent=cumath::UnitDouble3(deriv);
+      if(cumath::IsValidDouble3(htangent))tangent=htangent;
+    }
+  }
+
+  //-Reconstruct the local section axes and keep fallbacks for degenerate vectors.
+  double3 v10=KerProjectSectionVector(nodvec1[seg],tangent);
+  double3 v11=KerProjectSectionVector(nodvec1[seg+1],tangent);
+  double3 v1=make_double3(0,0,0);
+  if(simulate2d){
+    const double3 v10w=cumath::MulDouble3(v10,1.-s);
+    const double3 v11w=cumath::MulDouble3(v11,s);
+    const double3 vblend=cumath::AddDouble3(v10w,v11w);
+    v1=KerProjectSectionVector(vblend,tangent);
+  }
+  else if(cumath::IsValidDouble3(v10) && cumath::IsValidDouble3(v11)){
+    const double twist=KerSignedAngleAroundTangent(v10,v11,tangent);
+    v1=KerProjectSectionVector(KerRotateAroundAxis(v10,tangent,twist*s),tangent);
+  }
+  if(!cumath::IsValidDouble3(v1)){
+    const double3 v0w=cumath::MulDouble3(nodvec1[seg],1.-s);
+    const double3 v1w=cumath::MulDouble3(nodvec1[seg+1],s);
+    const double3 vblend=cumath::AddDouble3(v0w,v1w);
+    v1=KerProjectSectionVector(vblend,tangent);
+  }
+  if(!cumath::IsValidDouble3(v1))v1=KerProjectSectionVector(nodvec1[seg],tangent);
+  if(!cumath::IsValidDouble3(v1))v1=nodvec1[seg];
+  const double3 localx=cumath::MulDouble3(v1,double(local.x));
+  if(simulate2d)return(cumath::AddDouble3(center,localx));
+  double3 v2=cumath::UnitDouble3(cumath::CrossDouble3(v1,tangent));
+  if(!cumath::IsValidDouble3(v2)){
+    const double3 v0w=cumath::MulDouble3(nodvec2[seg],1.-s);
+    const double3 v1w=cumath::MulDouble3(nodvec2[seg+1],s);
+    const double3 vblend=cumath::AddDouble3(v0w,v1w);
+    v2=KerProjectSectionVector(vblend,tangent);
+    if(!cumath::IsValidDouble3(v2))v2=nodvec2[seg];
+  }
+  const double3 localy=cumath::MulDouble3(v2,double(local.y));
+  const double3 localxy=cumath::AddDouble3(localx,localy);
+  return(cumath::AddDouble3(center,localxy));
+}
+
+//------------------------------------------------------------------------------
+/// Updates FEA particles computing beam-frame motion directly on GPU.
+//------------------------------------------------------------------------------
+template<bool periactive,bool simulate2d> __global__ void KerMovePartsFeaBeam(unsigned n,unsigned ini,unsigned idbegin,double dt
+  ,unsigned nodecount,bool userot,const unsigned* ftridp,const unsigned* idp
+  ,const unsigned* partnodnum,const float3* partnodpos,const float3* partnodnor
+  ,const double3* nodpos,const double3* nodvec1,const double3* nodvec2
+  ,const double3* segtan0,const double3* segtan1,const double* seglen
+  ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor)
+{
+  const unsigned cp=blockIdx.x*blockDim.x+threadIdx.x;
+  if(cp<n){
+    const unsigned pid=ftridp[cp+ini];
+    if(pid!=UINT_MAX){
+      const unsigned id=idp[pid];
+      if(id<idbegin || id>=idbegin+n)return;
+      const unsigned cid=id-idbegin;
+      const unsigned cn=partnodnum[cid];
+      if(cn+1>=nodecount)return;
+      const double2 rxy=posxy[pid];
+      const double rz=posz[pid];
+      const double3 ps=KerFeaBeamFramePoint<simulate2d>(cn,partnodpos[cid],nodecount,userot,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen);
+      const double dx=ps.x-rxy.x;
+      const double dy=(simulate2d?0.:ps.y-rxy.y);
+      const double dz=ps.z-rz;
+      KerUpdatePos<periactive>(rxy,rz,dx,dy,dz,false,pid,posxy,posz,dcell,code);
+      const double invdt=(dt>1e-12?1./dt:0.);
+      velrho[pid]=make_float4(float(dx*invdt),float(dy*invdt),float(dz*invdt),velrho[pid].w);
+      if(boundnor && partnodnor){
+        const float3 pn=partnodnor[cid];
+        if(pn.x!=FLT_MAX){
+          const double3 psg=KerFeaBeamFramePoint<simulate2d>(cn,pn,nodecount,userot,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen);
+          boundnor[pid]=make_float3(float(psg.x-ps.x),float(psg.y-ps.y),float(psg.z-ps.z));
+        }
+        else boundnor[pid]=make_float3(0,0,0);
+      }
+    }
+  }
+}
+
+//==============================================================================
+/// Updates FEA particles computing beam-frame motion directly on GPU.
+//==============================================================================
+void MovePartsFeaBeam(byte periactive,bool simulate2d,bool userot,unsigned np,unsigned ini,unsigned idbegin,double dt
+  ,unsigned nodecount,const unsigned* ftridp,const unsigned* idp
+  ,const unsigned* partnodnum,const float3* partnodpos,const float3* partnodnor
+  ,const double3* nodpos,const double3* nodvec1,const double3* nodvec2
+  ,const double3* segtan0,const double3* segtan1,const double* seglen
+  ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor)
+{
+  dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
+  if(periactive){ const bool peri=true;
+    if(simulate2d)KerMovePartsFeaBeam<peri,true ><<<sgrid,SPHBSIZE>>>(np,ini,idbegin,dt,nodecount,userot,ftridp,idp,partnodnum,partnodpos,partnodnor,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFeaBeam<peri,false><<<sgrid,SPHBSIZE>>>(np,ini,idbegin,dt,nodecount,userot,ftridp,idp,partnodnum,partnodpos,partnodnor,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen,posxy,posz,dcell,velrho,code,boundnor);
+  }
+  else{ const bool peri=false;
+    if(simulate2d)KerMovePartsFeaBeam<peri,true ><<<sgrid,SPHBSIZE>>>(np,ini,idbegin,dt,nodecount,userot,ftridp,idp,partnodnum,partnodpos,partnodnor,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFeaBeam<peri,false><<<sgrid,SPHBSIZE>>>(np,ini,idbegin,dt,nodecount,userot,ftridp,idp,partnodnum,partnodpos,partnodnor,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen,posxy,posz,dcell,velrho,code,boundnor);
   }
 }
 //<vs_chronofea_end>

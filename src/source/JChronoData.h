@@ -1,5 +1,5 @@
 /*
- <DSPHCHRONOLIB> Copyright (c) 2025 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cpc.2022.108581). 
+ <DSPHCHRONOLIB> Copyright (c) 2026 by I. Martinez Estevez et al. (see https://doi.org/10.1016/j.cpc.2022.108581). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
 
@@ -20,35 +20,35 @@
 //:# - Clase creada para almacenar la configuracion de los distintos cuerpos y
 //:#   sus uniones para usar con Chrono. (05-05-2016).
 //:# - Nuevo enumerado para elegir el tipo de Solver (23-12-2019).
-//:# - Funciones para incorporar los parametros Young's Modulus y Poisson Ration 
+//:# - Funciones para incorporar los parametros Young's Modulus y Poisson Ration
 //:#   a los objetos de Chrono (16-01-2020).
 //:# - Nuevo objeto link_pulley (24-02-2020).
 //:# - Nuevo objeto link_coulombdamping (27-02-2020).
 //:# - Nuevos objetos para simular Finite Element Analysis (FEA) en Chrono 
-//:#   [JChBodyFEA,JChCable,JChBeamANCF,JChBeamEuler,JChBeamIGA] (24-04-2020).
+//:#   [JChBodyFea,JChCable,JChBeamANCF,JChBeamEuler,JChBeamIGA] (24-04-2020).
 //:# - Modificacion del tipo de array que contienen informacion de los nodos
-//:#   de JChBodyFEA (14-05-2020).
+//:#   de JChBodyFea (14-05-2020).
 //:# - Se incorporta un array con los deplazamientos de los nodos para objetos 
 //:#   FEA. (15-05-2020).
-//:# - Se modifica el tipo de datos del array Forces de JChBodyFEA (11-06-2020).
+//:# - Se modifica el tipo de datos del array Forces de JChBodyFea (11-06-2020).
 //:# - Se crea una structura StPoints para la gestion de los extremos de
-//:#   los objetos JChBodyFEA (15-07-2020).
+//:#   los objetos JChBodyFea (15-07-2020).
 //:# - Se incorpora la posibilidad de establecer extremos fijos para los
-//:#   objetos JChBodyFEA (15-07-2020).
+//:#   objetos JChBodyFea (15-07-2020).
 //:# - Permite la simulacion de ChLinks con coeficientes variables de stiffness 
 //:#   y damping (04-10-2020).
-//:# - Variable density para objetos JChBodyFEA (09-10-2020).
+//:# - Variable density para objetos JChBodyFea (09-10-2020).
 //:# - Se utilizan los parametros DVI y DEM para la definicion de superficies
-//:#   en objetos JChBodyFEA (09-10-2020).
+//:#   en objetos JChBodyFea (09-10-2020).
 //:# - Variable booleana UseCollision para habilitar/deshabilitar colisiones 
 //:#   en Chrono (13-10-2020).
 //:# - Se renombra las variables Positions y Forces por Pos y Force respectivamente 
-//:#   en los objetos JChBodyFEA (13-10-2020).
+//:#   en los objetos JChBodyFea (13-10-2020).
 //:# - Variable Torque para aplicar fuerzas de torsion en los nodos de los
-//:#   objetos JChBodyFEA (13-10-2020).
+//:#   objetos JChBodyFea (13-10-2020).
 //:# - Variable ImposedFric para indicar que se usara el valor de Kfric
 //:#   de un objeto en la colision entre dos objetos (30-10-2020).
-//:# - Enumerado TpCollisionFEA en objetos JChronoFEA para indicar el modo
+//:# - Enumerado TpCollisionFea en objetos JChronoFEA para indicar el modo
 //:#   de colision en objetos deformables (06-11-2020).
 //:# - Nueva clase para administrar links tipo JChLinkPointFrame 
 //:#   para conectar FEA nodos a objetos rigidos (09-11-2020).
@@ -72,6 +72,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <climits>
+#include <cfloat>
 
 class JChBody;
 class JChLink;
@@ -202,7 +203,7 @@ private:
   std::vector<JChLink*> LinkRefs;
 
 protected:
-  bool UseFEA;
+  bool UseFea;
   double Mass;
   tdouble3 Center;
   tmatrix3d Inertia;
@@ -259,13 +260,13 @@ public:
   float         GetKfric()       const{ return(Kfric);       }
   float         GetSfric()       const{ return(Sfric);       }
   float         GetRestitu()     const{ return(Restitu);     }
-  bool          GetUseFEA()      const{ return(UseFEA);      } 
+  bool          GetUseFea()      const{ return(UseFea);      } 
 
   bool          GetImposeFric()  const{ return(ImposeFric);  } 
   void          SetImposeFric(const bool i)  { ImposeFric=i; } 
 
   void SetModel(const std::string &file,TpModelNormal normal){ ModelFile=file; ModelNormal=normal; }
-  void SetUseFEA(const bool u){ UseFEA=u; } 
+  void SetUseFea(const bool u){ UseFea=u; } 
   void SetCollisionData(float kfric,float sfric,float restitu,float young,float poisson);
   
   void SetVelIni(tfloat3 linvelini,tfloat3 angvelini);
@@ -396,20 +397,20 @@ public:
 };
 
 //##############################################################################
-//# JChBodyFEA
+//# JChBodyFea
 //##############################################################################
-/// \brief Manages the info of a JChBodyFEA.
-class JChBodyFEA : public JChBodyFloating
+/// \brief Manages the info of a JChBodyFea.
+class JChBodyFea : public JChBodyFloating
 {
 public:
-  typedef enum { Cable,BeamANCF,BeamEuler,BeamIGA } TpBodyFEA;
-  typedef enum { Mesh_RigidBody, Mesh_Mesh }        TpCollisionFEA;
+  typedef enum { Cable,BeamANCF,BeamEuler,BeamIGA } TpBodyFea;
+  typedef enum { Mesh_RigidBody, Mesh_Mesh }        TpCollisionFea;
   typedef enum { Circular,Rectangular }             TpShape;  ///Shape of the beam
   typedef enum { Linear=1,Quadratic=2,Cubic=3 }     TpOrder;  ///User-defined order n (NodeCount=Segments+TpOrder)
   typedef enum { Auto=1,Manual=2 }                  TpBuild;  ///Mode of beam building
 
   typedef struct {
-    TpCollisionFEA collisionMode;
+    TpCollisionFea collisionMode;
     double overlap;
   } StCollision;
 
@@ -418,7 +419,7 @@ protected:
   JChNodeFea PointB;
 
   StCollision Collision;
-  TpBodyFEA TypeFEA;
+  TpBodyFea TypeFea;
   TpShape Shape;  ///<Shape of beam (Circular or Rectangular)
   TpOrder Order;  ///<User-defined order (NodeCount=Segments*TpOrder)
   TpBuild Build;  ///Mode of beam building
@@ -437,18 +438,20 @@ protected:
   //-Arrays
   tdouble3 *Pos;      ///<Node positions
   tdouble3 *Force;    ///<Forces to apply to each node
+  tdouble3 *Torque;   ///<Torques to apply to each node
   tdouble3 *Vel;      ///<Node velocities
   tdouble3 *Ace;      ///<Node accelerations
   tdouble3 *Load;     ///<Linear loads to apply along each beam
+  tdouble4 *Rot;      ///<Node rotations as quaternions (e0,e1,e2,e3)
 
   void Reset();
   void AllocateMemory();
-  virtual void CopyFrom(const JChBodyFEA &src);
+  virtual void CopyFrom(const JChBodyFea &src);
 
 public:
-  JChBodyFEA(unsigned idb,std::string idname,TpBodyFEA typefea,word mkbound);
-  JChBodyFEA(const JChBodyFEA &src);
-  ~JChBodyFEA();
+  JChBodyFea(unsigned idb,std::string idname,TpBodyFea typefea,word mkbound);
+  JChBodyFea(const JChBodyFea &src);
+  ~JChBodyFea();
   //virtual void Reset();
   void CalculateNodes(const double dp=0.0);	
   void RelocateNodes();
@@ -457,7 +460,7 @@ public:
   void SetNodeA(JChNodeFea pa)          { PointA=pa;      }
   void SetNodeB(JChNodeFea pb)          { PointB=pb;      }
   void SetSegmentCount(const unsigned s){ SegCount=s; }
-  void SetTypeFEA(const TpBodyFEA tp)	  { TypeFEA=tp;     }
+  void SetTypeFea(const TpBodyFea tp)	  { TypeFea=tp;     }
   void SetCurvature(const tdouble3 c)   { Curvature=c;    }
   void SetUseLinLoads(bool u)           { UseLinLoads=u;  }
   void SetShape(const TpShape &s)       { Shape=s;        }
@@ -470,7 +473,7 @@ public:
   void SetShape(const unsigned s);
 
   void SetCollisionMode(const unsigned c);
-  void SetCollisionMode(const TpCollisionFEA tp){ Collision.collisionMode=tp; }
+  void SetCollisionMode(const TpCollisionFea tp){ Collision.collisionMode=tp; }
   void SetCollisionOverlap(const double o)      { Collision.overlap=o;        }
 
   //-Getters
@@ -480,12 +483,14 @@ public:
   tdouble3 GetPointB()				const { return (PointB.GetPos());  }
   unsigned GetSegmentCount()	const { return (SegCount);         }
   unsigned GetNodeCount()			const { return (NodeCount);        }
-  TpBodyFEA GetTypeFEA()			const { return (TypeFEA);          }
+  TpBodyFea GetTypeFea()			const { return (TypeFea);          }
   tdouble3* GetPosArray()		  const { return (Pos);              }
   tdouble3* GetForceArray()   const { return (Force);            }
+  tdouble3* GetTorqueArray()  const { return (Torque);           }
   tdouble3* GetVelArray()     const { return (Vel);              }
   tdouble3* GetAceArray()     const { return (Ace);              }
   tdouble3* GetLoadArray()    const { return (Load);             }
+  tdouble4* GetRotArray()     const { return (Rot);              }
   tdouble3 GetCurvature()			const	{ return (Curvature);        }
   bool GetUseLinLoads ()		  const { return (UseLinLoads);      }
   bool GetUseGravity()        const { return UseGravity;         }
@@ -498,38 +503,46 @@ public:
   tdouble3 GetSize()          const { return (Size);             }
   double GetRadius()          const { return (Radius);           }
 
-  TpCollisionFEA GetCollisionMode()const { return (Collision.collisionMode);   }
+  TpCollisionFea GetCollisionMode()const { return (Collision.collisionMode);   }
   double GetCollisionOverlap()     const { return (Collision.overlap);         }
 
-  tdouble3 GetPos  (const unsigned n);
-  tdouble3 GetForce(const unsigned n);
-  tdouble3 GetVel  (const unsigned n);
-  tdouble3 GetAce  (const unsigned n);
-  tdouble3 GetLoad (const unsigned n);
+  tdouble3 GetPos   (const unsigned n);
+  tdouble3 GetForce (const unsigned n);
+  tdouble3 GetTorque(const unsigned n);
+  tdouble3 GetVel   (const unsigned n);
+  tdouble3 GetAce   (const unsigned n);
+  tdouble3 GetLoad  (const unsigned n);
+  tdouble4 GetRot   (const unsigned n);
 
   tdouble3 GetFirstPos()const{ return(Pos[0]);           }; ///<Return the first node position.
   tdouble3 GetLastPos ()const{ return(Pos[NodeCount-1]); }; ///<Return the last node position.
 
   //-Update arrays
-  void UpdatePos  (const tdouble3 p,const unsigned n);
-  void UpdatePos  (const tdouble3 *p);
-  void UpdateForce(const tdouble3 f,const unsigned n);	
-  void UpdateForce(const tdouble3 *f);
-  void UpdateVel  (const tdouble3 v,const unsigned n);	 
-  void UpdateVel  (const tdouble3 *v);
-  void UpdateAce  (const tdouble3 a,const unsigned n);
-  void UpdateAce  (const tdouble3 *a);	                  
-  void UpdateLoad (const tdouble3 l,const unsigned n);
-  void UpdateLoad (const tdouble3 *l);	
+  void UpdatePos   (const tdouble3 p,const unsigned n);
+  void UpdatePos   (const tdouble3 *p);
+  void UpdateForce (const tdouble3 f,const unsigned n);
+  void UpdateForce (const tdouble3 *f);
+  void UpdateTorque(const tdouble3 t,const unsigned n);
+  void UpdateTorque(const tdouble3 *t);
+  void UpdateVel   (const tdouble3 v,const unsigned n);
+  void UpdateVel   (const tdouble3 *v);
+  void UpdateAce   (const tdouble3 a,const unsigned n);
+  void UpdateAce   (const tdouble3 *a);
+  void UpdateLoad  (const tdouble3 l,const unsigned n);
+  void UpdateLoad  (const tdouble3 *l);
+  void UpdateRot   (const tdouble4 r,const unsigned n);
+  void UpdateRot   (const tdouble4 *r);
 
   //-Reset arrays
-  void ResetForce(){ if(NodeCount && Force)std::memset(Force,0,sizeof(tdouble3)*NodeCount);   }; ///<Set the array of forces to 0.
-  void ResetAce  (){ if(NodeCount && Ace  )std::memset(Ace  ,0,sizeof(tdouble3)*NodeCount);   }; ///<Set the array of accelerations to 0.
-  void ResetVel  (){ if(NodeCount && Vel  )std::memset(Vel  ,0,sizeof(tdouble3)*NodeCount);   }; ///<Set the array of accelerations to 0.
-  void ResetLoad (){ if(SegCount  && Load )std::memset(Load ,0,sizeof(tdouble3)*SegCount );   }; ///<Set the array of accelerations to 0.
+  void ResetForce(){ if(NodeCount && Force  )std::memset(Force ,0,sizeof(tdouble3)*NodeCount);   }; ///<Set the array of forces to 0.
+  void ResetTorque(){ if(NodeCount && Torque)std::memset(Torque,0,sizeof(tdouble3)*NodeCount);   }; ///<Set the array of torques to 0.
+  void ResetAce  (){ if(NodeCount && Ace    )std::memset(Ace   ,0,sizeof(tdouble3)*NodeCount);   }; ///<Set the array of accelerations to 0.
+  void ResetVel  (){ if(NodeCount && Vel    )std::memset(Vel   ,0,sizeof(tdouble3)*NodeCount);   }; ///<Set the array of velocities to 0.
+  void ResetLoad (){ if(SegCount  && Load   )std::memset(Load  ,0,sizeof(tdouble3)*SegCount );   }; ///<Set the array of loads to 0.
+  void ResetRot  (){ if(NodeCount && Rot    )for(unsigned n=0;n<NodeCount;n++)Rot[n]=TDouble4(1,0,0,0); }; ///<Set node rotations to identity.
   
   //-Data to string
-  std::string TypeFEAToStr()const;
+  std::string TypeFeaToStr()const;
   std::string ShapeToStr  ()const;
   std::string OrderToStr  ()const;
   std::string BuildToStr  ()const;
@@ -539,7 +552,7 @@ public:
 //# JChBeamEuler
 //##############################################################################
 /// \brief Manages the info of a JChBeamEuler.
-class JChBeamEuler : public JChBodyFEA
+class JChBeamEuler : public JChBodyFea
 {
 public:
   typedef struct {
@@ -575,7 +588,7 @@ public:
 //# JChBeamIGA
 //##############################################################################
 /// \brief Manages the info of a JChBeamIGA.
-class JChBeamIGA : public JChBodyFEA
+class JChBeamIGA : public JChBodyFea
 {
 public:
 
@@ -628,7 +641,7 @@ class JChLink : public JChObject
 {
 public:
   ///<Types of link.
-  typedef enum{ LK_Free,LK_Hinge,LK_Spheric,LK_PointLine,LK_LinearSpring,LK_CoulombDamping,LK_Pulley,LK_PointFrame }TpLink;
+  typedef enum{ LK_Free,LK_Hinge,LK_Spheric,LK_PointLine,LK_LinearSpring,LK_CoulombDamping,LK_Pulley,LK_PointFrame,LK_FeaHinge }TpLink;
   
   /// Structure with parameters to create VTK of spring.
   typedef struct StrSaveSpring{
@@ -886,7 +899,7 @@ private:
   void CopyFrom(const JChLinkPointFrame &src);
 public:
   unsigned NodeRef;
-  JChLinkPointFrame(std::string name,unsigned idbody1,unsigned idbody2);
+  JChLinkPointFrame(std::string name,unsigned idbody1,unsigned noderef);
   JChLinkPointFrame(const JChLinkPointFrame &src);
   
   tdouble3 GetRotPoint()const{ return(RotPoint);} 
@@ -894,6 +907,27 @@ public:
 
   unsigned GetNodeRef()  const{ return(NodeRef);} 
   void SetNodeRef(unsigned n){ NodeRef=n;} 
+};
+
+//##############################################################################
+//# JChLinkFeaHinge
+//##############################################################################
+/// \brief Manages a revolute constraint between a FEA node and the inertial frame.
+class JChLinkFeaHinge : public JChLinkLock
+{
+private:
+  void CopyFrom(const JChLinkFeaHinge &src);
+public:
+  unsigned NodeRef;
+  JChLinkFeaHinge(std::string name,unsigned idbody1,unsigned noderef);
+  JChLinkFeaHinge(const JChLinkFeaHinge &src);
+  tdouble3 GetRotPoint() const{ return(RotPoint);  }
+  tdouble3 GetRotVector()const{ return(RotVector); }
+  unsigned GetNodeRef()  const{ return(NodeRef);   }
+
+  void SetRotPoint (tdouble3 v){ RotPoint =v; }
+  void SetRotVector(tdouble3 v){ RotVector=v; }
+  void SetNodeRef  (unsigned n){ NodeRef=n;   }
 };
 //<vs_chronofea_end>
 
@@ -907,25 +941,115 @@ public:
   typedef enum{ NSC,SMC }                  TpContactMethod;
   typedef enum{ BB=0,MINRES=1}  TpSolverType;     //Allowed Solvers
   typedef enum{ EULER_IL=0,HHT=1}          TpTStepperType;   //Allowed timesteppers
+  typedef enum{ BULLET=0,MULTICORE=1}      TpCollisionSystem; //Allowed collision systems
   typedef enum{ POSITION=0,ACCELERATION=1} TpModeHHT;         //Allowed HHT modes
+
+  typedef struct StSubstep{
+    bool Enabled;        ///< Enables Chrono internal substeps.
+    bool Adaptive;       ///< Calculates substeps from velocity and rotation limits.
+    double MaxDt;        ///< Maximum Chrono internal dt. <=0 disables this limit.
+    unsigned MaxSteps;   ///< Maximum number of internal Chrono steps. 1 preserves old behaviour.
+    double MaxDispDp;    ///< Maximum linear displacement per substep expressed as Dp. <=0 disables this limit.
+    double MaxRot;       ///< Maximum angular displacement per substep [rad]. <=0 disables this limit.
+
+    StSubstep(){
+      Reset();
+    }
+
+    void Reset(){
+      Enabled=false;
+      Adaptive=true;
+      MaxDt=0;
+      MaxSteps=1;
+      MaxDispDp=0;
+      MaxRot=0;
+    }
+  }StSubstep;
+
+  typedef struct StMatCoef {
+    float Young;       ///< Default Young modulus.
+    float Poisson;     ///< Default Poisson ratio.
+    float Kfric;       ///< Default kinetic/sliding friction when body value is not defined.
+    float Sfric;       ///< Default static friction when body value is not defined.
+    float Restitution; ///< Default restitution when body value is not defined.
+
+    StMatCoef(){
+      Reset();
+    }
+    void Reset(){
+      Young=FLT_MAX;
+      Poisson=FLT_MAX;
+      Kfric=FLT_MAX;
+      Sfric=FLT_MAX;
+      Restitution=FLT_MAX;
+    }
+  }StMatCoef;
+
+    typedef struct StSmcParams{
+    float Kn;        ///< Optional SMC normal stiffness override.
+    float Gn;        ///< Optional SMC normal damping override.
+    float Adhesion;  ///< Optional SMC adhesion.
+
+    StSmcParams(){
+      Reset();
+    }
+
+    void Reset(){
+      Kn=FLT_MAX;
+      Gn=FLT_MAX;
+      Adhesion=FLT_MAX;
+    }
+  }StSmcParams;
+
+  typedef struct StNscParams{
+    float RollingFriction;     ///< Optional rolling friction.
+    float SpinningFriction;    ///< Optional spinning friction.
+    float DampingF;            ///< Optional NSC contact damping factor.
+    float Compliance;          ///< Optional normal compliance.
+    float ComplianceT;         ///< Optional tangential compliance.
+    float ComplianceRolling;   ///< Optional rolling compliance.
+    float ComplianceSpinning;  ///< Optional spinning compliance.
+
+    StNscParams(){
+      Reset();
+    }
+
+    void Reset(){
+      RollingFriction=FLT_MAX;
+      SpinningFriction=FLT_MAX;
+      DampingF=FLT_MAX;
+      Compliance=FLT_MAX;
+      ComplianceT=FLT_MAX;
+      ComplianceRolling=FLT_MAX;
+      ComplianceSpinning=FLT_MAX;
+    }
+  }StNscParams;
 
 private:
   std::string ExecMode;         ///<Chrono execution mode
   std::string DataDir;
-  bool UseNSCChrono;
+  bool UseChronoNsc;
   std::vector<JChBody*> LisBody;
   std::vector<JChLink*> LisLink;
   //<vs_chronofea_ini>
   std::vector<JChNodeFea*> LisNode;
   //<vs_chronofea_end>
 
-
   double Dp;
   float CollisionDp;
   unsigned Solver;
+  bool SolverAuto;
+  unsigned SolverMaxIterations;
+  double SolverTolerance;
   unsigned TimeStepper;
+  unsigned CollisionSystem;
+  double MaxPenetrationRecoverySpeed;
+  StSubstep Substep;
+  StMatCoef MatCoef;
+  StSmcParams SmcParams;
+  StNscParams NscParams;
   int OmpThreads;
-  bool UseFEA; //<vs_chronofea>
+  bool UseFea; //<vs_chronofea>
   TpContactMethod ContactMethod;
   bool UseVarLinkCoeff;
   bool UseVarScaleForce;
@@ -949,8 +1073,8 @@ public:
   void SetUseCollision(bool c){ UseCollision=c; }
   bool GetUseCollision()const{ return(UseCollision); }
 
-  void SetUseNSCChrono(bool useNSCchrono){ UseNSCChrono=useNSCchrono; }
-  bool GetUseNSCChrono()const{ return(UseNSCChrono); }
+  void SetUseChronoNsc(bool usensc){ UseChronoNsc=usensc; }
+  bool GetUseNSCChrono()const{ return(UseChronoNsc); }
 
   void SetDp(double v){ Dp=v; }
   double GetDp()const{ return(Dp); }
@@ -958,11 +1082,29 @@ public:
   void SetCollisionDp(float v){ CollisionDp=v; }
   float GetCollisionDp()const{ return(CollisionDp); }
 
-  void SetSolver(unsigned s){ Solver=s; }
+  void SetSolver(unsigned s){ Solver=s; SolverAuto=false; }
+  void SetSolverAuto(){ SolverAuto=true; }
   unsigned GetSolver()const{ return(Solver); }
+  bool GetSolverAuto()const{ return(SolverAuto); }
+  void SetSolverMaxIterations(unsigned v){ SolverMaxIterations=v; }
+  unsigned GetSolverMaxIterations()const{ return(SolverMaxIterations); }
+  void SetSolverTolerance(double v){ SolverTolerance=v; }
+  double GetSolverTolerance()const{ return(SolverTolerance); }
 
   void SetTimeStepper(unsigned t){ TimeStepper=t; }
   unsigned GetTimeStepper()const{ return(TimeStepper); }
+  void SetCollisionSystem(unsigned v){ CollisionSystem=v; }
+  unsigned GetCollisionSystem()const{ return(CollisionSystem); }
+  void SetMaxPenetrationRecoverySpeed(double v){ MaxPenetrationRecoverySpeed=v; }
+  double GetMaxPenetrationRecoverySpeed()const{ return(MaxPenetrationRecoverySpeed); }
+  void SetSubstep(const StSubstep &v){ Substep=v; }
+  StSubstep GetSubstep()const{ return(Substep); }
+  void SetMatCoef(const StMatCoef &v){ MatCoef=v; }
+  StMatCoef GetMatCoef()const{ return(MatCoef); }
+  void SetSmcParams(const StSmcParams &v){ SmcParams=v; }
+  StSmcParams GetSmcParams()const{ return(SmcParams); }
+  void SetNscParams(const StNscParams &v){ NscParams=v; }
+  StNscParams GetNscParams()const{ return(NscParams); }
   
   void SetOmpThreads(unsigned th){ OmpThreads=th; }
   int GetOmpThreads()const{ return(OmpThreads); }
@@ -983,6 +1125,7 @@ public:
 
   std::string SolverToStr()const;
   std::string TimeStepperToStr()const;
+  std::string CollisionSystemToStr()const;
   std::string ContactMethodToStr()const;
 
   std::string CheckAddBodyError(unsigned idb,std::string idname,word mkbound)const;
@@ -1030,18 +1173,19 @@ public:
 
   //<vs_chronofea_ini>
   unsigned GetNodeCount()const{ return(unsigned(LisNode.size())); } ///Get number of nodes
-  
   const JChNodeFea* GetNode(unsigned ipos)const;
   const JChNodeFea* GetNodeFeaByRef(unsigned ref)const;
+  
   unsigned NodeIndexByRef(unsigned ref)const;
-  unsigned GetNodeRef();
-
-  JChLinkPointFrame*     AddLinkPointFrame    (std::string name,unsigned idbody1,unsigned idbody2,std::string fileinfo="");
+  unsigned GetNextNodeRef();
+  
+  JChLinkPointFrame* AddLinkPointFrame(std::string name,unsigned idbody1,unsigned noderef,std::string fileinfo="");
+  JChLinkFeaHinge* AddLinkFeaHinge(std::string name,unsigned idbody1,unsigned noderef,std::string fileinfo="");
   JChBeamEuler* AddBeamEulerFloating(unsigned idb,std::string idname,word mkbound,std::string fileinfo="");
   JChNodeFea* AddNodeFea(std::string fileinfo,unsigned ref,tdouble3 pos,double mass,bool fixed,tfloat3 linvelini,tfloat3 angvelini);
   
-  void SetUseFEA(bool e){ UseFEA=e; }      /// Set if it uses FEA elements.
-  bool GetUseFEA()const{ return(UseFEA); } /// Get if it uses FEA elements.
+  void SetUseFea(bool e){ UseFea=e; }      /// Set if it uses FEA elements.
+  bool GetUseFea()const{ return(UseFea); } /// Get if it uses FEA elements.
   //<vs_chronofea_end>
 };
 #endif

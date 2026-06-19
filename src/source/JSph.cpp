@@ -45,7 +45,7 @@
 #include "JMLPistons.h"
 #include "JRelaxZones.h"
 #include "JChronoObjects.h"
-#include "JChronoObjectsFEA.h" //<vs_chronofea>
+#include "JChronoObjectsFea.h" //<vs_chronofea>
 #include "JDsMooredFloatings.h"
 #include "JDsFtForcePoints.h"
 #include "JDsAccInput.h"
@@ -111,7 +111,7 @@ JSph::JSph(int gpucount,bool withmpi):Cpu(gpucount==0)
   MLPistons=NULL;
   RelaxZones=NULL;
   ChronoObjects=NULL;
-  ChronoObjectsFEA=NULL;//<vs_chronofea>
+  ChronoObjectsFea=NULL;//<vs_chronofea>
   Moorings=NULL;
   ForcePoints=NULL;
   Shifting=NULL;
@@ -159,7 +159,7 @@ JSph::~JSph(){
   delete MLPistons;     MLPistons=NULL;
   delete RelaxZones;    RelaxZones=NULL;
   delete ChronoObjects; ChronoObjects=NULL;
-  delete ChronoObjectsFEA;ChronoObjectsFEA=NULL; //<vs_chronofea>
+  delete ChronoObjectsFea;ChronoObjectsFea=NULL; //<vs_chronofea>
   delete Moorings;      Moorings=NULL;
   delete ForcePoints;   ForcePoints=NULL;
   delete Shifting;      Shifting=NULL;
@@ -1105,10 +1105,10 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
       Log->PrintfWarning("Collisions are configured in terms of Chrono (RigidAlgorithm=3) but the collisions are disabled in Chrono configuration.");
     //<vs_chronofea_ini>
     if(xml.GetNodeSimple("case.execution.special.chrono.configfea",true)){
-	    ChronoObjectsFEA=new JChronoObjectsFEA(&xml,"case.execution.special.chrono.configfea"
+	    ChronoObjectsFea=new JChronoObjectsFea(&xml,"case.execution.special.chrono.configfea"
         ,Cpu,Simulate2D,Dp,CaseNfixed,MkInfo,ChronoObjects->GetChronoData(),Gravity);
       UseChronoFea=true;
-      if(!ChronoObjectsFEA->GetChObjFeaCount())Run_Exceptioon("There are not FEA floating objects configured.");
+      if(!ChronoObjectsFea->GetChObjFeaCount())Run_Exceptioon("There are not FEA floating objects configured.");
     }//<vs_chronofea_end>
   }
   else if(RigidMode==FTRIGID_Chrono)Run_ExceptioonFile("Chrono configuration in XML file for defined rigid-algorithm is missing.",FileXml);
@@ -1222,7 +1222,7 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
         fobj->usechrono=(ChronoObjects && ChronoObjects->ConfigBodyFloating(fblock.GetMkType()
           ,fblock.GetMassbody(),fblock.GetCenter(),inertiaini,fblock.GetTranslationFree()
           ,fblock.GetRotationFree(),fobj->fvel,fobj->fomega));
-        fobj->usefea=(ChronoObjects && ChronoObjectsFEA && ChronoObjectsFEA->UseFea(fobj->mkbound)); //<vs_chronofea>
+        fobj->usefea=(ChronoObjects && ChronoObjectsFea && ChronoObjectsFea->UseFea(fobj->mkbound)); //<vs_chronofea>
         //-Additional data.
         fobj->extforcelin=TFloat3(0);
         fobj->extforceang=TFloat3(0);
@@ -1813,7 +1813,7 @@ void JSph::VisuRefs(){
   if(UseDEM       )Log->Print("- Coupling SPH-DCDEM (Canelas et al., 2017  https://doi.org/10.1061/(ASCE)HY.1943-7900.0001331)");
   if(UseChrono    )Log->Print("- New coupling with Project Chrono (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cpc.2022.108581)");
   if(UseChronoFea )Log->Print("- Coupling SPH-FEA for FSI (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cma.2023.115989)"); //<vs_chronofea>
-  if(Moorings     )Log->Print("- Coupling with MoorDynPlus (Martinez-Estevez et al., 2025  https://doi.org/10.1016/j.joes.2025.12.001)");
+  if(Moorings     )Log->Print("- Coupling with MoorDynPlus (Martinez-Estevez et al., 2026  https://doi.org/10.1016/j.joes.2025.12.001)");
   if(Shifting     )Log->Print("- Shifting algorithm (Lind et al., 2012  https://doi.org/10.1016/j.jcp.2011.10.027)");
   if(AccInput     )Log->Print("- External imposed forces (Longshaw and Rogers, 2015  https://doi.org/10.1016/j.advengsoft.2015.01.008)");
   if(FlexStruc    )Log->Print("- Flexible fluid-structure interaction (O'Connor and Rogers, 2021  https://doi.org/10.1016/j.jfluidstructs.2021.103312)"); //<vs_flexstruc>
@@ -2393,11 +2393,10 @@ void JSph::InitRun(){
     Log->Print("Chrono Objects configuration:");
     if(PartBegin)Log->Print("Chrono restart mode is enabled.");
     ChronoObjects->Init(MkInfo);
-    ChronoObjects->VisuConfig(""," ");
-    if(ChronoObjectsFEA)ChronoObjectsFEA->Init(FtObjs,FtCount,CaseNpb,ChronoObjects->GetChronoLib(), TimeMax); //<vs_chronofea>
     if(PartBegin)ChronoObjects->LoadRestartState(PartBeginData?PartBeginData->GetPartData():NULL);
+    if(ChronoObjectsFea)ChronoObjectsFea->Init(FtObjs,FtCount,CaseNpb,ChronoObjects->GetChronoLib(),TimeMax); //<vs_chronofea>
     ChronoObjects->VisuConfig(""," ");
-    if(ChronoObjectsFEA)ChronoObjectsFEA->VisuConfig(""," ");//<vs_chronofea>
+    if(ChronoObjectsFea)ChronoObjectsFea->VisuConfig(""," ");//<vs_chronofea>
   }
 
   //-Prepares Moorings configuration.
@@ -2415,7 +2414,7 @@ void JSph::InitRun(){
     if(!PartBegin || Moorings){
       ForcePoints->Config(FtCount,FtObjs,PeriActive,PeriX,PeriY,PeriZ,PeriXinc,PeriYinc,PeriZinc);
       ForcePoints->CheckPoints(MkInfo,np0,pos0);
-      if(ChronoObjectsFEA)ChronoObjectsFEA->ConfigMooringForcePoints(ForcePoints);
+      if(ChronoObjectsFea)ChronoObjectsFea->ConfigMooringForcePoints(ForcePoints);
       if(Moorings && !PartBegin)Moorings->InitFairleadPos(ForcePoints);
       ForcePoints->VisuConfig(""," ",FtCount,FtObjs);
     }
@@ -3480,7 +3479,7 @@ void JSph::SaveData(unsigned npsave,const JDataArrays& arrays
   if(SaveDt)SaveDt->SaveData();
   if(GaugeSystem)GaugeSystem->SaveResults(Part);
   if(ChronoObjects)ChronoObjects->SavePart(Part);
-  if(ChronoObjectsFEA)ChronoObjectsFEA->SavePart(Part); //<vs_chronofea>
+  if(ChronoObjectsFea)ChronoObjectsFea->SavePart(Part); //<vs_chronofea>
   if(Moorings)Moorings->SaveData(Part);
   if(ForcePoints)ForcePoints->SaveData(Part);
   if(DsPips && DsPips->SvData && SvData!=SDAT_None)DsPips->SaveData();
