@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2026 by Ivan Martinez Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by I. Martinez-Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -1391,8 +1391,6 @@ void ILine::Initialize(double* X) {
   vector<double> Zl(N+1,0.0);
   vector<double> Te(N+1,0.0);
 
-  //TODO: when connect-connect could be a catenary or not?
-  // if not, we should not even try to call the catenary function and just do linear spacing.
   // For now, we will just check if both ends are connected (which is the case for connect-connect) and if so,
   // skip the catenary calculation and just do linear spacing.
   // We will also skip the catenary calculation if the distance between the endpoints is very close to the unstretched length
