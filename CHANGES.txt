@@ -5,6 +5,7 @@ Other improvements in DualSPHysics solver:
 - Chrono & FEA: added restart export/import through JBinaryData and DualSPHysics restart support through restartdata/PartExtra_XXXX.bi4.
 - Chrono: added generic element-or-attribute readers in JXml and uses them from Chrono configuration parsing.
 - Chrono: added new options to setup collision detection with Chrono.
+- Chrono: Adaptative and variable Chrono dt to increase the system stability.
 - FEA: added rotations to compute deformations.
 - FEA: added new FEA-rigid body links.
 - FEA: added GPU version for ComputeForces.
