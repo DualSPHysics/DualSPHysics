@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics v5.0.213 (15-10-2021) *** -->
+<!-- *** DualSPHysics v6.0.21 (23-06-2026) *** -->
 <!-- *** class: JDamping *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
 <!-- *** Example for Damping *** -->
 <special>
-	<damping>
+	<damping svcfgpart="false">
 		<!-- Damping definition accoding to a plane -->
 		<dampingzone>
 			<limitmin x="4" y="0" z="0" comment="Location where minimum reduction is applied" />

@@ -29,6 +29,7 @@
 //:# - Comprueba opcion active en elementos de primer y segundo nivel. (18-03-2020)  
 //:# - Cambio de nombre de J.Damping a J.DsDamping. (28-06-2020)
 //:# - Mejora de codigo para la implementacion de nuevas opcioens de damping. (14-10-2021)
+//:# - Genera VTK con aplicacion de damping sobre fluido inicial. (21-03-2026)
 //:#############################################################################
 
 /// \file JDsDamping.h \brief Declares the class \ref JDsDamping.
@@ -266,11 +267,22 @@ class JDsDamping : protected JObject
 {
 private:
   JLog2* Log;
+  bool SvCfgPart;       ///<Saves VTK with damping application to fluid particles.
   const double Dp;      ///<Initial distance between particles [m].
   std::vector<JDsDampingOp*> List;
 
   void ReadXml(const JXml* sxml,TiXmlElement* ele);
   void SaveVtkConfig(double dp)const;
+
+  void SaveVtkDamping(int fnum,unsigned n,const tdouble3* posd
+    ,const tfloat3* posf,const typecode* code,const tfloat4* vr)const;
+  void SaveVtkDampingCpu(int fnum,unsigned n,unsigned pini
+    ,const tdouble3* pos,const typecode* code)const;
+#ifdef _WITHGPU
+  void SaveVtkDampingGpu(int fnum,unsigned n,unsigned pini
+    ,const double2* posxy,const double* posz,const typecode* code
+    ,cudaStream_t stm=NULL)const;
+#endif
 
 public:
   JDsDamping(double dp);

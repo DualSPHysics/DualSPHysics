@@ -1108,6 +1108,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     case MDBC2_None:{         const TpMdbc2Mode tmdbc2x=MDBC2_None;
                    Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
+#ifndef FAST_CUCOMPILE
     case MDBC2_TanVel0:{      const TpMdbc2Mode tmdbc2x=MDBC2_TanVel0;       //<vs_m2dbc>
       if(t.bcnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
       else         Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
@@ -1116,6 +1117,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
       if(t.bcnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
       else         Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
+#endif
     default: throw "MDBC option not included in the compilation...";
   }
 }
@@ -1140,8 +1142,10 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
   switch(t.tdensity){
 #ifndef FAST_CUCOMPILE
 #endif
+#ifndef FAST_CUCOMPILE
     case DDT_None:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_None    >(t); break;
     case DDT_DDT:       Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT     >(t); break;
+#endif
     case DDT_DDT2:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2    >(t); break;
     case DDT_DDT2Full:  Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2Full>(t); break;
     default: throw "DDT option not included in the compilation...";

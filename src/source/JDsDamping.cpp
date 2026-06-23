@@ -25,6 +25,9 @@
 #include "Functions.h"
 #include "FunGeo3d.h"
 #include "JSpVtkShape.h"
+#include "JDataArrays.h"
+#include "JSpVtkData.h"
+#include "FunctionsCuda.h"
 #include <cfloat>
 #include <algorithm>
 
@@ -651,6 +654,7 @@ JDsDamping::~JDsDamping(){
 /// Initialisation of variables.
 //==============================================================================
 void JDsDamping::Reset(){
+  SvCfgPart=false;
   for(unsigned c=0;c<Count();c++)delete List[c];
   List.clear();
 }
@@ -669,6 +673,8 @@ void JDsDamping::LoadXml(const JXml* sxml,const std::string& place){
 /// Reads list of damping configuration in the XML node.
 //==============================================================================
 void JDsDamping::ReadXml(const JXml* sxml,TiXmlElement* lis){
+  //-Loads general damping configuration.
+  SvCfgPart=sxml->GetAttributeBool(lis,"svcfgpart",true,false);
   //-Loads damping zones.
   TiXmlElement* ele=lis->FirstChildElement(); 
   while(ele){
@@ -721,6 +727,8 @@ void JDsDamping::ComputeDampingCpu(double timestep,double dt,unsigned n
   ,unsigned pini,const tdouble3* pos,const typecode* code,tfloat4* velrhop
   ,int fnum)const
 {
+  //-Saves VTK with damping reduction for debug.
+  if(SvCfgPart && !timestep)SaveVtkDampingCpu(fnum,n,pini,pos,code);
   //-Applies damping configuration.
   for(unsigned c=0;c<Count();c++){
     const float rmax=List[c]->GetRedumax();
@@ -736,6 +744,8 @@ void JDsDamping::ComputeDampingGpu(double timestep,double dt,unsigned n
   ,unsigned pini,const double2* posxy,const double* posz,const typecode* code
   ,float4* velrhop,cudaStream_t stm,int fnum)const
 {
+  //-Saves VTK with damping reduction for debug.
+  if(SvCfgPart && !timestep)SaveVtkDampingGpu(fnum,n,pini,posxy,posz,code);
   //-Applies damping configuration.
   for(unsigned c=0;c<Count();c++){
     const float rmax=List[c]->GetRedumax();
@@ -743,4 +753,98 @@ void JDsDamping::ComputeDampingGpu(double timestep,double dt,unsigned n
   }
 }
 #endif
+
+//==============================================================================
+/// Saves VTK with damping application to fluid particles.
+//==============================================================================
+void JDsDamping::SaveVtkDamping(int fnum,unsigned n,const tdouble3* posd
+  ,const tfloat3* posf,const typecode* code,const tfloat4* vr)const
+{
+  JDataArrays arrays;
+  tfloat3* vpos=arrays.CreateArrayPtrFloat3("Pos",n,false);
+  tfloat3* vvel=arrays.CreateArrayPtrFloat3("Vel",n,false);
+  unsigned np=0;
+  if(posd)for(unsigned p=0;p<n;p++){
+    if(!code || (CODE_IsNormal(code[p]) && CODE_IsFluid(code[p]))){
+      vpos[np]=ToTFloat3(posd[p]);
+      const tfloat4 v=vr[p];
+      vvel[np]=TFloat3(v.x,v.y,v.z);
+      np++;
+    }
+  }
+  else for(unsigned p=0;p<n;p++){
+    if(!code || (CODE_IsNormal(code[p]) && CODE_IsFluid(code[p]))){
+      vpos[np]=posf[p];
+      const tfloat4 v=vr[p];
+      vvel[np]=TFloat3(v.x,v.y,v.z);
+      np++;
+    }
+  }
+  arrays.SetCountData(np);
+  //-Save VTK file (99% of the runtime).
+  const std::string file=(fnum<0? "CfgDamping_Part0.vtk": 
+    fun::PrintStr("CfgDamping_Part0_g%u.vtk",fnum));
+  JSpVtkData::Save(AppInfo.GetDirOut()+file,arrays,"Pos");
+  if(fnum<=0)Log->AddFileInfo(file,"Saves VTK file with damping application to initial fluid.");
+}
+
+//==============================================================================
+/// Saves VTK with damping application to fluid particles.
+//==============================================================================
+void JDsDamping::SaveVtkDampingCpu(int fnum,unsigned n,unsigned pini
+  ,const tdouble3* pos,const typecode* code)const
+{
+  //-Prepare data.
+  const unsigned np=n+pini;
+  tfloat4* vr=new tfloat4[np];
+  for(unsigned p=pini;p<np;p++)vr[p]=TFloat4(1);
+  //-Compute damping in vr[].
+  const double timestep=0,dt=1;
+  for(unsigned c=0;c<Count();c++){
+    List[c]->ComputeDampingCpu(timestep,dt,n,pini,1,pos,code,vr);
+  }
+  //-Creates VTK with damping result.
+  SaveVtkDamping(fnum,n,pos+pini,NULL,(code? code+pini: NULL),vr+pini);
+  //-Free memory.
+  delete[] vr; vr=NULL;
+}
+
+#ifdef _WITHGPU
+//==============================================================================
+/// Saves VTK with damping application to fluid particles.
+//==============================================================================
+void JDsDamping::SaveVtkDampingGpu(int fnum,unsigned n,unsigned pini
+  ,const double2* posxy,const double* posz,const typecode* code
+  ,cudaStream_t stm)const
+{
+  //-Prepare data.
+  const unsigned np=n+pini;
+  tfloat4* vr=new tfloat4[np];
+  for(unsigned p=pini;p<np;p++)vr[p]=TFloat4(1);
+  float4* vrg=NULL;
+  fcuda::Malloc(&vrg,n+pini);
+  cudaMemcpy(vrg+pini,vr+pini,sizeof(float4)*n,cudaMemcpyHostToDevice);
+  //-Compute damping in vr[].
+  const double timestep=0,dt=1;
+  for(unsigned c=0;c<Count();c++){
+    List[c]->ComputeDampingGpu(timestep,dt,n,pini,1,posxy,posz,code,vrg,stm);
+  }
+  //-Copy data from GPU memory.
+  cudaMemcpy(vr,vrg+pini,sizeof(float4)*n,cudaMemcpyDeviceToHost);
+  tfloat3* posh=fcuda::ToHostPosf3(pini,n,posxy,posz);
+  #ifdef CODE_SIZE4
+  typecode* codeh=(code? fcuda::ToHostUint(pini,n,code): NULL);
+  #else
+  typecode* codeh=(code? fcuda::ToHostWord(pini,n,code): NULL);
+  #endif
+  //-Creates VTK with damping result.
+  SaveVtkDamping(fnum,n,NULL,posh,codeh,vr);
+  //-Free memory.
+  delete[] posh; posh=NULL;
+  delete[] codeh; codeh=NULL;
+  delete[] vr; vr=NULL;
+  cudaFree(vrg); vrg=NULL;
+}
+#endif
+
 
