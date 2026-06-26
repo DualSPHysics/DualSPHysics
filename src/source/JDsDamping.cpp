@@ -27,11 +27,11 @@
 #include "JSpVtkShape.h"
 #include "JDataArrays.h"
 #include "JSpVtkData.h"
-#include "FunctionsCuda.h"
 #include <cfloat>
 #include <algorithm>
 
 #ifdef _WITHGPU
+#include "FunctionsCuda.h"
 #include "JSphGpu_ker.h"
 #include "FunctionsBasic_iker.h"
 #endif

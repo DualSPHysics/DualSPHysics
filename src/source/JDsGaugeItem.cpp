@@ -91,6 +91,7 @@ void JGaugeItem::Reset(){
   FixedDomMCel=false;
   DomMCelIni0=DomMCelFin0=TUint3(0);
   SaveVtkPart=false;
+  SaveVtkSdir=false;
   ConfigComputeTiming(0,0,0);
   ConfigOutputTiming(false,0,0,0);
   TimeStep=0;
@@ -195,8 +196,11 @@ void JGaugeItem::GetConfig(std::vector<std::string>& lines)const{
     string tkcorr="none";
     if(gau->GetKcLimit()!=FLT_MAX){
       tkcorr=fun::PrintStr("ksupport >= %g",gau->GetKcLimit());
-      if(gau->GetKcDummy()!=FLT_MAX)tkcorr=tkcorr+fun::PrintStr(" (dummy:%g)",gau->GetKcDummy());
-      else tkcorr=tkcorr+" (dummy:none)";
+      if(gau->GetKcDummy()==FLT_MAX)tkcorr=tkcorr+" (dummy:none)";
+      else{
+        tkcorr=tkcorr+fun::PrintStr(" (dummy:%g)",gau->GetKcDummy());
+        if(!gau->GetKcDummyVtk())tkcorr=tkcorr+" (dummyvtk:false)";
+      }
     }
     lines.push_back(fun::PrintStr("KernelCorr.: %s",tkcorr.c_str()));
   }  //<vs_meeshdat_end>
@@ -211,11 +215,13 @@ void JGaugeItem::GetConfig(std::vector<std::string>& lines)const{
 //==============================================================================
 /// Returns filename for output results files.
 //==============================================================================
-std::string JGaugeItem::GetResultsFile(bool dirgauges,const std::string& fext
+std::string JGaugeItem::GetResultsFile(byte dirgauges,const std::string& fext
   ,const std::string& subname)const
 {
   //const string fdir=(dirgauges? AppInfo.GetDirDataOut(): AppInfo.GetDirOut());
-  const string fdir=(dirgauges? AppInfo.GetDirOut()+"gaugesvtks/": AppInfo.GetDirOut());
+  string fdir=AppInfo.GetDirOut();
+  if(dirgauges>0)fdir=fdir+"gaugesvtks/";
+  if(dirgauges>1)fdir=fdir+Name+subname+"/";
   return(fdir+"Gauges"+GetNameType(Type)+"_"+Name+subname+"."+fun::StrLower(fext));
 }
 
@@ -223,14 +229,14 @@ std::string JGaugeItem::GetResultsFile(bool dirgauges,const std::string& fext
 /// Returns filename for output results for CSV files.
 //==============================================================================
 std::string JGaugeItem::GetResultsFileCsv(const std::string& subname)const{
-  return(GetResultsFile(false,"csv",subname));
+  return(GetResultsFile(0,"csv",subname));
 }
 
 //==============================================================================
 /// Returns filename for output results for VTK files.
 //==============================================================================
 std::string JGaugeItem::GetResultsFileVtk(const std::string& subname)const{
-  return(GetResultsFile(true,"vtk",subname));
+  return(GetResultsFile((SaveVtkSdir? 2: 1),"vtk",subname));
 }
 
 //==============================================================================
@@ -479,7 +485,7 @@ template<TpKernel tker> void JGaugeVelocity::CalculeCpuT(const StDataCpu& datacp
 //==============================================================================
 void JGaugeVelocity::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:       //Kernel Wendland is used since Cubic is not available.
+    case KERNEL_Cubic:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -791,7 +797,7 @@ template<TpKernel tker> void JGaugeSwl::CalculeCpuT(const StDataCpu& datacpu)
 //==============================================================================
 void JGaugeSwl::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:       //Kernel Wendland is used since Cubic is not available.
+    case KERNEL_Cubic:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -1214,6 +1220,7 @@ void JGaugeMesh::Reset(){
   memset(&MeshBas,0,sizeof(jmsh::StMeshBasic));
   memset(&MeshPts,0,sizeof(jmsh::StMeshPts));
   KcLimit=KcDummy=0;
+  KcDummyVtk=true;
   MassLimit=0;
   delete   MeshDat;    MeshDat=NULL;
   delete[] MassDatCpu; MassDatCpu=NULL;
@@ -1421,7 +1428,7 @@ void JGaugeMesh::SaveResults(){
     }
     if(SaveBin){
       if(!MeshDataSave){
-        const string file=GetResultsFile(false,"mbi4");
+        const string file=GetResultsFile(0,"mbi4");
         Log->AddFileInfo(file,FileInfo);
         MeshDataSave=new jmsh::JMeshTDatasSave();
         MeshDataSave->Config(file,AppInfo.GetFullName(),OutBuff[0].meshdat);
@@ -1449,8 +1456,10 @@ void JGaugeMesh::SaveResults(){
 void JGaugeMesh::SaveVtkResult(unsigned cpart){
   //-Saves VTK with npt size data.
   Log->AddFileInfo(fun::FileNameSec(GetResultsFileVtk(),UINT_MAX),FileInfo);
+  float kcdummy=FLT_MAX;
+  if(!KcDummyVtk)kcdummy=KcDummy;
   jmsh::JMeshTDatasSave::SaveVtkPress(GetResultsFileVtk(),int(cpart),MeshDat,false
-    ,ComputeRho,ComputePress,CSP.rhopzero,CSP.gamma,CSP.cteb);
+    ,ComputeRho,ComputePress,kcdummy,CSP.rhopzero,CSP.gamma,CSP.cteb);
   //-Saves VTK with zsurf data.
   if(ComputeZsurf){
     Log->AddFileInfo(fun::FileNameSec(GetResultsFileVtk("_Zsurf"),UINT_MAX),FileInfo);
@@ -1621,7 +1630,7 @@ template<TpKernel tker> void JGaugeMesh::CalculeCpuT(const StDataCpu& datacpu){
 //==============================================================================
 void JGaugeMesh::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:       //Kernel Wendland is used since Cubic is not available.
+    case KERNEL_Cubic:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -1931,7 +1940,7 @@ template<TpKernel tker> void JGaugeForce::CalculeCpuT(const StDataCpu& datacpu){
 //==============================================================================
 void JGaugeForce::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:       //Kernel Wendland is used since Cubic is not available.
+    case KERNEL_Cubic:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }

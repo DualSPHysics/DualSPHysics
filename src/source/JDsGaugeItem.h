@@ -162,6 +162,7 @@ public:
   ///Structure with default configuration for JGaugeItem objects.
   typedef struct{
     bool savevtkpart;
+    bool savevtksdir;
     double computedt;
     double computestart;
     double computeend;
@@ -192,6 +193,7 @@ protected:
 
   //-Configuration variables.
   bool SaveVtkPart; //-Creates VTK files for each PART.
+  bool SaveVtkSdir; //-Creates VTK files in different subfolders.
   double ComputeDt;
   double ComputeStart;
   double ComputeEnd;
@@ -247,13 +249,15 @@ public:
   void Config(const StCteSph& csp,float scell,int scelldiv
     ,tdouble3 mapposmin,tdouble3 domposmin,tdouble3 domposmax);
   virtual void ConfigDomMCel(bool fixed)=0;
-  void SetSaveVtkPart(bool save){ SaveVtkPart=save; }
+  void SetSaveVtkPart(bool save,bool subdirs){ 
+    SaveVtkPart=save; SaveVtkSdir=subdirs;
+  }
   void ConfigComputeTiming(double start,double end,double dt);
   void ConfigOutputTiming(bool save,double start,double end,double dt);
 
   void GetConfig(std::vector<std::string>& lines)const;
 
-  std::string GetResultsFile(bool dirgauges,const std::string& fext,const std::string& subname="")const;
+  std::string GetResultsFile(byte dirgauges,const std::string& fext,const std::string& subname="")const;
   std::string GetResultsFileCsv(const std::string& subname="")const;
   std::string GetResultsFileVtk(const std::string& subname="")const;
   virtual void SaveResults()=0;
@@ -634,6 +638,7 @@ protected:
   jmsh::StMeshPts MeshPts;   ///<Mesh configuration for calculations. 
   float KcLimit;             ///<Minimum value of sum_wab_vol to apply the Kernel Correction. FLT_MAX to disable (default=0.5)
   float KcDummy;             ///<Dummy value for non-corrected values. FLT_MAX to disable (default=0)
+  float KcDummyVtk;          ///<Includes dummy points in VTK files (default=True).
   float MassLimit;
 
   //-Auxiliary variables.
@@ -666,6 +671,7 @@ public:
     ,float kclimit,float kcdummy,float masslimit,int gpucount);
   ~JGaugeMesh();
   void ConfigDomMCel(bool fixed);
+  void SetKcDummyVtk(bool enable){ KcDummyVtk=enable; }
 
   static std::string CorrectDataList(std::string datalist);
   void ConfigDataList(std::string datalist);
@@ -683,6 +689,7 @@ public:
   float GetMassLimit()const{ return(MassLimit); }
   float GetKcLimit()const{ return(KcLimit); }
   float GetKcDummy()const{ return(KcDummy); }
+  bool  GetKcDummyVtk()const{ return(KcDummyVtk); }
 
   const StMeshRes& GetResult()const{ return(Result); }
 

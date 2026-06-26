@@ -39,6 +39,7 @@
 #include <string>
 #include <vector>
 #include <fstream>
+#include <cfloat>
 
 namespace jcsv{
   class JSaveCsv2;
@@ -105,11 +106,12 @@ class JMeshTDatasSave : protected JObject
     ,jcsv::JSaveCsv2& scsv,bool svhead,float rho0,float gamma,float cteb);
   
   static void SaveVtkPress(std::string file,int fnum,const JMeshData* mdat
-    ,bool svdata12,bool svrho,bool svpress,float rho0,float gamma,float cteb);
+    ,bool svdata12,bool svrho,bool svpress,float kcdummy,float rho0,float gamma
+    ,float cteb);
   static void SaveVtkBasic(std::string file,int fnum,const JMeshData* mdat
     ,bool svdata12)
   {
-    SaveVtkPress(file,fnum,mdat,svdata12,true,false,0,0,0);
+    SaveVtkPress(file,fnum,mdat,svdata12,true,false,FLT_MAX,0,0,0);
   }
 
   static void SaveVtkScheme(std::string file,StMeshPts m);

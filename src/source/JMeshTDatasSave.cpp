@@ -419,7 +419,8 @@ void JMeshTDatasSave::SaveCsvPress(const JMeshData* mdat,unsigned cdata
 /// Saves VTK with data (supports press array calculation).
 //==============================================================================
 void JMeshTDatasSave::SaveVtkPress(std::string file,int fnum,const JMeshData* mdat
-  ,bool svdata12,bool svrho,bool svpress,float rho0,float gamma,float cteb)
+  ,bool svdata12,bool svrho,bool svpress,float kcdummy,float rho0,float gamma
+  ,float cteb)
 {
   if(fun::GetExtension(file).empty())file=fun::AddExtension(file,"vtk");
   if(fnum>=0)file=fun::FileNameSec(file,fnum);
@@ -466,6 +467,27 @@ void JMeshTDatasSave::SaveVtkPress(std::string file,int fnum,const JMeshData* md
     if(idx!=UINT_MAX){
       const float* zsurf=arrays.GetArrayFloat(idx);
       for(unsigned p=0;p<np;p++)pos[p].z=zsurf[p];
+    }
+    //-Filter kcdummy points.
+    if(kcdummy!=FLT_MAX){
+      byte* filter=NULL;
+      for(unsigned ca=0;ca<na && filter==NULL;ca++){
+        const JDataArrays::StDataArray& ar=ars->GetArrayCte(ca);
+        if(svdata12==(ar.tag==JMeshData::TAGDATA12)){
+          if(ar.keyname=="Rhop" || ar.keyname=="VelDir"){
+            filter=new byte[np];
+            const float* v=(const float*)ar.ptr;
+            for(unsigned p=0;p<np;p++)filter[p]=(v[p]!=kcdummy);
+          }
+          if(ar.keyname=="Vel"){
+            filter=new byte[np];
+            const tfloat3* v=(const tfloat3*)ar.ptr;
+            for(unsigned p=0;p<np;p++)filter[p]=(v[p].x!=kcdummy);
+          }
+        }
+      }
+      if(filter)arrays.FilterApply(np,filter);
+      delete[] filter; filter=NULL;
     }
     //-Saves VTK file.
     JSpVtkData::Save(file,arrays,"Pos");
