@@ -287,19 +287,20 @@ void JSphGpuSingle_VRes::PreLoopProcedureVRes(TpInterStep interstep){
       ,FSNormal_g->cptr(),FSMinDist_g->cptr(),ShiftVel_g->ptr(),NULL);
     //-Updates pre-loop variables in periodic particles.
     BufferShifting();
-    if(PeriParent_g){
-      cusph::PeriPreLoopCorr(Np,0,PeriParent_g->cptr(),FSType_g->ptr()
-        ,ShiftVel_g->ptr());
-    }
+    
 
     //-Saves VTK for debug.
-    if(0 && runshift && TimeStep+LastDt>=TimePartNext){
+    if(1 && runshift && TimeStep+LastDt>=TimePartNext){
 		  DgSaveVtkParticlesGpu("Compute_FreeSurface_",Part,0,Np,Posxy_g->cptr()
         ,Posz_g->cptr(),Code_g->cptr(),FSType_g->cptr(),ShiftVel_g->cptr()
         ,FSNormal_g->cptr());
 	  }
     
     Timersg->TmStop(TMG_SuShifting,true);
+  }
+  if(PeriParent_g){
+      cusph::PeriPreLoopCorr(Np,0,PeriParent_g->cptr(),AG_PTR(FSType_g)
+        ,AG_PTR(ShiftVel_g));
   }
 }
 

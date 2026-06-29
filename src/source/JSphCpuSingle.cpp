@@ -637,20 +637,20 @@ void JSphCpuSingle::PreLoopProcedure(TpInterStep interstep){
     ComputeShiftingVel(Simulate2D,ShiftingAdv->GetShiftCoef()
       ,ShiftingAdv->GetAleActive(),SymplecticDtPre,FSType_c->ptr()
       ,FSNormal_c->ptr(),FSMinDist_c->ptr(),ShiftVel_c->ptr());
-    //-Updates pre-loop variables in periodic particles.
-    if(PeriParent_c){
-      const unsigned* periparent=PeriParent_c->ptr();
-      unsigned* fstype  =FSType_c->ptr();
-      tfloat4*  shiftvel=ShiftVel_c->ptr();
-      for(unsigned p=Npb;p<Np;p++)if(periparent[p]!=UINT_MAX){
-        fstype[p]  =fstype[periparent[p]];
-        shiftvel[p]=shiftvel[periparent[p]];
-      }
-    }
     //-Saves VTK for debug.
     if(0)DgSaveVtkParticlesCpu("Compute_FreeSurface_",Part,0,Np,Pos_c->cptr()
       ,Code_c->cptr(),FSType_c->cptr(),ShiftVel_c->cptr(),FSNormal_c->cptr());
     Timersc->TmStop(TMC_SuShifting);
+  }
+  //-Updates pre-loop variables in periodic particles.
+  if(ShiftingAdv && PeriParent_c){
+    const unsigned* periparent=PeriParent_c->cptr();
+    unsigned* fstype=FSType_c->ptr();
+    tfloat4* shiftvel=ShiftVel_c->ptr();
+    for(unsigned p=0;p<Np;p++)if(periparent[p]!=UINT_MAX){
+      fstype[p]=fstype[periparent[p]];
+      shiftvel[p]=shiftvel[periparent[p]];
+    }
   }
 }
 

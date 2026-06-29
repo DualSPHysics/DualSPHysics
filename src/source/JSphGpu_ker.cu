@@ -714,7 +714,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       if(shiftadv && compute){
         const float massrho=(USE_FLOATING? ftmassp2: massp2)/velrhop2.w;        
         const float wab=cufsph::GetKernel_Wab<KERNEL_Wendland>(rr2);
-        pou+=wab*massrho;
+        if(!boundp2)pou+=wab*massrho;
         fs_treshold-=massrho*(drx*frx+dry*fry+drz*frz);
         if(ncpress && compute){
           float vfrx=frx*massrho; float vfry=fry*massrho; float vfrz=frz*massrho;

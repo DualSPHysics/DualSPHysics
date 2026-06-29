@@ -986,7 +986,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
             const float wab=fsph::GetKernel_Wab<tker>(CSP,rr2);
             fstreshp1-=massrho*(drx*frx+dry*fry+drz*frz);
             if(ncpress && compute){
-              poup1+=massrho*wab;              
+              if(!boundp2)poup1+=massrho*wab;              
               lcorrp1.a11+=-drx*frx*massrho; lcorrp1.a12+=-drx*fry*massrho; lcorrp1.a13+=-drx*frz*massrho;
               lcorrp1.a21+=-dry*frx*massrho; lcorrp1.a22+=-dry*fry*massrho; lcorrp1.a23+=-dry*frz*massrho;
               lcorrp1.a31+=-drz*frx*massrho; lcorrp1.a32+=-drz*fry*massrho; lcorrp1.a33+=-drz*frz*massrho;
