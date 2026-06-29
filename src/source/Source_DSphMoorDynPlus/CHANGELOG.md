@@ -9,84 +9,84 @@ All notable changes to MoorDynPlus are documented in this file.
 
 ### [2.3.10] - 2026-06-02
 
-### Added
+#### Added
 - Restart state export/import API for MoorDynPlus using `JBinaryData`
 - DualSPHysics restart support for MoorDynPlus through `restartdata/PartExtra_XXXX.bi4`
 - Restart persistence for the MoorDynPlus integration state vector, line break state and connection state
 
-### Improved
+#### Improved
 - Moorings configuration can now be restored during DualSPHysics `-partbegin` runs when MoorDynPlus restart data is available
 - ForcePoints are reconfigured during mooring restart to recover fairlead coupling points
 
 ### [2.3.9] - 2026-05-31
 
-### Added
+#### Added
 - README.md file
 
-### Improved
+#### Improved
 - Variable line properties inherited from ILineBase in a general way
 - Numerical checks to avoid that the automatic dtM is 1e-4 times lower than initial
 - XML format generation
 - Date of the Copyright
 - CHANGELOG.md
 
-### Fixed
+#### Fixed
 - Variable breaking tension to maintain the range of the first and last nodes.
 
 ### [2.3.8] - 2026-05-27
 
-### Added
+#### Added
 - Time-variable line properties for EA/E, BA, CDN/CDT, bending stiffness and break tension
 - Support for inline values and file-based time tables in XML
 - XML options: `<ea><k time="..." value="..."/></ea>` inside `<linedefault>` or `<line>`
 
-### Improved
+#### Improved
 - Automatic dtM substepping using current line stiffness, bending stiffness and bottom-contact damping
 - Line dynamics calculations
 
-### Fixed
+#### Fixed
 - Bottom-contact and VOF calculations
 - Node damping output formatting
 - Strain CSV units
 
 ### [2.3.7] - 2026-05-22
 
-### Improved
+#### Improved
 - XML read for bending configuration
 - Function refactoring and code cleaning
 
-### Fixed
+#### Fixed
 - Bug when using pretensioned lines combined with `z="auto"` in anchors
 
 ### [2.3.6] - 2026-05-21
 
-### Added
+#### Added
 - Per-line bottom contact activation using `<contact activate="true|false"/>`
 - Standalone VTK output for mooring nodes
 - Node output channels: velocity, tension, strain rate, force, fluid velocity and bending force
 
-### Improved
+#### Improved
 - Refactored MoorDynPlus output writers into IOutputLine, IOutputNode and IOutputManager
 
-### Fixed
+#### Fixed
 - `<pretension>` with automatic anchor Z positioning using `<fixconnection z="auto"/>`
 
 ### [2.3.5] - 2026-05-20
 
-### Added
+#### Added
 - Discrete bending force support for mooring lines
 - Node output channel 'm' for bending forces
 - XML option: `<bending value="..."/>` inside `<linedefault>` or `<line>`
 
 ### [2.3.4] - 2026-05-19
 
-### Added
+#### Added
 - Optional line pretension using `<pretension value="..."/>` as alternative to `<length>`
 - XML option: `<pretension value="..."/>` inside `<linedefault>` or `<line>`
 
 ### [2.3.3] - 2026-05-18
 
-### Added
+#### Added
 - Support to restore initial fairlead positions after IC generation
   - XML option: `<reset_moorings value="true" />`
 - Support for automatic anchor positioning in Z axis
@@ -96,15 +96,15 @@ All notable changes to MoorDynPlus are documented in this file.
 
 ### [2.3.2] - 2026-05-12
 
-### Changed
+#### Changed
 - Breaking lines now continue simulation by disabling only the broken segment contribution
 
-### Added
+#### Added
 - XML option: `<breaktension value="..." firstnode="..." lastnode="..."/>` inside `<linedefault>` or `<line>`
 
 ### [2.3.1] - 2026-05-10
 
-### Added
+#### Added
 - Support for lines connected between two connect nodes
 - Additional validation checks for NaN and infinite values in:
   - Line states
@@ -113,11 +113,11 @@ All notable changes to MoorDynPlus are documented in this file.
   - Relative velocities
   - Forces
 
-### Improved
+#### Improved
 - Improved management of connections using inheritance for types instead of Type attribute
 - Automatic dtM estimation to use inertial line mass and axial added mass
 
-### Fixed
+#### Fixed
 - Line representation when direction goes toward negative Z
 - Division-by-zero risks in line dynamics and contact calculations
 
@@ -128,18 +128,18 @@ All notable changes to MoorDynPlus are documented in this file.
 
 ### [2.2.2] - 2025-12-23
 
-### Added
+#### Added
 - Fluid-mooring interaction
 - XML option: `<sphfluidvel value="true" minkersum="0.1" comment="Applies the SPH velocity on nodes (default=false)" />` inside `<moorings>`
 
 ### [2.2.1] - 2024-11-09
 
-### Added
+#### Added
 - VTK files generation with node information
 
 ### [2.2.0] - 2024-11-08
 
-### Added
+#### Added
 - Regular wave generation support
 
 ---
@@ -149,12 +149,12 @@ All notable changes to MoorDynPlus are documented in this file.
 
 ### [2.1.1] - 2024-11-08
 
-### Fixed
+#### Fixed
 - Bug in CSV node data saving
 
 ### [2.1.0] - 2024-11-08
 
-### Changed
+#### Changed
 - File renaming and reorganization
 
 ---
@@ -164,96 +164,96 @@ All notable changes to MoorDynPlus are documented in this file.
 
 ### [2.0.36] - 2022-01-26
 
-### Improved
+#### Improved
 - Display of maximum stretched length when line is longer than maximum possible value with seabed interaction
 
 ### [2.0.35] - 2021-11-24
 
-### Added
+#### Added
 - User-defined or automatically calculated dtM using: `<dtM value="X" auto=[true|false] (default:auto=true)/>`
 
 ### [2.0.34] - 2021-11-24
 
-### Added
+#### Added
 - Initial tensions display on connections of each mooring line
 - JLog2 system for displaying information about bodies and connections
 
 ### [2.0.33] - 2021-11-24
 
-### Fixed
+#### Fixed
 - Bug in tangential relative flow calculation
 
 ### [2.0.32] - 2021-11-23
 
-### Added
+#### Added
 - Young's Modulus definition in XML input file (`<e>`)
 - EA automatically calculated from E*Area
 
 ### [2.0.31] - 2021-11-23
 
-### Added
+#### Added
 - Summary display of line configuration
 
 ### [2.0.30] - 2021-11-23
 
-### Improved
+#### Improved
 - DTM adjustment for time integration with warning system
 
 ### [2.0.29] - 2021-10-24
 
-### Added
+#### Added
 - Selection of different depths for each mooring line
 
 ### [2.0.28] - 2021-10-22
 
-### Improved
+#### Improved
 - Volume calculation accuracy
 - Get functions marked as const
 - CSV data saving optimization
 
-### Changed
+#### Changed
 - Renamed "number" to "id" in each object class
 
-### Fixed
+#### Fixed
 - Volume calculation bug
 
 ### [2.0.27] - 2021-07-30
 
-### Added
+#### Added
 - Support for user-defined variables from XML
 
 ### [2.0.26] - 2021-07-30
 
-### Added
+#### Added
 - VTK file generation of mooring lines in standalone mode
 
 ### [2.0.25] - 2021-07-28
 
-### Changed
+#### Changed
 - Renamed LineDefault class to LineBase
 
 ### [2.0.24] - 2021-07-27
 
-### Improved
+#### Improved
 - Code comments and structure
 
 ### [2.0.23] - 2021-06-07
 
-### Changed
+#### Changed
 - Data saving in CSV using `<output>` and `<savedata>` tags
 - Maintained compatibility with older versions
 
 ### [2.0.22] - 2021-06-03
 
-### Added
+#### Added
 - `<cstring>` and `<sstream>` includes to fix Linux compilation
 
-### Updated
+#### Updated
 - Makefiles and VS project with new DualSPHysics dependencies
 
 ### [2.0.21] - 2021-05-24
 
-### Changed
+#### Changed
 - Replaced tabs with double spaces
 - Improved code organization
 - Improved memory access for CSV data saving
@@ -261,113 +261,113 @@ All notable changes to MoorDynPlus are documented in this file.
 
 ### [2.0.20] - 2021-05-07
 
-### Added
+#### Added
 - New method to save data in CSV files
 
 ### [2.0.19] - 2021-05-07
 
-### Added
+#### Added
 - Debug mode activation via XML file
 
 ### [2.0.18] - 2021-05-07
 
-### Improved
+#### Improved
 - Code style improvements
 
 ### [2.0.17] - 2021-05-06
 
-### Added
+#### Added
 - FunMoorDyn.cpp/h class for common functions management
 - IApi class for progress display in IC calculation and license information
 
-### Changed
+#### Changed
 - Renamed Types_moordyn.h to TypesMoorDyn.h
 - Misc.cpp/h functions moved into namespace (misc::)
 
 ### [2.0.16]
 
-### Changed
+#### Changed
 - Exception changed to warning for: Unstretched length < distance between connections
 
 ### [2.0.15]
 
-### Improved
+#### Improved
 - Format output for real numbers
 
 ### [2.0.14]
 
-### Added
+#### Added
 - Constraints to avoid unexpected XML tags
 
 ### [2.0.13]
 
-### Improved
+#### Improved
 - Gravity obtained from DSPH
 
 ### [2.0.12]
 
-### Added
+#### Added
 - Output properties for each node
 
 ### [2.0.11]
 
-### Added
+#### Added
 - Break tension feature which disables line at specified tension threshold
 
 ### [2.0.10]
 
-### Added
+#### Added
 - Different water free surface settings
 
 ### [2.0.09]
 
-### Added
+#### Added
 - Progress bar display
 
 ### [2.0.08]
 
-### Added
+#### Added
 - QSlines class with Log and warning system
 
 ### [2.0.07]
 
-### Added
+#### Added
 - Log system for console messages and file output (Run.out)
 - Warning system for console display
 
 ### [2.0.06]
 
-### Added
+#### Added
 - Support for moored floatings at different water depths
 
 ### [2.0.05]
 
-### Changed
+#### Changed
 - Output files not created when save data is not selected
 
 ### [2.0.04]
 
-### Added
+#### Added
 - Mass and Volume calculation for connections
 - Support for multiple moored floatings
 - Support for multiple fairleads per line
 
-### Updated
+#### Updated
 - Moorings.cpp and JMooredFloatings classes
 
 ### [2.0.03]
 
-### Added
+#### Added
 - `<connect>` connections support
 
 ### [2.0.02]
 
-### Changed
+#### Changed
 - New XML structure
 
 ### [2.0.01]
 
-### Added
+#### Added
 - C++ reimplementation as MoorDynPlus
 
 ---
