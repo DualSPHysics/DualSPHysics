@@ -830,6 +830,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneDrift.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneExternal.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneUniform.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JWaveAwasZsurf.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JWaveDef.h" />
@@ -1035,6 +1036,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneDrift.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneExternal.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZones.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneUniform.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JWaveAwasZsurf.cpp" />

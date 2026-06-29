@@ -18,6 +18,7 @@
 #include "JRelaxZone.h"
 #include "JRelaxZoneExternal.h"
 #include "JRelaxZoneUniform.h"
+#include "JRelaxZoneMeshdata.h"
 #include "JRelaxZoneDrift.h"
 #include "JWaveRegular.h"
 #include "JLog2.h"
@@ -75,6 +76,9 @@ void JRelaxZones::Reset(){
   ListExternal.clear();
   for(unsigned c=0;c<unsigned(ListUniform.size());c++)delete ListUniform[c];
   ListUniform.clear();
+  for(unsigned c=0;c<unsigned(ListMeshdata.size());c++)delete ListMeshdata[c];
+  ListMeshdata.clear();
+  UseMeshdata=false;
 }
 
 //==============================================================================
@@ -271,6 +275,31 @@ void JRelaxZones::ReadXml_RelaxZoneUniform(const JXml *sxml,TiXmlElement* ele){
 }
 
 //==============================================================================
+/// Reads parameters in the XML node for <rz_meshdata>.
+//==============================================================================
+void JRelaxZones::ReadXml_RelaxZoneMeshdata(const JXml *sxml,TiXmlElement* ele){
+  //-Comprueba parametros en XML.
+  sxml->CheckElementNames(ele,true,"start duration domainbox meshdata coefdt function");
+  //-Parametros de generales.
+  double start=sxml->ReadElementDouble(ele,"start","value",true,0);
+  double duration=sxml->ReadElementDouble(ele,"duration","value",true,0);
+  float coefdt=sxml->ReadElementFloat(ele,"coefdt","value",true,1000);
+  //-Check and read function coefficients.
+  const float funa=sxml->ReadElementFloat(ele,"function","psi",true,0);
+  const float funb=sxml->ReadElementFloat(ele,"function","beta",true,0);
+  if((funa==0 && funb!=0) || (funa!=0 && funb==0))
+    Run_ExceptioonFile("Error reading xml - Attribute \'psi\' or \'beta\' is missing.",sxml->ErrGetFileRow(sxml->GetFirstElement(ele,"function",false)));
+  const float funalpha=sxml->ReadElementFloat(ele,"function","psi",true,0.9f);
+  const float funbeta=sxml->ReadElementFloat(ele,"function","beta",true,1.f);
+  //-Creating uniform velocity application.
+  const word id=word(GetCountMeshdata());
+  JRelaxZoneMeshdata *wf=new JRelaxZoneMeshdata(UseGpu,Log,DirData,id,FluidBeginIdp
+    ,start,duration,coefdt,funalpha,funbeta,sxml,ele);
+  ListMeshdata.push_back(wf);
+  //wf->SaveDomainVtk(fun::PrintStr("CfgRZ_MeshdataDomain%d.vtk",id));
+}
+
+//==============================================================================
 /// Creates VTK file with application domain.
 //==============================================================================
 void JRelaxZones::SaveDomainVtk(std::string fname,tdouble3 center,float width,double swl,double depth){
@@ -293,20 +322,23 @@ void JRelaxZones::SaveDomainVtk(std::string fname,tdouble3 center,float width,do
 //==============================================================================
 void JRelaxZones::ReadXml(const JXml *sxml,TiXmlElement* lis){
   //-Loads list of RZ configurations.
-  const bool isalpha=(int(AppName.find("ALPHA"))>=0);
   TiXmlElement* ele=lis->FirstChildElement(); 
   while(ele){
     string cmd=ele->Value();
     if(cmd.length() && cmd[0]!='_' && sxml->CheckElementActive(ele)){
       if(cmd!="rzwaves_regular" && cmd!="rzwaves_spectrum" && cmd!="rzwaves_external_1d"
-        && cmd!="rzwaves_uniform" && cmd!="rz_uniform" 
-        && (cmd!="rz_meshdata" || !isalpha))sxml->ErrReadElement(ele,cmd,false);
+        && cmd!="rzwaves_uniform" && cmd!="rz_uniform" && cmd!="rz_meshdata")
+        sxml->ErrReadElement(ele,cmd,false);
       if(cmd=="rzwaves_regular" || cmd=="rzwaves_spectrum")ReadXml_RelaxZone(cmd=="rzwaves_regular",sxml,ele);
       else if(cmd=="rz_uniform" || cmd=="rzwaves_uniform")ReadXml_RelaxZoneUniform(sxml,ele);
+      else if(cmd=="rz_meshdata")ReadXml_RelaxZoneMeshdata(sxml,ele);
       else ReadXml_RelaxZoneExternal(cmd=="rzwaves_external_1d",sxml,ele);
     }
     ele=ele->NextSiblingElement();
   }
+  UseMeshdata=(GetCountMeshdata()>0);
+  if(GetCountMeshdata()>255)Run_Exceptioon(
+    "Number of RZ-Meshdata zotes is higher than 255.");
 }
 
 //==============================================================================
@@ -366,6 +398,13 @@ void JRelaxZones::VisuConfig(std::string txhead,std::string txfoot){
     pa->GetConfig(lines,true);
     for(unsigned i=0;i<unsigned(lines.size());i++)Log->Print(string("  ")+lines[i]);
   }
+  for(unsigned c=0;c<GetCountMeshdata();c++){
+    const JRelaxZoneMeshdata* pa=(JRelaxZoneMeshdata*)ListMeshdata[c];
+    Log->Printf("RZ-Meshdata_%u",pa->GetId());
+    std::vector<std::string> lines;
+    pa->GetConfig(lines,true);
+    for(unsigned i=0;i<unsigned(lines.size());i++)Log->Print(string("  ")+lines[i]);
+  }
   if(!txfoot.empty())Log->Print(txfoot);
 }
 
@@ -381,6 +420,16 @@ void JRelaxZones::SetFluidVel(double timestep,double dt,unsigned n,unsigned pini
     for(unsigned c=0;c<GetCount();c++)List[c]->SetFluidVelOmp(timestep,dt,n,pini,pos,idp,velrhop);
     for(unsigned c=0;c<GetCountExternal();c++)ListExternal[c]->SetFluidVelOmp(timestep,dt,n,pini,pos,idp,velrhop);
     for(unsigned c=0;c<GetCountUniform() ;c++)ListUniform [c]->SetFluidVelOmp(timestep,dt,n,pini,pos,idp,velrhop);
+    if(UseMeshdata){
+      bool intime=false;
+      for(unsigned c=0;c<GetCountMeshdata();c++)if(ListMeshdata[c]->InTime(timestep))intime=true;
+      if(intime){
+        //-Find fluid in RZ-Meshdata zones and compute rzfactor.
+        for(unsigned c=0;c<GetCountMeshdata();c++)ListMeshdata[c]->FindFluidVelOmp(timestep,dt,n,pini,pos,idp,rzid,rzfactor);
+        //-Sets velocity of selected particles.
+        for(unsigned c=0;c<GetCountMeshdata();c++)ListMeshdata[c]->SetFluidVelOmp(timestep,n,pini,rzid,rzfactor,pos,velrhop);
+      }
+    }
   }
   else Run_Exceptioon("Only code OMP is available.");
 }
@@ -396,6 +445,16 @@ void JRelaxZones::SetFluidVelGpu(double timestep,double dt,unsigned n,unsigned p
   for(unsigned c=0;c<GetCount();c++)List[c]->SetFluidVelGpu(timestep,dt,n,pini,posxy,posz,idp,velrhop);
   for(unsigned c=0;c<GetCountExternal();c++)ListExternal[c]->SetFluidVelGpu(timestep,dt,n,pini,posxy,posz,idp,velrhop);
   for(unsigned c=0;c<GetCountUniform() ;c++)ListUniform [c]->SetFluidVelGpu(timestep,dt,n,pini,posxy,posz,idp,velrhop);
+  if(UseMeshdata){
+    bool intime=false;
+    for(unsigned c=0;c<GetCountMeshdata();c++)if(ListMeshdata[c]->InTime(timestep))intime=true;
+    if(intime){
+      //-Find fluid in RZ-Meshdata zones and compute rzfactor.
+      for(unsigned c=0;c<GetCountMeshdata();c++)ListMeshdata[c]->FindFluidVelGpu(timestep,dt,n,pini,posxy,posz,idp,rzid,rzfactor);
+      //-Sets velocity of selected particles.
+      for(unsigned c=0;c<GetCountMeshdata();c++)ListMeshdata[c]->SetFluidVelGpu(timestep,n,pini,rzid,rzfactor,posxy,posz,velrhop);
+    }
+  }
 }
 
 

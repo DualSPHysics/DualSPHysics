@@ -1824,11 +1824,13 @@ void JSph::VisuRefs(){
   const bool solw=(WaveGen && WaveGen->WavesSolitary());
   const bool focw=(WaveGen && WaveGen->WavesFocused());
   const bool inow=(InOut && InOut->Use_AwasVel());
+  const byte rzmo=(RelaxZones? (RelaxZones->Use_Meshdata()? 2: 1): 0);
   if(lonw        )Log->Print("- Long-crested wave generation (Altomare et al., 2017  https://doi.org/10.1016/j.coastaleng.2017.06.004)");
   if(solw        )Log->Print("- Solitary wave generation (Dominguez et al., 2019  https://doi.org/10.1080/21664250.2018.1560682)");
   if(focw        )Log->Print("- Focused waves theory (Whittaker et al., 2017  https://doi.org/10.1016/j.coastaleng.2016.12.001)");
   if(MLPistons   )Log->Print("- Multi-layer Piston for wave generation (Altomare et al., 2015  https://doi.org/10.1142/S0578563415500242)");
-  if(RelaxZones  )Log->Print("- Relaxation Zone for wave generation (Altomare et al., 2018  https://doi.org/10.1016/j.apor.2018.09.013)");
+  if(rzmo>0      )Log->Print("- Relaxation Zone for wave generation (Altomare et al., 2018  https://doi.org/10.1016/j.apor.2018.09.013)");
+  if(rzmo>1      )Log->Print("- SPH coupling based on near-field flow nesting by relaxation zone (Ferraro et al., 2026  https://doi.org/10.1016/j.cpms.2026.05.002)");
   if(inow        )Log->Print("- Wave generation and absorption using open boundaries (Verbrugghe et al., 2019  https://doi.org/10.1016/j.cpc.2019.02.003)");
   if(awas && damp)Log->Print("- AWAS & Damping: Active and passive wave absorption (Altomare et al., 2017  https://doi.org/10.1016/j.coastaleng.2017.06.004)");
   else if(awas)   Log->Print("- AWAS: Active Wave Absorption System (Altomare et al., 2017  https://doi.org/10.1016/j.coastaleng.2017.06.004)");

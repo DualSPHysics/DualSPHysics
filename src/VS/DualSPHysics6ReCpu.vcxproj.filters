@@ -664,6 +664,9 @@
     <ClInclude Include="..\source\JDsMixBound.h">
       <Filter>Source\Other</Filter>
     </ClInclude>
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.h">
+      <Filter>Src_JWaveGen</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\source\main.cpp">
@@ -1115,6 +1118,9 @@
     </ClCompile>
     <ClCompile Include="..\source\JDsMixBound.cpp">
       <Filter>Source\Other</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.cpp">
+      <Filter>Src_JWaveGen</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

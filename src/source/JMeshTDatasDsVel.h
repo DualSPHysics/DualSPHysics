@@ -121,6 +121,9 @@ class JMeshTDatasDsVel : public JMeshTDatas
     ,const double* poszg,const typecode* codeg
     ,const unsigned* idpg,float4* velrhopg,float velcorr);
 
+  void InterpolateRzVelGpu(double t,byte zoneid,unsigned np,unsigned pini
+    ,const byte* rzid,const float* rzfactor,const double2* posxyg
+    ,const double* poszg,float4* velrhopg);
 #endif
 
   StRnVelData RnGetVelPtr(double time0,double time1);

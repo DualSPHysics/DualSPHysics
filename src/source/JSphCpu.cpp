@@ -2297,6 +2297,10 @@ void JSphCpu::RunRelaxZone(double dt){
   Timersc->TmStart(TMC_SuMotion);
   acbyte  rzid("rzid",Arrays_Cpu,false);
   acfloat rzfactor("rzfactor",Arrays_Cpu,false);
+  if(RelaxZones->Use_Meshdata()){
+    rzid.Reserve();
+    rzfactor.Reserve();
+  }
   RelaxZones->SetFluidVel(TimeStep,dt,Np-Npb,Npb,Pos_c->cptr(),Idp_c->cptr()
     ,Velrho_c->ptr(),rzid.ptr(),rzfactor.ptr());
   Timersc->TmStop(TMC_SuMotion);

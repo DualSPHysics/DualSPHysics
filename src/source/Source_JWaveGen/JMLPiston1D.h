@@ -110,7 +110,6 @@ public:
   double GetPoszMin()const{ return(PoszMin); }
 
   void GetConfig(std::vector<std::string> &lines,bool full)const;
-  
 };
 
 #endif

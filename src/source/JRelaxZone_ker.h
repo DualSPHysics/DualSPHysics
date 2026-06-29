@@ -40,6 +40,38 @@ void SetFluidVelUniform(unsigned n,unsigned pini
   ,float coeff,double falpha,double fbeta,double fsub,double fdiv,unsigned fluidbeginidp
   ,const double2* posxy,const double* posz,const unsigned* idp,float4* velrhop);
 
+void FindFluidVelMesh(unsigned n,unsigned pini,const tfloat4& cenpla
+  ,const tfloat4& dompla1,const tfloat4& dompla2,const tfloat4& dompla3
+  ,float domsize1,float domsize2,float domsize3
+  ,bool useborderdmp,tfloat3 borderdmp,float widthhalf
+  ,float coeff,double falpha,double fbeta,double fsub,double fdiv
+  ,unsigned fluidbeginidp
+  ,const double2* posxy,const double* posz,const unsigned* idp
+  ,byte id1,byte* rzid,float* rzfactor);
+
+void RzMeshIntpVelFr0(byte izone,tfloat3 vdir
+  ,const float* data1,const float3* data3
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,float4* velrhop);
+
+void RzMeshIntpVelFr1(byte izone,tfloat3 vdir
+  ,const float* data1,const float3* data3
+  ,tplane3d pla1,unsigned cmax1
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz,float4* velrhop);
+
+void RzMeshIntpVelFr2(byte izone,tfloat3 vdir
+  ,const float* data1,const float3* data3,unsigned frnum1
+  ,tplane3d pla1,unsigned cmax1,tplane3d pla2,unsigned cmax2
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz,float4* velrhop);
+
+void RzMeshIntpVelFr3(byte izone,tfloat3 vdir
+  ,const float* data1,const float3* data3,unsigned npt1,unsigned npt12
+  ,tplane3d pla1,unsigned cmax1,tplane3d pla2,unsigned cmax2,tplane3d pla3,unsigned cmax3
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz,float4* velrhop);
+
 void SetFluidVel(unsigned n,unsigned pini,bool order2,bool subdrift
   ,double centerx,float widthhalf,float coeffx,float coeffz
   ,double falpha,double fbeta,double fsub,double fdiv

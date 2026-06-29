@@ -1,4 +1,4 @@
-#DualSPHysics GPU/CPU v6.0.08 12-01-2026
+#DualSPHysics GPU/CPU v6.0.22 29-06-2026
 
 #=============== Build options ===============
 # USE_* options use YES/NO. ENABLE_* module options use ON/OFF, matching CMake.
@@ -160,7 +160,7 @@ OBWAVEBASIC:=$(OBWAVEBASIC) $(d1)JWaveSpeFocused.o
 OBWAVEMLP=$(d1)JMLPiston1D.o $(d1)JMLPiston2D.o $(d1)JMLPistonData.o $(d1)JMLPistonDataXYZ.o
 OBWAVEMLP:=$(OBWAVEMLP) $(d1)JMLPistonDataZsurf.o $(d1)JMLPistons.o
 OBWAVERZO=$(d1)JRelaxZone.o $(d1)JRelaxZoneDrift.o $(d1)JRelaxZoneExternal.o $(d1)JRelaxZoneGridVel.o
-OBWAVERZO:=$(OBWAVERZO) $(d1)JRelaxZones.o $(d1)JRelaxZoneUniform.o
+OBWAVERZO:=$(OBWAVERZO) $(d1)JRelaxZones.o $(d1)JRelaxZoneUniform.o $(d1)JRelaxZoneMeshdata.o
 OBWAVEGEN=
 ifeq ($(ENABLE_WAVEGEN), ON)
   OBWAVEGEN=$(OBWAVEBASIC) $(OBWAVEMLP) $(OBWAVERZO)
