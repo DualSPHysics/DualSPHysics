@@ -1,11 +1,13 @@
 #DualSPHysics GPU/CPU v6.0.08 12-01-2026
 
-#=============== Compilation Options (YES/NO) ===============
+#=============== Build options ===============
+# USE_* options use YES/NO. ENABLE_* module options use ON/OFF, matching CMake.
 USE_DEBUG=NO
 USE_FAST_MATH=YES
 USE_NATIVE_CPU_OPTIMIZATIONS=NO
-COMPILE_CHRONO=YES
-COMPILE_MOORDYNPLUS=YES
+ENABLE_CHRONO=ON
+ENABLE_WAVEGEN=ON
+ENABLE_MOORDYNPLUS=ON
 
 LIBS_DIRECTORIES=-L./
 ifeq ($(GCC), 7)
@@ -38,10 +40,13 @@ endif
 CC=g++
 CCLINKFLAGS=-fopenmp -lgomp
 
-ifeq ($(COMPILE_CHRONO), NO)
+ifneq ($(ENABLE_CHRONO), ON)
   CCFLAGS:=$(CCFLAGS) -DDISABLE_CHRONO
 endif
-ifeq ($(COMPILE_MOORDYNPLUS), NO)
+ifneq ($(ENABLE_WAVEGEN), ON)
+  CCFLAGS:=$(CCFLAGS) -DDISABLE_WAVEGEN
+endif
+ifneq ($(ENABLE_MOORDYNPLUS), ON)
   CCFLAGS:=$(CCFLAGS) -DDISABLE_MOORDYNPLUS
 endif
 
@@ -156,7 +161,10 @@ OBWAVEMLP=$(d1)JMLPiston1D.o $(d1)JMLPiston2D.o $(d1)JMLPistonData.o $(d1)JMLPis
 OBWAVEMLP:=$(OBWAVEMLP) $(d1)JMLPistonDataZsurf.o $(d1)JMLPistons.o
 OBWAVERZO=$(d1)JRelaxZone.o $(d1)JRelaxZoneDrift.o $(d1)JRelaxZoneExternal.o $(d1)JRelaxZoneGridVel.o
 OBWAVERZO:=$(OBWAVERZO) $(d1)JRelaxZones.o $(d1)JRelaxZoneUniform.o
-OBWAVEGEN=$(OBWAVEBASIC) $(OBWAVEMLP) $(OBWAVERZO)
+OBWAVEGEN=
+ifeq ($(ENABLE_WAVEGEN), ON)
+  OBWAVEGEN=$(OBWAVEBASIC) $(OBWAVEMLP) $(OBWAVERZO)
+endif
 
 OBWAVERZ=JMLPistonsGpu.o JRelaxZonesGpu.o
 OBWAVERZCUDA=JRelaxZone_ker.o
@@ -179,10 +187,10 @@ OBJECTS:=$(OBJECTS) $(OBCUDAFEA) $(OBCHRONOFEA)
 
 #=============== DualSPHysics libs to be included ===============
 JLIBS=${LIBS_DIRECTORIES}
-ifeq ($(COMPILE_CHRONO), YES)
+ifeq ($(ENABLE_CHRONO), ON)
   JLIBS:=$(JLIBS) -ldsphchrono -lChrono_core 
 endif
-ifeq ($(COMPILE_MOORDYNPLUS), YES)
+ifeq ($(ENABLE_MOORDYNPLUS), ON)
   JLIBS:=$(JLIBS) -ldsphmoordynplus_64
 endif
 
@@ -213,7 +221,7 @@ else
 endif
 
 compile_libs:
-ifeq ($(COMPILE_MOORDYNPLUS), YES)
+ifeq ($(ENABLE_MOORDYNPLUS), ON)
 	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES $(MAKEFLAGS)
 endif
 
@@ -230,7 +238,7 @@ $(WAVEGEN_DIR)/%.o: $(WAVEGEN_DIR)/%.cpp
 	$(NCC) $(NCCFLAGS) $<
 
 clean:
-ifeq ($(COMPILE_MOORDYNPLUS), YES)
+ifeq ($(ENABLE_MOORDYNPLUS), ON)
 	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES clean $(MAKEFLAGS)
 endif
 	rm -rf *.o $(WAVEGEN_DIR)/*.o
