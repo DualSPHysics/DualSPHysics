@@ -1180,22 +1180,28 @@ __global__ void KerBufferShiftingGpu(unsigned n,unsigned pini,const double2 *pos
 
       if((fabs(disx)>boxsize.x/2.0 )){
         float3 normal=make_float3(mat[izone].a11,mat[izone].a21,mat[izone].a31);
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
       } 
       if((fabs(disy)>boxsize.y/2.0)){
         float3 normal=make_float3(mat[izone].a12,mat[izone].a22,mat[izone].a32);
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
       }
       if((fabs(disz)>boxsize.z/2.0)){
         float3 normal=make_float3(mat[izone].a13,mat[izone].a23,mat[izone].a33);
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
       }
+      shiftpos[p1].x=shiftp1.x;
+      shiftpos[p1].y=shiftp1.y;
+      shiftpos[p1].z=shiftp1.z;
     }
   }
 }

@@ -630,27 +630,33 @@ void BufferShiftingCpu(unsigned n,unsigned pinit,const tdouble3 *pos
 
       if((fabs(dis.x)>boxsize.x/2.0 )){
         tfloat3 normal=TFloat3(static_cast<float>(mat.a11), static_cast<float>(mat.a21), static_cast<float>(mat.a31));
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
                 // shiftpos[p1].x=0.0f;
 
       } 
       if((fabs(dis.y)>boxsize.y/2.0)){
         tfloat3 normal=TFloat3(static_cast<float>(mat.a12), static_cast<float>(mat.a22), static_cast<float>(mat.a32));
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
                 // shiftpos[p1].y=0.0f;
 
       }
       if((fabs(dis.z)>boxsize.z/2.0)){
         tfloat3 normal=TFloat3(static_cast<float>((mat.a13)), static_cast<float>(mat.a23), static_cast<float>(mat.a33));
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
                         // shiftpos[p1].z=0.0f;
       }
+      shiftpos[p1].x=shiftp1.x;
+      shiftpos[p1].y=shiftp1.y;
+      shiftpos[p1].z=shiftp1.z;
     }
   }
 }
