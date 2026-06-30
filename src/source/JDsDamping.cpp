@@ -847,4 +847,3 @@ void JDsDamping::SaveVtkDampingGpu(int fnum,unsigned n,unsigned pini
 }
 #endif
 
-

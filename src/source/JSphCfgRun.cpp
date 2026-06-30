@@ -201,7 +201,6 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -partbegin:begin dir \n");
   printf("     Specifies the beginning of the simulation starting from a given PART\n");
   printf("     (begin) and located in the directory (dir)\n");
-  printf("    -restartchrono:<0/1>    Allows restart with Chrono active (default=0)\n");
   printf("\n");
   printf("    -tmax:<float>   Maximum time of simulation\n");
   printf("    -tout:<float>   Time between output files\n");

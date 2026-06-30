@@ -544,7 +544,6 @@ std::string JSph::GetFeatureList(){
   if(AVAILABLE_CHRONO     )list=list+", Project Chrono coupling";
   if(AVAILABLE_MOORDYNPLUS)list=list+", MoorDynPlus coupling";
   if(AVAILABLE_FLEXSTRUC  )list=list+", FlexStruc";    //<vs_flexstruc>
-                           list=list+", mDBC no-slip"; //<vs_m2dbc>
   #ifdef CODE_SIZE4
                            list=list+", MkWord";
   #endif
@@ -762,7 +761,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
       case 1:  shiftmode=SHIFT_NoBound;  break;
       case 2:  shiftmode=SHIFT_NoFixed;  break;
       case 3:  shiftmode=SHIFT_Full;     break;
-      case 4:  shiftmode=SHIFT_FS;       break; //<vs_advshift>
+      case 4:  shiftmode=SHIFT_FS;       break;
       default: Run_ExceptioonFile("Shifting mode in <execution><parameters> is not valid.",FileXml);
     }
     if(shiftmode!=SHIFT_None && shiftmode<=SHIFT_Full){
@@ -974,7 +973,7 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
       case 1:  shiftmode=SHIFT_NoBound;  break;
       case 2:  shiftmode=SHIFT_NoFixed;  break;
       case 3:  shiftmode=SHIFT_Full;     break;
-      case 4:  shiftmode=SHIFT_FS;       break; //<vs_advshift>
+      case 4:  shiftmode=SHIFT_FS;       break;
       default: Run_Exceptioon("Shifting mode is not valid.");
     }
     if(shiftmode<=SHIFT_Full){
@@ -1277,7 +1276,6 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
     }
   }
 
-  //<vs_flexstruc_ini>
   //-Configuration of flexible structures.
   if(xml.GetNodeSimple("case.execution.special.flexstrucs",true)){
     #ifndef AVAILABLE_FLEXSTRUC
@@ -1285,6 +1283,7 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
     #else
       if(!AVAILABLE_FLEXSTRUC)Run_Exceptioon("FlexStruc feature is not available in the current compilation.");
     #endif
+    //<vs_flexstruc_ini>
     FlexStruc=new JSphFlexStruc(Simulate2D,Dp,&xml,"case.execution.special.flexstrucs",MkInfo);
     FlexStrucCount=FlexStruc->GetCount();
     FlexStrucCs0=FlexStruc->GetInitialSoundSpeed();
@@ -1292,8 +1291,8 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
       DtIni=KernelH/FlexStrucCs0;
       DtMin=(KernelH/FlexStrucCs0)*CoefDtMin;
     }
+    //<vs_flexstruc_end>
   }
-  //<vs_flexstruc_end>
 
   //-Configuration of Inlet/Outlet.
   if(xml.GetNodeSimple(JSphInOut::XmlPath,true)){
@@ -3940,7 +3939,6 @@ void JSph::DgSaveCsvParticlesCpu(std::string filename,int numfile
   else Run_ExceptioonFile("File could not be opened.",filename);
 }
 
-
 #ifdef _WITHMR //<vs_vrres_ini>
 void JSph::DgSaveVtkParticlesCpuMR(std::string filename,int numfile,unsigned pini,unsigned pfin
   ,const tdouble3 *pos,const typecode *code,const unsigned *idp,const tfloat4 *velrhop
@@ -4109,5 +4107,4 @@ void JSph::DgSaveVtkParticlesCpuMRBound(std::string filename,int numfile,unsigne
 //    if(xace) delete[] xace;
 }
 #endif        //<vs_vrres_end>
-
 

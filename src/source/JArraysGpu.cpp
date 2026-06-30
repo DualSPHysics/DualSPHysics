@@ -275,7 +275,7 @@ void JArraysGpuList::SwapPtr(JArrayGpu* ar1,JArrayGpu* ar2){
   ar2->AssignReserve(ptr1,ptrid1);
   if(ptrid1<Count)PointersAr[ptrid1]=ar2;
 }
-
+//<vs_staggerfsi_ini>
 //==============================================================================
 /// Swap particle data in a specified range between two arrays.
 //==============================================================================
@@ -316,7 +316,7 @@ void JArraysGpuList::SwapPtrPart(JArrayGpu* ar1, JArrayGpu* ar2,
           Run_Exceptioon("CUDA error during SwapPtrPart.");
       }
   }
-}
+}//<vs_staggerfsi_end>
 
 //==============================================================================
 /// Saves current GPU data on CPU memory buffers and free GPU memory.
@@ -575,7 +575,7 @@ void JArrayGpu::PSwapPtr(JArrayGpu* ar){
     ArraysList->SwapPtr(this,ar);
   }
 }
-
+//<vs_staggerfsi_ini>
 //==============================================================================
 /// Swap Ptr data for a range of particles (from start to end)
 //==============================================================================
@@ -590,7 +590,7 @@ void JArrayGpu::PSwapPtrPart(JArrayGpu* ar,unsigned start,unsigned end){
     ArraysList->SwapPtrPart(this,ar,start,end);
   }
 }
-
+//<vs_staggerfsi_end>
 //==============================================================================
 /// Run cudaMemset with Ptr using offset.
 //==============================================================================

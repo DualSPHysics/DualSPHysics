@@ -477,6 +477,7 @@ void PrintSimpleCmpList(const unsigned* list0,const unsigned* list1,const unsign
 void PrintSimpleCmpList(const double* list0,const double* list1,const unsigned size,const char* msg);
 void PrintDouble3CmpList(const tdouble3* list0,const tdouble3* list1,const unsigned size,const char* msg);
 void PrintFloat3CmpList(const tfloat3* list0,const tfloat3* list1,const unsigned size,const char* msg);
+void PrintFloat3CmpList(const tdouble3* list0,const tfloat3* list1,const unsigned size,const char* msg);
 void PrintFloat3CmpList(const tfloat3* list0,const tdouble3* list1,const unsigned size,const char* msg);
 void PrintFloat4CmpList(const tfloat4* list0,const tfloat4* list1,const unsigned size,const char* msg);
 }

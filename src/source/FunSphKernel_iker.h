@@ -152,7 +152,6 @@ __device__ float GetKernelWendland_WabFacFacc(float rr2,float &fac,float &facc){
   return(CTE.awen*wqq*wqq2*wqq2);
 }
 //<vs_vrres_end>
-
 //------------------------------------------------------------------------------
 /// Returns the kernel (wab).
 //------------------------------------------------------------------------------
@@ -198,7 +197,6 @@ template<TpKernel tker> __device__ float GetKernel_WabFac(float rr2,float& fac){
   else if(tker==KERNEL_Cubic     )return(GetKernelCubic_WabFac     (rr2,fac));
   else return(0);
 }
-
 //<vs_vrres_ini>
     //------------------------------------------------------------------------------
     /// Returns wab (the kernel) and fac (module of the gradient of the kernel 
@@ -209,7 +207,6 @@ template<TpKernel tker> __device__ float GetKernel_WabFacFacc(float rr2,float &f
       else return(0);
 }
 //<vs_vrres_end>
-
 #endif
 //------------------------------------------------------------------------------
 /// Returns the kernel (wab) according to temaplate.

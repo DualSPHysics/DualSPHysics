@@ -404,6 +404,16 @@ void JCellDivGpu::SortDataArrays(const float* a,float* a2){
 }
 
 //==============================================================================
+/// Reorders data arrays according to SortPart (for byte values).
+/// Ordena arrays de datos segun SortPart (para valores byte).
+//==============================================================================
+void JCellDivGpu::SortDataArrays(const byte* a,byte* a2){
+  const unsigned pini=(DivideFull? 0: NpbFinal);
+  cudiv::SortDataParticles(Nptot,pini,SortPart,a,a2);
+}
+
+//<vs_advshift_ini>
+//==============================================================================
 /// Reorders data arrays according to SortPart (for uint,float4 values).
 /// Ordena arrays de datos segun SortPart (para valores uint,float4).
 //==============================================================================
@@ -412,7 +422,7 @@ void JCellDivGpu::SortDataArrays(const unsigned* a,const float4* b
 {
   const unsigned pini=(DivideFull? 0: NpbFinal);
   cudiv::SortDataParticles(Nptot,pini,SortPart,a,b,a2,b2);
-}
+}//<vs_advshift_end>
 
 //==============================================================================
 /// Reorders PeriParent references.

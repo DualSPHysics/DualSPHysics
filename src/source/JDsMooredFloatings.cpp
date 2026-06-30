@@ -338,7 +338,6 @@ void JDsMooredFloatings::PostInit(JDsFtForcePoints* forcepoints,StMdpConfig& cfg
     const unsigned ftid=Floatings[cfm]->GetFtId();
     const word     ftmkb=Floatings[cfm]->FloatingMkBound;
     const unsigned nfairleads=MoorDynPlus_FairsCount(cfm);
-
     for(unsigned ck=0;ck<nfairleads;ck++){
       const tdouble3 pos=MoorDynPlus_GetNodePosLink(cfm,ck);
       const word ptid=forcepoints->AddPoint(ftid,ftmkb,pos);
