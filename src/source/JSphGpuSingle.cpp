@@ -841,7 +841,6 @@ double JSphGpuSingle::ComputeStep_Sym(){
   return(dt);
 }
 
-
 //<vs_staggerfsi_ini>
 //==============================================================================
 /// Interaction for structure particle force computation.
@@ -1123,7 +1122,6 @@ double JSphGpuSingle::ComputeStep_Sym_Stag() {
     }
 	return(dt);
 }
-
 //<vs_staggerfsi_end>
 
 //==============================================================================

@@ -257,7 +257,8 @@ protected:
     ,float& viscdt,float* ar)const;
 
   template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-    ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
+    ,bool shiftadv,bool aleform,bool ncpress  //<vs_advshift>
+    ,bool divclean> //<vs_divclean>
     void InteractionForcesFluid
     (unsigned n,unsigned pinit,bool boundp2,TpMdbc2Mode tmdbc2x,bool bcnopen
     ,float visco,StDivDataCpu divdata,const unsigned* dcell
@@ -279,7 +280,8 @@ protected:
     ,const unsigned* idp,float& viscdt,tfloat3* ace)const;
 
   template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-    ,bool shiftadv,bool aleform,bool ncpress,bool divclean>  //<vs_advshift>
+    ,bool shiftadv,bool aleform,bool ncpress  //<vs_advshift>
+    ,bool divclean> //<vs_divclean>
     void Interaction_ForcesCpuT(const stinterparmsc& t,StInterResultc& res)const;
   template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
     ,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
@@ -295,7 +297,6 @@ protected:
   template<TpKernel tker>
     void Interaction_Forces_ct2(const stinterparmsc& t,StInterResultc& res)const;
   void Interaction_Forces_ct(const stinterparmsc& t,StInterResultc& res)const;
-
 
   //------------------------------------------
   //-mDBC implementation in JSphCpu_mdbc.cpp

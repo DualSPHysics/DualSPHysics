@@ -38,7 +38,7 @@ School of Mechanical, Aerospace and Civil Engineering, University of Manchester,
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
 \version 6.0.22 beta
-\date 29-06-2026
+\date 05-07-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
 
@@ -69,7 +69,7 @@ Please download source files and documentation from <a href="http://dual.sphysic
 
 using namespace std;
 
-JAppInfo AppInfo("DualSPHysics6","v6.0.22 beta","29-06-2026");
+JAppInfo AppInfo("DualSPHysics6","v6.0.22 beta","05-07-2026");
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================

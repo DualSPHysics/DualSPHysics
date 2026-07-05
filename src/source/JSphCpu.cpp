@@ -729,7 +729,8 @@ void ComputeNoPenVel(const float dv,const float norm,const float dr
 /// Realiza interaccion entre particulas: Fluid/Float-Fluid/Float or Fluid/Float-Bound
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
+  ,bool shiftadv,bool aleform,bool ncpress //<vs_advshift>
+  ,bool divclean> //<vs_divclean>
   void JSphCpu::InteractionForcesFluid(unsigned n,unsigned pinit,bool boundp2
   ,TpMdbc2Mode tmdbc2x,bool bcnopen,float visco
   ,StDivDataCpu divdata,const unsigned* dcell
@@ -1318,7 +1319,8 @@ void JSphCpu::ComputeSpsTau(unsigned n,unsigned pini,const tfloat4* velrho
 /// Interaccion Fluid-Fluid/Bound & Bound-Fluid (forces and DEM).
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift> //<vs_divclean>
+  ,bool shiftadv,bool aleform,bool ncpress //<vs_advshift>
+  ,bool divclean> //<vs_divclean>
   void JSphCpu::Interaction_ForcesCpuT(const stinterparmsc& t,StInterResultc& res)const
 {
   float viscdt=res.viscdt;
@@ -2813,6 +2815,5 @@ void JSphCpu::ComputeSymplecticCorr_Structure(double dt){
   #endif                     //<vs_divclean_end>
   Timersc->TmStop(TMC_SuComputeStep);
 }
-
-
 //<vs_staggerfsi_end>
+

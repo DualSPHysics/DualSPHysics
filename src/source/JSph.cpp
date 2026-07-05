@@ -2394,7 +2394,7 @@ void JSph::InitRun(){
     Log->Print("Chrono Objects configuration:");
     if(PartBegin)Log->Print("Chrono restart mode is enabled.");
     ChronoObjects->Init(MkInfo);
-    if(PartBegin)ChronoObjects->LoadRestartState(PartBeginData?PartBeginData->GetPartData():NULL);
+    if(PartBegin)ChronoObjects->LoadRestartState(PartBeginData? PartBeginData->GetPartData(): NULL);
     if(ChronoObjectsFea)ChronoObjectsFea->Init(FtObjs,FtCount,CaseNpb,ChronoObjects->GetChronoLib(),TimeMax); //<vs_chronofea>
     ChronoObjects->VisuConfig(""," ");
     if(ChronoObjectsFea)ChronoObjectsFea->VisuConfig(""," ");//<vs_chronofea>
@@ -2405,7 +2405,7 @@ void JSph::InitRun(){
     Log->Print("Moorings configuration:");
     if(!PartBegin)Moorings->Init(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax);
     else Moorings->LoadRestartState(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax
-      ,PartBeginData?PartBeginData->GetPartData():NULL);
+      ,PartBeginData? PartBeginData->GetPartData(): NULL);
     Moorings->VisuConfig(""," ");
   }
 

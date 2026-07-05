@@ -23,6 +23,7 @@
 
 namespace cumath{
 
+//<vs_chronofea_ini>
 //------------------------------------------------------------------------------
 /// Clamps a value to [0,1].
 //------------------------------------------------------------------------------
@@ -72,6 +73,7 @@ __device__ inline double3 UnitDouble3(const double3 a){
   const double m=LengthDouble3(a);
   return(m>1e-12? MulDouble3(a,1./m): make_double3(0,0,0));
 }
+//<vs_chronofea_end>
 
 //------------------------------------------------------------------------------
 /// Resuelve punto en el plano.

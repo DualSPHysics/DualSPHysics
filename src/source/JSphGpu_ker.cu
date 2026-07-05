@@ -1775,10 +1775,11 @@ void MoveMatBound(byte periactive,bool simulate2d,unsigned np,unsigned ini
 /// Applies a matrix movement to a set of particles.
 /// Aplica un movimiento matricial a un conjunto de particulas.
 //------------------------------------------------------------------------------
-template<bool periactive,bool simulate2d> __global__ void KerMovePartsFea(unsigned n,unsigned ini,double dt
-  ,const unsigned *ftridp,const unsigned *idp,const unsigned idbegin
+template<bool periactive,bool simulate2d> __global__ void KerMovePartsFea(unsigned n
+  ,unsigned ini,double dt,const unsigned *ftridp,const unsigned *idp,const unsigned idbegin
   ,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
-  ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code,float3 *boundnor)
+  ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code
+  ,float3 *boundnor)
 {
   unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
   if(p<n){
@@ -1808,9 +1809,11 @@ template<bool periactive,bool simulate2d> __global__ void KerMovePartsFea(unsign
 /// Applies a matrix movement to a set of particles.
 /// Aplica un movimiento matricial a un conjunto de particulas.
 //==============================================================================
-void MovePartsFea(byte periactive,bool simulate2d,unsigned np,unsigned ini,unsigned idbegin,double dt
-  ,const unsigned *ftridp,const unsigned *idp,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
-  ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code,float3 *boundnor)
+void MovePartsFea(byte periactive,bool simulate2d,unsigned np,unsigned ini
+  ,unsigned idbegin,double dt,const unsigned *ftridp,const unsigned *idp
+  ,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
+  ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code
+  ,float3 *boundnor)
 {
   dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
   if(periactive){ const bool peri=true;
@@ -3350,17 +3353,20 @@ void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
 //##############################################################################
 #include "JSphGpu_mdbc_iker.cu"
 
-
+//<vs_advshift_ini>
 //##############################################################################
 //# Kernels for PreLoop and Advanced shifting.
 //# Kernels para PreLoop y Advanced shifting.
 //##############################################################################
 #include "JSphGpu_preloop_iker.cu"
+//<vs_advshift_end>
 
+//<vs_vrres_ini>
 //##############################################################################
 //# Kernels for variable resolution (JSphVRes).
 //# Kernels para variable resolution (JSphVRes).
 //##############################################################################
 
 #include "JSphGpu_VRes_iker.cu"
+//<vs_vrres_end>
 

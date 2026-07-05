@@ -77,10 +77,13 @@ protected:
   
   void RunInitialDDTRamp(); //<vs_ddramp>
 
-  double ComputeStep(){ return(StaggerDtFsi?ComputeStep_Stag():TStep==STEP_Verlet? ComputeStep_Ver(): ComputeStep_Sym()); }
+  double ComputeStep(){
+    if(StaggerDtFsi)return(ComputeStep_Stag()); else //<vs_staggerfsi> 
+    return(TStep==STEP_Verlet? ComputeStep_Ver(): ComputeStep_Sym());
+  }
   double ComputeStep_Ver();
   double ComputeStep_Sym();
-  double ComputeStep_Stag(){return(TStep==STEP_Verlet? ComputeStep_Ver_Stag(): ComputeStep_Sym_Stag());}//<vs_staggerfsi>
+  double ComputeStep_Stag(){ return(TStep==STEP_Verlet? ComputeStep_Ver_Stag(): ComputeStep_Sym_Stag());}//<vs_staggerfsi>
   double ComputeStep_Ver_Stag();//<vs_staggerfsi>
   double ComputeStep_Sym_Stag();//<vs_staggerfsi>
 

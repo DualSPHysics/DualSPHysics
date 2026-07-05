@@ -78,7 +78,11 @@ JSphGpu::~JSphGpu(){
   delete Arrays_Gpu; Arrays_Gpu=NULL;
   delete GpuInfo;    GpuInfo=NULL;
   delete Timersg;    Timersg=NULL;
-  // cudaDeviceReset();
+#ifdef _WITHMR //<vs_vrres_ini>
+  if(!VResCount)cudaDeviceReset();
+#else         //<vs_vrres_end>
+  cudaDeviceReset();
+#endif        //<vs_vrres>
 }
 
 //==============================================================================
@@ -1030,17 +1034,17 @@ void JSphGpu::ComputeVerlet(double dt){
   if(VerletStep<VerletSteps){
     const double twodt=dt+dt;
     cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc2x,bcnopen,Np,Npb
-      ,Velrho_g->ptr(),VelrhoM1_g->ptr(),boundmodx,Ar_g->cptr()
+      ,Velrho_g->cptr(),VelrhoM1_g->cptr(),boundmodx,Ar_g->cptr()
       ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,twodt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
-      ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),StaggerDtFsi,NULL);
+      ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),NULL);
   }
   else{
     cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc2x,bcnopen,Np,Npb
-      ,Velrho_g->ptr(),Velrho_g->ptr(),boundmodx,Ar_g->cptr()
+      ,Velrho_g->cptr(),Velrho_g->cptr(),boundmodx,Ar_g->cptr()
       ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,dt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
-      ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),StaggerDtFsi,NULL);
+      ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),NULL);
     VerletStep=0;
   }
   //-Applies displacement to non-periodic fluid particles.
@@ -1151,7 +1155,7 @@ void JSphGpu::ComputeSymplecticCorr(double dt){
     ,dt05,dt,RhopZero,RhopOutMin,RhopOutMax,Gravity
     ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
     ,AG_PTR(PsiClean_g),AG_CPTR(PsiCleanPre_g),AG_CPTR(PsiCleanRhs_g),DivCleaning //<vs_divclean>
-    ,StaggerDtFsi,NULL); //<vs_staggerfsi>
+    ,NULL);
 
   //-Applies displacement to non-periodic fluid particles.
   cusph::ComputeStepPos2(PeriActive,WithFloating,Np,Npb
@@ -1772,14 +1776,14 @@ void JSphGpu::ComputeVerlet_Fluid(double dt){
   //-Computes displacement, velocity and density.
   if(VerletStep<VerletSteps){
     const double twodt=dt+dt;
-    cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc2x,bcnopen,Np,Npb
+    cusphs::ComputeStepVerlet_Stag(WithFloating,shift,inout,mdbc2x,bcnopen,Np,Npb
       ,Velrho_g->ptr(),VelrhoM1_g->ptr(),boundmodx,Ar_g->cptr()
       ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,twodt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
       ,movxyg.ptr(),movzg.ptr(),VelrhoM1_g->ptr(),StaggerDtFsi,NULL);
   }
   else{
-    cusphs::ComputeStepVerlet(WithFloating,shift,inout,mdbc2x,bcnopen,Np,Npb
+    cusphs::ComputeStepVerlet_Stag(WithFloating,shift,inout,mdbc2x,bcnopen,Np,Npb
       ,Velrho_g->ptr(),Velrho_g->ptr(),boundmodx,Ar_g->cptr()
       ,Ace_g->cptr(),ShiftPosfs_g->cptr(),indirvel,nopenshift,dt,dt
       ,RhopZero,RhopOutMin,RhopOutMax,Gravity,Code_g->ptr()
@@ -1894,7 +1898,7 @@ void JSphGpu::ComputeSymplecticCorr_Fluid(double dt){
   const byte*   boundmodx=AG_CPTR(BoundModx_g);   //<vs_m2dbc>
   const float4* nopenshift=AG_CPTR(NoPenShift_g); //<vs_m2dbcNP>
   const float4* shiftvel=AG_CPTR(ShiftVel_g);     //<vs_advshift>
-  cusphs::ComputeStepSymplecticCor(WithFloating,shift,shiftadv,inout
+  cusphs::ComputeStepSymplecticCor_Stag(WithFloating,shift,shiftadv,inout
     ,mdbc2x,Mdbc2NoPen,Np,Npb
     ,VelrhoPre_g->cptr(),boundmodx,Ar_g->cptr(),Ace_g->cptr()
     ,ShiftPosfs_g->cptr(),indirvel,nopenshift,shiftvel
@@ -2004,5 +2008,6 @@ void JSphGpu::ComputeSymplecticCorr_Structure(double dt){
   VelrhoPre_g->Free();
   if(DivCleaning)PsiCleanPre_g->Free();  //<vs_divclean>
   Timersg->TmStop(TMG_SuComputeStep,true);
-}
-//<vs_staggerfsi_end>
+}//<vs_staggerfsi_end>
+
+

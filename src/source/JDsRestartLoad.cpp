@@ -150,8 +150,11 @@ std::string JDsRestartLoad::GetFileNamePart(int cpart){
 /// Loads file and checks basic data (file, format and particle number).
 //==============================================================================
 void JDsRestartLoad::LoadFileData(const std::string& file,JBinaryData* data){
-  if(!fun::FileExists(file))
+  if(!fun::FileExists(file)){
+    Log->Printf("*** Check which PARTs are valid for restarting in the restart data directory: %s"
+      ,fun::GetDirParent(file).c_str());
     Run_ExceptioonFile("File with required data for restart option is missing.",file);
+  }
   //-Loads initial data.
   data->LoadFile(file);
   //-Checks format file.
