@@ -60,8 +60,6 @@ typedef struct{
   unsigned axis;
   unsigned cellcode;
   double domposminx,domposminy,domposminz;  ///<Lower position limit of div-domain of the simulation.
-  //-Ctes. for Cubic Spline kernel.
-  float cubic_a1,cubic_a2,cubic_aa,cubic_a24,cubic_c1,cubic_d1,cubic_c2,cubic_odwdeltap;
 }StCteInteraction; 
 
 //==============================================================================
@@ -152,18 +150,6 @@ inline void SetCtegPeriodic(StCteInteraction& cte,byte pactive
   cte.xperincx=pxinc.x; cte.xperincy=pxinc.y; cte.xperincz=pxinc.z;
   cte.yperincx=pyinc.x; cte.yperincy=pyinc.y; cte.yperincz=pyinc.z;
   cte.zperincx=pzinc.x; cte.zperincy=pzinc.y; cte.zperincz=pzinc.z;
-}
-
-//==============================================================================
-/// Set ctes. for Cubic Spline kernel.
-//==============================================================================
-inline void SetCtegKerCubic(StCteInteraction& cte
-  ,const fsph::StKCubicCte& cker)
-{
-  cte.cubic_a1=cker.a1; cte.cubic_a2=cker.a2;
-  cte.cubic_aa=cker.aa; cte.cubic_a24=cker.a24;
-  cte.cubic_c1=cker.c1; cte.cubic_c2=cker.c2;
-  cte.cubic_d1=cker.d1; cte.cubic_odwdeltap=cker.od_wdeltap;
 }
 
 //==============================================================================

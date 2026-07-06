@@ -327,9 +327,9 @@ void Interaction_BufferExtrap(unsigned bufferpartcount,const int *bufferpart
       Interaction_BufferExtrap_ct0<KERNEL_Wendland> (bufferpartcount,bufferpart,t,posb,velrhopb,codeb,order,vrmethod,mrthreshold);  break;
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-    	throw "KERNEL_Cubic is not available when variable resolution is active.";
-    break;
+    //case KERNEL_XXX:
+    //	throw "KERNEL_XXX is not available when variable resolution is active.";
+    //break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
   }
@@ -587,9 +587,9 @@ void Interaction_BufferExtrapFlux(const stinterparmscb &t,StrDataVresCpu &vres
       Interaction_BufferExtrapFlux_ct0<KERNEL_Wendland>(t,vres,dp,dt,vrorder,vrmethod,mrthreshold);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-    	throw "KERNEL_Cubic is not available when variable resolution is active.";
-    break;
+    //case KERNEL_XXX:
+    //	throw "KERNEL_XXX is not available when variable resolution is active.";
+    //break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
   }
@@ -903,14 +903,12 @@ void CallComputeFSNormals(const unsigned np,const unsigned npb
       if(csp.simulate2d){ const bool sim2d=true;
         switch(csp.tkernel){
           case KERNEL_Wendland:  InteractionComputeFSNormals<KERNEL_Wendland,sim2d>(count,npb,csp,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal,vresdata);  break;
-          case KERNEL_Cubic:     InteractionComputeFSNormals<KERNEL_Cubic   ,sim2d>(count,npb,csp,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal,vresdata);  break;
           default: fun::Run_ExceptioonFun("Kernel unknown.");
         }
       }
       else{ const bool sim2d=false;
         switch(csp.tkernel){
           case KERNEL_Wendland:  InteractionComputeFSNormals<KERNEL_Wendland,sim2d>(count,npb,csp,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal,vresdata);  break;
-          case KERNEL_Cubic:     InteractionComputeFSNormals<KERNEL_Cubic   ,sim2d>(count,npb,csp,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal,vresdata);  break;
           default: fun::Run_ExceptioonFun("Kernel unknown.");
         }
       }
@@ -1139,14 +1137,12 @@ void CallCorrectShiftBuff(const unsigned np,const unsigned npb
       if(csp.simulate2d){ const bool sim2d=true;
         switch(csp.tkernel){
           case KERNEL_Wendland:  CorrectShiftBuff<KERNEL_Wendland,sim2d>(npf,npb,csp,dcell,pos,code,shiftvel,fstype,vresdata);  break;
-          case KERNEL_Cubic:     CorrectShiftBuff<KERNEL_Cubic   ,sim2d>(npf,npb,csp,dcell,pos,code,shiftvel,fstype,vresdata);  break;
           default: fun::Run_ExceptioonFun("Kernel unknown.");
         }
       }
       else{ const bool sim2d=false;
         switch(csp.tkernel){
           case KERNEL_Wendland:  CorrectShiftBuff<KERNEL_Wendland,sim2d>(npf,npb,csp,dcell,pos,code,shiftvel,fstype,vresdata);  break;
-          case KERNEL_Cubic:     CorrectShiftBuff<KERNEL_Cubic   ,sim2d>(npf,npb,csp,dcell,pos,code,shiftvel,fstype,vresdata);  break;
           default: fun::Run_ExceptioonFun("Kernel unknown.");
         }
       }

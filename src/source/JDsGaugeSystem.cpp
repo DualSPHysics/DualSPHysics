@@ -135,10 +135,10 @@ void JGaugeSystem::ConfigCtes(const StCteSph& csp,double timemax,double timepart
 {
   CSP=csp;
   //-Wendland kernel is used when Cubic is selected.
-  if(CSP.tkernel==KERNEL_Cubic){
-    Log->PrintfWarning("The kernel Cubic Spline is not available in GaugeSystem, so kernel Wendland is used.");
-    if(!CSP.kwend.awen || !CSP.kwend.bwenh)Run_Exceptioon("Constants of kernel Wendland are not defined.");
-  }
+  //if(CSP.tkernel==KERNEL_XXX){
+  //  Log->PrintfWarning("The kernel XXX is not available in GaugeSystem, so kernel Wendland is used.");
+  //  if(!CSP.kwend.awen || !CSP.kwend.bwenh)Run_Exceptioon("Constants of kernel Wendland are not defined.");
+  //}
   TimeMax=timemax;
   TimePart=timepart;
   Scell=scell;

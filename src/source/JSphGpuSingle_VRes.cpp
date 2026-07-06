@@ -106,7 +106,7 @@ void JSphGpuSingle_VRes::AddWarningVRes(){
    if(Moorings)Log->PrintWarning("The use of MoorDynPlus with Variable resolution is an experimental feature.");
    if(UseChrono)Log->PrintWarning("The use of CHRONO with Variable resolution is an experimental feature.");
    if(FlexStruc)Log->PrintWarning("The use of FlexStruct with Variable resolution is an experimental feature.");
-   if(TKernel==KERNEL_Cubic) Run_Exceptioon("Cubic Kernel is not available with Variable resolution execution.");
+   //if(TKernel==KERNEL_XXX) Run_Exceptioon("XXX Kernel is not available with Variable resolution execution.");
    if(TStep==STEP_Verlet) Run_Exceptioon("Verlet Time Integration is not available with Variable resolution execution.");
    if(Shifting)Log->PrintWarning("Shifting==4 is recommended with Variable resolution execution.");
    #ifdef AVAILABLE_DIVCLEAN

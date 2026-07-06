@@ -485,7 +485,7 @@ template<TpKernel tker> void JGaugeVelocity::CalculeCpuT(const StDataCpu& datacp
 //==============================================================================
 void JGaugeVelocity::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:
+    //case KERNEL_XXX:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -797,7 +797,7 @@ template<TpKernel tker> void JGaugeSwl::CalculeCpuT(const StDataCpu& datacpu)
 //==============================================================================
 void JGaugeSwl::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:
+    //case KERNEL_XXX:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -1630,7 +1630,7 @@ template<TpKernel tker> void JGaugeMesh::CalculeCpuT(const StDataCpu& datacpu){
 //==============================================================================
 void JGaugeMesh::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:
+    //case KERNEL_XXX:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -1913,8 +1913,7 @@ template<TpKernel tker> void JGaugeForce::CalculeCpuT(const StDataCpu& datacpu){
           const tfloat4 velrho2=velrho[p2];
           const float press2=fsph::ComputePress(velrho2.w,CSP);
           //-Velocity derivative (Momentum equation).
-          const float prs=(press1+press2)/(velrho1.w*velrho2.w)
-            + (tker==KERNEL_Cubic? fsph::GetKernelCubic_Tensil(CSP,dr.w,velrho1.w,press1,velrho2.w,press2): 0);
+          const float prs=(press1+press2)/(velrho1.w*velrho2.w);
           const float p_vpm1=-prs*mass2;
           ace.x+=p_vpm1*frx;  ace.y+=p_vpm1*fry;  ace.z+=p_vpm1*frz;
           //-Aceleration from viscosity not included.
@@ -1940,7 +1939,7 @@ template<TpKernel tker> void JGaugeForce::CalculeCpuT(const StDataCpu& datacpu){
 //==============================================================================
 void JGaugeForce::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:
+    //case KERNEL_XXX:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }

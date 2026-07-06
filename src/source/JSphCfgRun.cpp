@@ -167,7 +167,7 @@ void JSphCfgRun::VisuInfo()const{
   printf("\n");
   printf("    -wendland        Wendland kernel (by default)\n");
 #ifndef DISABLE_KERNELS_EXTRA
-  printf("    -cubic           Cubic spline kernel\n");
+//printf("    -cubic           Cubic spline kernel\n"); **Cubic Spline kernel has been removed as of version 6.0.23.
 #endif
   printf("\n");
   printf("    -viscoart:<float>          Artificial viscosity [0-1]\n");
@@ -387,7 +387,9 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         if(txoptfull!="")VerletSteps=atoi(txoptfull.c_str()); 
       }
       else if(txword=="WENDLAND")TKernel=KERNEL_Wendland;
-      else if(txword=="CUBIC")TKernel=KERNEL_Cubic;
+      else if(txword=="CUBIC"){
+        Run_Exceptioon("The execution option -cubic is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
+      }
       else if(txword=="VISCOART"){ 
         Visco=float(atof(txoptfull.c_str())); 
         if(Visco>10)ErrorParm(opt,c,lv,file);

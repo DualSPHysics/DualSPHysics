@@ -863,15 +863,13 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
 
           //-Velocity derivative (Momentum equation).
           if(compute && !ncpress){
-            const float prs=(pressp1+press[p2])/(rhop1*velrhop2.w) 
-              +(tker==KERNEL_Cubic? fsph::GetKernelCubic_Tensil(CSP,rr2,rhop1,pressp1,velrhop2.w,press[p2]): 0);
+            const float prs=(pressp1+press[p2])/(rhop1*velrhop2.w);
             const float p_vpm=-prs*massp2;
             acep1.x+=p_vpm*frx; acep1.y+=p_vpm*fry; acep1.z+=p_vpm*frz;
           }
 
           if(ncpress && compute){ //<vs_advshift_ini>
-            const float prs=(pressp1+press[p2])/(rhop1*velrhop2.w)
-              +(tker==KERNEL_Cubic? fsph::GetKernelCubic_Tensil(CSP,rr2,rhop1,pressp1,velrhop2.w,press[p2]): 0);
+            const float prs=(pressp1+press[p2])/(rhop1*velrhop2.w);
             const float p_vpm=-prs*massp2;
             const float ncprs=(-pressp1+press[p2])/(rhop1*velrhop2.w);
             const float ncp_vpm=-ncprs*massp2;
@@ -1449,7 +1447,6 @@ template<TpKernel tker>
 //==============================================================================
 void JSphCpu::Interaction_Forces_ct(const stinterparmsc& t,StInterResultc& res)const{
        if(TKernel==KERNEL_Wendland)  Interaction_Forces_ct2<KERNEL_Wendland>(t,res);
-  else if(TKernel==KERNEL_Cubic)     Interaction_Forces_ct2<KERNEL_Cubic   >(t,res);
 }
 
 //==============================================================================

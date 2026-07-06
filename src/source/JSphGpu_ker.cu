@@ -594,16 +594,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       //-Velocity derivative (Momentum equation).
       if(compute && !ncpress){
         const float pressp2=cufsph::ComputePressCte(velrhop2.w);
-        const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w)
-          +(tker==KERNEL_Cubic? cufsph::GetKernelCubic_Tensil(rr2,velrhop1.w,pressp1,velrhop2.w,pressp2): 0);
+        const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w);
         const float p_vpm=-prs*(USE_FLOATING? ftmassp2: massp2);
         acep1.x+=p_vpm*frx; acep1.y+=p_vpm*fry; acep1.z+=p_vpm*frz;
       }
 
       if(ncpress && compute){ //<vs_advshift_ini>
         const float pressp2=cufsph::ComputePressCte(velrhop2.w);
-        const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w)
-          +(tker==KERNEL_Cubic? cufsph::GetKernelCubic_Tensil(rr2,velrhop1.w,pressp1,velrhop2.w,pressp2): 0);
+        const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w);
         const float p_vpm=-prs*(USE_FLOATING? ftmassp2: massp2);
         const float ncprs=(-pressp1+pressp2)/(velrhop1.w*velrhop2.w);
         const float ncp_vpm=-ncprs*(USE_FLOATING? ftmassp2: massp2);
@@ -1178,7 +1176,6 @@ void Interaction_Forces(const StInterParmsg& t){
   switch(t.tkernel){
     case KERNEL_Wendland:    Interaction_Forces_ftmode<KERNEL_Wendland  >(t);  break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:       Interaction_Forces_ftmode<KERNEL_Cubic     >(t);  break;
 #endif
     default: throw "KERNEL option not included in the compilation...";
   }
@@ -3315,7 +3312,7 @@ void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
   const unsigned bsize=32;
   dim3 sgrid=GetSimpleGridSize(ncount,bsize);
   switch(CSP.tkernel){
-    case KERNEL_Cubic:   //Kernel Cubic is not available.
+    //case KERNEL_XXX:   //Kernel XXX is not available.
     case KERNEL_Wendland:{ const float aker=CSP.kwend.awen;
       KerInteractionPointVel<KERNEL_Wendland> <<<sgrid,bsize>>> (aker
         ,dvd.scelldiv,dvd.nc,dvd.cellzero,beginendcellfluid

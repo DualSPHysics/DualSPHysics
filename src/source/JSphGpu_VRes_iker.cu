@@ -652,9 +652,6 @@ void Interaction_BufferExtrap(unsigned bufferpartcount,const int *bufferpart,con
       Interaction_BufferExtrap_gt0<KERNEL_Wendland>(bufferpartcount,bufferpart,t,posxyb,poszb,velrhop,code1,fastsingle,order,vrmethod,mrthreshold);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-    	// Interaction_BufferExtrap_gt0<KERNEL_Wendland>(bufferpartcount,bufferpart,t,posxyb,poszb,velrhop,code1,fastsingle,order,mrthreshold);
-    break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
   }
@@ -952,9 +949,6 @@ void Interaction_BufferExtrapFlux(const StInterParmsbg &t,StrDataVresGpu &vres
       Interaction_BufferExtrapFlux_gt0<KERNEL_Wendland>(t,vres,dp,dt,fastsingle,vrorder,vrmethod,mrthreshold);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-    	// Interaction_BufferExtrapFlux_gt0<KERNEL_Wendland>(bufferpartcount,pini,t,posxyb,poszb,normals,fluxes,dp,dt,velflux,fastsingle,vrorder,mrthreshold);
-    break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
   }
@@ -1974,11 +1968,6 @@ __device__ void KerComputeNormalsBox(bool boundp2,unsigned p1
         ,shiftvel,fstype,fsnormal,fsmindist,vresgdata,stm);
     }break;
   #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:{ const TpKernel tker=KERNEL_Cubic;
-      PreLoopInteractionT <tker> (simulate2d,shiftadv,bsfluid
-        ,fluidnum,fluidini,dvd,posxy,posz,dcell,poscell,velrho,code,ftomassp
-        ,shiftvel,fstype,fsnormal,fsmindist,vresgdata,stm);
-    }break;
   #endif
     default: throw "Kernel unknown at Interaction_MdbcCorrection().";
   }

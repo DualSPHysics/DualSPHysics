@@ -185,14 +185,12 @@ void JSphCpu::CallComputeFSNormals(const StDivDataCpu& divdata
       if(Simulate2D){ const bool sim2d=true;
         switch(TKernel){
           case KERNEL_Wendland:  InteractionComputeFSNormals<KERNEL_Wendland,sim2d>(count,Npb,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal);  break;
-          case KERNEL_Cubic:     InteractionComputeFSNormals<KERNEL_Cubic   ,sim2d>(count,Npb,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal);  break;
           default: Run_Exceptioon("Kernel unknown.");
         }
       }
       else{ const bool sim2d=false;
         switch(TKernel){
           case KERNEL_Wendland:  InteractionComputeFSNormals<KERNEL_Wendland,sim2d>(count,Npb,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal);  break;
-          case KERNEL_Cubic:     InteractionComputeFSNormals<KERNEL_Cubic   ,sim2d>(count,Npb,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal);  break;
           default: Run_Exceptioon("Kernel unknown.");
         }
       }
@@ -428,14 +426,12 @@ void JSphCpu::PreLoopInteraction_ct(const StDivDataCpu& divdata
   if(npf){
     if(Simulate2D){ const bool sim2d=true;
       switch(TKernel){
-        case KERNEL_Cubic:       PreLoopInteraction_ct1 <KERNEL_Cubic     ,sim2d> (npf,Npb,divdata,dcell,pos,code,velrho,fstype,shiftvel,fsnormal,fsmindist);  break;
         case KERNEL_Wendland:    PreLoopInteraction_ct1 <KERNEL_Wendland  ,sim2d> (npf,Npb,divdata,dcell,pos,code,velrho,fstype,shiftvel,fsnormal,fsmindist);  break;
         default: Run_Exceptioon("Kernel unknown.");
       }
     }
     else{ const bool sim2d=false;
       switch(TKernel){
-        case KERNEL_Cubic:       PreLoopInteraction_ct1 <KERNEL_Cubic     ,sim2d> (npf,Npb,divdata,dcell,pos,code,velrho,fstype,shiftvel,fsnormal,fsmindist);  break;
         case KERNEL_Wendland:    PreLoopInteraction_ct1 <KERNEL_Wendland  ,sim2d> (npf,Npb,divdata,dcell,pos,code,velrho,fstype,shiftvel,fsnormal,fsmindist);  break;
         default: Run_Exceptioon("Kernel unknown.");
       }

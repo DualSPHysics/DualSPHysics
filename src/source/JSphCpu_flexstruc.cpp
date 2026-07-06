@@ -258,7 +258,6 @@ template<TpKernel tker> void JSphCpu::CalcFlexStrucKerCorr_ct0()const{
 //==============================================================================
 void JSphCpu::CalcFlexStrucKerCorr()const{
   if(TKernel==KERNEL_Wendland)  CalcFlexStrucKerCorr_ct0<KERNEL_Wendland>();
-  else if(TKernel==KERNEL_Cubic)CalcFlexStrucKerCorr_ct0<KERNEL_Cubic>   ();
 }
 
 //==============================================================================
@@ -372,7 +371,6 @@ void JSphCpu::CalcFlexStrucNormals()const
 //==============================================================================
 void JSphCpu::UpdateFlexStrucGeometry()const{
   if(TKernel==KERNEL_Wendland)  CalcFlexStrucDefGrad_ct0<KERNEL_Wendland>();
-  else if(TKernel==KERNEL_Cubic)CalcFlexStrucDefGrad_ct0<KERNEL_Cubic>   ();
   if(CaseNflexstruc && SlipModes>=BSLIP_TanVel0)CalcFlexStrucNormals();
 }
 
@@ -496,7 +494,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
                 const float dvx=velrhop1.x-velrhop2.x,dvy=velrhop1.y-velrhop2.y,dvz=velrhop1.z-velrhop2.z;
                 //-Pressure derivative (Momentum equation).
                 const float pressp2=press[p2];
-                const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w)+(tker==KERNEL_Cubic?fsph::GetKernelCubic_Tensil(CSP,rr2,velrhop1.w,pressp1,velrhop2.w,pressp2):0);
+                const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w);
                 const float p_vpm=-prs*massp2*(MassFluid/mass0p1);
                 acep1.x+=p_vpm*frx; acep1.y+=p_vpm*fry; acep1.z+=p_vpm*frz;
                 //-Artificial viscosity.
@@ -629,7 +627,6 @@ template<TpKernel tker> void JSphCpu::Interaction_ForcesFlexStruc_ct0(float& fle
 //==============================================================================
 void JSphCpu::Interaction_ForcesFlexStruc(float& flexstrucdtmax)const{
   if(TKernel==KERNEL_Wendland)  Interaction_ForcesFlexStruc_ct0<KERNEL_Wendland>(flexstrucdtmax);
-  else if(TKernel==KERNEL_Cubic)Interaction_ForcesFlexStruc_ct0<KERNEL_Cubic>   (flexstrucdtmax);
 }
 
 //==============================================================================

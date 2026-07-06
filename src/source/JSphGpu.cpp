@@ -584,7 +584,7 @@ void JSphGpu::GetConstantData(StCteInteraction& ctes)const{
   //-Wendland constants are always computed since this kernel is used in some parts where other kernels are not defined (e.g. mDBC, inlet/outlet...).
   SetCtegKerWendland(ctes,KWend);
   //-Copies constants for other kernels.
-  if(TKernel==KERNEL_Cubic)SetCtegKerCubic(ctes,KCubic);
+  //if(TKernel==KERNEL_XXX)SetCtegKerXXX(ctes,KXXX);
   //-Set values for density and pressure.
   SetCtegRho(ctes,RhopZero,1.f/RhopZero,Gamma,float(Cs0),CteB);
   //-Set values for DDT.

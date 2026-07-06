@@ -26,78 +26,6 @@
 namespace cufsph{
 
 //##############################################################################
-//# Cubic Spline kernel
-//##############################################################################
-//#define CTE_AVAILABLE
-#ifdef CTE_AVAILABLE
-//------------------------------------------------------------------------------
-/// Returns the kernel (wab).
-//------------------------------------------------------------------------------
-__device__ float GetKernelCubic_Wab(float rr2){
-  const float rad=sqrt(rr2);
-  const float qq=rad/CTE.kernelh;
-  if(rad>CTE.kernelh){
-    const float wqq1=2.0f-qq;
-    const float wqq2=wqq1*wqq1;
-    return(CTE.cubic_a24*(wqq2*wqq1));
-  }
-  else{
-    const float wqq2=qq*qq;
-    return(CTE.cubic_a2*(1.0f+(0.75f*qq-1.5f)*wqq2));
-  }
-}
-//------------------------------------------------------------------------------
-/// Returns fac of kernel (module of the gradient of the kernel divided by the 
-/// distance between particles).
-//------------------------------------------------------------------------------
-__device__ float GetKernelCubic_Fac(float rr2){
-  const float rad=sqrt(rr2);
-  const float qq=rad/CTE.kernelh;
-  if(rad>CTE.kernelh){
-    const float wqq1=2.0f-qq;
-    const float wqq2=wqq1*wqq1;
-    return(CTE.cubic_c2*wqq2/rad);
-  }
-  else{
-    const float wqq2=qq*qq;
-    return((CTE.cubic_c1*qq+CTE.cubic_d1*wqq2)/rad);
-  }
-}
-//------------------------------------------------------------------------------
-/// Returns wab (the kernel) and fac (module of the gradient of the kernel 
-/// divided by the distance between particles).
-//------------------------------------------------------------------------------
-__device__ float GetKernelCubic_WabFac(float rr2,float& fac){
-  const float rad=sqrt(rr2);
-  const float qq=rad/CTE.kernelh;
-  if(rad>CTE.kernelh){
-    const float wqq1=2.0f-qq;
-    const float wqq2=wqq1*wqq1;
-    fac=(CTE.cubic_c2*wqq2/rad);
-    return(CTE.cubic_a24*(wqq2*wqq1));
-  }
-  else{
-    float wqq2=qq*qq;
-    fac=((CTE.cubic_c1*qq+CTE.cubic_d1*wqq2)/rad);
-    return(CTE.cubic_a2*(1.0f+(0.75f*qq-1.5f)*wqq2));
-  }
-}
-//------------------------------------------------------------------------------
-/// Return tensil correction of kernel Cubic.
-//------------------------------------------------------------------------------
-__device__ float GetKernelCubic_Tensil(float rr2
-  ,float rhopp1,float pressp1,float rhopp2,float pressp2)
-{
-  const float wab=GetKernelCubic_Wab(rr2);
-  float fab=wab*CTE.cubic_odwdeltap;
-  fab*=fab; fab*=fab; //fab=fab^4
-  const float tensilp1=(pressp1/(rhopp1*rhopp1))*(pressp1>0? 0.01f: -0.2f);
-  const float tensilp2=(pressp2/(rhopp2*rhopp2))*(pressp2>0? 0.01f: -0.2f);
-  return(fab*(tensilp1+tensilp2));
-}
-#endif
-
-//##############################################################################
 //# Wendland kernel
 //##############################################################################
 //------------------------------------------------------------------------------
@@ -176,7 +104,6 @@ __device__ float GetKernelWendland_Fac(float rr2){
 //------------------------------------------------------------------------------
 template<TpKernel tker> __device__ float GetKernel_Wab(float rr2){
        if(tker==KERNEL_Wendland  )return(GetKernelWendland_Wab  (rr2));
-  else if(tker==KERNEL_Cubic     )return(GetKernelCubic_Wab     (rr2));
   else return(0);
 }
 //------------------------------------------------------------------------------
@@ -185,7 +112,6 @@ template<TpKernel tker> __device__ float GetKernel_Wab(float rr2){
 //------------------------------------------------------------------------------
 template<TpKernel tker> __device__ float GetKernel_Fac(float rr2){
        if(tker==KERNEL_Wendland  )return(GetKernelWendland_Fac  (rr2));
-  else if(tker==KERNEL_Cubic     )return(GetKernelCubic_Fac     (rr2));
   else return(0);
 }
 //------------------------------------------------------------------------------
@@ -194,7 +120,6 @@ template<TpKernel tker> __device__ float GetKernel_Fac(float rr2){
 //------------------------------------------------------------------------------
 template<TpKernel tker> __device__ float GetKernel_WabFac(float rr2,float& fac){
        if(tker==KERNEL_Wendland  )return(GetKernelWendland_WabFac  (rr2,fac));
-  else if(tker==KERNEL_Cubic     )return(GetKernelCubic_WabFac     (rr2,fac));
   else return(0);
 }
 //<vs_vrres_ini>

@@ -469,7 +469,6 @@ typedef enum{
 ///Types of kernel function.
 typedef enum{ 
   KERNEL_Wendland=2,   ///<Wendland kernel.
-  KERNEL_Cubic=1,      ///<Cubic Spline kernel.
   KERNEL_None=0 
 }TpKernel;                  
 
@@ -586,7 +585,6 @@ typedef struct{
   double simulate2dposy;    ///<Y value in 2D simulations.
 
   TpKernel tkernel;               ///<Kernel type: Cubic or Wendland.
-  fsph::StKCubicCte      kcubic;  ///<Constants for the Cubic Spline kernel.
   fsph::StKWendlandCte   kwend;   ///<Constants for the Wendland kernel.
 
   float kernelh;            ///<The smoothing length of SPH kernel (h) [m].
@@ -614,7 +612,6 @@ typedef struct{
 ///Returns empty StCteSph structure.
 inline StCteSph CteSphNull(){
   StCteSph c={false,0,KERNEL_None
-    ,{0,0,0,0,0,0,0,0}
     ,{0,0}
     ,0,0,0,0,0,0,0,{0,0,0},0,0,0,0,0,0,0,0,0};
   return(c);

@@ -292,7 +292,6 @@ void CalcFlexStrucKerCorr(const StInterParmsFlexStrucg& tfs){
   switch(tfs.tkernel){
     case KERNEL_Wendland:    CalcFlexStrucKerCorr_gt0<KERNEL_Wendland  >(tfs);  break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:       CalcFlexStrucKerCorr_gt0<KERNEL_Cubic     >(tfs);  break;
 #endif
     default: throw "KERNEL option not included in the compilation for FlexStruc...";
   }
@@ -407,7 +406,6 @@ void UpdateFlexStrucGeometry(const StInterParmsFlexStrucg& tfs){
   switch(tfs.tkernel){
     case KERNEL_Wendland:    CalcFlexStrucDefGrad_ct0<KERNEL_Wendland  >(tfs);  break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:       CalcFlexStrucDefGrad_ct0<KERNEL_Cubic     >(tfs);  break;
 #endif
     default: throw "KERNEL option not included in the compilation for FlexStruc...";
   }
@@ -535,7 +533,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
                   const float dvx=velrhop1.x-velrhop2.x,dvy=velrhop1.y-velrhop2.y,dvz=velrhop1.z-velrhop2.z;
                   //-Pressure derivative (Momentum equation).
                   const float pressp2=cufsph::ComputePressCte(velrhop2.w);
-                  const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w)+(tker==KERNEL_Cubic?cufsph::GetKernelCubic_Tensil(rr2,velrhop1.w,pressp1,velrhop2.w,pressp2):0);
+                  const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w);
                   const float p_vpm=-prs*massp2*(CTE.massf/mass0p1);
                   acep1.x+=p_vpm*frx; acep1.y+=p_vpm*fry; acep1.z+=p_vpm*frz;                  
                   //-Artificial viscosity.
@@ -669,7 +667,6 @@ void Interaction_ForcesFlexStruc(const StInterParmsFlexStrucg& tfs){
   switch(tfs.tkernel){
     case KERNEL_Wendland:    Interaction_ForcesFlexStruc_gt0<KERNEL_Wendland  >(tfs);  break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:       Interaction_ForcesFlexStruc_gt0<KERNEL_Cubic     >(tfs);  break;
 #endif
     default: throw "KERNEL option not included in the compilation for FlexStruc...";
   }

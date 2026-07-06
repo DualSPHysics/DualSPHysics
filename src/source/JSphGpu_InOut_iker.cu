@@ -1545,11 +1545,6 @@ void Interaction_InOutExtrap(byte doublemode,bool simulate2d,TpKernel tkernel
         ,planes,width,dirdata,determlimit,dvd,posxy,posz,code,idp,velrhop);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-      Interaction_InOutExtrapT<KERNEL_Cubic>(doublemode,simulate2d
-        ,inoutcount,inoutpart,cfgzone,computerhopmask,computevelmask
-        ,planes,width,dirdata,determlimit,dvd,posxy,posz,code,idp,velrhop);
-    break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
   }

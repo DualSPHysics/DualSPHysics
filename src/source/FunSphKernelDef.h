@@ -31,15 +31,6 @@
 namespace fsph{
 
 //##############################################################################
-//# Cubic Spline kernel
-//##############################################################################
-///Structure with constants for the Cubic Spline kernel.
-typedef struct {
-  float a1,a2,aa,a24,c1,d1,c2;
-  float od_wdeltap;        ///<Parameter for tensile instability correction.  
-}StKCubicCte;
-
-//##############################################################################
 //# Wendland kernel
 //##############################################################################
 ///Structure with constants for the Wendland kernel.

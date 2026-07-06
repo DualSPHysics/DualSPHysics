@@ -456,7 +456,6 @@ void JSphCpu::Interaction_InOutExtrap(byte doublemode,unsigned inoutcount
   ,const unsigned* idp,tfloat4* velrhop)
 {
   switch(TKernel){
-    case KERNEL_Cubic:       Interaction_InOutExtrapT<KERNEL_Cubic>     (doublemode,inoutcount,inoutpart,cfgzone,planes,width,dirdata,determlimit,dcell,pos,code,idp,velrhop);  break;
     case KERNEL_Wendland:    Interaction_InOutExtrapT<KERNEL_Wendland>  (doublemode,inoutcount,inoutpart,cfgzone,planes,width,dirdata,determlimit,dcell,pos,code,idp,velrhop);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }

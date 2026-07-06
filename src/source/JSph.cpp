@@ -195,7 +195,6 @@ void JSph::InitVars(){
   InterNum=0;
   VerletSteps=40;
   TKernel=KERNEL_Wendland;
-  KCubic ={0,0,0,0,0,0,0,0};
   KWend  ={0,0};
   TVisco=VISCO_None;
   TDensity=DDT_None; DDTValue=0; DDTArray=false;
@@ -639,7 +638,9 @@ void JSph::LoadKernelSelection(const JSphCfgRun* cfg,const JXml* cxml){
   JCaseEParms eparms;
   eparms.LoadXml(cxml,"case.execution.parameters");
   switch(eparms.GetValueInt("Kernel",true,2)){
-    case 1:  TKernel=KERNEL_Cubic;     break;
+    case 1:  
+      Run_Exceptioon("The XML option Kernel=1 is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
+    break;
     case 2:  TKernel=KERNEL_Wendland;  break;
     default: Run_Exceptioon("Kernel choice is not valid.");
   }
@@ -1531,7 +1532,6 @@ void JSph::ConfigConstants1(bool simulate2d){
   KernelSize2=KernelSize*KernelSize;
   //-Computes kernel constants.
   switch(TKernel){
-    case KERNEL_Cubic:       KCubic =fsph::GetKernelCubic_Ctes     (simulate2d,h);  break;
     case KERNEL_Wendland:    KWend  =fsph::GetKernelWendland_Ctes  (simulate2d,h);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -1545,7 +1545,6 @@ void JSph::ConfigConstants1(bool simulate2d){
   CSP.simulate2d    =Simulate2D;
   CSP.simulate2dposy=Simulate2DPosY;
   CSP.tkernel       =TKernel;
-  CSP.kcubic        =KCubic;
   CSP.kwend         =KWend;
   CSP.kernelh       =KernelH;
   CSP.cteb          =CteB;
@@ -1797,7 +1796,6 @@ void JSph::VisuRefs(){
   if(TVisco==VISCO_Laminar || TVisco==VISCO_LaminarSPS)Log->Print("- Viscosity: Laminar + SPS turbulence model (Dalrymple and Rogers, 2006  https://doi.org/10.1016/j.coastaleng.2005.10.004)");
   if(ViscoBoundFactor!=1     )Log->Print("- Viscosity: ViscoBoundFactor coefficient (Barreiro et al., 2014  https://doi.org/10.1371/journal.pone.0111031)");
   //-Kernel functions:
-  if(TKernel==KERNEL_Cubic   )Log->Print("- Kernel: Cubic Spline (Monaghan, 1992  https://doi.org/10.1146/annurev.aa.30.090192.002551)");
   if(TKernel==KERNEL_Wendland)Log->Print("- Kernel: Quintic Wendland (Wendland, 1995  https://doi.org/10.1007/BF02123482)");
   //-Time integration scheme: 
   if(TStep==STEP_Verlet    )Log->Print("- Time integration scheme: Verlet (Verlet, 1967  https://doi.org/10.1103/PhysRev.159.98)");

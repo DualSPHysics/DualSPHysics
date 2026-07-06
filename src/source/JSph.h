@@ -169,7 +169,6 @@ protected:
   int VerletSteps;            ///<Number of steps to apply Eulerian equations.
 
   TpKernel TKernel;                ///<Kernel type: Cubic or Wendland.
-  fsph::StKCubicCte      KCubic;   ///<Constants for the Cubic Spline kernel.
   fsph::StKWendlandCte   KWend;    ///<Constants for the Wendland kernel.
 
   TpDensity TDensity;         ///<Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=0)
