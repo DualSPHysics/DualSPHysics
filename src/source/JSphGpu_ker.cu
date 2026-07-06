@@ -524,6 +524,7 @@ template<TpKernel tker,TpFtMode ftmode>
           ,velrho,code,idp,CTE.massf,pscellp1,velrhop1,arp1,visc);
       }
     }
+
     //-Stores results.
     if(arp1 || visc){
       ar[p1]+=arp1;
@@ -894,7 +895,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
           ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
           ,fs_treshold,neigh,pou,shiftvel,presssym,pressasym,LCorr,shiftp1 //<vs_advshift>
-          ,psiclean,psicleanr,psicleanp1);   //<vs_divclean>
+          ,psiclean,psicleanr,psicleanp1); //<vs_divclean>
       }
     }
 
@@ -1076,7 +1077,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
   if(t.divclean==true )Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,true >(t);  else 
 #endif
   if(t.divclean==false)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,false>(t);  else 
-  throw "DIVCLEAN option not included in the compilation...";
+  throw "DIVCLEAN option not included in the GPU compilation...";
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
@@ -1096,7 +1097,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     }    
   }else
   if(t.shiftadv==false)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,false,false,false>(t);  else
-  throw "SHIFTADV option not included in the compilation...";
+  throw "SHIFTADV option not included in the GPU compilation...";
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift>
@@ -1116,7 +1117,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     }break;
 #ifndef FAST_CUCOMPILE
 #endif
-    default: throw "MDBC option not included in the compilation...";
+    default: throw "MDBC option not included in the GPU compilation...";
   }
 }
 //==============================================================================
@@ -1130,7 +1131,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity>
     case SHIFT_NoFixed:  Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
     case SHIFT_Full:     Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
 #endif
-    default: throw "SHIFT option not included in the compilation...";
+    default: throw "SHIFT option not included in the GPU compilation...";
   }
 }
 //==============================================================================
@@ -1144,7 +1145,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
     case DDT_DDT2:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2    >(t); break;
 #endif
     case DDT_DDT2Full:  Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2Full>(t); break;
-    default: throw "DDT option not included in the compilation...";
+    default: throw "DDT option not included in the GPU compilation...";
   }
 }
 //==============================================================================
@@ -1157,7 +1158,7 @@ template<TpKernel tker,TpFtMode ftmode>
 #ifndef FAST_CUCOMPILE
     case VISCO_LaminarSPS:  Interaction_Forces_ddt<tker,ftmode,VISCO_LaminarSPS>(t);  break;
 #endif
-    default: throw "VISCO option not included in the compilation...";
+    default: throw "VISCO option not included in the GPU compilation...";
   }
 }
 //==============================================================================
@@ -1168,7 +1169,7 @@ template<TpKernel tker> void Interaction_Forces_ftmode(const StInterParmsg& t){
     case FTMODE_Ext:  Interaction_Forces_tvisco<tker,FTMODE_Ext> (t);  break;
 #ifndef FAST_CUCOMPILE
 #endif
-    default: throw "FTMODE option not included in the compilation...";
+    default: throw "FTMODE option not included in the GPU compilation...";
   }
 }
 //==============================================================================
@@ -1176,8 +1177,9 @@ void Interaction_Forces(const StInterParmsg& t){
   switch(t.tkernel){
     case KERNEL_Wendland:    Interaction_Forces_ftmode<KERNEL_Wendland  >(t);  break;
 #ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:  Interaction_Forces_ftmode<KERNEL_WendlandC6>(t);  break;
 #endif
-    default: throw "KERNEL option not included in the compilation...";
+    default: throw "KERNEL option not included in the GPU compilation...";
   }
 }
 
@@ -3312,7 +3314,7 @@ void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
   const unsigned bsize=32;
   dim3 sgrid=GetSimpleGridSize(ncount,bsize);
   switch(CSP.tkernel){
-    //case KERNEL_XXX:   //Kernel XXX is not available.
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:{ const float aker=CSP.kwend.awen;
       KerInteractionPointVel<KERNEL_Wendland> <<<sgrid,bsize>>> (aker
         ,dvd.scelldiv,dvd.nc,dvd.cellzero,beginendcellfluid

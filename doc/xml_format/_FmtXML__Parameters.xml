@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics v6.0.02 (07-01-2026) *** -->
+<!-- *** DualSPHysics v6.0.23 (06-07-2026) *** -->
 <!-- *** class: JSph (JSpaceEParms)  *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -15,7 +15,7 @@
 		<parameter key="NoPenetration" value="0" comment="Activate No-Penetration option for no-slip or free slip mDBC(SlipMode 2 or 3 only) 0:Off, 1:On (default=0)" />
 		<parameter key="StepAlgorithm" value="1" comment="Step Algorithm 1:Verlet, 2:Symplectic (default=1)" />
 		<parameter key="VerletSteps" value="40" comment="Verlet only: Number of steps to apply Euler timestepping (default=40)" />
-		<parameter key="Kernel" value="2" comment="Interaction Kernel 2:Wendland (default=2)" />
+		<parameter key="Kernel" value="2" comment="Interaction Kernel 2:Wendland, 3:WendlandC6 (default=2)" />
 		<parameter key="ViscoTreatment" value="1" comment="Viscosity formulation 1:Artificial, 2:Laminar+SPS, 3:Laminar (default=1)" />
 		<parameter key="Visco" value="0.01" comment="Viscosity value. Typically 0.01 for Artificial and 1e-6 m^2/s (water kinematic viscosity) for Laminar" />
 		<parameter key="ViscoBoundFactor" value="1" comment="Multiply viscosity value with boundary (default=1)" />

@@ -1447,6 +1447,7 @@ template<TpKernel tker>
 //==============================================================================
 void JSphCpu::Interaction_Forces_ct(const stinterparmsc& t,StInterResultc& res)const{
        if(TKernel==KERNEL_Wendland)  Interaction_Forces_ct2<KERNEL_Wendland>(t,res);
+  else if(TKernel==KERNEL_WendlandC6)Interaction_Forces_ct2<KERNEL_WendlandC6>(t,res);
 }
 
 //==============================================================================

@@ -292,6 +292,7 @@ void CalcFlexStrucKerCorr(const StInterParmsFlexStrucg& tfs){
   switch(tfs.tkernel){
     case KERNEL_Wendland:    CalcFlexStrucKerCorr_gt0<KERNEL_Wendland  >(tfs);  break;
 #ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:  CalcFlexStrucKerCorr_gt0<KERNEL_WendlandC6>(tfs);  break;
 #endif
     default: throw "KERNEL option not included in the compilation for FlexStruc...";
   }
@@ -406,6 +407,7 @@ void UpdateFlexStrucGeometry(const StInterParmsFlexStrucg& tfs){
   switch(tfs.tkernel){
     case KERNEL_Wendland:    CalcFlexStrucDefGrad_ct0<KERNEL_Wendland  >(tfs);  break;
 #ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:  CalcFlexStrucDefGrad_ct0<KERNEL_WendlandC6>(tfs);  break;
 #endif
     default: throw "KERNEL option not included in the compilation for FlexStruc...";
   }
@@ -667,6 +669,7 @@ void Interaction_ForcesFlexStruc(const StInterParmsFlexStrucg& tfs){
   switch(tfs.tkernel){
     case KERNEL_Wendland:    Interaction_ForcesFlexStruc_gt0<KERNEL_Wendland  >(tfs);  break;
 #ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:  Interaction_ForcesFlexStruc_gt0<KERNEL_WendlandC6>(tfs);  break;
 #endif
     default: throw "KERNEL option not included in the compilation for FlexStruc...";
   }

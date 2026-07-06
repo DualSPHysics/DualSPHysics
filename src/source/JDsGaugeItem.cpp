@@ -485,7 +485,7 @@ template<TpKernel tker> void JGaugeVelocity::CalculeCpuT(const StDataCpu& datacp
 //==============================================================================
 void JGaugeVelocity::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    //case KERNEL_XXX:
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -797,7 +797,7 @@ template<TpKernel tker> void JGaugeSwl::CalculeCpuT(const StDataCpu& datacpu)
 //==============================================================================
 void JGaugeSwl::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    //case KERNEL_XXX:
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -1630,7 +1630,7 @@ template<TpKernel tker> void JGaugeMesh::CalculeCpuT(const StDataCpu& datacpu){
 //==============================================================================
 void JGaugeMesh::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    //case KERNEL_XXX:
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -1939,7 +1939,7 @@ template<TpKernel tker> void JGaugeForce::CalculeCpuT(const StDataCpu& datacpu){
 //==============================================================================
 void JGaugeForce::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    //case KERNEL_XXX:
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }

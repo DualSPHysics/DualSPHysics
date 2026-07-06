@@ -203,6 +203,10 @@ void Interaction_MdbcCorrection(TpKernel tkernel,bool simulate2d,unsigned n
         ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundmodx,boundnor,velrho,stm);
     }break;
 #ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:{ const TpKernel tker=KERNEL_WendlandC6;
+      Interaction_MdbcCorrectionT <tker> (simulate2d,n,nbound
+        ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundmodx,boundnor,velrho,stm);
+    }break;
 #endif
     default: throw "Kernel unknown at Interaction_MdbcCorrection().";
   }
@@ -539,6 +543,11 @@ void Interaction_Mdbc2Correction(TpKernel tkernel,bool simulate2d
         ,velrho,boundmodx,tangenvel,stm);
     }break;
 #ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:{ const TpKernel tker=KERNEL_WendlandC6;
+      Interaction_Mdbc2CorrectionT <tker> (simulate2d,n,nbound,gravity
+        ,dvd,mapposmin,posxy,posz,poscell,code,idp,boundnor,motionvel,motionace
+        ,velrho,boundmodx,tangenvel,stm);
+    }break;
 #endif
     default: throw "Kernel unknown at Interaction_Mdbc2Correction().";
   }

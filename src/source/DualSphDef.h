@@ -40,7 +40,8 @@
 
 //-Enable/Disable compilation of formulations.
 //#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
-//#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
+
+#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels (by default).
 
 #define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclean. //<vs_divclean>
 
@@ -468,7 +469,8 @@ typedef enum{
 
 ///Types of kernel function.
 typedef enum{ 
-  KERNEL_Wendland=2,   ///<Wendland kernel.
+  KERNEL_WendlandC6=3, ///<Wendland-C6 kernel (improves convergence when a large number of neighbours is used).
+  KERNEL_Wendland=2,   ///<Wendland-C2 kernel (robust and efficient general-purpose).
   KERNEL_None=0 
 }TpKernel;                  
 
@@ -584,8 +586,9 @@ typedef struct{
   bool simulate2d;          ///<Toggles 2D simulation (cancels forces in Y axis).
   double simulate2dposy;    ///<Y value in 2D simulations.
 
-  TpKernel tkernel;               ///<Kernel type: Cubic or Wendland.
+  TpKernel tkernel;               ///<Kernel type: Wendland or WendlandC6.
   fsph::StKWendlandCte   kwend;   ///<Constants for the Wendland kernel.
+  fsph::StKWendlandC6Cte kwendc6; ///<Constants for the WendlandC6 kernel.
 
   float kernelh;            ///<The smoothing length of SPH kernel (h) [m].
   float cteb;               ///<Constant used in the state equation [Pa].
@@ -613,7 +616,11 @@ typedef struct{
 inline StCteSph CteSphNull(){
   StCteSph c={false,0,KERNEL_None
     ,{0,0}
-    ,0,0,0,0,0,0,0,{0,0,0},0,0,0,0,0,0,0,0,0};
+    ,{0,0}
+    ,0,0,0,0,0,0,0,{0,0,0}
+    ,0,0,0,0
+    ,0,0,0,0,0
+  };
   return(c);
 }
 

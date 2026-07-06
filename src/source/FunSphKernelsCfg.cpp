@@ -51,6 +51,7 @@ std::string GetKernelName(TpKernel tkernel){
   string tx;
   switch(tkernel){
     case KERNEL_Wendland:   tx=GetKernelWendland_Name();    break;
+    case KERNEL_WendlandC6: tx=GetKernelWendlandC6_Name();  break;
     default: Run_ExceptioonFun("Kernel unknown.");
   }
   return(tx);
@@ -66,6 +67,11 @@ void GetKernelConfig(const StCteSph& CSP,std::vector<std::string>& lines){
       const StKWendlandCte& kc=CSP.kwend;
       lines.push_back(fun::VarStr("  Wendland.awen" ,kc.awen));
       lines.push_back(fun::VarStr("  Wendland.bwenh",kc.bwenh));
+    }break;
+    case KERNEL_WendlandC6:{
+      const StKWendlandC6Cte& kc=CSP.kwendc6;
+      lines.push_back(fun::VarStr("  WendlandC6.awen" ,kc.awen));
+      lines.push_back(fun::VarStr("  WendlandC6.bwenh",kc.bwenh));
     }break;
     default: Run_ExceptioonFun("Kernel unknown.");
   }

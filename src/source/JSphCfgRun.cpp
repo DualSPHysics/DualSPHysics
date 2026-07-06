@@ -167,6 +167,7 @@ void JSphCfgRun::VisuInfo()const{
   printf("\n");
   printf("    -wendland        Wendland kernel (by default)\n");
 #ifndef DISABLE_KERNELS_EXTRA
+  printf("    -wendlandc6      WendlandC6 kernel\n");
 //printf("    -cubic           Cubic spline kernel\n"); **Cubic Spline kernel has been removed as of version 6.0.23.
 #endif
   printf("\n");
@@ -386,7 +387,8 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         TStep=STEP_Verlet; 
         if(txoptfull!="")VerletSteps=atoi(txoptfull.c_str()); 
       }
-      else if(txword=="WENDLAND")TKernel=KERNEL_Wendland;
+      else if(txword=="WENDLAND"  )TKernel=KERNEL_Wendland;
+      else if(txword=="WENDLANDC6")TKernel=KERNEL_WendlandC6;
       else if(txword=="CUBIC"){
         Run_Exceptioon("The execution option -cubic is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
       }

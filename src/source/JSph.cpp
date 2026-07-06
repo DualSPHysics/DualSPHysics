@@ -641,11 +641,17 @@ void JSph::LoadKernelSelection(const JSphCfgRun* cfg,const JXml* cxml){
     case 1:  
       Run_Exceptioon("The XML option Kernel=1 is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
     break;
-    case 2:  TKernel=KERNEL_Wendland;  break;
+    case 2:  TKernel=KERNEL_Wendland;   break;
+    case 3:  TKernel=KERNEL_WendlandC6; break;
     default: Run_Exceptioon("Kernel choice is not valid.");
   }
   //-Load kernel selection from execution parameters from commands.
   if(cfg->TKernel)TKernel=cfg->TKernel;
+  //-Checks kernel selection.
+#ifdef DISABLE_KERNELS_EXTRA
+  if(cfg->TKernel!=KERNEL_Wendland && !Cpu)
+    Run_Exceptioon("Only the Wendland kernel is enabled in the current GPU build.");
+#endif
 }
 
 //==============================================================================
@@ -1533,6 +1539,7 @@ void JSph::ConfigConstants1(bool simulate2d){
   //-Computes kernel constants.
   switch(TKernel){
     case KERNEL_Wendland:    KWend  =fsph::GetKernelWendland_Ctes  (simulate2d,h);  break;
+    case KERNEL_WendlandC6:  KWendC6=fsph::GetKernelWendlandC6_Ctes(simulate2d,h);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
   //-Wendland constants are always computed since this kernel is used in some parts where other kernels are not defined (e.g. Gauge code does not support Cubic Spline).
@@ -1546,6 +1553,7 @@ void JSph::ConfigConstants1(bool simulate2d){
   CSP.simulate2dposy=Simulate2DPosY;
   CSP.tkernel       =TKernel;
   CSP.kwend         =KWend;
+  CSP.kwendc6       =KWendC6;
   CSP.kernelh       =KernelH;
   CSP.cteb          =CteB;
   CSP.gamma         =Gamma;
@@ -1796,7 +1804,8 @@ void JSph::VisuRefs(){
   if(TVisco==VISCO_Laminar || TVisco==VISCO_LaminarSPS)Log->Print("- Viscosity: Laminar + SPS turbulence model (Dalrymple and Rogers, 2006  https://doi.org/10.1016/j.coastaleng.2005.10.004)");
   if(ViscoBoundFactor!=1     )Log->Print("- Viscosity: ViscoBoundFactor coefficient (Barreiro et al., 2014  https://doi.org/10.1371/journal.pone.0111031)");
   //-Kernel functions:
-  if(TKernel==KERNEL_Wendland)Log->Print("- Kernel: Quintic Wendland (Wendland, 1995  https://doi.org/10.1007/BF02123482)");
+  if(TKernel==KERNEL_Wendland  )Log->Print("- Kernel: WendlandC2 (Wendland, 1995  https://doi.org/10.1007/BF02123482)");
+  if(TKernel==KERNEL_WendlandC6)Log->Print("- Kernel: WendlandC6 (Wendland, 1995  https://doi.org/10.1007/BF02123482)");
   //-Time integration scheme: 
   if(TStep==STEP_Verlet    )Log->Print("- Time integration scheme: Verlet (Verlet, 1967  https://doi.org/10.1103/PhysRev.159.98)");
   if(TStep==STEP_Symplectic)Log->Print("- Time integration scheme: Symplectic (Leimkhuler, 1996  https://doi.org/10.1007/978-3-319-16375-8_1)");

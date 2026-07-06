@@ -652,6 +652,9 @@ void Interaction_BufferExtrap(unsigned bufferpartcount,const int *bufferpart,con
       Interaction_BufferExtrap_gt0<KERNEL_Wendland>(bufferpartcount,bufferpart,t,posxyb,poszb,velrhop,code1,fastsingle,order,vrmethod,mrthreshold);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
+    break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
   }
@@ -949,6 +952,9 @@ void Interaction_BufferExtrapFlux(const StInterParmsbg &t,StrDataVresGpu &vres
       Interaction_BufferExtrapFlux_gt0<KERNEL_Wendland>(t,vres,dp,dt,fastsingle,vrorder,vrmethod,mrthreshold);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
+    break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
   }
@@ -1968,6 +1974,9 @@ __device__ void KerComputeNormalsBox(bool boundp2,unsigned p1
         ,shiftvel,fstype,fsnormal,fsmindist,vresgdata,stm);
     }break;
   #ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
+    break;
   #endif
     default: throw "Kernel unknown at Interaction_MdbcCorrection().";
   }

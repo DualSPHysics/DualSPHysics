@@ -39,6 +39,15 @@ typedef struct {
   float bwenh; ///<Constant to compute fac (kernel derivative).
 }StKWendlandCte;
 
+//##############################################################################
+//# WendlandC6 kernel
+//##############################################################################
+///Structure with constants for the Wendland kernel.
+typedef struct {
+  float awen;  ///<Constant to compute wab.
+  float bwenh; ///<Constant to compute fac (kernel derivative).
+}StKWendlandC6Cte;
+
 }
 
 #endif

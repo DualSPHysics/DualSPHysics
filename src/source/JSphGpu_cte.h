@@ -60,6 +60,8 @@ typedef struct{
   unsigned axis;
   unsigned cellcode;
   double domposminx,domposminy,domposminz;  ///<Lower position limit of div-domain of the simulation.
+  //-Ctes. for WendlandC6 kernel.
+  float awc6,bwc6h;
 }StCteInteraction; 
 
 //==============================================================================
@@ -160,6 +162,16 @@ inline void SetCtegKerWendland(StCteInteraction& cte
 {
   cte.awen =cker.awen;
   cte.bwenh=cker.bwenh;
+}
+
+//==============================================================================
+/// Set ctes. for WendlandC6 kernel.
+//==============================================================================
+inline void SetCtegKerWendlandC6(StCteInteraction& cte
+  ,const fsph::StKWendlandC6Cte& cker)
+{
+  cte.awc6 =cker.awen;
+  cte.bwc6h=cker.bwenh;
 }
 
 

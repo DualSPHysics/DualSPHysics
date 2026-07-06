@@ -714,8 +714,8 @@ void JDsMooredFloatings::ComputeForcesCpu(unsigned nstep,double timestep,double 
     PrepareData();
     //-Computes SPH interaction
     switch(csp.tkernel){
-      //case KERNEL_XXX:    //Kernel Wendland is used since XXX is not available.
-      case KERNEL_Wendland: ComputeVelCpu<KERNEL_Wendland>(pos,code,velrho,csp,dvd,NodeCount,NodePos,NodeVel);break;
+      case KERNEL_WendlandC6: //-Only Wendland kernel is available for this calculation.
+      case KERNEL_Wendland:   ComputeVelCpu<KERNEL_Wendland>(pos,code,velrho,csp,dvd,NodeCount,NodePos,NodeVel);break;
       default: Run_Exceptioon("Kernel unknown.");
     }
     //-Visualisation for debug
@@ -796,8 +796,8 @@ void JDsMooredFloatings::ComputeForcesGpu(unsigned nstep,double timestep,double 
     PrepareData();
     //-Computes SPH interaction
     switch(csp.tkernel){
-      //case KERNEL_XXX:    //Kernel Wendland is used since XXX is not available.
-      case KERNEL_Wendland: ComputeVelGpu<KERNEL_Wendland>(posxy,posz,code,velrho,csp,dvd,NodeCount,NodePos,NodeVel);break;
+      case KERNEL_WendlandC6: //-Only Wendland kernel is available for this calculation.
+      case KERNEL_Wendland:   ComputeVelGpu<KERNEL_Wendland>(posxy,posz,code,velrho,csp,dvd,NodeCount,NodePos,NodeVel);break;
       default: Run_Exceptioon("Kernel unknown.");
     }
     //-Visualisation for debug

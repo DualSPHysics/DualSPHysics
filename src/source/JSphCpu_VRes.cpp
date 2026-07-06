@@ -327,9 +327,9 @@ void Interaction_BufferExtrap(unsigned bufferpartcount,const int *bufferpart
       Interaction_BufferExtrap_ct0<KERNEL_Wendland> (bufferpartcount,bufferpart,t,posb,velrhopb,codeb,order,vrmethod,mrthreshold);  break;
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    //case KERNEL_XXX:
-    //	throw "KERNEL_XXX is not available when variable resolution is active.";
-    //break;
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
+    break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
   }
@@ -587,9 +587,9 @@ void Interaction_BufferExtrapFlux(const stinterparmscb &t,StrDataVresCpu &vres
       Interaction_BufferExtrapFlux_ct0<KERNEL_Wendland>(t,vres,dp,dt,vrorder,vrmethod,mrthreshold);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    //case KERNEL_XXX:
-    //	throw "KERNEL_XXX is not available when variable resolution is active.";
-    //break;
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
+    break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
   }

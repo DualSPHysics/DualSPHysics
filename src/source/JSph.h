@@ -168,8 +168,9 @@ protected:
   TpStep TStep;               ///<Step Algorithm: Verlet or Symplectic.                                  | Algoritmo de paso: Verlet o Symplectic.
   int VerletSteps;            ///<Number of steps to apply Eulerian equations.
 
-  TpKernel TKernel;                ///<Kernel type: Cubic or Wendland.
+  TpKernel TKernel;                ///<Kernel type: Wendland or WendlandC6.
   fsph::StKWendlandCte   KWend;    ///<Constants for the Wendland kernel.
+  fsph::StKWendlandC6Cte KWendC6;  ///<Constants for theWendlandC6 kernel.
 
   TpDensity TDensity;         ///<Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=0)
   float DDTValue;             ///<Value used with Density Diffusion Term (default=0.1)
