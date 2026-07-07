@@ -125,7 +125,7 @@ JChronoObjectsFea(const JXml* sxml,const std::string &place
   //  ,const unsigned* idp,tdouble3* pos,unsigned* dcell,tfloat4* velrho
   //  ,typecode* code,tfloat3* boundnor){};
  
-  void RunMotionCpu3(double dt,const JSphCpu* sphcpu,const unsigned* ridpmot
+  void RunMotionCpu(double dt,const JSphCpu* sphcpu,const unsigned* ridpmot
     ,const unsigned* idp,tdouble3* pos,unsigned* dcell,tfloat4* velrho
     ,typecode* code,tfloat3* boundnor,unsigned nstep,double timestep){};
 
@@ -145,7 +145,7 @@ JChronoObjectsFea(const JXml* sxml,const std::string &place
   //void RunMotionGpu2(double dt,const unsigned* ridpmv,double2* posxy,double* posz
   //  ,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor){};
 
-  void RunMotionGpu3(bool periactive,double dt,const unsigned* ridpmot,double2* posxy
+  void RunMotionGpu(bool periactive,double dt,const unsigned* ridpmot,const unsigned* idp,double2* posxy
     ,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor
     ,unsigned nstep,double timestep){};
 #endif	
@@ -166,7 +166,7 @@ private:
   JChronoObjectFea(const JXml* sxml,TiXmlElement* lis,word mkbound
     ,bool cpu,bool simulate2d,double dp,unsigned casenfixed
     ,tfloat3 g,bool savecsv,bool savevtknodes,bool savevtkgeometry,const StSaveData& s
-    ,std::string path,bool usechrono=true,bool debug=false){};
+    ,std::string path,bool usechrono=true,bool userot=true,bool debug=false){};
   ~JChronoObjectFea(){};
 
   word        GetMkBound()   const{ return(0);} ///<Returns the Mkbound value. | Devuelve el valor de Mkbound
@@ -201,7 +201,7 @@ private:
   //void RunMotionCpu2(double dt,const JSphCpu* sphcpu,const unsigned* ridpmv,const unsigned* idp
   //  ,tdouble3* pos,unsigned* dcell,tfloat4* velrho,typecode* code,tfloat3* boundnor){};
   
-  void RunMotionCpu3(double dt,const JSphCpu* sphcpu,const unsigned* ftridp,const unsigned* idp
+  void RunMotionCpu(double dt,const JSphCpu* sphcpu,const unsigned* ftridp,const unsigned* idp
     ,tdouble3* pos,unsigned* dcell,tfloat4* velrho,typecode* code,tfloat3* boundnor
     ,unsigned nstep,double timestep){};
 #ifdef _WITHGPU
@@ -221,7 +221,7 @@ private:
   //void RunMotionGpu2(double dt,const unsigned* ridpmv,double2* posxy,double* posz
   //  ,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor){};
 
-  void RunMotionGpu3(bool periactive,double dt,const unsigned* ftridp,double2* posxy
+  void RunMotionGpu(bool periactive,double dt,const unsigned* ftridp,const unsigned* idp,double2* posxy
     ,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor
     ,unsigned nstep,double timestep){};
 #endif

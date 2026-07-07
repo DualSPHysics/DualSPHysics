@@ -55,7 +55,7 @@ set(OBWAVEGEN
   Source_JWaveGen/JWavePaddleFoc.cpp Source_JWaveGen/JWavePaddleReg.cpp Source_JWaveGen/JWavePaddleSpe.cpp Source_JWaveGen/JWavePaddleSol.cpp Source_JWaveGen/JWavePaddles.cpp
   Source_JWaveGen/JWaveRegular.cpp Source_JWaveGen/JWaveSpectrum.cpp Source_JWaveGen/JWaveSpeFocused.cpp
   Source_JWaveGen/JMLPiston1D.cpp Source_JWaveGen/JMLPiston2D.cpp Source_JWaveGen/JMLPistonData.cpp Source_JWaveGen/JMLPistonDataXYZ.cpp Source_JWaveGen/JMLPistonDataZsurf.cpp Source_JWaveGen/JMLPistons.cpp
-  Source_JWaveGen/JRelaxZone.cpp Source_JWaveGen/JRelaxZoneDrift.cpp Source_JWaveGen/JRelaxZoneExternal.cpp Source_JWaveGen/JRelaxZoneGridVel.cpp Source_JWaveGen/JRelaxZones.cpp Source_JWaveGen/JRelaxZoneUniform.cpp)
+  Source_JWaveGen/JRelaxZone.cpp Source_JWaveGen/JRelaxZoneDrift.cpp Source_JWaveGen/JRelaxZoneExternal.cpp Source_JWaveGen/JRelaxZoneGridVel.cpp Source_JWaveGen/JRelaxZones.cpp Source_JWaveGen/JRelaxZoneUniform.cpp Source_JWaveGen/JRelaxZoneMeshdata.cpp)
 
 if(CMAKE_CONFIGURATION_TYPES)
   if(ENABLE_CUDA)
