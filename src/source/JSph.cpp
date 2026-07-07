@@ -649,7 +649,7 @@ void JSph::LoadKernelSelection(const JSphCfgRun* cfg,const JXml* cxml){
   if(cfg->TKernel)TKernel=cfg->TKernel;
   //-Checks kernel selection.
 #ifdef DISABLE_KERNELS_EXTRA
-  if(cfg->TKernel!=KERNEL_Wendland && !Cpu)
+  if(TKernel!=KERNEL_Wendland && !Cpu)
     Run_Exceptioon("Only the Wendland kernel is enabled in the current GPU build.");
 #endif
 }
