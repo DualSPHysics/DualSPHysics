@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics v6.0.23 (06-07-2026) *** -->
+<!-- *** DualSPHysics v6.0.23 (07-07-2026) *** -->
 <!-- *** class: JSph (JSpaceEParms)  *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -13,13 +13,13 @@
 		<parameter key="Boundary" value="2" comment="Boundary method 1:DBC, 2:mDBC, 3:MixBC (default=1)" />
 		<parameter key="SlipMode" value="1" comment="Slip mode for mDBC 1:DBC vel=0, 2:No-slip, 3:Free Slip (default=1)" />
 		<parameter key="NoPenetration" value="0" comment="Activate No-Penetration option for no-slip or free slip mDBC(SlipMode 2 or 3 only) 0:Off, 1:On (default=0)" />
-		<parameter key="StepAlgorithm" value="1" comment="Step Algorithm 1:Verlet, 2:Symplectic (default=1)" />
+		<parameter key="StepAlgorithm" value="2" comment="Step Algorithm 1:Verlet, 2:Symplectic (default=2)" />
 		<parameter key="VerletSteps" value="40" comment="Verlet only: Number of steps to apply Euler timestepping (default=40)" />
 		<parameter key="Kernel" value="2" comment="Interaction Kernel 2:Wendland, 3:WendlandC6 (default=2)" />
 		<parameter key="ViscoTreatment" value="1" comment="Viscosity formulation 1:Artificial, 2:Laminar+SPS, 3:Laminar (default=1)" />
 		<parameter key="Visco" value="0.01" comment="Viscosity value. Typically 0.01 for Artificial and 1e-6 m^2/s (water kinematic viscosity) for Laminar" />
 		<parameter key="ViscoBoundFactor" value="1" comment="Multiply viscosity value with boundary (default=1)" />
-		<parameter key="DensityDT" value="0" comment="Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=0)" />
+		<parameter key="DensityDT" value="3" comment="Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=3)" />
 		<parameter key="DensityDTvalue" value="0.1" comment="DDT value (default=0.1)" />
 		<parameter key="DivCleanKp" value="20" comment="Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0)" />
 		<parameter key="Shifting" value="0" comment="Shifting mode 0:None, 1:Ignore bound, 2:Ignore fixed, 3:Full (default=0)" />
@@ -54,16 +54,6 @@
 		<parameter key="XYPeriodic" value="0" comment="Periodic BC in axes X and Y" units_comment="metres (m)" />
 		<parameter key="XZPeriodic" value="0" comment="Periodic BC in axes X and Z" units_comment="metres (m)" />
 		<parameter key="YZPeriodic" value="0" comment="Periodic BC in axes Y and Z" units_comment="metres (m)" />
-
-		<parameter key="PartsOutMax" value="1" comment="**DEPRECATED** Proportion of initial fluid particles that can be excluded 0:none, 0.5:half, 1:all (default=1)" />
-		<parameter key="IncZ" value="0.5" comment="**DEPRECATED** Increase of Z+ (default=0)" units_comment="decimal" />
-		<parameter key="DomainFixed" value="0:0:0:1:1:1" comment="**DEPRECATED** The domain is fixed with the specified values (xmin:ymin:zmin:xmax:ymax:zmax)" units_comment="metres (m)" />
-		<parameter key="DomainFixedXmin" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-		<parameter key="DomainFixedXmax" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-		<parameter key="DomainFixedYmin" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-		<parameter key="DomainFixedYmax" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-		<parameter key="DomainFixedZmin" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-		<parameter key="DomainFixedZmax" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
 
 		<simulationdomain comment="Defines domain of simulation (default=Uses minimun and maximum position of the generated particles)">
 			<posmin x="0.5" y="default - 2" z="default - 20%" comment="e.g.: x=0.5, y=default-1, z=default-10%" />

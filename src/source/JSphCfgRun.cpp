@@ -177,7 +177,7 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -viscoboundfactor:<float>  Multiplies the viscosity value of boundary\n");
   printf("\n");
   printf("    -ddt:<mode> Specifies the Density Diffusion Term to correct density\n");
-  printf("        none       Not used (by default)\n");
+  printf("        none       Not used\n");
   printf("        1          Diffusion term by Molteni and Colagrossi 2009\n");
   printf("        2          Diffusion term by Fourtakas et al 2019 (inner fluid particles)\n");
   printf("        3          Diffusion term by Fourtakas et al 2019 (all fluid particles)\n");

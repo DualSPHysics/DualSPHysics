@@ -462,7 +462,7 @@ typedef enum{
 
 ///Types of step algorithm.
 typedef enum{ 
-  STEP_Symplectic=2,  ///<Symplectic algorithm.
+  STEP_Symplectic=2,  ///<Symplectic algorithm (by default).
   STEP_Verlet=1,      ///<Verlet algorithm.
   STEP_None=0 
 }TpStep;                    
@@ -569,7 +569,7 @@ typedef enum{
   DDT_None=0 
  ,DDT_DDT=1      ///<Density Diffussion Term 1 (Molteni and Colagrossi 2009). It is only applied to inner fluid particles.
  ,DDT_DDT2=2     ///<Density Diffussion Term 2 (Fourtakas et al 2019). It is only applied to inner fluid particles.
- ,DDT_DDT2Full=3 ///<Density Diffussion Term 2 (Fourtakas et al 2019). It is applied to all fluid particles.
+ ,DDT_DDT2Full=3 ///<Density Diffussion Term 2 (Fourtakas et al 2019) (by default). It is applied to all fluid particles.
 }TpDensity;
 
 ///Types of Shifting applied to fluid particles. 

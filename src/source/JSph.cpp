@@ -682,10 +682,6 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   JCaseEParms eparms;
   eparms.LoadXml(cxml,"case.execution.parameters");
   if(eparms.Exists("FtSaveAce"))SaveFtAce=(eparms.GetValueInt("FtSaveAce",true,0)!=0); //-For Debug.
-  if(eparms.Exists("PosDouble")){
-    Log->PrintWarning("The parameter \'PosDouble\' is deprecated.");
-    SvPosDouble=(eparms.GetValueInt("PosDouble")==2);
-  }
   if(eparms.Exists("SavePosDouble"))SvPosDouble=(eparms.GetValueInt("SavePosDouble",true,0)!=0);
   if(eparms.Exists("SaveExtraParts"))SvExtraParts=eparms.GetValue("SaveExtraParts");
   switch(eparms.GetValueInt("RigidAlgorithm",true,1)){ //(DEM)
@@ -695,7 +691,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
     case 3:  RigidMode=FTRIGID_Chrono;  FtMode=FTMODE_Ext;  UseChrono=true;  break;
     default: Run_Exceptioon("Rigid algorithm is not valid.");
   }
-  switch(eparms.GetValueInt("StepAlgorithm",true,1)){
+  switch(eparms.GetValueInt("StepAlgorithm",true,2)){
     case 1:  TStep=STEP_Verlet;      break;
     case 2:  TStep=STEP_Symplectic;  break;
     default: Run_Exceptioon("Step algorithm is not valid.");
@@ -738,17 +734,9 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   } 
 
   //-Density Diffusion Term configuration.
-  if(eparms.Exists("DeltaSPH")){
-    if(eparms.Exists("DensityDT"))Run_Exceptioon("The parameters \'DeltaSPH\' and \'DensityDT\' cannot be combined. Only \'DensityDT\' should be used.");
-    float v=eparms.GetValueFloat("DeltaSPH");
-    if(v>0){
-      TDensity=DDT_DDT;
-      DDTValue=v;
-    }
-    Log->PrintWarning("The parameter \'DeltaSPH\' is deprecated. It should be replaced by \'DensityDT\'.");
-  }
-  else{
-    const int tddt=eparms.GetValueInt("DensityDT",true,0);
+  if(eparms.Exists("DeltaSPH"))Run_Exceptioon("The parameter \'DeltaSPH\' is not valid. It should be replaced by \'DensityDT\'.");
+  {
+    const int tddt=eparms.GetValueInt("DensityDT",true,3);
     switch(tddt){
       case 0:  TDensity=DDT_None;     break;
       case 1:  TDensity=DDT_DDT;      break;
@@ -827,7 +815,6 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   if(eparms.Exists("RhopOutMin"))RhopOutMin=eparms.GetValueFloat("RhopOutMin");
   if(eparms.Exists("RhopOutMax"))RhopOutMax=eparms.GetValueFloat("RhopOutMax");
 
-  if(eparms.Exists("PartsOutMax"))Log->PrintWarning("The XML option \'PartsOutMax\' is deprecated. Use \'MinFluidStop\' option.");
   MinFluidStop=eparms.GetValueFloat("MinFluidStop",true,0);
 
   //-Configuration of periodic boundaries.
@@ -848,23 +835,6 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   }
 
   //-Configuration of domain size.
-  bool resizeold=false;
-  float incz=eparms.GetValueFloat("IncZ",true,0.f);
-  if(incz){
-    ClearCfgDomain();
-    CfgDomainParticlesPrcMax.z=incz;
-    resizeold=true;
-  }
-  string key;
-  if(eparms.Exists(key="DomainFixed")){ ConfigDomainFixed(TDouble3(eparms.GetValueNumDouble(key,0),eparms.GetValueNumDouble(key,1),eparms.GetValueNumDouble(key,2)),TDouble3(eparms.GetValueNumDouble(key,3),eparms.GetValueNumDouble(key,4),eparms.GetValueNumDouble(key,5))); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedXmin")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedYmin")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedZmin")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedXmax")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedYmax")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedZmax")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(!eparms.IsPosDefault() && resizeold)Run_ExceptioonFile("Combination of <simulationdomain> with IncZ or DomainFixedXXX in <parameters> section of XML is not allowed.",FileXml);
-  if(resizeold)Log->PrintWarning("The options IncZ and DomainFixedXXXX are deprecated.");
   ConfigDomainResize("Xmin",&eparms);
   ConfigDomainResize("Ymin",&eparms);
   ConfigDomainResize("Zmin",&eparms);
