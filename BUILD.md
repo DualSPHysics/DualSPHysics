@@ -41,7 +41,6 @@ CMake exposes these project options:
 | --- | --- | --- |
 | `ENABLE_CUDA` | `ON` | Enables CUDA language support and GPU configurations. Set to `OFF` for CPU-only builds. |
 | `ENABLE_CHRONO` | `ON` | Enables Project Chrono coupling, including rigid-body and FEA integration paths. |
-| `ENABLE_WAVEGEN` | `ON` | Builds WaveGen, wave paddles, multi-layer pistons and relaxation-zone support. |
 | `ENABLE_MOORDYNPLUS` | `ON` | Builds and links the MoorDynPlus coupling from `src/source/Source_DSphMoorDynPlus`. |
 
 Disable modules that are not available on the target system:
@@ -50,7 +49,7 @@ Disable modules that are not available on the target system:
 cmake -S src/source -B build/linux-cpu -DCMAKE_BUILD_TYPE=ReleaseCPU -DENABLE_CUDA=OFF -DENABLE_CHRONO=OFF
 ```
 
-For GNU Make builds, use the same module variables in `src/source/Makefile` or `src/source/Makefile_cpu`: `ENABLE_CHRONO=OFF`, `ENABLE_WAVEGEN=OFF` and `ENABLE_MOORDYNPLUS=OFF`.
+For GNU Make builds, use the same module variables in `src/source/Makefile` or `src/source/Makefile_cpu`: `ENABLE_CHRONO=OFF`, and `ENABLE_MOORDYNPLUS=OFF`.
 
 ## CMake route
 
@@ -95,7 +94,7 @@ When CUDA is not installed, always pass `-DENABLE_CUDA=OFF`; the default is `ON`
 3. Set **Where to build the binaries** to an empty directory such as `build/windows-gpu` or `build/windows-cpu`.
 4. Click **Configure**, choose **Visual Studio 17 2022** and platform **x64**.
 5. For CPU-only builds, set `ENABLE_CUDA` to `OFF`.
-6. Adjust `ENABLE_CHRONO`, `ENABLE_WAVEGEN` and `ENABLE_MOORDYNPLUS` only if the corresponding module or library is unavailable.
+6. Adjust `ENABLE_CHRONO` and `ENABLE_MOORDYNPLUS` only if the corresponding module or library is unavailable.
 7. Click **Configure** until no new entries are pending, then click **Generate**.
 8. Open the generated solution and build `Release` or `ReleaseCPU`.
 
@@ -149,7 +148,7 @@ make -f Makefile_cpu clean
 make -f Makefile_cpu
 ```
 
-Set `ENABLE_CHRONO=OFF`, `ENABLE_WAVEGEN=OFF` or `ENABLE_MOORDYNPLUS=OFF` in the Makefile, or pass them on the command line, when those modules should not be built or linked.
+Set `ENABLE_CHRONO=OFF` or `ENABLE_MOORDYNPLUS=OFF` in the Makefile, or pass them on the command line, when those modules should not be built or linked.
 
 ## Outputs
 

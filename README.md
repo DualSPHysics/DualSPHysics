@@ -120,7 +120,7 @@ This repository is useful when you need to inspect or modify the solver itself. 
 
 1. Keep the repository layout intact. Several build files use relative paths to `src/source`, `src/lib`, `bin/windows` and `bin/linux`.
 2. Read [BUILD.md](BUILD.md) before configuring a build. It documents CMake, Visual Studio and GNU Make routes.
-3. Decide whether the build should include CUDA, Chrono, WaveGen and MoorDynPlus. The CMake options are `ENABLE_CUDA`, `ENABLE_CHRONO`, `ENABLE_WAVEGEN` and `ENABLE_MOORDYNPLUS`.
+3. Decide whether the build should include CUDA, Chrono, WaveGen and MoorDynPlus. The CMake options are `ENABLE_CUDA`, `ENABLE_CHRONO`, and `ENABLE_MOORDYNPLUS`.
 4. Use the XML templates in [doc/xml_format](doc/xml_format) as the local reference for supported case syntax.
 
 ## Build summary

@@ -15,7 +15,6 @@ endif()
 # Coupling options
 #------------------------------------------------------------------
 option(ENABLE_CHRONO "Enable the Chrono Engine library" ON)
-option(ENABLE_WAVEGEN "Enable the WaveGen library" ON)
 option(ENABLE_MOORDYNPLUS "Enable the MoorDynPlus library" ON)
 option(ENABLE_CUDA "Enable the use of CUDA for compilation" ON)
 
@@ -51,14 +50,12 @@ set(OBMESH JMeshData.cpp JMeshTDatas.cpp JMeshTDatasLoad.cpp JMeshTDatasSave.cpp
 set(OBVRES JSphVRes.cpp JSphVResZone.cpp JSphCpuSingle_VRes.cpp JSphCpu_VRes.cpp JCaseVRes.cpp JVResDataLimits.cpp JDsVresData.cpp JBoxDef.cpp)
 set(OBFLEXSTRUC JSphFlexStruc.cpp JSphCpu_flexstruc.cpp)
 set(OBWAVEGEN)
-if(ENABLE_WAVEGEN)
-  set(OBWAVEGEN
-    Source_JWaveGen/JWaveAwasZsurf.cpp Source_JWaveGen/JWaveDiscretise.cpp Source_JWaveGen/JWaveFile.cpp Source_JWaveGen/JWaveGen.cpp Source_JWaveGen/JWavePaddle.cpp
-    Source_JWaveGen/JWavePaddleFoc.cpp Source_JWaveGen/JWavePaddleReg.cpp Source_JWaveGen/JWavePaddleSpe.cpp Source_JWaveGen/JWavePaddleSol.cpp Source_JWaveGen/JWavePaddles.cpp
-    Source_JWaveGen/JWaveRegular.cpp Source_JWaveGen/JWaveSpectrum.cpp Source_JWaveGen/JWaveSpeFocused.cpp
-    Source_JWaveGen/JMLPiston1D.cpp Source_JWaveGen/JMLPiston2D.cpp Source_JWaveGen/JMLPistonData.cpp Source_JWaveGen/JMLPistonDataXYZ.cpp Source_JWaveGen/JMLPistonDataZsurf.cpp Source_JWaveGen/JMLPistons.cpp
-    Source_JWaveGen/JRelaxZone.cpp Source_JWaveGen/JRelaxZoneDrift.cpp Source_JWaveGen/JRelaxZoneExternal.cpp Source_JWaveGen/JRelaxZoneGridVel.cpp Source_JWaveGen/JRelaxZones.cpp Source_JWaveGen/JRelaxZoneUniform.cpp)
-endif()
+set(OBWAVEGEN
+  Source_JWaveGen/JWaveAwasZsurf.cpp Source_JWaveGen/JWaveDiscretise.cpp Source_JWaveGen/JWaveFile.cpp Source_JWaveGen/JWaveGen.cpp Source_JWaveGen/JWavePaddle.cpp
+  Source_JWaveGen/JWavePaddleFoc.cpp Source_JWaveGen/JWavePaddleReg.cpp Source_JWaveGen/JWavePaddleSpe.cpp Source_JWaveGen/JWavePaddleSol.cpp Source_JWaveGen/JWavePaddles.cpp
+  Source_JWaveGen/JWaveRegular.cpp Source_JWaveGen/JWaveSpectrum.cpp Source_JWaveGen/JWaveSpeFocused.cpp
+  Source_JWaveGen/JMLPiston1D.cpp Source_JWaveGen/JMLPiston2D.cpp Source_JWaveGen/JMLPistonData.cpp Source_JWaveGen/JMLPistonDataXYZ.cpp Source_JWaveGen/JMLPistonDataZsurf.cpp Source_JWaveGen/JMLPistons.cpp
+  Source_JWaveGen/JRelaxZone.cpp Source_JWaveGen/JRelaxZoneDrift.cpp Source_JWaveGen/JRelaxZoneExternal.cpp Source_JWaveGen/JRelaxZoneGridVel.cpp Source_JWaveGen/JRelaxZones.cpp Source_JWaveGen/JRelaxZoneUniform.cpp)
 
 if(CMAKE_CONFIGURATION_TYPES)
   if(ENABLE_CUDA)
@@ -257,14 +254,6 @@ else()
   set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DDISABLE_CHRONO")
   set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DDISABLE_CHRONO")
 endif(ENABLE_CHRONO)
-
-# WaveGen
-if(ENABLE_WAVEGEN)
-  message(STATUS "Using WaveGen module")
-else()
-  set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DDISABLE_WAVEGEN")
-  set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DDISABLE_WAVEGEN")
-endif(ENABLE_WAVEGEN)
 
 # MoorDynPlus
 if(ENABLE_MOORDYNPLUS)
