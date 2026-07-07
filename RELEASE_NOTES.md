@@ -2,6 +2,56 @@
 
 This file preserves historical DualSPHysics package release notes. The format below intentionally follows the original package-note style instead of the current changelog format.
 
+DualSPHysics Package v6.0 (07-07-2026)
+======================================
+Major SPH Solver novelties:
+ - New multi-GPU SPH solver with dynamic load balancing for multi-GPU servers.
+ - New single-phase geomechanics solver based on DualSPHysics v5.2 (GEOMECH).
+ - New coupling with FEA module based on Project Chrono v9.
+ - New restart option for DBC, mDBC, floating bodies and wave generation with AWAS.
+ - New restart option for MoorDynPlus and Chrono using saved states.
+ - New improved mDBC mode (TanVel0) that impose v=0 to boundary particles velocity with penetration correction.
+ - The mDBC kernel correction and penetration control method is also applied to floating body particles.
+ - Combination of multiple BC configurations to MK (Mixed BC).
+ - A divergence cleaning formulation for filtering acoustic waves.
+ - Staggered time-stepping scheme within the TLSPH (FlexStruct).
+ - MoorDynPlus v2.2 with one-way fluid-mooring interaction.
+ - Project Chrono v9 with significant performance improvements.
+ - Wave generation code was included (precompiled JWaveGenLib library dependency removed).
+ - Improves I/O error checking and the information provided on binary files.
+ - Extends the information about the cause that aborts the execution: infinity or NaN values in particles.
+ - New gauge mesh options to store fluid information while reducing the amount of particle data saved.
+
+Major pre-processing novelties:
+ - Fluid properties initialisation based on previous 2D or 3D simulations. 
+ - Free drawing mode with points defined in external files. 
+ - General improvements in performance and memory management.
+
+Major post-processing novelties:
+ - New option -elevationrel to compute fluid elevation from bottom line definition (MeasureTool).
+ - New option -savevtkmesh to generate VTK files as triangle meshes instead of points with fluid properties like velocity or pressure (MeasureTool).
+ - Important performance improvement in moment calculation (ComputeForces).
+
+Other improvements in DualSPHysics solver:
+ - Fixed bug on generated meshdata files larger than 4GB.
+ - Creates CSV files with excluded boundary particles before aborting execution.
+ - Shows information on NaN and infinity values when boundary particles are excluded before aborting execution.
+ - Checks NaN values for floating body update computed by SPH and Chrono.
+ - Improved pressure calculation using Monaghan’s equation for gamma=7
+ - Adds pressure to the VTK and CSV particle files generated during execution.
+ - Gauges: Extends the calculation time for gauges when tmax is changed during execution.
+ - Gauges: Mesh gauge (<mesh>) provides pressure values computed from the density.
+ - Gauges: New option <kcdummyvtk> to remove dummy points in VTK files.
+ - Gauges: Checks the configuration parameters for each type of gauge.
+ - Gauges: New option <savevtksdir> to create VTK files in different subfolders.
+ - Damping: Saves VTK with damping on initial fluid by option svcfgpart.
+ - SPH coupling based on near-field flow nesting by relaxation zone with meshdata.
+ - Replace the Cubic Spline kernel with Wendland C6.
+ - Review the default options: Symplectic and DDT3.
+ - Remove obsolete parameters: PosDouble, PartsOutMax, IncZ, DomainFixed, DomainFixedXmin/max, DomainFixedYmin/max, DomainFixedZmin/max.
+ - Checks key parameter names against the valid key list.
+
+
 DualSPHysics Package v5.4 (20-03-2025)
 ======================================
 Major SPH Solver novelties:
