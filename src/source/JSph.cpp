@@ -681,6 +681,28 @@ void JSph::LoadConfigCtes(const JXml* cxml){
 void JSph::LoadConfigParameters(const JXml* cxml){
   JCaseEParms eparms;
   eparms.LoadXml(cxml,"case.execution.parameters");
+  //-Checks XML parameters.
+  string xlist="FtSaveAce SavePosDouble SaveExtraParts";
+  xlist=xlist+" Boundary SlipMode NoPenetration";
+  xlist=xlist+" StepAlgorithm VerletSteps Kernel";
+  xlist=xlist+" ViscoTreatment Visco ViscoBoundFactor";
+  xlist=xlist+" DensityDT DensityDTvalue DivCleanKp";
+  xlist=xlist+" Shifting ShiftCoef ShiftTFS";
+  xlist=xlist+" ShiftAdvCoef ShiftAdvALE ShiftAdvNCPress"; //<vs_advshift>
+  xlist=xlist+" RigidAlgorithm FtIgnoreRadius FtPause";
+  xlist=xlist+" FtPauseRamp"; //<vs_dmptim>
+  xlist=xlist+" CoefDtMin DtIni DtMin DtFixed DtFixedFile DtAllParticles";
+  xlist=xlist+" TimeMax TimeOut TimeOutExtra";
+  xlist=xlist+" RhopOutMin RhopOutMax";
+  xlist=xlist+" WrnPartsOut MinFluidStop";
+  xlist=xlist+" XPeriodicIncZ XPeriodicIncY";
+  xlist=xlist+" YPeriodicIncX YPeriodicIncZ";
+  xlist=xlist+" ZPeriodicIncX ZPeriodicIncY";
+  xlist=xlist+" XYPeriodic XZPeriodic YZPeriodic";
+  string fileerr,keyerr=eparms.CheckKeyParms(xlist,fileerr);
+  if(!keyerr.empty())Run_ExceptioonFile(fun::PrintStr(
+    "The parameter key=\"%s\" is invalid.",keyerr.c_str()),fileerr);
+  //-Loads XML parameters.
   if(eparms.Exists("FtSaveAce"))SaveFtAce=(eparms.GetValueInt("FtSaveAce",true,0)!=0); //-For Debug.
   if(eparms.Exists("SavePosDouble"))SvPosDouble=(eparms.GetValueInt("SavePosDouble",true,0)!=0);
   if(eparms.Exists("SaveExtraParts"))SvExtraParts=eparms.GetValue("SaveExtraParts");

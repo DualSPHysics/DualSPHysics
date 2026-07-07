@@ -48,6 +48,7 @@ JCaseEParms::~JCaseEParms(){
 /// Initialisation of variables.
 //==============================================================================
 void JCaseEParms::Reset(){
+  FileRow="";
   MainComment="";
   List.clear();
   Posminx=Posminy=Posminz=Posmaxx=Posmaxy=Posmaxz="default";
@@ -370,6 +371,25 @@ void JCaseEParms::SaveXml(JXml* sxml,const std::string& place)const{
 }
 
 //==============================================================================
+/// Checks key names according the list with valid keys.
+//==============================================================================
+std::string JCaseEParms::CheckKeyParms(const std::string& keys
+  ,std::string& fileerr)const
+{
+  string keyerr="";
+  const string xkeys=string(" ")+fun::StrTrim(fun::StrLower(keys))+" ";
+  const unsigned n=unsigned(List.size());
+  for(unsigned c=0;c<n && keyerr.empty();c++){
+    const JCaseEParmsItem& item=List[c];
+    if(item.active=="true" || item.active.empty()){
+      if(int(xkeys.find(string(" ")+fun::StrLower(item.key)+" "))<0)keyerr=item.key;
+    }
+  }
+  if(!keyerr.empty())fileerr=FileRow;
+  return(keyerr);
+}
+
+//==============================================================================
 /// Checks format error and returns error and results.
 //==============================================================================
 int JCaseEParms::CheckPosValue(const std::string& value,bool isposmin
@@ -445,6 +465,7 @@ std::string JCaseEParms::ReadPosValue(const JXml* sxml,TiXmlElement* ele
 void JCaseEParms::ReadXml(const JXml* sxml,TiXmlElement* lis
   ,bool onlyactivated)
 {
+  FileRow=sxml->ErrGetFileRow(lis);
   sxml->CheckElementNames(lis,true,"*parameter simulationdomain");
   TiXmlElement* ele=lis->FirstChildElement("parameter"); 
   while(ele){
