@@ -638,7 +638,7 @@ void JSph::LoadKernelSelection(const JSphCfgRun* cfg,const JXml* cxml){
   JCaseEParms eparms;
   eparms.LoadXml(cxml,"case.execution.parameters");
   switch(eparms.GetValueInt("Kernel",true,2)){
-    case 1:  
+    case 1:
       Run_Exceptioon("The XML option Kernel=1 is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
     break;
     case 2:  TKernel=KERNEL_Wendland;   break;
@@ -761,7 +761,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
     const int tddt=eparms.GetValueInt("DensityDT",true,3);
     switch(tddt){
       case 0:  TDensity=DDT_None;     break;
-      case 1:  
+      case 1:
         Run_Exceptioon("The XML option DensityDT=1 is not valid. Molteni and Colagrossi DDT has been removed as of version 6.0.23.");
       break;
       case 2:  TDensity=DDT_DDT2;     break;
