@@ -846,11 +846,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
           if(USE_FLOATING){
             ftp2=CODE_IsFloating(code[p2]);
             if(ftp2)massp2=FtObjs[CODE_GetTypeValue(code[p2])].massp;
-            #ifdef DELTA_HEAVYFLOATING
-              if(ftp2 && tdensity==DDT_DDT && massp2<=(MassFluid*1.2f))deltap1=FLT_MAX;
-            #else
-              if(ftp2 && tdensity==DDT_DDT)deltap1=FLT_MAX;
-            #endif
             if(ftp2 && shift && shiftmode==SHIFT_NoBound)shiftposfsp1.x=FLT_MAX; //-With floating objects do not use shifting. | Con floatings anula shifting.
             compute=!(USE_FTEXTERNAL && ftp1 && (boundp2 || ftp2)); //-Deactivate when using DEM and if it is of type float-float or float-bound. | Se desactiva cuando se usa DEM y es float-float o float-bound.
           }
@@ -929,15 +924,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
           } //<vs_advshift_end>
 
           const float cbar=(float)Cs0;
-          //-Density Diffusion Term (Molteni and Colagrossi 2009).
-          if(tdensity==DDT_DDT && deltap1!=FLT_MAX){
-            const float rhop1over2=rhop1/velrhop2.w;
-            const float visc_densi=DDTkh*cbar*(rhop1over2-1.f)/(rr2+Eta2);
-            const float dot3=(drx*frx+dry*fry+drz*frz);
-            const float delta=visc_densi*dot3*massp2;
-            //deltap1=(boundp2? FLT_MAX: deltap1+delta);
-            deltap1=(boundp2 && TBoundary==BC_DBC? FLT_MAX: deltap1+delta);
-          }
           //-Density Diffusion Term (Fourtakas et al 2019).
           if((tdensity==DDT_DDT2 || (tdensity==DDT_DDT2Full && !boundp2)) && deltap1!=FLT_MAX && !ftp2){
             const float rh=1.f+DDTgz*drz;
@@ -1424,7 +1410,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
   void JSphCpu::Interaction_Forces_ct4(const stinterparmsc& t,StInterResultc& res)const
 {
        if(TDensity==DDT_None)    Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_None    >(t,res);
-  else if(TDensity==DDT_DDT)     Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_DDT     >(t,res);
   else if(TDensity==DDT_DDT2)    Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_DDT2    >(t,res);
   else if(TDensity==DDT_DDT2Full)Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_DDT2Full>(t,res);
 }

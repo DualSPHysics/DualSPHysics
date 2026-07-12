@@ -578,11 +578,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         const typecode cod=code[p2];
         ftp2=CODE_IsFloating(cod);
         ftmassp2=(ftp2? ftomassp[CODE_GetTypeValue(cod)]: massp2);
-        #ifdef DELTA_HEAVYFLOATING
-          if(ftp2 && tdensity==DDT_DDT && ftmassp2<=(massp2*1.2f))deltap1=FLT_MAX;
-        #else
-          if(ftp2 && tdensity==DDT_DDT)deltap1=FLT_MAX;
-        #endif
         if(ftp2 && shift && shiftmode==SHIFT_NoBound)shiftposfsp1.x=FLT_MAX; //-Cancels shifting with floating bodies. | Con floatings anula shifting.
         compute=!(USE_FTEXTERNAL && ftp1 && (boundp2 || ftp2)); //-Deactivated when DEM or Chrono is used and is float-float or float-bound. | Se desactiva cuando se usa DEM o Chrono y es float-float o float-bound.
       }
@@ -662,14 +657,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
       const float cbar=CTE.cs0;
       const float dot3=(tdensity!=DDT_None || shift? drx*frx+dry*fry+drz*frz: 0);
-      //-Density Diffusion Term (Molteni and Colagrossi 2009).
-      if(tdensity==DDT_DDT && deltap1!=FLT_MAX){
-        const float rhop1over2=velrhop1.w/velrhop2.w;
-        const float visc_densi=CTE.ddtkh*cbar*(rhop1over2-1.f)/(rr2+CTE.eta2);
-        const float delta=visc_densi*dot3*(USE_FLOATING? ftmassp2: massp2);
-        //deltap1=(boundp2? FLT_MAX: deltap1+delta);
-        deltap1=(boundp2 && CTE.tboundary==BC_DBC? FLT_MAX: deltap1+delta);
-      }
       //-Density Diffusion Term (Fourtakas et al 2019).
       if((tdensity==DDT_DDT2 || (tdensity==DDT_DDT2Full && !boundp2)) && deltap1!=FLT_MAX && !ftp2){
         const float rh=1.f+CTE.ddtgz*drz;
@@ -1138,12 +1125,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity>
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
   void Interaction_Forces_ddt(const StInterParmsg& t)
 {
-  switch(t.tdensity){
 #ifndef FAST_CUCOMPILE
-    case DDT_None:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_None    >(t); break;
-    case DDT_DDT:       Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT     >(t); break;
-    case DDT_DDT2:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2    >(t); break;
 #endif
+  switch(t.tdensity){
+    case DDT_None:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_None    >(t); break;
+    case DDT_DDT2:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2    >(t); break;
     case DDT_DDT2Full:  Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2Full>(t); break;
     default: throw "DDT option not included in the GPU compilation...";
   }

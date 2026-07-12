@@ -761,7 +761,9 @@ void JSph::LoadConfigParameters(const JXml* cxml){
     const int tddt=eparms.GetValueInt("DensityDT",true,3);
     switch(tddt){
       case 0:  TDensity=DDT_None;     break;
-      case 1:  TDensity=DDT_DDT;      break;
+      case 1:  
+        Run_Exceptioon("The XML option DensityDT=1 is not valid. Molteni and Colagrossi DDT has been removed as of version 6.0.23.");
+      break;
       case 2:  TDensity=DDT_DDT2;     break;
       case 3:  TDensity=DDT_DDT2Full; break;
       default: Run_Exceptioon("Density Diffusion Term mode is not valid.");
@@ -941,7 +943,6 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
   if(cfg->TDensity>=0){
     switch(cfg->TDensity){
       case 0:  TDensity=DDT_None;     break;
-      case 1:  TDensity=DDT_DDT;      break;
       case 2:  TDensity=DDT_DDT2;     break;
       case 3:  TDensity=DDT_DDT2Full; break;
       default: Run_Exceptioon("Density Diffusion Term mode is not valid.");
@@ -1786,7 +1787,6 @@ void JSph::VisuRefs(){
   if(SlipModes>=BSLIP_OldVel0)Log->Print("- Modified Dynamic boundary conditions (English et al., 2021  https://doi.org/10.1007/s40571-021-00403-3)");
   if(SlipModes>=BSLIP_TanVel0)Log->Print("- Improved Modified Dynamic boundary conditions (English et al., 2025  https://doi.org/10.1016/j.compfluid.2025.106870)");
   //-Density diffusion Term:
-  if(TDensity==DDT_DDT     )Log->Print("- Density diffusion Term: Molteni (Molteni and Colagrossi, 2009  https://doi.org/10.1016/j.cpc.2008.12.004)");
   if(TDensity==DDT_DDT2    )Log->Print("- Density diffusion Term: Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
   if(TDensity==DDT_DDT2Full)Log->Print("- Density diffusion Term: Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
   //-Divergence cleaning:
@@ -3798,7 +3798,6 @@ std::string JSph::GetStepName(TpStep tstep){
 std::string JSph::GetDDTName(TpDensity tdensity)const{
   string tx;
        if(tdensity==DDT_None    )tx="None";
-  else if(tdensity==DDT_DDT     )tx="Molteni and Colagrossi 2009";
   else if(tdensity==DDT_DDT2    )tx="Fourtakas et al 2019 (inner)";
   else if(tdensity==DDT_DDT2Full)tx="Fourtakas et al 2019 (full)";
   else tx="???";

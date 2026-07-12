@@ -83,8 +83,6 @@
 #endif
 
 
-#define DELTA_HEAVYFLOATING  ///<Applies DDT to fluid particles interacting with floatings with higher density (massp>MassFluid*1.2). | Aplica DDT a fluido que interaccionan con floatings pesados (massp>MassFluid*1.2). NO_COMENTARIO
-
 #define CELLDIV_OVERMEMORYNP 0.05f   ///<Memory that is reserved for the particle management in JCellDivGpu. | Memoria que se reserva de mas para la gestion de particulas en JCellDivGpu.
 #define CELLDIV_OVERMEMORYCELLS 2    ///<Number of cells in each dimension is increased to allocate memory for JCellDivGpu cells. | Numero celdas que se incrementa en cada dimension al reservar memoria para celdas en JCellDivGpu.
 #define CELLDIV_OVERMEMORYNCELLS 6553598 ///<Number of cells (6.5M for 100 MiB on GPU) to increase memory allocation for JCellDivGpu cells.
@@ -567,7 +565,6 @@ typedef enum{
 ///Types of density diffussion term.
 typedef enum{ 
   DDT_None=0 
- ,DDT_DDT=1      ///<Density Diffussion Term 1 (Molteni and Colagrossi 2009). It is only applied to inner fluid particles.
  ,DDT_DDT2=2     ///<Density Diffussion Term 2 (Fourtakas et al 2019). It is only applied to inner fluid particles.
  ,DDT_DDT2Full=3 ///<Density Diffussion Term 2 (Fourtakas et al 2019) (by default). It is applied to all fluid particles.
 }TpDensity;
