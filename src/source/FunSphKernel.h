@@ -41,7 +41,7 @@ namespace fsph{
 //==============================================================================
 /// Returns the name of the kernel in text format.
 //==============================================================================
-inline const char* GetKernelWendland_Name(){ return("Wendland"); }
+inline const char* GetKernelWendland_Name(){ return("WendlandC2"); }
 //==============================================================================
 /// Returns factor value to compute KernelSize according to KernelH.
 //==============================================================================
