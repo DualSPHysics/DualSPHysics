@@ -272,7 +272,7 @@ void JSphGpuSingle::ResizeParticlesSizeData(unsigned ndatacpu,unsigned ndatagpu
 //==============================================================================
 void JSphGpuSingle::RunPeriodic(){
   Timersg->TmStart(TMG_SuPeriodic,false);
-  if(PeriParent_g)PeriParent_g->CuMemset(255,Np);
+  if(PeriIdx_g)PeriIdx_g->CuMemset(255,Np);
   //-Stores the current number of periodic particles.
   //-Guarda numero de periodicas actuales.
   NpfPerM1=NpfPer;
@@ -345,9 +345,7 @@ void JSphGpuSingle::RunPeriodic(){
               cusph::PeriodicDuplicateNormals(count,Np,listpg.cptr()
                 ,BoundNor_g->ptr(),AG_PTR(MotionVel_g),AG_PTR(MotionAce_g)); //<vs_m2dbc>
             }
-            if(PeriParent_g){
-              cusph::PeriodicSaveParent(count,Np,listpg.cptr(),PeriParent_g->ptr());
-            }
+            if(PeriIdx_g)cusph::PeriodicSaveParent(count,Np,listpg.cptr(),PeriIdx_g->ptr());
             //-Update the total number of particles.
             Np+=count;
             //-Update number of new periodic particles.
@@ -402,6 +400,12 @@ void JSphGpuSingle::RunCellDivide(bool updateperiodic){
     Posz_g  ->SwapPtr(&poszg);
     Velrho_g->SwapPtr(&velrhog);
   }
+  if(PeriIdx_g){
+    aguint auxg("-",Arrays_Gpu,true);
+    aguint periidxg("-",Arrays_Gpu,true);
+    CellDivSingle->SortArrayPeriParent(auxg.ptr(),PeriIdx_g->cptr(),periidxg.ptr());
+    PeriIdx_g->SwapPtr(&periidxg);
+  }
   if(TStep==STEP_Verlet){
     agfloat4 auxg("-",Arrays_Gpu,true);
     CellDivSingle->SortDataArrays(VelrhoM1_g->cptr(),auxg.ptr());
@@ -448,13 +452,8 @@ void JSphGpuSingle::RunCellDivide(bool updateperiodic){
       FSType_g  ->SwapPtr(&fstypeg);
       ShiftVel_g->SwapPtr(&shiftvelg);
   }//<vs_advshift_end>
-  if(PeriParent_g){
-    aguint auxg("-",Arrays_Gpu,true);
-    aguint periparentg("-",Arrays_Gpu,true);
-    CellDivSingle->SortArrayPeriParent(auxg.ptr(),PeriParent_g->cptr(),periparentg.ptr());
-    PeriParent_g->SwapPtr(&periparentg);
-  }
   if(FlexStruc&&FlexStrucRidpg)CellDivSingle->UpdateIndices(CaseNflexstruc,FlexStrucRidpg); //<vs_flexstruc>
+
   #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
   if(PsiClean_g){
     agfloat   psiclean("-",Arrays_Gpu,true);
@@ -546,8 +545,8 @@ void JSphGpuSingle::PreLoopProcedure(TpInterStep interstep){
       ,ShiftingAdv->GetAleActive(),float(SymplecticDtPre),FSType_g->cptr()
       ,FSNormal_g->cptr(),FSMinDist_g->cptr(),ShiftVel_g->ptr(),NULL);
     //-Updates pre-loop variables in periodic particles.
-    if(PeriParent_g){
-      cusph::PeriPreLoopCorr(Np,0,PeriParent_g->cptr(),FSType_g->ptr()
+    if(PeriIdx_g){
+      cusph::PeriPreLoopCorr(Np,0,PeriIdx_g->cptr(),FSType_g->ptr()
         ,ShiftVel_g->ptr());
     }
     //-Saves VTK for debug.

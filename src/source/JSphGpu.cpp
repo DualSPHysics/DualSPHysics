@@ -165,8 +165,7 @@ void JSphGpu::InitVars(){
   Posz_g=NULL;
   PosCell_g=NULL;
   Velrho_g=NULL;
-
-  PeriParent_g=NULL;
+  PeriIdx_g=NULL;
 
   BoundNor_g=NULL;     //-mDBC
   MotionVel_g=NULL;    //-mDBC2  //<vs_m2dbc>
@@ -387,8 +386,7 @@ void JSphGpu::FreeGpuMemoryParticles(){
   delete Posz_g;        Posz_g=NULL;
   delete PosCell_g;     PosCell_g=NULL;
   delete Velrho_g;      Velrho_g=NULL;
-
-  delete PeriParent_g;  PeriParent_g=NULL;
+  delete PeriIdx_g;     PeriIdx_g=NULL;
 
   delete BoundNor_g;    BoundNor_g=NULL;    //-mDBC
   delete MotionVel_g;   MotionVel_g=NULL;   //-mDBC2  //<vs_m2dbc>
@@ -447,6 +445,10 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
   Posz_g   =new agdouble  ("Poszg"   ,Arrays_Gpu,true);
   PosCell_g=new agfloat4  ("PosCellg",Arrays_Gpu,true);
   Velrho_g =new agfloat4  ("Velrhog" ,Arrays_Gpu,true);
+  //-Create array for particle index to access to the parent of periodic particles.
+  bool use_periidx=false;
+  use_periidx|=(PeriActive && ShiftingAdv!=NULL); //<vs_advshift>
+  if(use_periidx)PeriIdx_g=new aguint("PeriIdxg",Arrays_Gpu,true);
   //-Arrays for mDBC.
   if(UseNormals){
     BoundNor_g=new agfloat3("BoundNorg",Arrays_Gpu,true);
@@ -489,9 +491,6 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
     FSType_g      =new aguint   ("FSType_g"   ,Arrays_Gpu,true);
     FSNormal_g    =new agfloat3 ("FSNormal_g" ,Arrays_Gpu,false);  //-NO INITIAL MEMORY.
     FSMinDist_g   =new agfloat  ("FSMinDist_g",Arrays_Gpu,false);  //-NO INITIAL MEMORY.
-    if(PeriActive && !PeriParent_g){
-      PeriParent_g=new aguint(  "PeriParentg" ,Arrays_Gpu,true);
-    }
   }//<vs_advshift_end>
 
   //<vs_divclean_ini>

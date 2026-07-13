@@ -120,8 +120,7 @@ protected:
   agdouble*   Posz_g;
   agfloat4*   PosCell_g; ///<Relative position and cell coordinates for particle interaction {posx,posy,posz,cellxyz}
   agfloat4*   Velrho_g;
-
-  aguint*     PeriParent_g; ///<Particle index to access to the parent of periodic particles (Opt).
+  aguint*     PeriIdx_g; ///<Particle index to access to the parent of periodic particles (Opt).
 
   //-Variables for mDBC (Opt).
   agfloat3*   BoundNor_g;   ///<Normal (x,y,z) pointing from boundary particles to ghost nodes (Opt).

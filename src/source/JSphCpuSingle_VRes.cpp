@@ -257,13 +257,13 @@ void JSphCpuSingle_VRes::PreLoopProcedureVRes(TpInterStep interstep){
     Timersc->TmStop(TMC_SuShifting);
   }
   //-Updates pre-loop variables in periodic particles.
-  if(ShiftingAdv && PeriParent_c){
-    const unsigned* periparent=PeriParent_c->cptr();
+  if(ShiftingAdv && PeriIdx_c){
+    const unsigned* periidx=PeriIdx_c->cptr();
     unsigned* fstype=FSType_c->ptr();
     tfloat4* shiftvel=ShiftVel_c->ptr();
-    for(unsigned p=0;p<Np;p++)if(periparent[p]!=UINT_MAX){
-      fstype[p]=fstype[periparent[p]];
-      shiftvel[p]=shiftvel[periparent[p]];
+    for(unsigned p=0;p<Np;p++)if(periidx[p]!=UINT_MAX){
+      fstype[p]=fstype[periidx[p]];
+      shiftvel[p]=shiftvel[periidx[p]];
     }
   }
 }

@@ -92,8 +92,7 @@ void JSphCpu::InitVars(){
   Dcell_c=NULL;
   Pos_c=NULL;
   Velrho_c=NULL;
-
-  PeriParent_c=NULL;
+  PeriIdx_c=NULL;
 
   BoundNor_c=NULL;    //-mDBC
   MotionVel_c=NULL;   //-mDBC2  //<vs_m2dbc>
@@ -193,8 +192,7 @@ void JSphCpu::FreeCpuMemoryParticles(){
   delete Dcell_c;       Dcell_c=NULL;
   delete Pos_c;         Pos_c=NULL;
   delete Velrho_c;      Velrho_c=NULL;
-
-  delete PeriParent_c;  PeriParent_c=NULL;
+  delete PeriIdx_c;     PeriIdx_c=NULL;
 
   delete BoundNor_c;    BoundNor_c=NULL;    //-mDBC
   delete MotionVel_c;   MotionVel_c=NULL;   //-mDBC2  //<vs_m2dbc>
@@ -247,6 +245,10 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
   Dcell_c =new acuint    ("Dcellc" ,Arrays_Cpu,true);
   Pos_c   =new acdouble3 ("Posc"   ,Arrays_Cpu,true);
   Velrho_c=new acfloat4  ("Velrhoc",Arrays_Cpu,true);
+  //-Create array for particle index to access to the parent of periodic particles.
+  bool use_periidx=false;
+  use_periidx|=(PeriActive && ShiftingAdv!=NULL); //<vs_advshift>
+  if(use_periidx)PeriIdx_c=new acuint("PeriIdxc",Arrays_Cpu,true);
   //-Arrays for mDBC.
   if(UseNormals){
     BoundNor_c=new acfloat3("BoundNorc",Arrays_Cpu,true);
@@ -288,9 +290,6 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
     FSType_c    =new acuint     ("FStypec"   ,Arrays_Cpu,true);
     FSNormal_c  =new acfloat3   ("FSNormalc" ,Arrays_Cpu,false); //-NO INITIAL MEMORY.
     FSMinDist_c =new acfloat    ("FSMinDistc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
-    if(PeriActive && !PeriParent_c){
-      PeriParent_c=new acuint("PeriParentc",Arrays_Cpu,true);
-    }
   }//<vs_advshift_end>
 
   //<vs_divclean_ini>

@@ -298,9 +298,9 @@ void JSphGpuSingle_VRes::PreLoopProcedureVRes(TpInterStep interstep){
     
     Timersg->TmStop(TMG_SuShifting,true);
   }
-  if(PeriParent_g){
-      cusph::PeriPreLoopCorr(Np,0,PeriParent_g->cptr(),AG_PTR(FSType_g)
-        ,AG_PTR(ShiftVel_g));
+  if(PeriIdx_g){
+    cusph::PeriPreLoopCorr(Np,0,PeriIdx_g->cptr(),AG_PTR(FSType_g)
+      ,AG_PTR(ShiftVel_g));
   }
 }
 

@@ -23,41 +23,15 @@
 namespace cusph{
 
 //------------------------------------------------------------------------------
-/// Saves particle index to access to the parent of periodic particles.
-//------------------------------------------------------------------------------
-__global__ void KerPeriodicSaveParent(unsigned n,unsigned pini
-  ,const unsigned* listp,unsigned* periparent)
-{
-  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
-  if(p<n){
-    const unsigned pnew=p+pini;
-    const unsigned rp=listp[p];
-    const unsigned pcopy=(rp&0x7FFFFFFF);
-    periparent[pnew]=pcopy;
-  }
-}
-//==============================================================================
-/// Saves particle index to access to the parent of periodic particles.
-//==============================================================================
-void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
-  ,unsigned* periparent)
-{
-  if(n){
-    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
-    KerPeriodicSaveParent <<<sgrid,SPHBSIZE>>> (n,pini,listp,periparent);
-  }
-}
-
-//------------------------------------------------------------------------------
 /// Updates PreLoop variables in periodic particles.
 //------------------------------------------------------------------------------
  __global__ void KerPeriPreLoopCorr(unsigned n,unsigned pinit
-  ,const unsigned* periparent,unsigned* fstype,float4* shiftvel)
+  ,const unsigned* periidx,unsigned* fstype,float4* shiftvel)
 {
   const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
   if(p<n){
     const unsigned p1=p+pinit;//-Number of particle.
-    const unsigned pp=periparent[p1];
+    const unsigned pp=periidx[p1];
     if(pp!=UINT_MAX)fstype[p]=fstype[pp];
     if(pp!=UINT_MAX)shiftvel[p]=shiftvel[pp];
   }
@@ -66,13 +40,13 @@ void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
 /// Updates PreLoop variables in periodic particles.
 //==============================================================================
 void PeriPreLoopCorr(unsigned n,unsigned pinit
-  ,const unsigned* periparent,unsigned* fstype,float4* shiftvel)
+  ,const unsigned* periidx,unsigned* fstype,float4* shiftvel)
 {
   if(n){
     const unsigned bsize=256;
     dim3 sgrid=GetSimpleGridSize(n,bsize);
     //-Calculates Kernel Gradient Correction.
-    KerPeriPreLoopCorr <<<sgrid,bsize>>> (n,pinit,periparent,fstype,shiftvel);
+    KerPeriPreLoopCorr <<<sgrid,bsize>>> (n,pinit,periidx,fstype,shiftvel);
   }
 }
 

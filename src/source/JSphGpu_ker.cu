@@ -2634,6 +2634,32 @@ void PeriodicDuplicateNormals(unsigned n,unsigned pini,const unsigned* listp
   }
 }
 
+//------------------------------------------------------------------------------
+/// Saves particle index to access to the parent of periodic particles.
+//------------------------------------------------------------------------------
+__global__ void KerPeriodicSaveParent(unsigned n,unsigned pini
+  ,const unsigned* listp,unsigned* periidx)
+{
+  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  if(p<n){
+    const unsigned pnew=p+pini;
+    const unsigned rp=listp[p];
+    const unsigned pcopy=(rp&0x7FFFFFFF);
+    periidx[pnew]=pcopy;
+  }
+}
+//==============================================================================
+/// Saves particle index to access to the parent of periodic particles.
+//==============================================================================
+void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
+  ,unsigned* periidx)
+{
+  if(n){
+    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
+    KerPeriodicSaveParent <<<sgrid,SPHBSIZE>>> (n,pini,listp,periidx);
+  }
+}
+
 
 //##############################################################################
 //# Kernels for Damping.

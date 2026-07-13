@@ -52,10 +52,7 @@ void ComputeShiftingVel(unsigned bsfluid,unsigned fluidnum,unsigned fluidini
   ,const float3* fsnormal,const float* fsmindist,float4* shiftvel
   ,cudaStream_t stm);    
 
-void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
-  ,unsigned* periparent);
-
-void PeriPreLoopCorr(unsigned n,unsigned pinit,const unsigned* periparent
+void PeriPreLoopCorr(unsigned n,unsigned pinit,const unsigned* periidx
   ,unsigned* fstype,float4* shiftvel);
 }
 

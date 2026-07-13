@@ -372,7 +372,7 @@ void JSphCpuSingle::PeriodicDuplicateNormals(unsigned np,unsigned pini
 /// Saves particle index to access to the parent of periodic particles.
 //==============================================================================
 void JSphCpuSingle::PeriodicSaveParent(unsigned np,unsigned pini
-  ,const unsigned* listp,unsigned* periparent)const
+  ,const unsigned* listp,unsigned* periidx)const
 {
   const int n=int(np);
   #ifdef OMP_USE
@@ -382,7 +382,7 @@ void JSphCpuSingle::PeriodicSaveParent(unsigned np,unsigned pini
     const unsigned pnew=unsigned(p)+pini;
     const unsigned rp=listp[p];
     const unsigned pcopy=(rp&0x7FFFFFFF);
-    periparent[pnew]=pcopy;
+    periidx[pnew]=pcopy;
   }
 }
 
@@ -412,7 +412,7 @@ void JSphCpuSingle::PeriodicIgnore(unsigned np,typecode* code)const{
 //==============================================================================
 void JSphCpuSingle::RunPeriodic(){
   Timersc->TmStart(TMC_SuPeriodic);
-  if(PeriParent_c)PeriParent_c->Memset(255,Np);
+  if(PeriIdx_c)PeriIdx_c->Memset(255,Np);
   //-Stores the current number of periodic particles.
   //-Guarda numero de periodicas actuales.
   NpfPerM1=NpfPer;
@@ -484,9 +484,7 @@ void JSphCpuSingle::RunPeriodic(){
               PeriodicDuplicateNormals(count,Np,DomCells,perinc,listp.cptr()
                 ,BoundNor_c->ptr(),AC_PTR(MotionVel_c),AC_PTR(MotionAce_c)); //<vs_m2dbc>
             }
-            if(PeriParent_c){
-              PeriodicSaveParent(count,Np,listp.cptr(),PeriParent_c->ptr());
-            }
+            if(PeriIdx_c)PeriodicSaveParent(count,Np,listp.cptr(),PeriIdx_c->ptr());
             //-Update the total number of particles.
             Np+=count;
             //-Update number of new periodic particles.
@@ -523,6 +521,9 @@ void JSphCpuSingle::RunCellDivide(bool updateperiodic){
   CellDivSingle->SortArray(Dcell_c->ptr());
   CellDivSingle->SortArray(Pos_c->ptr());
   CellDivSingle->SortArray(Velrho_c->ptr());
+  if(PeriIdx_c){
+    CellDivSingle->SortArrayPeriParent(PeriIdx_c->ptr());
+  }
   if(TStep==STEP_Verlet){
     CellDivSingle->SortArray(VelrhoM1_c->ptr());
   }
@@ -546,9 +547,6 @@ void JSphCpuSingle::RunCellDivide(bool updateperiodic){
     CellDivSingle->SortArray(FSType_c->ptr());
     CellDivSingle->SortArray(ShiftVel_c->ptr());
   } //<vs_advshift_end>
-  if(PeriParent_c){
-    CellDivSingle->SortArrayPeriParent(PeriParent_c->ptr());
-  }
   if(FlexStruc&&FlexStrucRidpc)CellDivSingle->UpdateIndices(CaseNflexstruc,FlexStrucRidpc); //<vs_flexstruc>
   #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
     if(DivCleaning){
@@ -645,13 +643,13 @@ void JSphCpuSingle::PreLoopProcedure(TpInterStep interstep){
     Timersc->TmStop(TMC_SuShifting);
   }
   //-Updates pre-loop variables in periodic particles.
-  if(ShiftingAdv && PeriParent_c){
-    const unsigned* periparent=PeriParent_c->cptr();
+  if(ShiftingAdv && PeriIdx_c){
+    const unsigned* periidx=PeriIdx_c->cptr();
     unsigned* fstype=FSType_c->ptr();
     tfloat4* shiftvel=ShiftVel_c->ptr();
-    for(unsigned p=0;p<Np;p++)if(periparent[p]!=UINT_MAX){
-      fstype[p]=fstype[periparent[p]];
-      shiftvel[p]=shiftvel[periparent[p]];
+    for(unsigned p=0;p<Np;p++)if(periidx[p]!=UINT_MAX){
+      fstype[p]=fstype[periidx[p]];
+      shiftvel[p]=shiftvel[periidx[p]];
     }
   }
 }

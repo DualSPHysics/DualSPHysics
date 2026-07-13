@@ -302,6 +302,8 @@ void PeriodicDuplicateSymplectic(unsigned n,unsigned pini
   ,double2* posxypre,double* poszpre,float4* velrhopre);
 void PeriodicDuplicateNormals(unsigned n,unsigned pini,const unsigned* listp
   ,float3* normals,float3* motionvel,float3* motionace);
+void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
+  ,unsigned* periidx);
 
 //-Kernels for Damping.
 void ComputeDampingPlane(double dt,double4 plane,float dist,float over

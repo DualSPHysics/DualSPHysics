@@ -155,8 +155,7 @@ protected:
   acuint*     Dcell_c;   ///<Cells inside DomCells coded with DomCellCode.
   acdouble3*  Pos_c;
   acfloat4*   Velrho_c;
-
-  acuint*     PeriParent_c; ///<Particle index to access to the parent of periodic particles (Opt).
+  acuint*     PeriIdx_c; ///<Particle index to access to the parent of periodic particles (Opt).
 
   //-Variables for mDBC (Opt).
   acfloat3*   BoundNor_c;   ///<Normal (x,y,z) pointing from boundary particles to ghost nodes (Opt).
