@@ -247,7 +247,7 @@ public:
     ,const tfloat3* boundnor,int *inoutpart,unsigned nzone);
   void CheckNormals(TpBoundary tboundary,unsigned np,unsigned pini
     ,const tdouble3* pos,const unsigned *idp,typecode *code
-    ,const tfloat3* boundnor,unsigned vresid);
+    ,const tfloat3* boundnor,const byte* mixbmodedata,unsigned vresid);
   unsigned ComputeStepCpu(unsigned bufferpartcount,int *bufferpart
 		,typecode *code,const tdouble3 *pos,unsigned nzone);
   void CreateNewPart(const unsigned idnext,unsigned *dcell,typecode *code

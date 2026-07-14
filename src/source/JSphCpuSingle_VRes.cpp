@@ -125,7 +125,7 @@ stinterparmscb JSphCpuSingle_VRes::GetVResParms(){
 //==============================================================================
 void JSphCpuSingle_VRes::BufferInit(stinterparmscb *parms){
   VRes->CheckNormals(TBoundary,Npb,0,Pos_c->cptr()
-    ,Idp_c->cptr(),Code_c->ptr(),AC_CPTR(BoundNor_c),VResId);
+    ,Idp_c->cptr(),Code_c->ptr(),AC_CPTR(BoundNor_c),MixBModeData,VResId);
   for(unsigned i=0;i<VRes->GetCount();i++){
     acint bufferpartc("-",Arrays_Cpu,true);
     unsigned buffercountpre=VRes->CreateListCpuInit(Np,0,Pos_c->cptr()
