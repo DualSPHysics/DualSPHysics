@@ -490,6 +490,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
       const float poissratio=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].poissratio;
       const float hgfactor=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].hgfactor;
       const tmatrix6f cmat=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].cmat;
+	  const bool rsterm = flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].rsterm;
       const tmatrix3f pk1p1=KerCalcFlexStrucPK1Stress(defgradp1,cmat);
       const tmatrix3f pk1kercorrp1=cumath::MulMatrix3x3(pk1p1,kercorrp1);
 
@@ -610,7 +611,33 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
           const float mulfac=(hgfactor*vol0p1*vol0p1*wab*youngmod/(rr20*rr*mass0p1)*0.5f*(deltaij+deltaji));
           acep1.x-=mulfac*drx; acep1.y-=mulfac*dry; acep1.z-=mulfac*drz;
         }
-      }
+        //-<vs_rs_ini>
+        //-Riemann stabilisation term. 
+        if(rsterm){
+          const unsigned p2=flexstrucridp[pfs2];
+          const float4 pscellp2=poscell[p2];
+          const float drx=pscellp1.x-pscellp2.x+CTE.poscellsize*(PSCEL_GetfX(pscellp1.w)-PSCEL_GetfX(pscellp2.w));
+          const float dry=pscellp1.y-pscellp2.y+CTE.poscellsize*(PSCEL_GetfY(pscellp1.w)-PSCEL_GetfY(pscellp2.w));
+          const float drz=pscellp1.z-pscellp2.z+CTE.poscellsize*(PSCEL_GetfZ(pscellp1.w)-PSCEL_GetfZ(pscellp2.w));
+          const float rr2=drx*drx+dry*dry+drz*drz;
+          const float wab=cufsph::GetKernel_Wab<tker>(rr2);
+          const float4 velrhop2=velrhop[p2];
+          const float dvx=velrhop1.x-velrhop2.x,dvy=velrhop1.y-velrhop2.y,dvz=velrhop1.z-velrhop2.z;
+          const float rr=sqrt(rr2);
+          const float3 eij=make_float3(-drx/rr,-dry/rr,-drz/rr);
+          const float ul=velrhop1.x*eij.x+velrhop1.y*eij.y+velrhop1.z*eij.z;
+          const float ur=velrhop2.x*eij.x+velrhop2.y*eij.y+velrhop2.z*eij.z;
+          const float beta=(ul==ur? 0: max(0.f,(ul-ur)/fabsf(ul-ur)));
+          const float cs0p1=sqrt(youngmod*(1.f-poissratio)/(rho0p1*(1.f+poissratio)*(1.f-2.f*poissratio)));
+          const float gammaij=beta*cs0p1/velrhop1.w*(velrhop1.w+velrhop2.w)/2.f*(dvx*drx+dvy*dry+dvz*drz)/rr;
+          const float J=cumath::Determinant3x3(defgradp1);
+          const tmatrix3f invtransF=cumath::TrasMatrix3x3(cumath::InverseMatrix3x3(defgradp1));
+          const float s=J*gammaij;
+          acep1.x+=(invtransF.a11*s*frx0+invtransF.a12*s*fry0+invtransF.a13*s*frz0)*vol0p1;
+          acep1.y+=(invtransF.a21*s*frx0+invtransF.a22*s*fry0+invtransF.a23*s*frz0)*vol0p1;
+          acep1.z+=(invtransF.a31*s*frx0+invtransF.a32*s*fry0+invtransF.a33*s*frz0)*vol0p1;
+        }
+      }//-<vs_rs_ini_end>
 
       //-Store results.
       if(acep1.x||acep1.y||acep1.z||csp1){

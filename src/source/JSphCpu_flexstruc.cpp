@@ -453,6 +453,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
       const float poissratio=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].poissratio;
       const float hgfactor=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].hgfactor;
       const tmatrix6f cmat=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].cmat;
+      const bool  rsterm=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].rsterm;//<vs_rs>
       const tmatrix3f pk1p1=CalcFlexStrucPK1Stress(defgradp1,cmat);
       const tmatrix3f pk1kercorrp1=fmath::MulMatrix3x3(pk1p1,kercorrp1);
 
@@ -570,6 +571,30 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
           const float mulfac=(hgfactor*vol0p1*vol0p1*wab*youngmod/(rr20*rr*mass0p1)*0.5f*(deltaij+deltaji));
           acep1.x-=mulfac*drx; acep1.y-=mulfac*dry; acep1.z-=mulfac*drz;
         }
+        //-<vs_rs_ini>
+        //-Riemann stabilisation term.
+        if(rsterm){
+          const unsigned p2=flexstrucridp[pfs2];
+          const tdouble3 posp2=pos[p2];
+          const float dvx=velrhop1.x-velrhop[p2].x,dvy=velrhop1.y-velrhop[p2].y,dvz=velrhop1.z-velrhop[p2].z;
+          const float drx=float(posp1.x-posp2.x);
+          const float dry=float(posp1.y-posp2.y);
+          const float drz=float(posp1.z-posp2.z);
+          const float rr2=drx*drx+dry*dry+drz*drz;
+          const float rr=sqrt(rr2);
+          const float wab=fsph::GetKernel_Wab<tker>(CSP,rr2);
+          const tfloat3 eij=TFloat3(-drx,-dry,-drz)/rr;
+          const float ul=velrhop1.x*eij.x+velrhop1.y*eij.y+velrhop1.z*eij.z,ur=velrhop[p2].x*eij.x+velrhop[p2].y*eij.y+velrhop[p2].z*eij.z;
+          const float beta=ul==ur?0:max(0,(ul-ur)/fabs(ul-ur));
+          const float cs0p1=float(sqrt(youngmod*(1.0-poissratio)/(rho0p1*(1.0+poissratio)*(1.0-2.0*poissratio))));
+          const float gammaij=beta*cs0p1/velrhop1.w*(velrhop1.w+velrhop[p2].w)/2.0f*(dvx*drx+dvy*dry+dvz*drz)/sqrt(rr2);
+          const float J=fmath::Determinant3x3(defgradp1);
+          const tmatrix3f invtransF=fmath::TrasMatrix3x3(fmath::InverseMatrix3x3(defgradp1));
+          const tmatrix3f pij=invtransF*(J*gammaij);
+          acep1.x+=(pij.a11*frx0+pij.a12*fry0+pij.a13*frz0)*vol0p1;
+          acep1.y+=(pij.a21*frx0+pij.a22*fry0+pij.a23*frz0)*vol0p1;
+          acep1.z+=(pij.a31*frx0+pij.a32*fry0+pij.a33*frz0)*vol0p1;
+        }//-<vs_rs_end>
       }
 
       //-Store results.

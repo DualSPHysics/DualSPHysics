@@ -469,7 +469,7 @@ inline tmatrix3f TMatrix3f(float a11,float a12,float a13,float a21,float a22,flo
 inline tmatrix3f TMatrix3f(float v){ tmatrix3f m={v,v,v,v,v,v,v,v,v}; return(m); }
 inline bool operator ==(const tmatrix3f& a, const tmatrix3f& b){ return(a.a11==b.a11 && a.a12==b.a12 && a.a13==b.a13 && a.a21==b.a21 && a.a22==b.a22 && a.a23==b.a23 && a.a31==b.a31 && a.a32==b.a32 && a.a33==b.a33); }
 inline bool operator !=(const tmatrix3f& a, const tmatrix3f& b){ return(a.a11!=b.a11 || a.a12!=b.a12 || a.a13!=b.a13 || a.a21!=b.a21 || a.a22!=b.a22 || a.a23!=b.a23 || a.a31!=b.a31 || a.a32!=b.a32 || a.a33!=b.a33); }
-
+inline tmatrix3f operator *(const tmatrix3f& a,const float& s){ tmatrix3f m={a.a11*s,a.a12*s,a.a13*s,a.a21*s,a.a22*s,a.a23*s,a.a31*s,a.a32*s,a.a33*s}; return(m); }
 
 ///Matrix of 3x3 values of type double.
 typedef struct{
