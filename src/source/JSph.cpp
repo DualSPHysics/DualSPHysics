@@ -638,7 +638,7 @@ void JSph::LoadKernelSelection(const JSphCfgRun* cfg,const JXml* cxml){
   JCaseEParms eparms;
   eparms.LoadXml(cxml,"case.execution.parameters");
   switch(eparms.GetValueInt("Kernel",true,2)){
-    case 1:
+    case 1: //-Deprecated feature message.
       Run_Exceptioon("The XML option Kernel=1 is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
     break;
     case 2:  TKernel=KERNEL_Wendland;   break;
@@ -756,16 +756,17 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   } 
 
   //-Density Diffusion Term configuration.
-  if(eparms.Exists("DeltaSPH"))Run_Exceptioon("The parameter \'DeltaSPH\' is not valid. It should be replaced by \'DensityDT\'.");
-  {
+  { //-Deprecated feature message.
+    if(eparms.Exists("DeltaSPH"))Run_Exceptioon("The parameter \'DeltaSPH\' is not valid. It should be replaced by \'DensityDT\'.");
+    const int tddt=eparms.GetValueInt("DensityDT",true,3);
+    if(tddt==1)Run_Exceptioon("The XML option DensityDT=1 is not valid. Molteni and Colagrossi DDT has been removed as of version 6.0.23.");
+    if(tddt==2)Run_Exceptioon("The XML option DensityDT=2 is not valid. Fourtakas (inner mode) DDT has been removed as of version 6.0.23.");
+  }
+  { //-DDT selection from XML.
     const int tddt=eparms.GetValueInt("DensityDT",true,3);
     switch(tddt){
-      case 0:  TDensity=DDT_None;     break;
-      case 1:
-        Run_Exceptioon("The XML option DensityDT=1 is not valid. Molteni and Colagrossi DDT has been removed as of version 6.0.23.");
-      break;
-      case 2:  TDensity=DDT_DDT2;     break;
-      case 3:  TDensity=DDT_DDT2Full; break;
+      case 0:  TDensity=DDT_None;   break;
+      case 3:  TDensity=DDT_Fourt;  break;
       default: Run_Exceptioon("Density Diffusion Term mode is not valid.");
     }
     DDTValue=eparms.GetValueFloat("DensityDTvalue",true,0.1f);
@@ -942,9 +943,8 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
   //-Density Diffusion Term configuration.
   if(cfg->TDensity>=0){
     switch(cfg->TDensity){
-      case 0:  TDensity=DDT_None;     break;
-      case 2:  TDensity=DDT_DDT2;     break;
-      case 3:  TDensity=DDT_DDT2Full; break;
+      case 0:  TDensity=DDT_None;   break;
+      case 3:  TDensity=DDT_Fourt;  break;
       default: Run_Exceptioon("Density Diffusion Term mode is not valid.");
     }
     if(cfg->DDTValue>=0)DDTValue=cfg->DDTValue;
@@ -957,12 +957,10 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
   } //<vs_ddramp_end>
   DDTArray=(TDensity!=DDT_None && Cpu); //-It is necessary because the interaction is divided in two steps: fluid-fluid/float and fluid-bound.
   //-Checks warnings of DDT according to gravity.
-  if(Gravity.z==0){
-    if(TDensity==DDT_DDT2)Log->PrintWarning("The option DDT:2 is equal to DDT:1 when gravity.z is zero.");
-    if(TDensity==DDT_DDT2Full)Log->PrintWarning("The option DDT:3 is equal to DDT:1 (but applied to the entire fluid) when gravity.z is zero.");
-  }
-  if((Gravity.x!=0 || Gravity.y!=0) && (TDensity==DDT_DDT2 || TDensity==DDT_DDT2Full)){
-    Log->PrintWarning("Gravity.x or Gravity.y is not zero, but only gravity.z is used in DDT:2 or DDT:3 calculations.");
+  if(Gravity.z==0 && TDensity==DDT_Fourt)
+    Log->PrintWarning("Fourtakas DDT is equal to Molteni and Colagrossi DDT (but applied to the entire fluid) when gravity.z is zero.");
+  if((Gravity.x!=0 || Gravity.y!=0) && TDensity==DDT_Fourt){
+    Log->PrintWarning("Gravity.x or Gravity.y is not zero, but only gravity.z is used in Fourtakas DDT approach.");
   }
   
   //-Shifting configuration.
@@ -1677,8 +1675,6 @@ void JSph::VisuConfig(){
     } //<vs_ddramp_end>
     ConfigInfo=ConfigInfo+cinfo;
   }
-  if(TDensity==DDT_DDT2Full && KernelH/Dp>1.5)Log->PrintWarning(
-    "It is advised that selected DDT: \'Fourtakas et al 2019 (full)\' is used with several boundary layers of particles when h/dp>1.5 (2h <= layers*Dp)");
   
   #ifdef AVAILABLE_DIVCLEAN   //<vs_divclean_ini>
   if(DivCleaning){
@@ -1787,8 +1783,7 @@ void JSph::VisuRefs(){
   if(SlipModes>=BSLIP_OldVel0)Log->Print("- Modified Dynamic boundary conditions (English et al., 2022  https://doi.org/10.1007/s40571-021-00403-3)");
   if(SlipModes>=BSLIP_TanVel0)Log->Print("- Improved Modified Dynamic boundary conditions (English et al., 2025  https://doi.org/10.1016/j.compfluid.2025.106870)");
   //-Density diffusion Term:
-  if(TDensity==DDT_DDT2    )Log->Print("- Density diffusion Term: Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
-  if(TDensity==DDT_DDT2Full)Log->Print("- Density diffusion Term: Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
+  if(TDensity==DDT_Fourt)Log->Print("- Density diffusion Term: Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
   //-Divergence cleaning:
   if(DivCleaning)Log->Print("- Divergence cleaning correction (Fourtakas et al., 2025  https://doi.org/10.1016/j.compfluid.2025.106638)");
   //-Viscosity:
@@ -3797,9 +3792,8 @@ std::string JSph::GetStepName(TpStep tstep){
 //==============================================================================
 std::string JSph::GetDDTName(TpDensity tdensity)const{
   string tx;
-       if(tdensity==DDT_None    )tx="None";
-  else if(tdensity==DDT_DDT2    )tx="Fourtakas et al 2019 (inner)";
-  else if(tdensity==DDT_DDT2Full)tx="Fourtakas et al 2019 (full)";
+       if(tdensity==DDT_None )tx="None";
+  else if(tdensity==DDT_Fourt)tx="Fourtakas et al 2019 (full)";
   else tx="???";
   return(tx);
 }

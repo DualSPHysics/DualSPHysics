@@ -565,8 +565,7 @@ typedef enum{
 ///Types of density diffussion term.
 typedef enum{ 
   DDT_None=0 
- ,DDT_DDT2=2     ///<Density Diffussion Term 2 (Fourtakas et al 2019). It is only applied to inner fluid particles.
- ,DDT_DDT2Full=3 ///<Density Diffussion Term 2 (Fourtakas et al 2019) (by default). It is applied to all fluid particles.
+ ,DDT_Fourt=3   ///<Density Diffussion Term (Fourtakas et al 2019) (by default). It is applied to all fluid particles.
 }TpDensity;
 
 ///Types of Shifting applied to fluid particles. 

@@ -658,12 +658,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       const float cbar=CTE.cs0;
       const float dot3=(tdensity!=DDT_None || shift? drx*frx+dry*fry+drz*frz: 0);
       //-Density Diffusion Term (Fourtakas et al 2019).
-      if((tdensity==DDT_DDT2 || (tdensity==DDT_DDT2Full && !boundp2)) && deltap1!=FLT_MAX && !ftp2){
+      if(tdensity==DDT_Fourt && !boundp2 && deltap1!=FLT_MAX && !ftp2){
         const float rh=1.f+CTE.ddtgz*drz;
         const float drho=CTE.rhopzero*pow(rh,1.f/CTE.gamma)-CTE.rhopzero;  
         const float visc_densi=CTE.ddtkh*cbar*((velrhop2.w-velrhop1.w)-drho)/(rr2+CTE.eta2);
         const float delta=visc_densi*dot3*massp2/velrhop2.w;
-        deltap1=(boundp2? FLT_MAX: deltap1-delta); //-blocks it makes it boil - bloody DBC
+        deltap1-=delta;
       }
 
       //-Shifting correction.
@@ -1128,9 +1128,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
 #ifndef FAST_CUCOMPILE
 #endif
   switch(t.tdensity){
-    case DDT_None:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_None    >(t); break;
-    case DDT_DDT2:      Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2    >(t); break;
-    case DDT_DDT2Full:  Interaction_Forces_shift<tker,ftmode,tvisco,DDT_DDT2Full>(t); break;
+    case DDT_None:   Interaction_Forces_shift<tker,ftmode,tvisco,DDT_None >(t);  break;
+    case DDT_Fourt:  Interaction_Forces_shift<tker,ftmode,tvisco,DDT_Fourt>(t);  break;
     default: throw "DDT option not included in the GPU compilation...";
   }
 }

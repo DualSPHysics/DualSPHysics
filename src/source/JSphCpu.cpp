@@ -924,13 +924,13 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
 
           const float cbar=(float)Cs0;
           //-Density Diffusion Term (Fourtakas et al 2019).
-          if((tdensity==DDT_DDT2 || (tdensity==DDT_DDT2Full && !boundp2)) && deltap1!=FLT_MAX && !ftp2){
+          if(tdensity==DDT_Fourt && !boundp2 && deltap1!=FLT_MAX && !ftp2){
             const float rh=1.f+DDTgz*drz;
             const float drho=RhopZero*pow(rh,1.f/Gamma)-RhopZero;    
             const float visc_densi=DDTkh*cbar*((velrhop2.w-rhop1)-drho)/(rr2+Eta2);
             const float dot3=(drx*frx+dry*fry+drz*frz);
             const float delta=visc_densi*dot3*massp2/velrhop2.w;
-            deltap1=(boundp2? FLT_MAX: deltap1-delta); //-blocks it makes it boil - bloody DBC
+            deltap1-=delta;
           }
 
           //-Shifting correction.
@@ -1408,9 +1408,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity>
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
   void JSphCpu::Interaction_Forces_ct4(const stinterparmsc& t,StInterResultc& res)const
 {
-       if(TDensity==DDT_None)    Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_None    >(t,res);
-  else if(TDensity==DDT_DDT2)    Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_DDT2    >(t,res);
-  else if(TDensity==DDT_DDT2Full)Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_DDT2Full>(t,res);
+       if(TDensity==DDT_None) Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_None >(t,res);
+  else if(TDensity==DDT_Fourt)Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_Fourt>(t,res);
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode> 

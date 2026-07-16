@@ -179,7 +179,6 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -ddt:<mode> Specifies the Density Diffusion Term to correct density\n");
   printf("        none       Not used\n");
 //printf("        1          Diffusion term by Molteni and Colagrossi 2009\n"); **Molteni and Colagrossi DDT has been removed as of version 6.0.23.
-  printf("        2          Diffusion term by Fourtakas et al 2019 (inner fluid particles)\n");
   printf("        3          Diffusion term by Fourtakas et al 2019 (all fluid particles)\n");
   printf("    -ddtvalue:<float> Constant for DDT (0.1 by default)\n");
   printf("    -ddtramp:tramp:tmax:maxvalue  Total time of DDT ramp and time for maxvalue\n"); //<vs_ddramp>
@@ -413,9 +412,14 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       }
       else if(txword=="DDT"){
         const int v=atoi(txoptfull.c_str());
-        if(v>=0 && v<=3)TDensity=TpDensity(v);
+        //-Deprecated feature message.
+        if(v==1 || v==2){
+          if(v==1)Run_Exceptioon("The execution option -ddt:1 is not valid. Molteni and Colagrossi DDT has been removed as of version 6.0.23.");
+          if(v==2)Run_Exceptioon("The execution option -ddt:2 is not valid. Fourtakas (inner mode) DDT has been removed as of version 6.0.23.");
+        }
+        //-DDT selection.
+        if(v==0 || v==3)TDensity=TpDensity(v);
         else ErrorParm(opt,c,lv,file);
-        if(v==1)Run_Exceptioon("The execution option -ddt:1 is not valid. Molteni and Colagrossi DDT has been removed as of version 6.0.23.");
       }
       else if(txword=="DDTVALUE"){
         DDTValue=float(atof(txoptfull.c_str())); 

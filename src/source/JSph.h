@@ -172,7 +172,7 @@ protected:
   fsph::StKWendlandCte   KWend;    ///<Constants for the Wendland kernel.
   fsph::StKWendlandC6Cte KWendC6;  ///<Constants for theWendlandC6 kernel.
 
-  TpDensity TDensity;         ///<Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=0)
+  TpDensity TDensity;         ///<Density Diffusion Term 0:None, 3:Fourtakas(full) (default=3)
   float DDTValue;             ///<Value used with Density Diffusion Term (default=0.1)
   tdouble3 DDTRamp;           ///<Configuration of initial DDT ramp (Total time, time for maxvalue, maxvalue).  //<vs_ddramp>
   bool DDTArray;              ///<Use extra array to compute Density Diffusion Term. The correction is applied after particle interaction. 
