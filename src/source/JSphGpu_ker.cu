@@ -1072,7 +1072,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
   void Interaction_Forces_shiftadv(const StInterParmsg& t)
 {
 #ifndef FAST_CUCOMPILE
-#endif
   if(t.shiftadv==true){
     if(t.aleform){ const bool ale=true;
       if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,true >(t);
@@ -1083,6 +1082,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
       else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,false>(t);
     }    
   }else
+#endif
   if(t.shiftadv==false)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,false,false,false>(t);  else
   throw "SHIFTADV option not included in the GPU compilation...";
 }
@@ -1094,6 +1094,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     case MDBC2_None:{         const TpMdbc2Mode tmdbc2x=MDBC2_None;
                    Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
+#ifndef FAST_CUCOMPILE
     case MDBC2_TanVel0:{      const TpMdbc2Mode tmdbc2x=MDBC2_TanVel0;       //<vs_m2dbc>
       if(t.bcnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
       else         Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
@@ -1102,7 +1103,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
       if(t.bcnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
       else         Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
-#ifndef FAST_CUCOMPILE
 #endif
     default: throw "MDBC option not included in the GPU compilation...";
   }

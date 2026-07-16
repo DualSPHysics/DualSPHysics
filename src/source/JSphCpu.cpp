@@ -2009,33 +2009,28 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
 /// Calcula un Dt variable.
 //==============================================================================
 double JSphCpu::DtVariable(bool final){
-  //-dt1 depends on force per unit mass.
-  const double dt1=(AceMax? (sqrt(double(KernelH)/AceMax)): DBL_MAX); 
-  //-dt2 combines the Courant and the viscous time-step controls.
-  const double dt2=double(KernelH)/(max(Cs0,VelMax*10.)+double(KernelH)*ViscDtMax);
-  //-dt3 uses the maximum speed of sound across all structure particles.      //<vs_flexstruc>
-  //const double dt3=(FlexStrucDtMax? double(KernelH)/FlexStrucDtMax: DBL_MAX); //<vs_flexstruc>
-  const double dt3=(StaggerDtFsi? dt2 : FlexStrucDtMax ? double(KernelH) / FlexStrucDtMax : DBL_MAX); //<vs_flexstruc>, <vs_staggerfsi>
-  //-dt new value of time step.
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-  //-dt3 uses the maximum local speed of sound across all fluid particles.
-    const double dt4=(DivCleaning? double(KernelH)/CsPsiCleanMax: DBL_MAX); //<vs_divclean>
-    double dt=CFLnumber*min(dt1,min(dt2,min(dt3,dt4)));
-  #else                      //<vs_divclean_end>
-  double dt=CFLnumber*min(dt1,min(dt2,dt3));
-  #endif                     //<vs_divclean>
+  //-dt_ace depends on force per unit mass.
+  const double dt_ace=(AceMax? (sqrt(double(KernelH)/AceMax)): DBL_MAX); 
+  //-dt_vel combines the Courant and the viscous time-step controls.
+  const double dt_vel=double(KernelH)/(max(Cs0,VelMax*10.)+double(KernelH)*ViscDtMax);
+  //-dt_dclean defined by Divergence cleaning correction.                       //<vs_divclean>
+  const double dt_dclean=(DivCleaning? double(KernelH)/CsPsiCleanMax: DBL_MAX); //<vs_divclean>
+  //-dt_flexst uses the maximum speed of sound across all structure particles.                       //<vs_flexstruc>
+  const double dt_flexst=(FlexStrucDtMax && !StaggerDtFsi? double(KernelH)/FlexStrucDtMax: DBL_MAX); //<vs_flexstruc>
+  //-Compute minimum dt according to CFLnumber.
+  double dt=min(dt_ace,min(dt_vel,dt_dclean));
+  dt=min(dt,dt_flexst); //<vs_flexstruc>
+  dt*=CFLnumber;
   //-Use dt value defined by FixedDt object.
   if(FixedDt)dt=FixedDt->GetDt(TimeStep,dt);
   //-Check that the dt is valid.
   if(fun::IsNAN(dt) || fun::IsInfinity(dt)){
-    //<vs_flexstruc_ini>
-    if(FlexStruc)Run_Exceptioon(fun::PrintStr(
-      "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f, FlexStrucDtMax=%f) is NaN or infinity at nstep=%u."
-      ,dt,AceMax,VelMax,ViscDtMax,FlexStrucDtMax,Nstep));
-    //<vs_flexstruc_end>
-    Run_Exceptioon(fun::PrintStr(
-      "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f) is NaN or infinity at nstep=%u."
-      ,dt,AceMax,VelMax,ViscDtMax,Nstep));
+    string tx=fun::PrintStr("The computed Dt is NaN or infinity at nstep=%u.",Nstep);
+    tx=tx+fun::PrintStr(" dt_ace=%f (from AceMax=%f)",dt_ace,AceMax);
+    tx=tx+fun::PrintStr(", dt_vel=%f (from VelMax=%f, ViscDtMax=%f)",dt_vel,VelMax,ViscDtMax);
+    if(DivCleaning)tx=tx+fun::PrintStr(", dt_dclean=%f (from CsPsiCleanMax=%f)",dt_dclean,CsPsiCleanMax); //<vs_divclean>
+    if(FlexStruc)tx=tx+fun::PrintStr(", dt_flexst=%f (from FlexStrucDtMax=%f)",dt_flexst,FlexStrucDtMax); //<vs_flexstruc>
+    Run_Exceptioon(tx);
   }
   //-Correct dt with minimum allowed value.
   if(dt<double(DtMin)){
@@ -2050,8 +2045,14 @@ double JSphCpu::DtVariable(bool final){
     if(PartDtMin>dt)PartDtMin=dt;
     if(PartDtMax<dt)PartDtMax=dt;
     //-Saves detailed information about dt in SaveDt object.
-    if(SaveDt)SaveDt->AddValues(TimeStep,dt,dt1*CFLnumber,dt2*CFLnumber
-      ,dt3*CFLnumber,AceMax,ViscDtMax,FlexStrucDtMax,VelMax);
+    if(SaveDt){
+      JDsSaveDt::StVars vars;
+      vars.SetDtAce(dt_ace*CFLnumber,AceMax);
+      vars.SetDtVel(dt_vel*CFLnumber,VelMax,ViscDtMax);
+      if(DivCleaning)vars.SetDtDivclean(dt_dclean*CFLnumber); //<vs_divclean>
+      if(FlexStruc)vars.SetDtFlexStruc(dt_flexst*CFLnumber); //<vs_flexstruc>
+      SaveDt->AddValues(TimeStep,dt,vars);
+    }
   }
   return(dt);
 }
