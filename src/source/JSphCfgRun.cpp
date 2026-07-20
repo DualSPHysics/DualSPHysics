@@ -48,6 +48,7 @@ void JSphCfgRun::Reset(){
   Stable=false;
   SvPosDouble=-1;
   SvExtraParts="undefined";
+  Warnings.clear();
   OmpThreads=0;
   SvTimers=true;
   CellMode=CELLMODE_Full;
@@ -63,6 +64,7 @@ void JSphCfgRun::Reset(){
   TVisco=VISCO_None;
   Visco=0;
   ViscoBoundFactor=-1;
+  TTrb="";
   TimeMax=-1;
   TimePart=-1;
   TimePartExtra=DBL_MAX;
@@ -153,35 +155,36 @@ void JSphCfgRun::VisuInfo()const{
   printf("\n");
 
   printf("  Formulation options:\n");
-  printf("    -dbc                    Dynamic Boundary Condition DBC (by default)\n");
-  printf("    -mdbc                   Original Modified Dynamic Boundary Condition mDBC (vel=0 mode)\n");
-  printf("    -mdbc_tanvel0[:nopen]   Modified Dynamic Boundary Condition mDBC (tanvel=0 mode)\n");
-  printf("    -mdbc_noslip[:nopen]    Modified Dynamic Boundary Condition mDBC (no-slip mode)\n");
-  printf("    -mdbc_freeslip[:nopen]  Modified Dynamic Boundary Condition mDBC (free-slip mode)\n");
-  printf("    -mixbc                  Mixed boundary conditions (defined by XML <mixboundary>)\n");
+  printf("    -dbc              Dynamic Boundary Condition DBC (by default)\n");
+  printf("    -mdbc_ns[:nopen]  Modified Dynamic Boundary Condition mDBC (no-slip mode)\n");
+  printf("    -mdbc_fs[:nopen]  Modified Dynamic Boundary Condition mDBC (free-slip mode)\n");
+  printf("    -mdbc_v0[:nopen]  Modified Dynamic Boundary Condition mDBC (tanvel=0 mode)\n");
+  printf("    -mdbc22           Original Modified Dynamic Boundary Condition from 2022 (vel=0 mode)\n");
+  printf("    -mixbc            Mixed boundary conditions (defined by XML <mixboundary>)\n");
 /////////|---------1---------2---------3---------4---------5---------6---------7--------X8
   printf("\n");
   printf("    -symplectic      Symplectic algorithm as time step algorithm\n");
   printf("    -verlet[:steps]  Verlet algorithm as time step algorithm and number of\n");
   printf("                     time steps to switch equations\n");
   printf("\n");
-  printf("    -wendland        Wendland kernel (by default)\n");
+//printf("    -wendland        Wendland kernel (by default)\n");
+  printf("    -kerwc2          WendlandC2 kernel (by default)\n");
 #ifndef DISABLE_KERNELS_EXTRA
-  printf("    -wendlandc6      WendlandC6 kernel\n");
+  printf("    -kerwc6          WendlandC6 kernel\n");
 //printf("    -cubic           Cubic spline kernel\n"); **Cubic Spline kernel has been removed as of version 6.0.23.
 #endif
   printf("\n");
   printf("    -viscoart:<float>          Artificial viscosity [0-1]\n");
-  printf("    -viscolam:<float>          Laminar viscosity [order of 1E-6]\n");  
-  printf("    -viscolamsps:<float>       Laminar+SPS viscosity [order of 1E-6]\n");  
+  printf("    -viscolam:<float>          Laminar viscosity [order of 1E-6]\n");
+//printf("    -viscolamsps:<float>       Laminar+SPS viscosity [order of 1E-6]\n");  **Deprecated as of version 6.0.24.
   printf("    -viscoboundfactor:<float>  Multiplies the viscosity value of boundary\n");
   printf("\n");
-  printf("    -ddt:<mode> Specifies the Density Diffusion Term to correct density\n");
-  printf("        none       Not used\n");
-//printf("        1          Diffusion term by Molteni and Colagrossi 2009\n"); **Molteni and Colagrossi DDT has been removed as of version 6.0.23.
-  printf("        3          Diffusion term by Fourtakas et al 2019 (all fluid particles)\n");
-  printf("    -ddtvalue:<float> Constant for DDT (0.1 by default)\n");
-  printf("    -ddtramp:tramp:tmax:maxvalue  Total time of DDT ramp and time for maxvalue\n"); //<vs_ddramp>
+  printf("    -turbno            No turbulence model is applied\n");
+  printf("    -turbsps           SPS turbulence model (only with Laminar viscosity)\n");
+  printf("\n");
+  printf("    -ddtno             Density Diffusion Term (DDT) formulation is NOT used\n");
+  printf("    -ddtfo             DDT by Fourtakas et al 2019\n");
+  printf("    -ddtvalue:<float>  Constant for DDT (0.1 by default)\n");
   printf("\n");
   printf("    -shifting:<mode> Set Shifting correction (with default parameters)\n");
   printf("        none       Shifting is disabled (by default)\n");
@@ -331,10 +334,7 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       }
 
       else if(txword=="STABLE")Stable=OptIsEnabled(txoptfull);
-      else if(txword=="SAVEPOSDOUBLE"){
-        const int v=(txoptfull!=""? atoi(txoptfull.c_str()): 1);
-        SvPosDouble=(!v? 0: 1);
-      }
+      else if(txword=="SAVEPOSDOUBLE")OptIsEnabled(txoptfull);
       else if(txword=="SVEXTRAPARTS")SvExtraParts=txoptfull;
 #ifdef OMP_USE
       else if(txword=="OMPTHREADS"){ 
@@ -358,24 +358,33 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         TBoundary=int(BC_DBC);
         SlipMode=int(BSLIP_DBCVel0);
       }
-      else if(txword=="MDBC"){
-        TBoundary=int(BC_MDBC);
-        SlipMode=int(BSLIP_OldVel0);
-      }
-      else if(txword=="MDBC_TANVEL0"){
-        TBoundary=int(BC_MDBC);
-        SlipMode=int(BSLIP_TanVel0);
-        if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
-      }
-      else if(txword=="MDBC_NOSLIP"){
+      else if(txword=="MDBC_NS" || txword=="MDBC_NOSLIP"){
         TBoundary=int(BC_MDBC);
         SlipMode=int(BSLIP_NoSlip);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
+        if(txword=="MDBC_NOSLIP")Warnings.push_back(
+          "The execution option -mdbc_noslip is deprecated. Use the current execution options.");
       }
-      else if(txword=="MDBC_FREESLIP"){
+      else if(txword=="MDBC_FS" || txword=="MDBC_FREESLIP"){
         TBoundary=int(BC_MDBC);
         SlipMode=int(BSLIP_FreeSlip);
         if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
+        if(txword=="MDBC_FREESLIP")Warnings.push_back(
+          "The execution option -mdbc_freeslip is deprecated. Use the current execution options.");
+      }
+      else if(txword=="MDBC_V0" || txword=="MDBC_TANVEL0"){
+        TBoundary=int(BC_MDBC);
+        SlipMode=int(BSLIP_TanVel0);
+        if(txoptfull!="")MdbcNoPen=OptIsEnabled(txoptfull);
+        if(txword=="MDBC_TANVEL0")Warnings.push_back(
+          "The execution option -mdbc_tanvel0 is deprecated. Use the current execution options.");
+      }
+      else if(txword=="MDBC"){
+        Run_Exceptioon("The execution option -mdbc is not valid. Use the -mdbc22 option.");
+      }
+      else if(txword=="MDBC22"){
+        TBoundary=int(BC_MDBC);
+        SlipMode=int(BSLIP_OldVel0);
       }
       else if(txword=="MIXBC"){
         TBoundary=int(BC_MIX);
@@ -386,8 +395,12 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         TStep=STEP_Verlet; 
         if(txoptfull!="")VerletSteps=atoi(txoptfull.c_str()); 
       }
-      else if(txword=="WENDLAND"  )TKernel=KERNEL_Wendland;
-      else if(txword=="WENDLANDC6")TKernel=KERNEL_WendlandC6;
+      else if(txword=="KERWC2" || txword=="WENDLAND"){
+        TKernel=KERNEL_Wendland;
+        if(txword=="WENDLAND")Warnings.push_back(
+          "The execution option -wendland is deprecated. Use the current execution options.");
+      }
+      else if(txword=="KERWC6")TKernel=KERNEL_WendlandC6;
       else if(txword=="CUBIC"){
         Run_Exceptioon("The execution option -cubic is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
       }
@@ -401,16 +414,20 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         if(Visco>0.001f)ErrorParm(opt,c,lv,file);
         TVisco=VISCO_Laminar;
       }
-      else if(txword=="VISCOLAMSPS"){ 
+      else if(txword=="VISCOLAMSPS"){
         Visco=float(atof(txoptfull.c_str())); 
         if(Visco>0.001f)ErrorParm(opt,c,lv,file);
-        TVisco=VISCO_LaminarSPS;
+        TVisco=VISCO_Laminar;
+        TTrb="SPS";
+        Warnings.push_back("The execution option -viscolamsps is deprecated. Use the current execution options.");
       }
       else if(txword=="VISCOBOUNDFACTOR"){ 
         ViscoBoundFactor=float(atof(txoptfull.c_str())); 
         if(ViscoBoundFactor<0)ErrorParm(opt,c,lv,file);
       }
-      else if(txword=="DDT"){
+      else if(txword=="TURBNO" )TTrb="NO";
+      else if(txword=="TURBSPS")TTrb="SPS";
+      else if(txword=="DDT"){//-Deprecated option.
         const int v=atoi(txoptfull.c_str());
         //-Deprecated feature message.
         if(v==1 || v==2){
@@ -420,7 +437,10 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         //-DDT selection.
         if(v==0 || v==3)TDensity=TpDensity(v);
         else ErrorParm(opt,c,lv,file);
+        Warnings.push_back("The execution option -ddt:mode is deprecated. Use the current execution options.");
       }
+      else if(txword=="DDTNO")TDensity=DDT_None;
+      else if(txword=="DDTFO")TDensity=DDT_Fourt;
       else if(txword=="DDTVALUE"){
         DDTValue=float(atof(txoptfull.c_str())); 
         if(DDTValue<0 || DDTValue>1)ErrorParm(opt,c,lv,file);

@@ -227,8 +227,8 @@ bool JCaseEParms::GetValueNumBool(const std::string& key,int num,bool optional
   bool ret=valdef;
   const std::string txval=fun::StrUpper(GetValueNum(key,num));
   if(!txval.empty()){
-    if(txval=="1" || txval=="TRUE")ret=true;
-    else if(txval=="0" || txval=="FALSE")ret=false;
+    if(txval=="1" || txval=="TRUE" || txval=="Y")ret=true;
+    else if(txval=="0" || txval=="FALSE" || txval=="N")ret=false;
     else Run_Exceptioon(string("The requested value \'")+key+"\' is not valid (1/0 or true/false).");
   }
   else if(!optional)Run_Exceptioon(string("The requested value \'")+key+"\' does not exist.");
@@ -306,6 +306,14 @@ JCaseEParms::JCaseEParmsItem* JCaseEParms::GetItemPointer(const std::string& key
   JCaseEParmsItem* item=NULL;
   for(VecListIt it=List.begin();it<List.end()&&!item;it++)if((*it).key==key)item=&(*it);
   return(item);
+}
+//==============================================================================
+/// Returns a parameter in text format.
+//==============================================================================
+std::string JCaseEParms::GetValueStrUp(const std::string& key,bool optional
+  ,std::string valdef)
+{
+  return(fun::StrUpper(GetValueStr(key,optional,valdef)));
 }
 //==============================================================================
 /// Returns a parameter in text format.

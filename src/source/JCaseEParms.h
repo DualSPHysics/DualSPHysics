@@ -144,6 +144,7 @@ public:
   float GetValueFloat(const std::string& key,bool optional=false,float valdef=0){
     return(GetValueNumFloat(key,0,optional,valdef));
   }
+  std::string GetValueStrUp(const std::string& key,bool optional=false,std::string valdef="");
   std::string GetValueStr(const std::string& key,bool optional=false,std::string valdef=""){
     return(GetValueNumStr(key,0,optional,valdef));
   }

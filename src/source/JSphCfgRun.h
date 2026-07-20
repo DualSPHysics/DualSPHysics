@@ -23,6 +23,7 @@
 
 #include "JCfgRunBase.h"
 #include "DualSphDef.h"
+#include <vector>
 
 //##############################################################################
 //# JSphCfgRun
@@ -43,6 +44,8 @@ public:
   int SvPosDouble;  ///<Saves particle position using double precision (default=0)
   std::string SvExtraParts;   ///<Part interval (or list) for saving extra data for restart option (default=empty=disabled)
 
+  std::vector<std::string> Warnings; ///<List of collected warnings.
+
   int OmpThreads;
 
   TpCellMode CellMode;  ///<Cell division mode.
@@ -54,9 +57,10 @@ public:
   TpStep TStep;
   int VerletSteps;
   TpKernel TKernel;
-  TpVisco TVisco;         ///<Viscosity type: Artificial,Laminar...
+  TpVisco TVisco;         ///<Viscosity type: only Artificial, Laminar or NONE.
   float Visco;            ///<Viscosity value.
   float ViscoBoundFactor; ///<For boundary interaction use Visco*ViscoBoundFactor.
+  std::string TTrb;       ///<Turbulence model: SPS, NO, empty=undefined.
 
   double TimeMax;         ///<Total time to simulate [s].
   double TimePart;        ///<Time of output data [s].

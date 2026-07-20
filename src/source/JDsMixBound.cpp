@@ -186,7 +186,7 @@ void JDsMixBound::GetConfigByMkBound(unsigned mkbound,TpBSlipType& btype
     }
   }
   if(!ok)Run_ExceptioonFile(fun::PrintStr(
-    "No default or specific boundary condition configuration was found for MK=%u."
+    "No default or specific boundary condition configuration was found for MK=%u with the MixBC option enabled."
     ,mkbound),ErrFileRow);
 }
 

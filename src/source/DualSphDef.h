@@ -475,6 +475,21 @@ typedef enum{
 ///Types of viscosity treatment.
 //-Defined in JViscosityDef.h
 
+///Types of turbulence models.
+typedef enum{ 
+  TRB_SPS=1   ///<SPS (Sub-particle scale).
+ ,TRB_None=0   
+}TpTurbulence;
+
+///Returns the name of the turbulnce model in text format.
+inline const char* GetNameTurbulence(TpTurbulence tturb){
+  switch(tturb){
+    case TRB_SPS:  return("SPS (Sub-particle scale)");
+    case TRB_None: return("None");
+  }
+  return("???");
+}
+
 ///Types of boundary conditions.
 typedef enum{ 
   BC_DBC=1    ///<Dynamic Boundary Condition (DBC).

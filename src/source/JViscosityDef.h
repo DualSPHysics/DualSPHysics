@@ -39,5 +39,15 @@ inline const char* GetViscoName(TpVisco tvisco){
   return("???");
 }
 
+///Returns only the name of the viscosity formulation.
+inline const char* GetViscosityName(TpVisco tvisco){
+  switch(tvisco){
+    case VISCO_LaminarSPS:  
+    case VISCO_Laminar:    return("Laminar");
+    case VISCO_Artificial: return("Artificial");
+  }
+  return("???");
+}
+
 #endif
 

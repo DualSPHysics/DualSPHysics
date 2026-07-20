@@ -197,6 +197,7 @@ void JSph::InitVars(){
   TKernel=KERNEL_Wendland;
   KWend  ={0,0};
   TVisco=VISCO_None;
+  TTurb=TRB_None;
   TDensity=DDT_None; DDTValue=0; DDTArray=false;
   DDTRamp=TDouble3(0); //<vs_ddramp>
   ShiftingMode=(Shifting? Shifting->GetShiftMode(): SHIFT_None);
@@ -637,20 +638,25 @@ void JSph::LoadKernelSelection(const JSphCfgRun* cfg,const JXml* cxml){
   //-Load kernel selection from execution parameters from XML.
   JCaseEParms eparms;
   eparms.LoadXml(cxml,"case.execution.parameters");
-  switch(eparms.GetValueInt("Kernel",true,2)){
-    case 1: //-Deprecated feature message.
-      Run_Exceptioon("The XML option Kernel=1 is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
-    break;
-    case 2:  TKernel=KERNEL_Wendland;   break;
-    case 3:  TKernel=KERNEL_WendlandC6; break;
-    default: Run_Exceptioon("Kernel choice is not valid.");
+  //-Kernel configuration.
+  string xke=eparms.GetValueStrUp("Kernel",true,"WC2");
+  //-Compatibility with deprecated options.
+  if(xke=="1" || xke=="2" || xke=="3"){
+    if(xke=="1")Run_Exceptioon("The XML option Kernel=1 is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
+    else if(xke=="2")xke="WC2";
+    else if(xke=="3")xke="WC6";
+    Log->PrintWarning("Numeric keys for the XML parameter <Kernel> are deprecated. Use the current keys instead.");
   }
+  //-Kernel selection.
+       if(xke=="WC2")TKernel=KERNEL_Wendland;
+  else if(xke=="WC6")TKernel=KERNEL_WendlandC6;
+  else Run_Exceptioon("Kernel choice is not valid.");
   //-Load kernel selection from execution parameters from commands.
   if(cfg->TKernel)TKernel=cfg->TKernel;
   //-Checks kernel selection.
 #ifdef DISABLE_KERNELS_EXTRA
   if(TKernel!=KERNEL_Wendland && !Cpu)
-    Run_Exceptioon("Only the Wendland kernel is enabled in the current GPU build.");
+    Run_Exceptioon("Only the WendlandC2 kernel is enabled in the current GPU build.");
 #endif
 }
 
@@ -685,12 +691,11 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   string xlist="FtSaveAce SavePosDouble SaveExtraParts";
   xlist=xlist+" Boundary SlipMode NoPenetration";
   xlist=xlist+" StepAlgorithm VerletSteps Kernel";
-  xlist=xlist+" ViscoTreatment Visco ViscoBoundFactor";
+  xlist=xlist+" ViscoTreatment Visco ViscoBoundFactor Turbulence";
   xlist=xlist+" DensityDT DensityDTvalue DivCleanKp";
   xlist=xlist+" Shifting ShiftCoef ShiftTFS";
   xlist=xlist+" ShiftAdvCoef ShiftAdvALE ShiftAdvNCPress"; //<vs_advshift>
   xlist=xlist+" RigidAlgorithm FtIgnoreRadius FtPause";
-  xlist=xlist+" FtPauseRamp"; //<vs_dmptim>
   xlist=xlist+" CoefDtMin DtIni DtMin DtFixed DtFixedFile DtAllParticles";
   xlist=xlist+" TimeMax TimeOut TimeOutExtra";
   xlist=xlist+" RhopOutMin RhopOutMax";
@@ -703,52 +708,105 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   if(!keyerr.empty())Run_ExceptioonFile(fun::PrintStr(
     "The parameter key=\"%s\" is invalid.",keyerr.c_str()),fileerr);
   //-Loads XML parameters.
-  if(eparms.Exists("FtSaveAce"))SaveFtAce=(eparms.GetValueInt("FtSaveAce",true,0)!=0); //-For Debug.
-  if(eparms.Exists("SavePosDouble"))SvPosDouble=(eparms.GetValueInt("SavePosDouble",true,0)!=0);
+  if(eparms.Exists("FtSaveAce"))SaveFtAce=eparms.GetValueBool("FtSaveAce",true,false); //-For Debug.
+  if(eparms.Exists("SavePosDouble"))SvPosDouble=eparms.GetValueBool("SavePosDouble",true,false);
   if(eparms.Exists("SaveExtraParts"))SvExtraParts=eparms.GetValue("SaveExtraParts");
-  switch(eparms.GetValueInt("RigidAlgorithm",true,1)){ //(DEM)
-    case 0:  RigidMode=FTRIGID_Free;    FtMode=FTMODE_Ext;                   break;
-    case 1:  RigidMode=FTRIGID_Sph;     FtMode=FTMODE_Sph;                   break;
-    case 2:  RigidMode=FTRIGID_Dem;     FtMode=FTMODE_Ext;  UseDEM=true;     break;
-    case 3:  RigidMode=FTRIGID_Chrono;  FtMode=FTMODE_Ext;  UseChrono=true;  break;
-    default: Run_Exceptioon("Rigid algorithm is not valid.");
+  //-RigidAlgorithm configuration.
+  {
+    string xri=eparms.GetValueStrUp("RigidAlgorithm",true,"SPH");
+    //-Compatibility with deprecated options.
+    if(xri=="0" || xri=="1" || xri=="2" || xri=="3"){
+      if(xri=="0")xri="FREE";
+      if(xri=="1")xri="SPH";
+      if(xri=="2")xri="DEM";
+      if(xri=="3")xri="CHR";
+      Log->PrintWarning("Numeric keys for the XML parameter <RigidAlgorithm> are deprecated. Use the current keys instead.");
+    }
+    //-RigidAlgorithm selection.
+         if(xri=="FREE"){ RigidMode=FTRIGID_Free;    FtMode=FTMODE_Ext;                  }
+    else if(xri=="SPH" ){ RigidMode=FTRIGID_Sph;     FtMode=FTMODE_Sph;                  }
+    else if(xri=="DEM" ){ RigidMode=FTRIGID_Dem;     FtMode=FTMODE_Ext;  UseDEM=true;    }
+    else if(xri=="CHR" ){ RigidMode=FTRIGID_Chrono;  FtMode=FTMODE_Ext;  UseChrono=true; }
+    else Run_Exceptioon("Rigid algorithm is not valid.");
   }
-  switch(eparms.GetValueInt("StepAlgorithm",true,2)){
-    case 1:  TStep=STEP_Verlet;      break;
-    case 2:  TStep=STEP_Symplectic;  break;
-    default: Run_Exceptioon("Step algorithm is not valid.");
+  //-StepAlgorithm configuration.
+  {
+    string xsa=eparms.GetValueStrUp("StepAlgorithm",true,"SYM");
+    //-Compatibility with deprecated options.
+    if(xsa=="1" || xsa=="2"){
+      if(xsa=="1")xsa="VER";
+      if(xsa=="2")xsa="SYM";
+      Log->PrintWarning("Numeric keys for the XML parameter <StepAlgorithm> are deprecated. Use the current keys instead.");
+    }
+    //-StepAlgorithm selection.
+         if(xsa=="SYM")TStep=STEP_Symplectic;
+    else if(xsa=="VER")TStep=STEP_Verlet;
+    else Run_Exceptioon("Step algorithm is not valid.");
+    //-Other parameters.
+    VerletSteps=eparms.GetValueInt("VerletSteps",true,40);
   }
-  VerletSteps=eparms.GetValueInt("VerletSteps",true,40);
-  switch(eparms.GetValueInt("ViscoTreatment",true,1)){
-    case 1:  TVisco=VISCO_Artificial;  break;
-    case 2:  TVisco=VISCO_LaminarSPS;  break;
-    case 3:  TVisco=VISCO_Laminar;     break;
-    default: Run_Exceptioon("Viscosity treatment is not valid.");
+  //-ViscoTreatment configuration.
+  {
+    string xvi=eparms.GetValueStrUp("ViscoTreatment",true,"LAM");
+    //-Compatibility with deprecated options.
+    bool lamsps=false;
+    if(xvi=="1" || xvi=="2" || xvi=="3"){
+      if(xvi=="1")xvi="ART";
+      if(xvi=="2"){ xvi="LAM"; lamsps=true; }
+      if(xvi=="3")xvi="LAM";
+      Log->PrintWarning("Numeric keys for the XML parameter <ViscoTreatment> are deprecated. Use the current keys instead.");
+    }
+    //-ViscoTreatment selection.
+         if(xvi=="LAM")TVisco=VISCO_Laminar;
+    else if(xvi=="ART")TVisco=VISCO_Artificial;
+    else Run_Exceptioon("Viscosity treatment is not valid.");
+    //-Other parameters.
+    Visco=eparms.GetValueFloat("Visco");
+    ViscoBoundFactor=eparms.GetValueFloat("ViscoBoundFactor",true,1.f);
+    string filevisco=eparms.GetValueStr("ViscoTime",true);
+    if(!filevisco.empty()){
+      ViscoTime=new JDsViscoInput();
+      ViscoTime->LoadFile(DirCase+filevisco);
+    }
+    //-Turbulence selection.
+    string xtu=eparms.GetValueStrUp("Turbulence",true,(lamsps? "SPS": "NO"));
+         if(xtu=="NO" )TTurb=TRB_None;
+    else if(xtu=="SPS")TTurb=TRB_SPS;
+    else Run_Exceptioon("Turbulence model is not valid.");
   }
-  Visco=eparms.GetValueFloat("Visco");
-  ViscoBoundFactor=eparms.GetValueFloat("ViscoBoundFactor",true,1.f);
-  string filevisco=eparms.GetValueStr("ViscoTime",true);
-  if(!filevisco.empty()){
-    ViscoTime=new JDsViscoInput();
-    ViscoTime->LoadFile(DirCase+filevisco);
-  }
-
   //-Boundary configuration.
-  switch(eparms.GetValueInt("Boundary",true,1)){
-    case 1:  TBoundary=BC_DBC;  SlipModes=BSLIP_DBCVel0;  break;
-    case 2:  TBoundary=BC_MDBC; SlipModes=BSLIP_OldVel0;  break;
-    case 3:  TBoundary=BC_MIX;  SlipModes=BSLIP_None;     break;
-    default: Run_Exceptioon("Boundary Condition method is not valid.");
+  {
+    string xbc=eparms.GetValueStrUp("Boundary",true,"DBC");
+    //-Compatibility with deprecated options.
+    if(xbc=="1" || xbc=="2" || xbc=="3"){
+      if(xbc=="1")xbc="DBC";
+      if(xbc=="2")xbc="MDBC";
+      if(xbc=="3")xbc="MIX";
+      Log->PrintWarning("Numeric keys for the XML parameter <Boundary> are deprecated. Use the current keys instead.");
+    }
+    //-Boundary selection.
+         if(xbc=="DBC" ){ TBoundary=BC_DBC;  SlipModes=BSLIP_DBCVel0; }
+    else if(xbc=="MDBC"){ TBoundary=BC_MDBC; SlipModes=BSLIP_OldVel0; }
+    else if(xbc=="MIX" ){ TBoundary=BC_MIX;  SlipModes=BSLIP_None;    }
+    else Run_Exceptioon("Boundary Condition method is not valid.");
   }
   if(TBoundary==BC_MDBC){
-    UseNormals=true;
-    switch(eparms.GetValueInt("SlipMode",true,1)){
-      case 1:  SlipModes=BSLIP_OldVel0;   break;
-      case 11: SlipModes=BSLIP_TanVel0;   break;
-      case 2:  SlipModes=BSLIP_NoSlip;    break;
-      case 3:  SlipModes=BSLIP_FreeSlip;  break;
-      default: Run_Exceptioon("Slip mode is not valid.");
+    string xsm=eparms.GetValueStrUp("SlipMode",true,"NS");
+    //-Compatibility with deprecated options.
+    if(xsm=="1" || xsm=="11" || xsm=="2" || xsm=="3"){
+      if(xsm=="1" )xsm="M22";
+      if(xsm=="11")xsm="V0";
+      if(xsm=="2" )xsm="NS";
+      if(xsm=="3" )xsm="FS";
+      Log->PrintWarning("Numeric keys for the XML parameter <SlipMode> are deprecated. Use the current keys instead.");
     }
+    //-SlipMode selection.
+         if(xsm=="NS" )SlipModes=BSLIP_NoSlip;
+    else if(xsm=="FS" )SlipModes=BSLIP_FreeSlip;
+    else if(xsm=="V0" )SlipModes=BSLIP_TanVel0;
+    else if(xsm=="M22")SlipModes=BSLIP_OldVel0;
+    else Run_Exceptioon("mDBC slip mode is not valid.");
+    UseNormals=true;
     //<vs_m2dbcNP_ini>
     if(SlipModes>=BSLIP_TanVel0)Mdbc2NoPen=eparms.GetValueBool("NoPenetration",true,false);   
     //<vs_m2dbcNP_end>
@@ -756,22 +814,29 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   } 
 
   //-Density Diffusion Term configuration.
-  { //-Deprecated feature message.
+  {
+    string xdd=eparms.GetValueStrUp("DensityDT",true,"FO");
+    //-Compatibility with deprecated options.
     if(eparms.Exists("DeltaSPH"))Run_Exceptioon("The parameter \'DeltaSPH\' is not valid. It should be replaced by \'DensityDT\'.");
-    const int tddt=eparms.GetValueInt("DensityDT",true,3);
-    if(tddt==1)Run_Exceptioon("The XML option DensityDT=1 is not valid. Molteni and Colagrossi DDT has been removed as of version 6.0.23.");
-    if(tddt==2)Run_Exceptioon("The XML option DensityDT=2 is not valid. Fourtakas (inner mode) DDT has been removed as of version 6.0.23.");
-  }
-  { //-DDT selection from XML.
-    const int tddt=eparms.GetValueInt("DensityDT",true,3);
-    switch(tddt){
-      case 0:  TDensity=DDT_None;   break;
-      case 3:  TDensity=DDT_Fourt;  break;
-      default: Run_Exceptioon("Density Diffusion Term mode is not valid.");
+    if(xdd=="0" || xdd=="1" || xdd=="2" || xdd=="3"){
+      if(xdd=="0")xdd="NO";
+      if(xdd=="1"){
+        Run_Exceptioon("The XML option DensityDT=1 is not valid. Molteni and Colagrossi DDT has been removed as of version 6.0.23.");
+      }
+      if(xdd=="2"){
+        Run_Exceptioon("The XML option DensityDT=2 is not valid. Fourtakas (inner mode) DDT has been removed as of version 6.0.23.");
+      }
+      if(xdd=="3")xdd="FO";
+      Log->PrintWarning("Numeric keys for the XML parameter <DensityDT> are deprecated. Use the current keys instead.");
     }
+    //-DensityDT selection.
+         if(xdd=="NO"  )TDensity=DDT_None;
+    else if(xdd=="FO"  )TDensity=DDT_Fourt;
+    else Run_Exceptioon("Density Diffusion Term is not valid.");
+    //-Other parameters.
     DDTValue=eparms.GetValueFloat("DensityDTvalue",true,0.1f);
+    DDTArray=false;
   }
-  DDTArray=false;
 
   //-Old shifting configuration.
   if(eparms.Exists("Shifting")){
@@ -937,8 +1002,21 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
 
   if(cfg->TStep)TStep=cfg->TStep;
   if(cfg->VerletSteps>=0)VerletSteps=cfg->VerletSteps;
-  if(cfg->TVisco){ TVisco=cfg->TVisco; Visco=cfg->Visco; }
+
+  if(cfg->TVisco){ 
+    TVisco=cfg->TVisco;
+    Visco=cfg->Visco;
+  }
   if(cfg->ViscoBoundFactor>=0)ViscoBoundFactor=cfg->ViscoBoundFactor;
+  if(!cfg->TTrb.empty()){
+    if(cfg->TTrb=="SPS")TTurb=TRB_SPS;
+    else if(cfg->TTrb=="NO")TTurb=TRB_None;
+    else Run_Exceptioon("Turbulence model is not valid.");
+  }
+  //-Checks compatibility between the viscosity treatment and turbulnce model.
+  if(TVisco!=VISCO_Laminar && TTurb==TRB_SPS)
+    Run_Exceptioon("The SPS turbulence model can only be used with laminar viscosity.");
+  if(TTurb==TRB_SPS)TVisco=VISCO_LaminarSPS;
 
   //-Density Diffusion Term configuration.
   if(cfg->TDensity>=0){
@@ -1021,8 +1099,13 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
   }
   RhopOut=(RhopOutMin<RhopOutMax);
   if(!RhopOut){ RhopOutMin=-FLT_MAX; RhopOutMax=FLT_MAX; }
-  if(RhopZero<RhopOutMin || RhopZero>RhopOutMax)
-    Run_Exceptioon(fun::PrintStr("The reference density value %f is outside the defined limits [%f,%f].",RhopZero,RhopOutMin,RhopOutMax));
+  if(RhopZero<RhopOutMin || RhopZero>RhopOutMax)Run_Exceptioon(fun::PrintStr(
+    "The reference density value %f is outside the defined limits [%f,%f].",RhopZero,RhopOutMin,RhopOutMax));
+  //-Shows the collected warnings by cfg object.
+  if(!cfg->Warnings.empty()){
+    for(unsigned c=0;c<unsigned(cfg->Warnings.size());c++)
+      Log->PrintWarning(cfg->Warnings[c]);
+  }
 }
 
 //==============================================================================
@@ -1469,7 +1552,7 @@ void JSph::ConfigBoundNormals(unsigned np,unsigned npb,const tdouble3* pos
     else Log->PrintfWarning("No valid normal vectors for using mDBC.");
   }
   if(UseNormalsFt && (!UseChrono || !ChronoObjects->GetUseCollision()))
-    Log->PrintWarning("When mDBC is applied to floating bodies, their collisions should be solved using Chrono (RigidAlgorithm=3).");
+    Log->PrintWarning("When mDBC is applied to floating bodies, their collisions should be solved using Chrono (RigidAlgorithm=CHR).");
 }
 
 //==============================================================================
@@ -1653,13 +1736,15 @@ void JSph::VisuConfig(){
   ConfigInfo=ConfigInfo+sep+fsph::GetKernelName(TKernel);
 
   //-Viscosity.
-  Log->Print(fun::VarStr("Viscosity",GetViscoName(TVisco)));
+  Log->Print(fun::VarStr("Viscosity",GetViscosityName(TVisco)));
   Log->Print(fun::VarStr("  Visco",Visco));
   Log->Print(fun::VarStr("  ViscoBoundFactor",ViscoBoundFactor));
   if(ViscoBoundFactor!=1.f && SlipModes>=BSLIP_NoSlip)
     Log->PrintWarning("ViscoBoundFactor should be 1.0 when mDBC no-slip or free slip is used.");
   if(ViscoTime)Log->Print(fun::VarStr("ViscoTime",ViscoTime->GetFile()));
   ConfigInfo=ConfigInfo+sep+"Visco_"+GetViscoName(TVisco)+fun::PrintStr("(%gb%g)",Visco,ViscoBoundFactor);
+  //-Turbulence.
+  Log->Print(fun::VarStr("Turbulence",GetNameTurbulence(TTurb)));
   //-DensityDiffusion.
   Log->Print(fun::VarStr("DensityDiffusion",GetDDTName(TDensity)));
   ConfigInfo=ConfigInfo+sep+fun::PrintStr("DDT%d",int(TDensity));
@@ -1783,13 +1868,15 @@ void JSph::VisuRefs(){
   if(SlipModes>=BSLIP_OldVel0)Log->Print("- Modified Dynamic boundary conditions (English et al., 2022  https://doi.org/10.1007/s40571-021-00403-3)");
   if(SlipModes>=BSLIP_TanVel0)Log->Print("- Improved Modified Dynamic boundary conditions (English et al., 2025  https://doi.org/10.1016/j.compfluid.2025.106870)");
   //-Density diffusion Term:
-  if(TDensity==DDT_Fourt)Log->Print("- Density diffusion Term: Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
+  if(TDensity==DDT_Fourt)Log->Print("- Density diffusion Term: DDT Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
   //-Divergence cleaning:
   if(DivCleaning)Log->Print("- Divergence cleaning correction (Fourtakas et al., 2025  https://doi.org/10.1016/j.compfluid.2025.106638)");
   //-Viscosity:
   if(TVisco==VISCO_Artificial)Log->Print("- Viscosity: Artificial (Monaghan, 1992  https://doi.org/10.1146/annurev.aa.30.090192.002551)");
-  if(TVisco==VISCO_Laminar || TVisco==VISCO_LaminarSPS)Log->Print("- Viscosity: Laminar + SPS turbulence model (Dalrymple and Rogers, 2006  https://doi.org/10.1016/j.coastaleng.2005.10.004)");
+  if(TVisco==VISCO_Laminar || TVisco==VISCO_LaminarSPS)Log->Print("- Viscosity: Laminar (Lo and Shao, 2002  https://doi.org/10.1016/S0141-1187(03)00002-6)");
   if(ViscoBoundFactor!=1     )Log->Print("- Viscosity: ViscoBoundFactor coefficient (Barreiro et al., 2014  https://doi.org/10.1371/journal.pone.0111031)");
+  //-Turbulence:
+  if(TTurb==TRB_SPS)Log->Print("- Turbulence: Sub-particle scale (SPS) (Dalrymple and Rogers, 2006  https://doi.org/10.1016/j.coastaleng.2005.10.004)");
   //-Kernel functions:
   if(TKernel==KERNEL_Wendland  )Log->Print("- Kernel: WendlandC2 (Wendland, 1995  https://doi.org/10.1007/BF02123482)");
   if(TKernel==KERNEL_WendlandC6)Log->Print("- Kernel: WendlandC6 (Wendland, 1995  https://doi.org/10.1007/BF02123482)");
@@ -1807,7 +1894,7 @@ void JSph::VisuRefs(){
   if(UseChrono    )Log->Print("- New coupling with Project Chrono (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cpc.2022.108581)");
   if(UseChronoFea )Log->Print("- Coupling SPH-FEA for FSI (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cma.2023.115989)"); //<vs_chronofea>
   if(Moorings     )Log->Print("- Coupling with MoorDynPlus (Martinez-Estevez et al., 2026  https://doi.org/10.1016/j.joes.2025.12.001)");
-  if(Shifting     )Log->Print("- Shifting algorithm (Lind et al., 2012  https://doi.org/10.1016/j.jcp.2011.10.027)");
+  if(Shifting     )Log->Print("- Shifting algorithm (Skillen et al., 2013  https://doi.org/10.1016/j.cma.2013.05.017)");
   if(AccInput     )Log->Print("- External imposed forces (Longshaw and Rogers, 2015  https://doi.org/10.1016/j.advengsoft.2015.01.008)");
   if(FlexStruc    )Log->Print("- Flexible fluid-structure interaction (O'Connor and Rogers, 2021  https://doi.org/10.1016/j.jfluidstructs.2021.103312)"); //<vs_flexstruc>
   //-Wave generation:

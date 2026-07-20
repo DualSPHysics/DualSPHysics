@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics v6.0.23 (15-07-2026) *** -->
+<!-- *** DualSPHysics v6.0.24 (17-07-2026) *** -->
 <!-- *** class: JSph (JSpaceEParms)  *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -8,27 +8,28 @@
 <!-- <_parameter... or changing the key value.                                 --> 
 <execution>
 	<parameters>
-		<parameter key="SavePosDouble" value="0" comment="Saves particle position using double precision (default=0)" />
+		<parameter key="SavePosDouble" value="N" comment="Saves particle position using double precision: Y/N (default=N)" />
 		<parameter key="SaveExtraParts" value="0-100:10" comment="Part interval or list for saving extra data for restart option (default=0)" />
-		<parameter key="Boundary" value="2" comment="Boundary method 1:DBC, 2:mDBC, 3:MixBC (default=1)" />
-		<parameter key="SlipMode" value="1" comment="Slip mode for mDBC 1:DBC vel=0, 2:No-slip, 3:Free Slip (default=1)" />
-		<parameter key="NoPenetration" value="0" comment="Activate No-Penetration option for no-slip or free slip mDBC(SlipMode 2 or 3 only) 0:Off, 1:On (default=0)" />
-		<parameter key="StepAlgorithm" value="2" comment="Step Algorithm 1:Verlet, 2:Symplectic (default=2)" />
+		<parameter key="Boundary" value="DBC" comment="Boundary method: DBC, mDBC, MIX:MixBC (default=DBC)" />
+		<parameter key="SlipMode" value="NS" comment="Slip mode for mDBC: NS:No-slip, FS:Free slip, V0:TanVel=0, M22:mDBC 2022 (default=NS)" />
+		<parameter key="NoPenetration" value="Y" comment="Activate No-Penetration option for mDBC and Old-mDBC: Y/N (default=N)" />
+		<parameter key="StepAlgorithm" value="SYM" comment="Step Algorithm: SYM:Symplectic, VER:Verlet (default=SYM)" />
 		<parameter key="VerletSteps" value="40" comment="Verlet only: Number of steps to apply Euler timestepping (default=40)" />
-		<parameter key="Kernel" value="2" comment="Interaction Kernel 2:WendlandC2, 3:WendlandC6 (default=2)" />
-		<parameter key="ViscoTreatment" value="1" comment="Viscosity formulation 1:Artificial, 2:Laminar+SPS, 3:Laminar (default=1)" />
+		<parameter key="Kernel" value="WC2" comment="Interaction Kernel: WC2:WendlandC2, WC6:WendlandC6 (default=WC2)" />
+		<parameter key="ViscoTreatment" value="LAM" comment="Viscosity formulation: LAM:Laminar, ART:Artificial (default=LAM)" />
 		<parameter key="Visco" value="0.01" comment="Viscosity value. Typically 0.01 for Artificial and 1e-6 m^2/s (water kinematic viscosity) for Laminar" />
 		<parameter key="ViscoBoundFactor" value="1" comment="Multiply viscosity value with boundary (default=1)" />
-		<parameter key="DensityDT" value="3" comment="Density Diffusion Term 0:None, 3:Fourtakas(full) (default=3)" />
+		<parameter key="Turbulence" value="SPS" comment="Turbulence model: NO:None, SPS:Sub-particle scale (default=NO)" />
+		<parameter key="DensityDT" value="FO" comment="Density Diffusion Term: NO:None, FO:Fourtakas (default=FO)" />
 		<parameter key="DensityDTvalue" value="0.1" comment="DDT value (default=0.1)" />
 		<parameter key="DivCleanKp" value="20" comment="Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0)" />
-		<parameter key="Shifting" value="0" comment="Shifting mode 0:None, 1:Ignore bound, 2:Ignore fixed, 3:Full (default=0)" />
-		<parameter key="ShiftCoef" value="-2" comment="Coefficient for shifting computation (default=-2)" />
+		<parameter key="Shifting" value="0" comment="Shifting mode 0:None, 1:Ignore bound, 2:Ignore fixed, 3:Full, 4:Full advanced (default=0)" />
+		<parameter key="ShiftCoef" value="-2" comment="Coefficient for standard shifting computation (default=-2)" />
 		<parameter key="ShiftTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
 		<parameter key="ShiftAdvCoef" value="-0.01" comment="Coefficient for advanced shifting computation (default=-0.01)" />
-		<parameter key="ShiftAdvALE" value="0" comment="ALE formulation for advanced shifting  (default=0)" />
+		<parameter key="ShiftAdvALE" value="0" comment="ALE formulation for advanced shifting (default=0)" />
 		<parameter key="ShiftAdvNCPress" value="0" comment="Non conservative pressure formulation for advanced shifting (default=0)" />
-		<parameter key="RigidAlgorithm" value="1" comment="Rigid Algorithm 0:collision-free, 1:SPH, 2:DEM, 3:Chrono (default=1)" />
+		<parameter key="RigidAlgorithm" value="SPH" comment="Rigid Algorithm: FREE:collision-free, SPH, DEM, CHR:Chrono collision (default=SPH)" />
 		<parameter key="FtPause" value="0.0" comment="Time to freeze the floatings at simulation start (warmup) (default=0)" units_comment="seconds" />
 		<parameter key="FtIgnoreRadius" value="0" comment="Ignores floating body radius with periodic conditions (default=0)" />
 		<parameter key="CoefDtMin" value="0.05" comment="Coefficient to calculate minimum time step dtmin=coefdtmin*h/speedsound (default=0.05)" />

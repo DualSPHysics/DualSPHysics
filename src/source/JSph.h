@@ -181,6 +181,7 @@ protected:
   float Visco;                ///<Viscosity value.
   float ViscoBoundFactor;     ///<For boundary interaction use Visco*ViscoBoundFactor.
   JDsViscoInput* ViscoTime;   ///<Provides a viscosity value as a function of simulation time.
+  TpTurbulence TTurb;         ///<Turbulence model: SPS, none.
 
   TpBoundary TBoundary;       ///<Boundary condition: DBC, MDBC, MIXBC.
   byte SlipModes;             ///<Combination of boundary conditions (TpBSlipModx) in use.
