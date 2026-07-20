@@ -994,6 +994,12 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
     if(TBoundary!=BC_MIX)mixbounds->Reset(); //-Removes mix boundary configuration.
   }
   UseNormals=(TBoundary==BC_MDBC);
+  if(SlipModes==BSLIP_OldVel0)Log->PrintWarning(
+    "Note that you have selected the legacy mDBC formulation "
+    "described by English et al. (2022). "
+    "The improved mDBC formulation described by English et al. "
+    "(2025), used with the no-slip mode, is recommended."
+  );
   //-Applies mix boundary configuration.
   if(mixbounds->IsEnabled()){
     if(TBoundary!=BC_MIX)Run_Exceptioon("The boundary condition settings in <parameters> do not match the settings in <special><mixboundary>. 'Boundary' in <parameters> must be 3 when <special><mixboundary> is defined.");
