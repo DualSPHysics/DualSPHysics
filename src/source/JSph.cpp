@@ -177,6 +177,10 @@ JSph::~JSph(){
 /// Initialisation of variables.
 //==============================================================================
 void JSph::InitVars(){
+ #ifdef _WITHMR //<vs_vrres_ini>
+  VResCount=0;
+  VResId=-1;
+ #endif         //<vs_vrres_end>
   ClearCfgDomain();
   OutPosCount=OutRhoCount=OutMovCount=0;
   Simulate2D=false;
@@ -189,6 +193,7 @@ void JSph::InitVars(){
   DirOut="";
   DirDataOut="";
   DirVtkOut="";
+  DirRestartOut="";
   FileXml="";
   TStep=STEP_None;
   InterStep=INTERSTEP_None;
@@ -258,7 +263,9 @@ void JSph::InitVars(){
   PeriActive=0; PeriX=PeriY=PeriZ=false;
   PeriXinc=PeriYinc=PeriZinc=TDouble3(0);
 
-  PartBeginDir=""; 
+  PartBeginDir="";
+  PartBeginDirData="";
+  PartBeginDirRestart="";
   PartBegin=PartBeginFirst=0;
   PartBeginTimeStep=0; 
 
@@ -567,8 +574,9 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   SvPosDouble=false; //-Options by default.
   SvExtraParts="";   //-Options by default.
   DirOut=fun::GetDirWithSlash(cfg->DirOut);
-  DirDataOut=(!cfg->DirDataOut.empty()? fun::GetDirWithSlash(DirOut+cfg->DirDataOut): DirOut);
+  DirDataOut=fun::GetDirWithSlash(DirOut+"data");
   DirVtkOut=fun::GetDirWithSlash(DirOut+"vtks");
+  DirRestartOut=fun::GetDirWithSlash(DirOut+"restartdata");
   CaseName=cfg->CaseName; 
   DirCase=fun::GetDirWithSlash(fun::GetDirParent(CaseName));
   CaseName=CaseName.substr(DirCase.length());
@@ -579,6 +587,27 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   PartBeginDir=cfg->PartBeginDir; 
   PartBegin=cfg->PartBegin; 
   PartBeginFirst=cfg->PartBeginFirst;
+  if(PartBegin){
+    PartBeginDir=fun::GetDirWithoutSlash(PartBeginDir);
+    const string lastpath=fun::GetFile(PartBeginDir);
+    if(lastpath=="data")PartBeginDir=fun::GetParentPath(PartBeginDir);
+    PartBeginDir=fun::GetDirWithSlash(PartBeginDir);
+    PartBeginDirData=fun::GetDirWithSlash(PartBeginDir+"data");
+    PartBeginDirRestart=fun::GetDirWithSlash(PartBeginDir+"restartdata");
+  }
+  //-Paths update for VRes. //<vs_vrres_ini>
+  #ifdef _WITHMR
+  if(VResCount){
+    const string vrname=fun::PrintStr("_vres%02u",VResId);
+    DirDataOut=fun::GetDirWithSlash(fun::GetDirWithoutSlash(DirDataOut)+vrname);
+    DirVtkOut=fun::GetDirWithSlash(fun::GetDirWithoutSlash(DirVtkOut)+vrname);
+    DirRestartOut=fun::GetDirWithSlash(fun::GetDirWithoutSlash(DirRestartOut)+vrname);
+    if(PartBegin){
+      PartBeginDirData=fun::GetDirWithSlash(fun::GetDirWithoutSlash(PartBeginDirData)+vrname);
+      PartBeginDirRestart=fun::GetDirWithSlash(fun::GetDirWithoutSlash(PartBeginDirRestart)+vrname);
+    }
+  }
+  #endif                    //<vs_vrres_end>
 
   //-Output options:
   CsvSepComa=cfg->CsvSepComa;
@@ -611,10 +640,6 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   }
 
   if(PartBegin){
-    PartBeginDir=fun::GetDirWithoutSlash(PartBeginDir);
-    const string lastpath=fun::GetFile(PartBeginDir);
-    if(lastpath=="data" || lastpath=="dataextra")PartBeginDir=fun::GetParentPath(PartBeginDir);
-    PartBeginDir=fun::GetDirWithSlash(PartBeginDir);
     Log->Print(fun::VarStr("PartBegin",PartBegin));
     Log->Print(fun::VarStr("PartBeginDir",PartBeginDir));
     Log->Print(fun::VarStr("PartBeginFirst",PartBeginFirst));
@@ -2334,8 +2359,8 @@ void JSph::RestartCheckData(bool loadpsingle){
   if(PartBegin){
     //-Loads particle blocks information.
     JPartDataHead parthead;
-    parthead.LoadFile(PartBeginDir+"data");
-    const string filehead=JPartDataHead::GetFileName(PartBeginDir);
+    parthead.LoadFile(PartBeginDirData);
+    const string filehead=JPartDataHead::GetFileName(PartBeginDirData);
     //-Checks particle blocks information.
     const unsigned nmk=MkInfo->Size();
     if(nmk!=parthead.MkBlockCount())Run_ExceptioonFile("Number of Mk blocks is invalid.",filehead);
@@ -2358,7 +2383,7 @@ void JSph::RestartCheckData(bool loadpsingle){
 //==============================================================================
 void JSph::RestartLoadPart(JPartsLoad4* partsloaded){
   Log->Print("Loading restart state of particles...");
-  partsloaded->LoadParticles(DirCase,CaseName,PartBegin,PartBeginDir);
+  partsloaded->LoadParticles(DirCase,CaseName,PartBegin,PartBeginDirData);
   partsloaded->CheckConfig(CaseNp,CaseNfixed,CaseNmoving,CaseNfloat,CaseNfluid
     ,Simulate2D,Simulate2DPosY,TpPeri(PeriActive));
   Log->Printf("Loaded particles: %s",KINT(partsloaded->GetCount()));
@@ -2368,7 +2393,7 @@ void JSph::RestartLoadPart(JPartsLoad4* partsloaded){
   CheckRhoLimits();
   //-Loads extra data for restart option.
   PartBeginData=new JDsRestartLoad(CaseNbound,CaseNfixed,CaseNmoving,CaseNfloat,Log);
-  PartBeginData->LoadPartData(PartBeginDir,int(PartBegin));
+  PartBeginData->LoadPartData(PartBeginDirRestart,int(PartBegin));
   PartBeginData->LoadBeginVars(partsloaded->GetPartBeginTimeStep()
     ,partsloaded->GetPartBeginTotalNp(),partsloaded->GetSymplecticDtPre()
     ,partsloaded->GetDemDtForce());
@@ -3030,8 +3055,8 @@ void JSph::ConfigSaveData(unsigned piece,unsigned pieces,std::string div
   TimeOutExtraUpdate(TimeStep);
   //-Configures object to store extra data to restart.
   if(SvData&SDAT_Binx && !SvExtraParts.empty() && SvExtraParts!="0"){
-    SvRestartData=new JDsRestartSave(AppName,DirOut,CaseNbound
-      ,CaseNfixed,CaseNmoving,CaseNfloat,Log);
+    SvRestartData=new JDsRestartSave(AppName,DirRestartOut
+      ,CaseNbound,CaseNfixed,CaseNmoving,CaseNfloat,Log);
     SvRestartData->ConfigInit(SvExtraParts,np,idp,boundnor,FtCount,FtObjs);
   }
   //-Creates object to store excluded particles until recordering. 

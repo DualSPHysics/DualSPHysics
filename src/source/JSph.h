@@ -159,9 +159,10 @@ protected:
   std::string CaseName;
   std::string DirCase;
   std::string RunName;
-  std::string DirOut;      ///<Specifies the general output directory.
-  std::string DirDataOut;  ///<Specifies the output subdirectory for binary data.
-  std::string DirVtkOut;   ///<Specifies the output subdirectory for vtk files.
+  std::string DirOut;        ///<Specifies the general output directory.
+  std::string DirDataOut;    ///<Specifies the output subdirectory for binary data.
+  std::string DirVtkOut;     ///<Specifies the output subdirectory for vtk files.
+  std::string DirRestartOut; ///<Specifies the output subdirectory for restart files.
   std::string FileXml;
 
   //-Options for execution.
@@ -280,11 +281,13 @@ protected:
   tdouble3 PeriZinc;    ///<Value that is added at the outer limit to modify the position.
 
   //-Variables to restart simulation.
-  std::string PartBeginDir;      ///<Searches directory for starting PART.                   | Directorio donde busca el PART de arranque.
-  unsigned PartBegin;            ///<Indicates the start (0: no resumption).                 | Indica el PART de arranque (0:Sin reanudacion).
-  unsigned PartBeginFirst;       ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
-  double PartBeginTimeStep;      ///<Initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
-  JDsRestartLoad* PartBeginData; ///<Initial data to restart simulation.
+  std::string PartBeginDir;        ///<Searches directory for starting PART.                   | Directorio donde busca el PART de arranque.
+  std::string PartBeginDirData;    ///<Searches data directory for starting PART.              | Directorio de datos donde busca el PART de arranque.
+  std::string PartBeginDirRestart; ///<Searches restart directory for starting PART.           | Directorio de restart donde busca valores de arranque.
+  unsigned PartBegin;              ///<Indicates the start (0: no resumption).                 | Indica el PART de arranque (0:Sin reanudacion).
+  unsigned PartBeginFirst;         ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
+  double PartBeginTimeStep;        ///<Initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
+  JDsRestartLoad* PartBeginData;   ///<Initial data to restart simulation.
 
   JDsPartsOut* PartsOut;        ///<Stores excluded particles until they are saved. | Almacena las particulas excluidas hasta su grabacion.
   bool WrnPartsOut;           ///<Active warning according to number of out particles (default=1).

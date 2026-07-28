@@ -37,19 +37,19 @@ using namespace std;
 //==============================================================================
 /// Constructor.
 //==============================================================================
-JDsRestartSave::JDsRestartSave(std::string appname,std::string dir
+JDsRestartSave::JDsRestartSave(std::string appname,std::string dirrestart
   ,unsigned casenbound,unsigned casenfixed,unsigned casenmoving
   ,unsigned casenfloat,JLog2* log)
-  :AppName(appname),Dir(fun::GetDirWithSlash(dir)+"restartdata/"),CaseNbound(casenbound)
-  ,CaseNfixed(casenfixed),CaseNmoving(casenmoving),CaseNfloat(casenfloat)
-  ,Log(log)
+  :AppName(appname),DirRestart(fun::GetDirWithSlash(dirrestart))
+  ,CaseNbound(casenbound),CaseNfixed(casenfixed),CaseNmoving(casenmoving)
+  ,CaseNfloat(casenfloat),Log(log)
 {
   ClassName="JDsRestartSave";
   FilterParts=NULL;
   InitDat=NULL;
   Data=NULL;
   Reset();
-  if(!fun::DirExists(Dir))fun::MkdirPath(Dir);
+  if(!fun::DirExists(DirRestart))fun::MkdirPath(DirRestart);
 }
 
 //==============================================================================
@@ -293,7 +293,7 @@ void JDsRestartSave::AddChronoData(const JChronoObjects* chrono){
 //==============================================================================
 void JDsRestartSave::SaveInitData(){
   if(InitDat){
-    const string file=Dir+GetFileNameInit();
+    const string file=DirRestart+GetFileNameInit();
     InitDat->SaveFile(file,false,true);
     delete InitDat; InitDat=NULL;
   }
@@ -304,7 +304,7 @@ void JDsRestartSave::SaveInitData(){
 //==============================================================================
 void JDsRestartSave::SavePartData(){
   if(InitDat)SaveInitData();
-  const string file=Dir+GetFileNamePart(Cpart);
+  const string file=DirRestart+GetFileNamePart(Cpart);
   Data->SaveFile(file,false,true);
   //-Clear data.
   Cpart=0;

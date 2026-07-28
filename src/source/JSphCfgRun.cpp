@@ -84,7 +84,6 @@ void JSphCfgRun::Reset(){
   CaseName="";
   RunName="";
   DirOut="";
-  DirDataOut="data"; 
   PartBegin=0;
   PartBeginFirst=0;
   PartBeginDir="";
@@ -198,8 +197,6 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -name <string>      Specifies path and name of the case \n");
   printf("    -runname <string>   Specifies name for case execution\n");
   printf("    -dirout <dir>       Specifies the general output directory \n");
-  printf("    -dirdataout <dir>   Specifies the output subdirectory for binary data\n");
-  printf("                        files (default=data) \n");
   printf("\n");
   printf("    -partbegin:begin dir \n");
   printf("     Specifies the beginning of the simulation starting from a given PART\n");
@@ -264,7 +261,6 @@ void JSphCfgRun::VisuConfig()const{
   fun::PrintVar("  CaseName",CaseName,ln);
   fun::PrintVar("  RunName",RunName,ln);
   fun::PrintVar("  DirOut",DirOut,ln);
-  fun::PrintVar("  DirDataOut",DirDataOut,ln);
   fun::PrintVar("  PartBegin",PartBegin,ln);
   fun::PrintVar("  PartBeginFirst",PartBeginFirst,ln);
   fun::PrintVar("  PartBeginDir",PartBeginDir,ln);
@@ -488,10 +484,6 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       else if(txword=="NAME" && c+1<optn){ CaseName=optlis[c+1]; c++; }
       else if(txword=="RUNNAME" && c+1<optn){ RunName=optlis[c+1]; c++; }
       else if(txword=="DIROUT" && c+1<optn){ DirOut=optlis[c+1]; c++; }
-      else if(txword=="DIRDATAOUT" && c+1<optn){ 
-        DirDataOut=optlis[c+1]; c++;
-        if(DirDataOut==".")DirDataOut="";
-      }
       else if(txword=="PARTBEGIN" && c+1<optn){ 
         int v1=atoi(txopt1.c_str());
         int v2=atoi(txopt2.c_str());

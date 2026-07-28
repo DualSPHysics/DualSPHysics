@@ -419,6 +419,14 @@ void JSphGpuSingle_VRes::Init(std::string appname,const JSphCfgRun* cfg,JLog2* l
 
   //-Load parameters and input data.
   LoadConfig(cfg);
+  //Log->Printf("VR_%d> DirOut..............:[%s]",VResId,DirOut.c_str());
+  //Log->Printf("VR_%d> DirDataOut..........:[%s]",VResId,DirDataOut.c_str());
+  //Log->Printf("VR_%d> DirVtkOut...........:[%s]",VResId,DirVtkOut.c_str());
+  //Log->Printf("VR_%d> DirRestartOut.......:[%s]",VResId,DirRestartOut.c_str());
+  //Log->Printf("VR_%d> PartBeginDir........:[%s]",VResId,PartBeginDir.c_str());
+  //Log->Printf("VR_%d> PartBeginDirData....:[%s]",VResId,PartBeginDirData.c_str());
+  //Log->Printf("VR_%d> PartBeginDirRestart.:[%s]",VResId,PartBeginDirRestart.c_str());
+
   LoadCaseParticles();
   VisuConfig();
   VisuConfigVRes();

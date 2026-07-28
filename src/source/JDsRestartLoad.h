@@ -45,7 +45,7 @@ protected:
   const unsigned CaseNmoving;  ///<Number of moving boundary particles. 
   const unsigned CaseNfloat;   ///<Number of floating boundary particles. 
 
-  std::string Dir;   ///<Data Directory.
+  std::string DirRestart;   ///<Data Directory (restartdata).
   int Cpart;
   std::string FileData;
 
@@ -102,7 +102,7 @@ public:
   void Reset();
   void ResetNormals();
 
-  void LoadPartData(std::string dir,int cpart);
+  void LoadPartData(std::string dirrestart,int cpart);
   void LoadBeginVars(double timestep,ullong totalnp,double symdtpre
     ,double demdtpre);
   void LoadMkInfoBegin(const JSphMk* mkinfobegin);

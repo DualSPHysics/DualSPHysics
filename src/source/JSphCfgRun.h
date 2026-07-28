@@ -83,7 +83,6 @@ public:
   std::string CaseName;
   std::string RunName;
   std::string DirOut;
-  std::string DirDataOut;
   std::string PartBeginDir;
   unsigned PartBegin,PartBeginFirst;
   float FtPause;                  ///<Time to start floating bodies movement (default=0).

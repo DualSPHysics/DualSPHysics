@@ -71,7 +71,7 @@ JDsRestartLoad::~JDsRestartLoad(){
 /// Initialisation of variables.
 //==============================================================================
 void JDsRestartLoad::Reset(){
-  Dir="";
+  DirRestart="";
   Cpart=0;
   FileData="";
   ResetNormals();
@@ -172,7 +172,7 @@ void JDsRestartLoad::LoadFileData(const std::string& file,JBinaryData* data){
 /// Loads files with initial extra data.
 //==============================================================================
 void JDsRestartLoad::LoadInitData(){
-  const string file=Dir+GetFileNameInit();
+  const string file=DirRestart+GetFileNameInit();
   JBinaryData* data=new JBinaryData("JDsRestartDataBi4");
   LoadFileData(file,data);
   //-Normal data of fixed particles.
@@ -249,14 +249,14 @@ void JDsRestartLoad::LoadFtPartData(JBinaryData* data){
 //==============================================================================
 /// Loads files with initial and PART extra data.
 //==============================================================================
-void JDsRestartLoad::LoadPartData(std::string dir,int cpart){
+void JDsRestartLoad::LoadPartData(std::string dirrestart,int cpart){
   Reset();
-  Dir=fun::GetDirWithSlash(dir)+"restartdata/";
+  DirRestart=dirrestart;
   //-Loads initial constant data.
   LoadInitData();
   //-Loads PART data.
   Cpart=cpart;
-  FileData=Dir+GetFileNamePart(Cpart);
+  FileData=DirRestart+GetFileNamePart(Cpart);
   JBinaryData* data=new JBinaryData("JDsRestartDataBi4");
   LoadFileData(FileData,data);
   LoadVarNormals(data);
