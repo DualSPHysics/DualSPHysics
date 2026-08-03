@@ -135,7 +135,6 @@ void JSphCpu::InitVars(){
   PsiClean_c=NULL;       //<vs_divclean>
   PsiCleanPre_c=NULL;    //<vs_divclean>
   PsiCleanRhs_c=NULL;    //<vs_divclean>
-  CsPsiClean_c=NULL;     //<vs_divclean>
   CsPsiCleanMax=0;       //<vs_divclean>
 
   FreeCpuMemoryParticles();
@@ -222,7 +221,6 @@ void JSphCpu::FreeCpuMemoryParticles(){
   delete PsiClean_c;    PsiClean_c=NULL;    //<vs_divclean>
   delete PsiCleanPre_c; PsiCleanPre_c=NULL; //<vs_divclean>
   delete PsiCleanRhs_c; PsiCleanRhs_c=NULL; //<vs_divclean>
-  delete CsPsiClean_c;  CsPsiClean_c=NULL;  //<vs_divclean>
     
   //-Free CPU memory for array objects.
   CpuParticlesSize=0;
@@ -297,7 +295,6 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
     PsiClean_c    =new acfloat("PhiClean_c"   ,Arrays_Cpu,true);
     PsiCleanPre_c =new acfloat("PhiCleanPre_c",Arrays_Cpu,false);
     PsiCleanRhs_c =new acfloat("PhiCleanRhs_c",Arrays_Cpu,false);
-    CsPsiClean_c  =new acfloat("CsPhiClean_c" ,Arrays_Cpu,false); 
   }
   //<vs_divclean_end>
 
@@ -502,9 +499,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   //<vs_divclean_ini>
   if(DivCleaning){
     PsiCleanRhs_c->Reserve(); 
-    CsPsiClean_c->Reserve();
     PsiCleanRhs_c->Memset(0,Np);
-    CsPsiClean_c->Memset(0,Np);
     CsPsiCleanMax=0;
   }  
   //<vs_divclean_end>
@@ -620,7 +615,6 @@ void JSphCpu::PosInteraction_Forces(){
   if(FSNormal_c)FSNormal_c->Free();       //<vs_advshift>
   if(FSMinDist_c)FSMinDist_c->Free();     //<vs_advshift>
   if(PsiCleanRhs_c)PsiCleanRhs_c->Free(); //<vs_divclean>
-  if(CsPsiClean_c)CsPsiClean_c->Free() ;  //<vs_divclean>
 }
 
 //==============================================================================

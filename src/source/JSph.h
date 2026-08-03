@@ -331,7 +331,7 @@ protected:
 
   //<vs_divclean_ini>
   bool DivCleaning;             ///<Divergence cleaning active.
-  float DivCleanKp ;             ///<Coefficient for local speed of sound.
+  float DivCleanKp;             ///<Coefficient for local speed of sound.
   //<vs_divclean_end>
 
   JDsMooredFloatings* Moorings;     ///<Manages floating bodies with moorings. | Gestiona floating bodies con amarres.

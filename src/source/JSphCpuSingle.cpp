@@ -698,6 +698,7 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
   );
   StInterResultc res;
   res.viscdt=0;
+  res.cspsiclean=0; //<vs_divclean>
   JSphCpu::Interaction_Forces_ct(parms,res);
 
   //<vs_flexstruc_ini>
@@ -1517,6 +1518,7 @@ void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
   );
   StInterResultc res;
   res.viscdt=0;
+  res.cspsiclean=0; //<vs_divclean>
   JSphCpu::Interaction_Forces_ct(parms,res);
 
   //<vs_flexstruc_ini>

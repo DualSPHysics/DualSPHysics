@@ -192,7 +192,6 @@ protected:
   acfloat*  PsiClean_c;       ///<Scalar value for divergence cleaning model.
   acfloat*  PsiCleanPre_c;    ///<Sympletic: in order to keep predictor values.
   acfloat*  PsiCleanRhs_c;    ///<Sum of Phi value for divergence cleaning.
-  acfloat*  CsPsiClean_c;     ///<Local Speed of sound.
   float     CsPsiCleanMax;    ///<Max value of the local speed of sound for stability condition.
   //<vs_divclean_end>
 
