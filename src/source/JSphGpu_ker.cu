@@ -284,6 +284,58 @@ void ComputeAceMod(unsigned n,const typecode* code,const float3* ace
   }
 }
 
+//<vs_divclean_ini>
+//##############################################################################
+//# Kernels for the DivClean calculation.
+//##############################################################################
+//------------------------------------------------------------------------------
+/// Calculates cspsiclean values after particle interaction (only normal fluid 
+/// particles).
+//------------------------------------------------------------------------------
+template <unsigned blockSize> __global__ void KerPsiComputeMaxValues(unsigned n
+  ,float divcleankp,const typecode* code,const float4* velrho,float* cspsiclean)
+{
+  extern __shared__ float sdat[];
+  const unsigned tid=threadIdx.x;
+  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  float cspsi=-FLT_MAX;
+  if(p<n){
+    const typecode rcod=(code? code[p]: 0);
+    if(!code || (CODE_IsNormal(rcod) && CODE_IsFluid(rcod))){
+      const float rhop1=velrho[p].w;
+      const float pressp1=cufsph::ComputePressCte(rhop1);
+      const float cs1=divcleankp*sqrt(fabs(pressp1/rhop1));
+      cspsi=cs1;
+    }
+  }
+  sdat[tid]=cspsi;
+  __syncthreads();
+  if(blockSize>=512){ if(tid<256)sdat[tid]=max(sdat[tid],sdat[tid+256]);  __syncthreads(); }
+  if(blockSize>=256){ if(tid<128)sdat[tid]=max(sdat[tid],sdat[tid+128]);  __syncthreads(); }
+  if(blockSize>=128){ if(tid<64) sdat[tid]=max(sdat[tid],sdat[tid+64]);   __syncthreads(); }
+  if(tid<32)KerReduMaxFloatWarp<blockSize>(sdat,tid);
+  if(tid==0)cspsiclean[blockIdx.x]=sdat[0];
+}
+
+//==============================================================================
+/// Calculates cspsiclean values after particle interaction (only normal fluid 
+/// particles).
+//==============================================================================
+unsigned PsiComputeMaxValues(unsigned n,float divcleankp,const typecode* code
+  ,const float4* velrho,float* cspsiclean)
+{
+  unsigned n_blocks=0;
+  if(n){
+    const unsigned smemSize=SPHBSIZE*sizeof(float);
+    const dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
+    n_blocks=sgrid.x*sgrid.y;
+    KerPsiComputeMaxValues<SPHBSIZE> <<<sgrid,SPHBSIZE,smemSize>>> 
+      (n,divcleankp,code,velrho,cspsiclean);
+  }
+  return(n_blocks);
+}
+//<vs_divclean_end>
+
 
 //##############################################################################
 //# Other kernels...
@@ -539,7 +591,8 @@ template<TpKernel tker,TpFtMode ftmode>
 //------------------------------------------------------------------------------
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
-  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
+  ,bool shiftadv,bool aleform,bool ncpress //<vs_advshift>
+  ,bool divclean> //<vs_divclean>
   __device__ void KerInteractionForcesFluidBox
   (bool boundp2,unsigned p1,const unsigned& pini,const unsigned& pfin,float visco
   ,const float* ftomassp,const float2* tauff,const float3* dengradcorr
@@ -556,7 +609,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,float& fs_treshold,unsigned& neigh,float& pou                  //<vs_advshift>
   ,const float4* shiftvel,float3& presssym,float3& pressasym      //<vs_advshift>
   ,tmatrix3f& lcorr,const float3 shiftp1                          //<vs_advshift>
-  ,const float* psiclean,float& psicleanr,const float psicleanp1) //<vs_divclean>
+  ,const float* psiclean,const float psicleanp1,float& psicleanr) //<vs_divclean>
 {
   for(int p2=pini;p2<pfin;p2++){
     const float4 pscellp2=poscell[p2];
@@ -607,18 +660,18 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
       //-Density derivative (Continuity equation).
       float dvx=velrhop1.x-velrhop2.x, dvy=velrhop1.y-velrhop2.y, dvz=velrhop1.z-velrhop2.z;
-      if(compute)arp1+=(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)*(velrhop1.w/velrhop2.w);
+      const float massdvfr=(compute? (USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz): 0);
+      if(compute)arp1+=massdvfr*(velrhop1.w/velrhop2.w);
 
-      #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+      //-Divergence cleaning correction. //<vs_divclean_ini>
       if(divclean && compute){
-        float psicleanp2=psiclean[p2];
-        if(boundp2)psicleanp2=psicleanp1;
-        float dvpsiclean=-(psicleanp1+psicleanp2)*massp2/(velrhop2.w);
+        //psicleanr+=CTE.cs0*CTE.cs0*massdvfr/(velrhop2.w);
+        psicleanr+=massdvfr/(velrhop2.w);
+        const float psicleanp2=(boundp2? psicleanp1: psiclean[p2]);
+        const float dvpsiclean=-(psicleanp1+psicleanp2)*(USE_FLOATING? ftmassp2: massp2)/(velrhop2.w);
         acep1.x+=dvpsiclean*frx; acep1.y+=dvpsiclean*fry; acep1.z+=dvpsiclean*frz;
-        psicleanr+=CTE.cs0*CTE.cs0*(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
-      }
-      #endif
-      //<vs_divclean_end>
+      }//<vs_divclean_end>
+
       if(aleform && compute){ //<vs_advshift_ini>
         float4 shiftp2=make_float4(0.f,0.f,0.f,0.f);
         if(!boundp2 && !ftp2 && !ftp1)shiftp2=shiftvel[p2];      
@@ -641,19 +694,15 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         arp1+=massrhop*(dvx1*frx+dvy1*fry+dvz1*frz);
         // //-Density derivative (Continuity equation).
         arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*velrhop1.w;
-        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-        if(divclean && compute){
-          float psicleanp2=psiclean[p2];
-          if(boundp2)psicleanp2=psicleanp1;
+        if(divclean){ //<vs_divclean_ini>
           psicleanr+=psicleanp1*(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
+          const float psicleanp2=(boundp2? psicleanp1: psiclean[p2]);
           const float dvpsix=shiftp1.x*psicleanp1+shiftp2.x*psicleanp2;
           const float dvpsiy=shiftp1.y*psicleanp1+shiftp2.y*psicleanp2;
           const float dvpsiz=shiftp1.z*psicleanp1+shiftp2.z*psicleanp2;
           psicleanr+=(USE_FLOATING? ftmassp2: massp2)*(dvpsix*frx+dvpsiy*fry+dvpsiz*frz)/velrhop2.w;
-        }
-        #endif
-      }
-      //<vs_advshift_end>
+        }//<vs_divclean_end>
+      }//<vs_advshift_end>
 
       const float cbar=CTE.cs0;
       const float dot3=(tdensity!=DDT_None || shift? drx*frx+dry*fry+drz*frz: 0);
@@ -775,7 +824,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 //------------------------------------------------------------------------------
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
-  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift> //<vs_divclean>
+  ,bool shiftadv,bool aleform,bool ncpress //<vs_advshift>
+  ,bool divclean> //<vs_divclean>
   __global__ void KerInteractionForcesFluid
   (unsigned n,unsigned pinit,float viscob,float viscof
   ,int scelldiv,int4 nc,int3 cellzero,const int2* begincell,unsigned cellfluid
@@ -788,7 +838,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,float4* nopenshift                                //<vs_m2dbcNP>
   ,TpShifting shiftmode,float4* shiftposfs
   ,unsigned* fstype,const float4* shiftvel,bool corrector,bool simulate2d       //<vs_advshift>
-  ,const float* psiclean,float* psicleanrhs,float* cspsiclean,float divcleankp) //<vs_divclean>
+  ,const float* psiclean,float* psicleanrhs) //<vs_divclean>
 {
   const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
   if(p<n){
@@ -816,7 +866,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     if(aleform && !CODE_IsFloating(code[p1]))shiftp1=make_float3(shiftvel[p1].x,shiftvel[p1].y,shiftvel[p1].z);
     //<vs_advshift_end>
 
-    //-Variable for divergence cleaning. //<vs_divclean_ini>
+    //-Variables for divergence cleaning. //<vs_divclean_ini>
     float psicleanp1;
     float psicleanr=0;
     if(divclean)psicleanp1=psiclean[p1];
@@ -867,7 +917,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
           ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
           ,fs_treshold,neigh,pou,shiftvel,presssym,pressasym,LCorr,shiftp1 //<vs_advshift>
-          ,psiclean,psicleanr,psicleanp1); //<vs_divclean>
+          ,psiclean,psicleanp1,psicleanr); //<vs_divclean>
       }
     }
     //-Interaction with boundaries.
@@ -882,7 +932,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
           ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
           ,fs_treshold,neigh,pou,shiftvel,presssym,pressasym,LCorr,shiftp1 //<vs_advshift>
-          ,psiclean,psicleanr,psicleanp1); //<vs_divclean>
+          ,psiclean,psicleanp1,psicleanr); //<vs_divclean>
       }
     }
 
@@ -960,13 +1010,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         nopenshift[p1]=make_float4(nopenshiftp1.x,nopenshiftp1.y,nopenshiftp1.z,10);
       }
     }//<vs_m2dbcNP_end>
-    #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+
+    //-Divergence cleaning correction. //<vs_divclean_ini>
     if(divclean){
-      float cs1=divcleankp*sqrt(fabs(pressp1/velrhop1.w));
-      cspsiclean[p1]=cs1;
-      psicleanrhs[p1]+=psicleanr-psiclean[p1]*max(cs1,CTE.cs0)/CTE.kernelh;
-    }
-    #endif                     //<vs_divclean_end>
+      const float cs1=CTE.divcleankp*sqrt(fabs(pressp1/velrhop1.w));
+      psicleanrhs[p1]+=(CTE.cs0*CTE.cs0*psicleanr)-psicleanp1*max(cs1,CTE.cs0)/CTE.kernelh;
+    }//<vs_divclean_end>
   }
 }
 
@@ -991,7 +1040,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       ,float4*                            //<vs_m2dbcNP>
       ,TpShifting,float4*
       ,unsigned*,const float4*,bool,bool  //<vs_advshift>
-      ,const float*,float*,float*,float); //<vs_divclean>
+      ,const float*,float*);              //<vs_divclean>
     fun_ptr ptr=&KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>;
     int qblocksize=0,mingridsize=0;
     cudaOccupancyMaxPotentialBlockSize(&mingridsize,&qblocksize,(void*)ptr,0,0);
@@ -1022,7 +1071,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 /// Interaccion para el calculo de fuerzas.
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen,bool shiftadv,bool aleform,bool ncpress,bool divclean> 
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
+  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> 
   void Interaction_ForcesGpuT(const StInterParmsg& t)
 {
   //-Collects kernel information.
@@ -1042,7 +1092,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       ,t.boundmodx,t.tangenvel,t.motionvel,t.boundnor       //<vs_m2dbc>
       ,t.viscdt,t.ar,t.ace,t.delta,t.nopenshift,t.shiftmode,t.shiftposfs
       ,t.fstype,t.shiftvel,t.corrector,t.simulate2d         //<vs_advshift>
-      ,t.psiclean,t.psicleanrhs,t.cspsiclean,t.divcleankp); //<vs_divclean>
+      ,t.psiclean,t.psicleanrhs); //<vs_divclean>
   }
   //-Interaction Boundary-Fluid.
   if(t.boundnum){
@@ -1056,35 +1106,36 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 }
 
 //==============================================================================
-template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-  ,TpMdbc2Mode tmdbc2x,bool bcnopen,bool shiftadv,bool aleform,bool ncpress>
-  void Interaction_Forces_dclean(const StInterParmsg& t)
-{
-#ifdef AVAILABLE_DIVCLEAN
-  if(t.divclean==true )Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,true >(t);  else 
-#endif
-  if(t.divclean==false)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,false>(t);  else 
-  throw "DIVCLEAN option not included in the GPU compilation...";
-}
-//==============================================================================
-template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-  ,TpMdbc2Mode tmdbc2x,bool bcnopen>
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen,bool divclean>
   void Interaction_Forces_shiftadv(const StInterParmsg& t)
 {
 #ifndef FAST_CUCOMPILE
   if(t.shiftadv==true){
     if(t.aleform){ const bool ale=true;
-      if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,true >(t);
-      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,false>(t);
+      if(t.ncpress)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,true ,divclean>(t);
+      else         Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,false,divclean>(t);
     }
     else{          const bool ale=false;
-      if(t.ncpress)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,true >(t);
-      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,false>(t);
+      if(t.ncpress)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,true ,divclean>(t);
+      else         Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,false,divclean>(t);
     }    
   }else
 #endif
-  if(t.shiftadv==false)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,false,false,false>(t);  else
+  if(t.shiftadv==false)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,false,false,false,divclean>(t);  else
   throw "SHIFTADV option not included in the GPU compilation...";
+}
+//==============================================================================
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen>
+  void Interaction_Forces_dclean(const StInterParmsg& t)
+{
+  const bool divcleaning=(t.psiclean!=NULL);
+  if( divcleaning)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true >(t);  else 
+  if(!divcleaning)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,false>(t);  else 
+  throw "DIVCLEAN option not included in the GPU compilation...";
+#ifndef FAST_CUCOMPILE
+#endif
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift>
@@ -1092,17 +1143,17 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
 {
   switch(t.tmdbc2x){
     case MDBC2_None:{         const TpMdbc2Mode tmdbc2x=MDBC2_None;
-                   Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
+                   Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
-#ifndef FAST_CUCOMPILE
     case MDBC2_TanVel0:{      const TpMdbc2Mode tmdbc2x=MDBC2_TanVel0;       //<vs_m2dbc>
-      if(t.bcnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
-      else         Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
+      if(t.bcnopen)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
+      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
     case MDBC2_NoSlipOrFree:{ const TpMdbc2Mode tmdbc2x=MDBC2_NoSlipOrFree;  //<vs_m2dbc>
-      if(t.bcnopen)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
-      else         Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
+      if(t.bcnopen)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
+      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
     }break;
+#ifndef FAST_CUCOMPILE
 #endif
     default: throw "MDBC option not included in the GPU compilation...";
   }

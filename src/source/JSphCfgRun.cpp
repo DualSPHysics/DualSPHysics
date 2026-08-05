@@ -71,6 +71,7 @@ void JSphCfgRun::Reset(){
   TDensity=-1;
   DDTValue=-1;
   DDTValueTRamp=DDTValueTMax=DDTValueMax=0;  //<vs_ddramp>
+  DivCleanKp=-1; //<vs_divclean>
   Shifting=-1;
   ShiftAdvALE=false; //<vs_advshift>
   ShiftAdvNCP=false; //<vs_advshift>
@@ -184,6 +185,8 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -ddtno             Density Diffusion Term (DDT) formulation is NOT used\n");
   printf("    -ddtfo             DDT by Fourtakas et al 2019\n");
   printf("    -ddtvalue:<float>  Constant for DDT (0.1 by default)\n");
+  printf("\n");
+  printf("    -divclean:<float>  Kappa parameter for Divergence Cleaning (0 by default)\n"); //<vs_divclean>
   printf("\n");
   printf("    -shifting:<mode> Set Shifting correction (with default parameters)\n");
   printf("        none       Shifting is disabled (by default)\n");
@@ -450,6 +453,10 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         if(DDTValueTRamp<=0 || DDTValueMax<=0)DDTValueTRamp=DDTValueTMax=DDTValueMax=0;
         if(DDTValueTMax>DDTValueTRamp)DDTValueTMax=DDTValueTRamp;
       } //<vs_ddramp_end>
+      else if(txword=="DIVCLEAN"){ //<vs_divclean_ini>
+        DivCleanKp=float(atof(txoptfull.c_str())); 
+        if(DivCleanKp<0)ErrorParm(opt,c,lv,file);
+      } //<vs_divclean_end>
       else if(txword=="SHIFTING"){
         const string tx=fun::StrUpper(txopt1);
              if(tx=="NONE"   )Shifting=0;

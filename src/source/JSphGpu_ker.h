@@ -90,9 +90,6 @@ typedef struct StrInterParmsg{
   const float4* shiftvel;        //<vs_advshift>
   const float*  psiclean;        //<vs_divclean> 
   float*        psicleanrhs;     //<vs_divclean>
-  float*        cspsiclean;      //<vs_divclean>
-  float         divcleankp;      //<vs_divclean>
-  bool          divclean;        //<vs_divclean> 
   //-Other values and objects.
   cudaStream_t stm;
   StKerInfo* kerinfo;
@@ -138,9 +135,6 @@ typedef struct StrInterParmsg{
     ,const float4* shiftvel     //<vs_advshift>
     ,const float* psiclean      //<vs_divclean>
     ,float* psicleanrhs         //<vs_divclean>
-    ,float* cspsiclean          //<vs_divclean>
-    ,float divcleankp           //<vs_divclean>
-    ,bool divclean              //<vs_divclean>
     ,cudaStream_t stm
     ,StKerInfo* kerinfo)
   {
@@ -189,9 +183,6 @@ typedef struct StrInterParmsg{
     this->shiftvel=shiftvel;       //<vs_advshift>
     this->psiclean=psiclean;       //<vs_divclean>
     this->psicleanrhs=psicleanrhs; //<vs_divclean>
-    this->cspsiclean=cspsiclean;   //<vs_divclean>
-    this->divcleankp=divcleankp;   //<vs_divclean>
-    this->divclean=divclean;       //<vs_divclean>
     //-Other values and objects.
     this->stm=stm;
     this->kerinfo=kerinfo;
@@ -214,6 +205,11 @@ void ComputeAceMod(unsigned n,const float3* ace,float* acemod);
 void ComputeAceMod(unsigned n,const typecode* code,const float3* ace,float* acemod);
 
 void ComputeVelMod(unsigned n,const float4* vel,float* velmod);
+
+//-Kernel for DivClean calculation. //<vs_divclean_ini>
+unsigned PsiComputeMaxValues(unsigned n,float divcleankp,const typecode* code
+  ,const float4* velrho,float* cspsiclean);
+//<vs_divclean_end>
 
 //-Kernels for the force calculation.
 void Interaction_Forces(const StInterParmsg& t);

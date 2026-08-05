@@ -103,15 +103,13 @@ void JSphGpuSingle_VRes::VResInit(const JSphCfgRun* cfg,JCaseVRes casemultires,u
 /// Add warning for VRes execution.
 //==============================================================================
 void JSphGpuSingle_VRes::AddWarningVRes(){
-   if(Moorings)Log->PrintWarning("The use of MoorDynPlus with Variable resolution is an experimental feature.");
-   if(UseChrono)Log->PrintWarning("The use of CHRONO with Variable resolution is an experimental feature.");
-   if(FlexStruc)Log->PrintWarning("The use of FlexStruct with Variable resolution is an experimental feature.");
-   if(TKernel==KERNEL_WendlandC6)Run_Exceptioon("WendlandC6 Kernel is not available with Variable resolution execution.");
-   if(TStep==STEP_Verlet) Run_Exceptioon("Verlet Time Integration is not available with Variable resolution execution.");
-   if(Shifting)Log->PrintWarning("Shifting==4 is recommended with Variable resolution execution.");
-   #ifdef AVAILABLE_DIVCLEAN
-   if(DivCleaning) Run_Exceptioon("Divergence cleaning is not available with Variable resolution execution.");
-   #endif
+  if(Moorings)Log->PrintWarning("The use of MoorDynPlus with Variable resolution is an experimental feature.");
+  if(UseChrono)Log->PrintWarning("The use of CHRONO with Variable resolution is an experimental feature.");
+  if(FlexStruc)Log->PrintWarning("The use of FlexStruct with Variable resolution is an experimental feature.");
+  if(TKernel==KERNEL_WendlandC6)Run_Exceptioon("WendlandC6 Kernel is not available with Variable resolution execution.");
+  if(TStep==STEP_Verlet) Run_Exceptioon("Verlet Time Integration is not available with Variable resolution execution.");
+  if(Shifting)Log->PrintWarning("Shifting==4 is recommended with Variable resolution execution.");
+  if(DivCleaning) Run_Exceptioon("Divergence cleaning is not available with Variable resolution execution.");
 }
 
 //==============================================================================
@@ -237,9 +235,7 @@ void JSphGpuSingle_VRes::ComputeStepBuffer(double dt,std::vector<JMatrix4d> mat,
       if(BoundNor_g)    BoundNor_g  ->CuMemsetOffset(Np,0,newnp);
       if(FSType_g)      FSType_g    ->CuMemsetOffset(Np,0,newnp);
       if(ShiftVel_g)    ShiftVel_g  ->CuMemsetOffset(Np,0,newnp);
-      #ifdef AVAILABLE_DIVCLEAN
-      if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp);
-      #endif
+      if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp); //<vs_divclean>
       Np+=newnp; 
       TotalNp+=newnp;
       IdMax=unsigned(TotalNp-1);

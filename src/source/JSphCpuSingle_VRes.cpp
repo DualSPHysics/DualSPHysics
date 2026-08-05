@@ -105,9 +105,7 @@ void JSphCpuSingle_VRes::AddWarningVRes(){
    if(TKernel==KERNEL_WendlandC6)Run_Exceptioon("WendlandC6 Kernel is not available with Variable resolution execution.");
    if(TStep==STEP_Verlet) Run_Exceptioon("Verlet Time Integration is not available with Variable resolution execution.");
    if(Shifting)Log->PrintWarning("Shifting==4 is recommended with Variable resolution execution.");
-   #ifdef AVAILABLE_DIVCLEAN
    if(DivCleaning) Run_Exceptioon("Divergence cleaning is not available with Variable resolution execution.");
-   #endif
 }
 
 //==============================================================================
@@ -203,13 +201,11 @@ void JSphCpuSingle_VRes::ComputeStepBuffer(double dt,std::vector<JMatrix4d> mat,
     }
 
     if(newnp){      
-      if(SpsTauRho2_c)  SpsTauRho2_c->MemsetOffset(Np,0,newnp);
-      if(BoundNor_c)    BoundNor_c->MemsetOffset(Np,0,newnp);
-      if(FSType_c)      FSType_c->MemsetOffset(Np,0,newnp);
-      if(ShiftVel_c)    ShiftVel_c->MemsetOffset(Np,0,newnp);
-      #ifdef AVAILABLE_DIVCLEAN
-      if(PsiClean_c)PsiClean_c->MemsetOffset(Np,0,newnp);
-      #endif
+      if(SpsTauRho2_c)SpsTauRho2_c->MemsetOffset(Np,0,newnp);
+      if(BoundNor_c)  BoundNor_c->MemsetOffset(Np,0,newnp);
+      if(FSType_c)    FSType_c->MemsetOffset(Np,0,newnp);
+      if(ShiftVel_c)  ShiftVel_c->MemsetOffset(Np,0,newnp);
+      if(PsiClean_c)  PsiClean_c->MemsetOffset(Np,0,newnp);
       Np+=newnp; 
       TotalNp+=newnp;
       IdMax=unsigned(TotalNp-1);

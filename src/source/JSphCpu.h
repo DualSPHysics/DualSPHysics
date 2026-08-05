@@ -58,8 +58,6 @@ typedef struct{
   tfloat4*        shiftvel;     //<vs_advshift>
   const float*    psiclean;     //<vs_divclean> 
   float*          psicleanrhs;  //<vs_divclean>
-  float           divcleankp;   //<vs_divclean>
-  bool            divclean;     //<vs_divclean> 
 }stinterparmsc;
 
 ///Collects parameters for particle interaction on CPU.
@@ -78,7 +76,6 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
   ,tsymatrix3f* spstaurho2,tsymatrix3f* sps2strain
   ,unsigned* fstype,tfloat4* shiftvel        //<vs_advshift>
   ,const float* psiclean,float* psicleanrhs  //<vs_divclean>
-  ,float divcleankp,bool divclean            //<vs_divclean>
 )
 {
   stinterparmsc d={np,npb,npbok,(np-npb)
@@ -94,7 +91,6 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
     ,spstaurho2,sps2strain
     ,fstype,shiftvel        //<vs_advshift>
     ,psiclean,psicleanrhs   //<vs_divclean>
-    ,divcleankp,divclean    //<vs_divclean>
   };
   return(d);
 }
@@ -103,7 +99,6 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
 ///Structure to collect interaction results.
 typedef struct{
   float viscdt;
-  float cspsiclean;    //<vs_divclean>
 }StInterResultc;
 
 
@@ -270,7 +265,7 @@ protected:
     ,TpShifting shiftmode,tfloat4* shiftposfs
     ,unsigned* fstype,tfloat4* shiftvel,tmatrix3d* lcorr               //<vs_advshift>
     ,float* fstresh,tfloat3* presssym,tfloat3* pressasym,float* pou    //<vs_advshift>
-    ,const float* psiclean,float* psicleanrhs,float& cspsiclean)const; //<vs_divclean>
+    ,const float* psiclean,float* psicleanrhs)const;   //<vs_divclean>
 
   void InteractionForcesDEM(unsigned nfloat,StDivDataCpu divdata,const unsigned* dcell
     ,const unsigned* ftridp,const StDemData* demobjs
@@ -399,6 +394,7 @@ protected:
 
   void ComputeSymplecticPre(double dt);
   void ComputeSymplecticCorr(double dt);
+  void PsiComputeSymplectic(bool predictor,double dt); //<vs_divclean>
 
   double DtVariable(bool final);
 
@@ -470,12 +466,14 @@ protected:
   //<vs_flexstruc_end>
 
   //<vs_staggerfsi_ini>
+  #ifndef DISABLE_STAGGERFSI
   void ComputeVerlet_Fluid(double dt);
   void ComputeVerlet_Structure(double dt);
   void ComputeSymplecticPre_Fluid(double dt);
   void ComputeSymplecticCorr_Fluid(double dt);
   void ComputeSymplecticPre_Structure(double dt);
   void ComputeSymplecticCorr_Structure(double dt);
+  #endif //DISABLE_STAGGERFSI
   //<vs_staggerfsi_end>
 
 public:

@@ -72,10 +72,14 @@ public:
   double DDTValueTRamp;   ///<Total time of initial ramp for DDT value (default=0)  //<vs_ddramp>
   double DDTValueTMax;    ///<Time of maximum DDT value (default=0)                 //<vs_ddramp>
   double DDTValueMax;     ///<Maximum DDT value for initial ramp (default=0)        //<vs_ddramp>
+  float DivCleanKp;       ///<Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0). //<vs_divclean>
   int Shifting;           ///<Shifting mode -1:no defined, 0:none, 1:nobound, 2:nofixed, 3:full
   bool ShiftAdvALE;       ///<Arbitrarian Eulerian-Lagrangian for Advanced shifting. //<vs_advshift>
   bool ShiftAdvNCP;       ///<Non conservative pressure for Advanced shifting.       //<vs_advshift>
-  bool Sv_Binx,Sv_Info,Sv_Csv,Sv_Vtk;
+  bool Sv_Binx;
+  bool Sv_Info;
+  bool Sv_Csv;
+  bool Sv_Vtk;
   bool SvNormals; ///<Saves normals VTK each PART (default=0).
   bool SvRes;
   bool SvTimers;

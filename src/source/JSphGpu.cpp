@@ -210,7 +210,6 @@ void JSphGpu::InitVars(){
   PsiClean_g=NULL;       //<vs_divclean>
   PsiCleanPre_g=NULL;    //<vs_divclean>
   PsiCleanRhs_g=NULL;    //<vs_divclean>
-  CsPsiClean_g=NULL;     //<vs_divclean>
   CsPsiCleanMax=0;       //<vs_divclean>
   
   FreeGpuMemoryParticles();
@@ -417,7 +416,6 @@ void JSphGpu::FreeGpuMemoryParticles(){
   delete PsiClean_g;    PsiClean_g=NULL;    //<vs_divclean>
   delete PsiCleanPre_g; PsiCleanPre_g=NULL; //<vs_divclean>
   delete PsiCleanRhs_g; PsiCleanRhs_g=NULL; //<vs_divclean>
-  delete CsPsiClean_g;  CsPsiClean_g=NULL;  //<vs_divclean>
 
   //-Free GPU memory for array objects.
   GpuParticlesSize=0;
@@ -498,7 +496,6 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
     PsiClean_g    =new agfloat("PhiClean_g"   ,Arrays_Gpu,true);
     PsiCleanPre_g =new agfloat("PhiCleanPre_g",Arrays_Gpu,false);
     PsiCleanRhs_g =new agfloat("PhiCleanRhs_g",Arrays_Gpu,false);
-    CsPsiClean_g  =new agfloat("CsPhiClean_g" ,Arrays_Gpu,false); 
   }
   //<vs_divclean_end>
 
@@ -585,7 +582,7 @@ void JSphGpu::GetConstantData(StCteInteraction& ctes)const{
   //-Copies constants for other kernels.
   if(TKernel==KERNEL_WendlandC6)SetCtegKerWendlandC6(ctes,KWendC6);
   //-Set values for density and pressure.
-  SetCtegRho(ctes,RhopZero,1.f/RhopZero,Gamma,float(Cs0),CteB);
+  SetCtegRho(ctes,RhopZero,1.f/RhopZero,Gamma,float(Cs0),CteB,DivCleanKp);
   //-Set values for DDT.
   SetCtegDdt(ctes,DDTkh,DDTgz);
   //-Set values on formulation options.
@@ -751,7 +748,7 @@ void JSphGpu::GetKernelsInfo(StBlockSizes& blocksizes,StKerInfo& kerinfo)const{
         ,NULL                   //<vs_m2dbc>
         ,NULL,NULL
         ,NULL,NULL              //<vs_advshift>
-        ,NULL,NULL,NULL,0,DivCleaning //<vs_divclean>
+        ,NULL,NULL              //<vs_divclean>
         ,NULL,&kerinfo);
     
       //-Get kernels info of Interaction_Forces().
@@ -941,9 +938,7 @@ void JSphGpu::PreInteraction_Forces(TpInterStep interstep){
   //<vs_divclean_ini>
   if(DivCleaning){
     PsiCleanRhs_g->Reserve(); 
-    CsPsiClean_g->Reserve();
     PsiCleanRhs_g->CuMemset(0,Np);
-    CsPsiClean_g->CuMemset(0,Np);
     CsPsiCleanMax=0;
   }  
   //<vs_divclean_end>
@@ -1009,7 +1004,6 @@ void JSphGpu::PosInteraction_Forces(){
   if(FSMinDist_g)FSMinDist_g->Free();     //<vs_advshift>
   if(FSNormal_g)FSNormal_g->Free();       //<vs_advshift>
   if(PsiCleanRhs_g)PsiCleanRhs_g->Free(); //<vs_divclean>
-  if(CsPsiClean_g)CsPsiClean_g->Free() ;  //<vs_divclean>
 }
 
 //==============================================================================
@@ -1078,6 +1072,9 @@ void JSphGpu::ComputeVerlet(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticPre(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
+  //-Update divergence cleaning values using Symplectic-Predictor. //<vs_divclean>
+  if(DivCleaning)PsiComputeSymplectic(true,dt);                    //<vs_divclean>
+
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
   const bool inout=(InOut!=NULL);
@@ -1085,12 +1082,10 @@ void JSphGpu::ComputeSymplecticPre(double dt){
   PosxyPre_g->Reserve();
   PoszPre_g->Reserve();
   VelrhoPre_g->Reserve();
-  if(DivCleaning)PsiCleanPre_g->Reserve();  //<vs_divclean>
   //-Move current data to PRE variables for calculating the new data.
   PosxyPre_g->SwapPtr(Posxy_g);   //- PosxyPre_g[]   <= Posxy_g[]
   PoszPre_g->SwapPtr(Posz_g);     //- PoszPre_g[]    <= Posz_g[]
   VelrhoPre_g->SwapPtr(Velrho_g); //- VelrhoPre_g[]  <= Velrho_g[]
-  if(DivCleaning)PsiCleanPre_g->SwapPtr(PsiClean_g); //-PhiCleanPre[]<= PhiClean_g[] //<vs_divclean>
   //-Allocate memory to compute the diplacement.
   agdouble2 movxyg("movxyg",Arrays_Gpu,true);
   agdouble  movzg("movzg",Arrays_Gpu,true);
@@ -1101,8 +1096,7 @@ void JSphGpu::ComputeSymplecticPre(double dt){
   cusphs::ComputeStepSymplecticPre(WithFloating,shift,inout,mdbc2x,Np,Npb
     ,VelrhoPre_g->cptr(),boundmodx,Ar_g->cptr(),Ace_g->cptr(),ShiftPosfs_g->cptr()
     ,indirvel,dt05,RhopZero,RhopOutMin,RhopOutMax,Gravity
-    ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
-    ,AG_PTR(PsiClean_g),AG_CPTR(PsiCleanPre_g),AG_CPTR(PsiCleanRhs_g),DivCleaning,NULL);  //<vs_divclean>
+    ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr(),NULL);
 
   //-Applies displacement to non-periodic fluid particles.
   cusph::ComputeStepPos2(PeriActive,WithFloating,Np,Npb
@@ -1134,6 +1128,9 @@ void JSphGpu::ComputeSymplecticPre(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
+  //-Update divergence cleaning values using Symplectic-Predictor. //<vs_divclean>
+  if(DivCleaning)PsiComputeSymplectic(false,dt);                   //<vs_divclean>
+
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(ShiftingMode!=SHIFT_None);
   const bool inout=(InOut!=NULL);
@@ -1152,9 +1149,7 @@ void JSphGpu::ComputeSymplecticCorr(double dt){
     ,VelrhoPre_g->cptr(),boundmodx,Ar_g->cptr(),Ace_g->cptr()
     ,ShiftPosfs_g->cptr(),indirvel,nopenshift,shiftvel
     ,dt05,dt,RhopZero,RhopOutMin,RhopOutMax,Gravity
-    ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
-    ,AG_PTR(PsiClean_g),AG_CPTR(PsiCleanPre_g),AG_CPTR(PsiCleanRhs_g),DivCleaning //<vs_divclean>
-    ,NULL);
+    ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr(),NULL);
 
   //-Applies displacement to non-periodic fluid particles.
   cusph::ComputeStepPos2(PeriActive,WithFloating,Np,Npb
@@ -1182,9 +1177,30 @@ void JSphGpu::ComputeSymplecticCorr(double dt){
   PosxyPre_g->Free();
   PoszPre_g->Free();
   VelrhoPre_g->Free();
-  if(DivCleaning)PsiCleanPre_g->Free();  //<vs_divclean>
   Timersg->TmStop(TMG_SuComputeStep,true);
 }
+
+//<vs_divclean_ini>
+//==============================================================================
+/// Update values for divergence cleaning model using Symplectic (predictor & corrector).
+/// Actualiza los valores del modelo de limpieza de divergencia usando Symplectic.
+//==============================================================================
+void JSphGpu::PsiComputeSymplectic(bool predictor,double dt){
+  if(predictor){
+    //-Assign memory to PRE variables.
+    PsiCleanPre_g->Reserve();
+    //-Move current data to PRE variables for calculating the new data.
+    PsiCleanPre_g->SwapPtr(PsiClean_g);
+  }
+  //-Compute updated values for fluid particles.
+  const double dtm=dt*.5;
+  cusphs::PsiComputeStepSymplectic(WithFloating,Np-Npb,Npb,dtm,Code_g->cptr()
+    ,AG_CPTR(PsiCleanPre_g),AG_CPTR(PsiCleanRhs_g),AG_PTR(PsiClean_g),NULL);
+
+  //-Free memory assigned to PRE variables in predictor step.
+  if(!predictor)PsiCleanPre_g->Free();
+}
+//<vs_divclean_end>
 
 //==============================================================================
 /// Computes the variable Dt.
@@ -1757,6 +1773,7 @@ void JSphGpu::DgSaveVtkParticlesGpuMultiRes(std::string filename,int numfile,uns
 #endif  //<vs_vrres_end>
 
 //<vs_staggerfsi_ini>
+#ifndef DISABLE_STAGGERFSI
 //==============================================================================
 /// Updates fluid particles according to forces and dt using Verlet.
 /// Actualizacion de particulas segun fuerzas y dt usando Verlet.
@@ -1835,13 +1852,12 @@ void JSphGpu::ComputeVerlet_Structure(double dt){
   Timersg->TmStop(TMG_SuComputeStep,true);
 }
 
-
-
 //==============================================================================
 /// Updates fluid particles according to forces and dt using Symplectic-Predictor.
 /// Actualizacion de fluido particulas segun fuerzas y dt usando Symplectic-Predictor.
 //==============================================================================
 void JSphGpu::ComputeSymplecticPre_Fluid(double dt){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
@@ -1885,6 +1901,7 @@ void JSphGpu::ComputeSymplecticPre_Fluid(double dt){
 /// Actualizacion de fluido particulas segun fuerzas y dt usando Symplectic-Corrector.
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr_Fluid(double dt){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(ShiftingMode!=SHIFT_None);
@@ -1923,9 +1940,10 @@ void JSphGpu::ComputeSymplecticCorr_Fluid(double dt){
 
 //==============================================================================
 /// Updates structure particles according to forces and dt using Symplectic-Predictor.
-/// Actualiza las part�culas de estructura de acuerdo a las fuerzas y dt utilizando el corrector simpl�ctico.
+/// Actualiza las particulas de estructura de acuerdo a las fuerzas y dt utilizando el Symplectic-Predictor.
 //==============================================================================
 void JSphGpu::ComputeSymplecticPre_Structure(double dt){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool mdbc2=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
@@ -1972,9 +1990,10 @@ void JSphGpu::ComputeSymplecticPre_Structure(double dt){
 
 //==============================================================================
 /// Updates structure particles according to forces and dt using Symplectic-Corrector.
-/// Actualiza las part�culas de estructura de acuerdo a las fuerzas y dt utilizando el corrector simpl�ctico.
+/// Actualiza las particulas de estructura de acuerdo a las fuerzas y dt utilizando el Symplectic-Corrector.
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr_Structure(double dt){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool mdbc2=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(ShiftingMode!=SHIFT_None);
@@ -2009,6 +2028,8 @@ void JSphGpu::ComputeSymplecticCorr_Structure(double dt){
   VelrhoPre_g->Free();
   if(DivCleaning)PsiCleanPre_g->Free();  //<vs_divclean>
   Timersg->TmStop(TMG_SuComputeStep,true);
-}//<vs_staggerfsi_end>
+}
+#endif //DISABLE_STAGGERFSI
+//<vs_staggerfsi_end>
 
 

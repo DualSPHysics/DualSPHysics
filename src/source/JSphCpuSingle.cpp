@@ -50,6 +50,7 @@
 #include "JDsRestartSave.h"
 #include "JDsOutputParts.h" //<vs_outpaarts>
 #include "JSpVtkData.h"
+#include "JSaveCsv2.h"
 
 #include <climits>
 
@@ -541,19 +542,17 @@ void JSphCpuSingle::RunCellDivide(bool updateperiodic){
     if(MotionVel_c || MotionAce_c){ //<vs_m2dbc_ini>
       CellDivSingle->SortArray(MotionVel_c->ptr());
       CellDivSingle->SortArray(MotionAce_c->ptr());
-    } //<vs_m2dbc_end>
+    }//<vs_m2dbc_end>
   }
   if(ShiftingAdv){ //<vs_advshift_ini>
     CellDivSingle->SortArray(FSType_c->ptr());
     CellDivSingle->SortArray(ShiftVel_c->ptr());
-  } //<vs_advshift_end>
+  }//<vs_advshift_end>
   if(FlexStruc&&FlexStrucRidpc)CellDivSingle->UpdateIndices(CaseNflexstruc,FlexStrucRidpc); //<vs_flexstruc>
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-    if(DivCleaning){
-      CellDivSingle->SortArray(PsiClean_c->ptr());
-      if(PsiCleanPre_c->Active())CellDivSingle->SortArray(PsiCleanPre_c->ptr());
-    }
-  #endif                     //<vs_divclean_end>
+  if(DivCleaning){ //<vs_divclean_ini>
+    CellDivSingle->SortArray(PsiClean_c->ptr());
+    if(PsiCleanPre_c->Active())CellDivSingle->SortArray(PsiCleanPre_c->ptr());
+  }//<vs_divclean_end>
 
   //-Collect divide data. | Recupera datos del divide.
   Np=CellDivSingle->GetNpFinal();
@@ -694,11 +693,9 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
     ,AC_PTR(SpsTauRho2_c),AC_PTR(Sps2Strain_c)
     ,AC_PTR(FSType_c),AC_PTR(ShiftVel_c)        //<vs_advshift>
     ,AC_CPTR(PsiClean_c),AC_PTR(PsiCleanRhs_c)  //<vs_divclean>
-    ,DivCleanKp,DivCleaning                     //<vs_divclean>
   );
   StInterResultc res;
   res.viscdt=0;
-  res.cspsiclean=0; //<vs_divclean>
   JSphCpu::Interaction_Forces_ct(parms,res);
 
   //<vs_flexstruc_ini>
@@ -733,12 +730,10 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
 
   //-Calculates maximum value of ViscDt.
   ViscDtMax=res.viscdt;
-
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-  CsPsiCleanMax=res.cspsiclean;
-  #endif                     //<vs_divclean_end>
   //-Calculates maximum value of Ace (periodic particles are ignored).
   AceMax=ComputeAceMax();
+  //-Calculates maximum value of Divergence cleaning correction. //<vs_divclean>
+  if(DivCleaning)CsPsiCleanMax=PsiComputeMax();                  //<vs_divclean>
 
   InterNum++;
   Timersc->TmStop(TMC_CfForces);
@@ -778,7 +773,6 @@ void JSphCpuSingle::MdbcBoundCorrection(TpInterStep interstep){
     Timersc->TmStop(TMC_CfPreMDBC);
   }
 }
-
 
 //==============================================================================
 /// Returns maximum value of ace (modulus), periodic and inout particles must be ignored.
@@ -847,6 +841,81 @@ template<bool checkcode> double JSphCpuSingle::ComputeAceMaxOmp(unsigned np
   #endif
   return(acemax);
 }
+
+//<vs_divclean_ini>
+//==============================================================================
+/// Returns maximum psiclean value computed from press/rho of normal fluid particles.
+/// Devuelve el valor maximo de psiclean calculado con press/rho de fluido normal.
+//==============================================================================
+float JSphCpuSingle::PsiComputeMax()const{
+  const bool check=(PeriActive!=0 || WithFloating);
+  const unsigned pini=Npb;
+  const unsigned n=Np-pini;
+  const typecode* code=(check? Code_c->cptr()+pini: NULL);
+  const float maxcspsiclean=PsiComputeMaxOmp(n,code,Velrho_c->cptr()+pini
+    ,Press_c->cptr()+pini);
+  return(maxcspsiclean);
+}
+
+//==============================================================================
+/// Returns maximum value of press/rho using OpenMP (only normal fluid particles).
+/// Devuelve el valor maximo press/rho usando OpenMP (solo particulas de fluido normales).
+//==============================================================================
+float JSphCpuSingle::PsiComputeMaxOmp(unsigned nf,const typecode* code
+  ,const tfloat4* velrho,const float* press)const
+{
+  float maxcspsiclean=0;
+  #ifdef OMP_USE
+    if(nf>OMP_LIMIT_COMPUTELIGHT){
+      const int n=int(nf);
+      if(n<0)Run_Exceptioon("Number of values is too big.");
+      float vmax=0;
+      #pragma omp parallel 
+      {
+        float vmaxth=0;
+        #pragma omp for nowait
+        for(int p=0;p<n;++p){
+          const typecode rcod=(code? code[p]: 0);
+          if(!code || (CODE_IsNormal(rcod) && CODE_IsFluid(rcod))){
+            const float cs1=DivCleanKp*sqrt(fabs(press[p]/velrho[p].w));
+            if(vmaxth<cs1)vmaxth=cs1;
+          }
+        }
+        #pragma omp critical 
+        {
+          if(vmax<vmaxth)vmax=vmaxth;
+        }
+      }
+      //-Saves result.
+      maxcspsiclean=vmax;
+    }
+    else if(nf)maxcspsiclean=PsiComputeMaxSeq(nf,code,velrho,press);
+  #else
+    if(nf)maxcspsiclean=PsiComputeMaxSeq(nf,code,velrho,press);
+  #endif
+  return(maxcspsiclean);
+}
+
+//==============================================================================
+/// Returns maximum value of press/rho (only normal fluid particles).
+/// Devuelve el valor maximo press/rho (solo particulas de fluido normales).
+//==============================================================================
+float JSphCpuSingle::PsiComputeMaxSeq(unsigned nf,const typecode* code
+  ,const tfloat4* velrho,const float* press)const
+{
+  float maxcspsiclean=0;
+  const int n=int(nf);
+  if(n<0)Run_Exceptioon("Number of values is too big.");
+  for(int p=0;p<n;++p){
+    const typecode rcod=(code? code[p]: 0);
+    if(!code || (CODE_IsNormal(rcod) && CODE_IsFluid(rcod))){
+      const float cs1=DivCleanKp*sqrt(fabs(press[p]/velrho[p].w));
+      maxcspsiclean=max(maxcspsiclean,cs1);
+    }
+  }
+  return(maxcspsiclean);
+}
+//<vs_divclean_end>
 
 //<vs_ddramp_ini>
 //==============================================================================
@@ -1459,11 +1528,13 @@ void JSphCpuSingle::RunMotionFea(double dt){
 //<vs_chronofea_end>
 
 //<vs_staggerfsi_ini>
+#ifndef DISABLE_STAGGERFSI
 //==============================================================================
 /// Interaction for structure particle force computation.
 /// Interaccion para el calculo de fuerzas de particulas de estructura.
 //==============================================================================
 void JSphCpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   tfloat3* dengradcorr=NULL;
 
   Timersc->TmStart(TMC_CfForces);
@@ -1499,6 +1570,7 @@ void JSphCpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
 /// Interaccion para el calculo de fuerzas de particulas de fluido.
 //==============================================================================
 void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   tfloat3* dengradcorr=NULL;
   Timersc->TmStart(TMC_CfForces);
   //-Interaction of Fluid-Fluid/Bound & Bound-Fluid (forces and DEM).
@@ -1554,9 +1626,9 @@ void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
   //-Calculates maximum value of ViscDt.
   ViscDtMax=res.viscdt;
 
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+  //<vs_divclean_ini>
   CsPsiCleanMax=res.cspsiclean;
-  #endif                     //<vs_divclean_end>
+  //<vs_divclean_end>
   //-Calculates maximum value of Ace (periodic particles are ignored).
   AceMax=ComputeAceMax();
   InterNum++;
@@ -1571,6 +1643,7 @@ void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
 /// calculadas en la interaccion usando Verlet.
 //==============================================================================
 double JSphCpuSingle::ComputeStep_Ver_Stag(){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   //-Fluid part
   //----------------------
   InterStep=INTERSTEP_Verlet;
@@ -1624,6 +1697,7 @@ double JSphCpuSingle::ComputeStep_Ver_Stag(){
 /// calculadas en la interaccion usando Symplectic.
 //==============================================================================
 double JSphCpuSingle::ComputeStep_Sym_Stag(){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   //-Calculate the number of sub-iterations and remaining time
   const double dt_flex = CFLnumber*(FlexStrucDtMax?double(KernelH)/FlexStrucDtMax:SymplecticDtPre);
   const double dt=SymplecticDtPre;
@@ -1702,5 +1776,6 @@ double JSphCpuSingle::ComputeStep_Sym_Stag(){
 
   return(dt);
 }
+#endif //DISABLE_STAGGERFSI
 //<vs_staggerfsi_end>
 

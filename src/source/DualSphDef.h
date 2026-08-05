@@ -38,12 +38,11 @@
 //------------------------------------------------------------
 
 
-//-Enable/Disable compilation of formulations.
+//-Enable/Disable compilation of formulations for fast compilation.
 //#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 
 #define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels (by default).
-
-#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclean. //<vs_divclean>
+#define DISABLE_STAGGERFSI  ///<Disable compilation of staggerfsi code. //<vs_staggerfsi>
 
 //#define DISABLE_TIMERS     ///<Compiles without timers. | Compilado sin timers.
 //#define DISABLE_BSMODES    ///<compiles without advanced BlockSize modes.

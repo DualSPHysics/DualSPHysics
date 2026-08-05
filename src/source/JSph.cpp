@@ -279,9 +279,9 @@ void JSph::InitVars(){
   FtIgnoreRadius=false;
   WithFloating=false;
 
-  FlexStrucCount=0; //<vs_flexstruc>
-  FlexStrucCs0=0;   //<vs_flexstruc>
-  StaggerDtFsi=0;   //<vs_staggerfsi>
+  FlexStrucCount=0;   //<vs_flexstruc>
+  FlexStrucCs0=0;     //<vs_flexstruc>
+  StaggerDtFsi=false; //<vs_staggerfsi>
 
   DivCleaning=false;  //<vs_divclean>
   DivCleanKp=0;       //<vs_divclean>
@@ -888,19 +888,12 @@ void JSph::LoadConfigParameters(const JXml* cxml){
       ShiftingAdv->ConfigBasic(shiftcoef,aleform,ncpress);
     } //<vs_advshift_end>
   }
-
-  //<vs_divclean_ini>
-  //Divergence cleaning configuration.
+  
+  //Divergence cleaning configuration. //<vs_divclean_ini>
   if(eparms.Exists("DivCleanKp")){
-    #ifndef AVAILABLE_DIVCLEAN
-      Run_Exceptioon("Divergence cleaning is not available in the current compilation.");
-    #else
-      DivCleanKp=(eparms.GetValueFloat("DivCleanKp",true,0));
-      DivCleaning=(DivCleanKp>0);
-      if(DivCleaning && TStep==STEP_Verlet)Run_Exceptioon("Divergence cleaning is not available with Verlet time integrator.");
-    #endif
-  }
-  //<vs_divclean_end>
+    DivCleanKp=(eparms.GetValueFloat("DivCleanKp",true,0));
+    DivCleaning=(DivCleanKp>0);
+  } //<vs_divclean_end>
 
   WrnPartsOut=(eparms.GetValueInt("WrnPartsOut",true,1)!=0);
   FtPause=eparms.GetValueFloat("FtPause",true,0);
@@ -1071,7 +1064,13 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
   if((Gravity.x!=0 || Gravity.y!=0) && TDensity==DDT_Fourt){
     Log->PrintWarning("Gravity.x or Gravity.y is not zero, but only gravity.z is used in Fourtakas DDT approach.");
   }
-  
+
+  //-Divergence Cleaning configuration. //<vs_divclean_ini>
+  if(cfg->DivCleanKp>=0){
+    DivCleanKp=cfg->DivCleanKp;
+    DivCleaning=(DivCleanKp>0);
+  } //<vs_divclean_end>
+
   //-Shifting configuration.
   if(cfg->Shifting>=0){
     TpShifting shiftmode=SHIFT_None;
@@ -1132,6 +1131,13 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
   if(!RhopOut){ RhopOutMin=-FLT_MAX; RhopOutMax=FLT_MAX; }
   if(RhopZero<RhopOutMin || RhopZero>RhopOutMax)Run_Exceptioon(fun::PrintStr(
     "The reference density value %f is outside the defined limits [%f,%f].",RhopZero,RhopOutMin,RhopOutMax));
+
+  //-Checks divergence cleaning compatibility. //<vs_divclean_ini>
+  if(DivCleaning && TStep==STEP_Verlet)Run_Exceptioon("Divergence cleaning is not available with Verlet time integrator.");
+  if(DivCleaning && PeriActive)Run_Exceptioon("Divergence cleaning is not available with periodic open boundaries.");
+  if(DivCleaning && Mgpu)Run_Exceptioon("Divergence cleaning is not yet supported by Multi-GPU executions."); //<vs_mggpu>
+  //<vs_divclean_end>
+
   //-Shows the collected warnings by cfg object.
   if(!cfg->Warnings.empty()){
     for(unsigned c=0;c<unsigned(cfg->Warnings.size());c++)
@@ -1792,14 +1798,9 @@ void JSph::VisuConfig(){
     ConfigInfo=ConfigInfo+cinfo;
   }
   
-  #ifdef AVAILABLE_DIVCLEAN   //<vs_divclean_ini>
-  if(DivCleaning){
-    Log->Print(fun::VarStr("Div Cleaning","true"));
-    Log->Print(fun::VarStr(" Div Cleaning Kp",DivCleanKp));
-  }else{
-    Log->Print(fun::VarStr("Div Cleaning","false"));
-  }
-  #endif                      //<vs_divclean_end>
+  //-Divergence Cleaning.                                            //<vs_divclean>
+  if(DivCleaning)Log->Printf("DivCleaning=True (Kp=%g)",DivCleanKp); //<vs_divclean>
+  else Log->Print(fun::VarStr("DivCleaning",false));                 //<vs_divclean>
   //-Shifting.
   if(Shifting){
     Shifting->VisuConfig();

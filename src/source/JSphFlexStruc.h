@@ -51,7 +51,7 @@ private:
   float PoissRatio;                 ///<Poisson ratio.
   TpConstitModel ConstitModel;      ///<Constitutive model.
   float HgFactor;                   ///<Hourglass correction factor. 
-  bool  StaggerDtFSI;				///<Staggered timestep for fluid and structure. //<vs_staggerfsi>
+  bool  StaggerDtFSI;				        ///<Staggered timestep for fluid and structure. //<vs_staggerfsi>
 
   tmatrix6f ConstitMatrix;          ///<Constitutive matrix.
 

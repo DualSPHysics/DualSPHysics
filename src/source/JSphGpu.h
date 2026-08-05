@@ -189,7 +189,6 @@ protected:
   agfloat*  PsiClean_g;       ///<Scalar value for divergence cleaning model.
   agfloat*  PsiCleanPre_g;    ///<Sympletic: in order to keep predictor values.
   agfloat*  PsiCleanRhs_g;    ///<Sum of Phi value for divergence cleaning.
-  agfloat*  CsPsiClean_g;     ///<Local Speed of sound.
   float     CsPsiCleanMax;    ///<Max value of the local speed of sound for stability condition.
   //<vs_divclean_end>
 
@@ -249,6 +248,8 @@ protected:
   void ComputeVerlet(double dt);
   void ComputeSymplecticPre(double dt);
   void ComputeSymplecticCorr(double dt);
+  void PsiComputeSymplectic(bool predictor,double dt); //<vs_divclean>
+
   double DtVariable(bool final);
 
   void RunShifting(double dt);
@@ -297,14 +298,18 @@ public:
     ,std::string head,const tfloat3* pos=NULL,const unsigned* idp=NULL
     ,const tfloat3* vel=NULL,const float* rho=NULL,const tfloat4* pospres=NULL
     ,const tfloat4* velrho=NULL);
-  //<vs_staggerfsi_ini>
+
+//<vs_staggerfsi_ini>
+#ifndef DISABLE_STAGGERFSI
   void ComputeSymplecticPre_Fluid(double dt);
   void ComputeSymplecticCorr_Fluid(double dt);
   void ComputeSymplecticPre_Structure(double dt);
   void ComputeSymplecticCorr_Structure(double dt);
   void ComputeVerlet_Fluid(double dt);
   void ComputeVerlet_Structure(double dt);
-  //<vs_staggerfsi_end>
+#endif //DISABLE_STAGGERFSI
+//<vs_staggerfsi_end>
+
 #ifdef _WITHMR //<vs_vrres_ini>
   void DgSaveVtkParticlesGpuMultiRes(std::string filename,int numfile,unsigned pini,unsigned pfin,const double2 *posxyg
   ,const double *poszg,const typecode *codeg,const unsigned *idpg,const float4 *velrhopg, const double* rcond=NULL,const float4 *shiftposg=NULL)const;
