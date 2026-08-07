@@ -490,15 +490,12 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
     FSNormal_g    =new agfloat3 ("FSNormal_g" ,Arrays_Gpu,false);  //-NO INITIAL MEMORY.
     FSMinDist_g   =new agfloat  ("FSMinDist_g",Arrays_Gpu,false);  //-NO INITIAL MEMORY.
   }//<vs_advshift_end>
-
-  //<vs_divclean_ini>
+  //-Arrays for Divergence cleaning model. //<vs_divclean_ini>
   if(DivCleaning){
     PsiClean_g    =new agfloat("PhiClean_g"   ,Arrays_Gpu,true);
-    PsiCleanPre_g =new agfloat("PhiCleanPre_g",Arrays_Gpu,false);
-    PsiCleanRhs_g =new agfloat("PhiCleanRhs_g",Arrays_Gpu,false);
-  }
-  //<vs_divclean_end>
-
+    PsiCleanPre_g =new agfloat("PhiCleanPre_g",Arrays_Gpu,false); //-NO INITIAL MEMORY.
+    PsiCleanRhs_g =new agfloat("PhiCleanRhs_g",Arrays_Gpu,false); //-NO INITIAL MEMORY.
+  }//<vs_divclean_end>
   //-Check CUDA errors.
   Check_CudaErroor("Failed GPU memory allocation.");
 }

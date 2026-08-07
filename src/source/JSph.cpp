@@ -205,6 +205,8 @@ void JSph::InitVars(){
   TTurb=TRB_None;
   TDensity=DDT_None; DDTValue=0; DDTArray=false;
   DDTRamp=TDouble3(0); //<vs_ddramp>
+  DivCleaning=false;   //<vs_divclean>
+  DivCleanKp=0;        //<vs_divclean>
   ShiftingMode=(Shifting? Shifting->GetShiftMode(): SHIFT_None);
   Visco=0; ViscoBoundFactor=1;
   TBoundary=BC_DBC;

@@ -289,14 +289,12 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
     FSNormal_c  =new acfloat3   ("FSNormalc" ,Arrays_Cpu,false); //-NO INITIAL MEMORY.
     FSMinDist_c =new acfloat    ("FSMinDistc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   }//<vs_advshift_end>
-
-  //<vs_divclean_ini>
+  //-Arrays for Divergence cleaning model. //<vs_divclean_ini>
   if(DivCleaning){
     PsiClean_c    =new acfloat("PhiClean_c"   ,Arrays_Cpu,true);
-    PsiCleanPre_c =new acfloat("PhiCleanPre_c",Arrays_Cpu,false);
-    PsiCleanRhs_c =new acfloat("PhiCleanRhs_c",Arrays_Cpu,false);
-  }
-  //<vs_divclean_end>
+    PsiCleanPre_c =new acfloat("PhiCleanPre_c",Arrays_Cpu,false); //-NO INITIAL MEMORY.
+    PsiCleanRhs_c =new acfloat("PhiCleanRhs_c",Arrays_Cpu,false); //-NO INITIAL MEMORY.
+  }//<vs_divclean_end>
 
   ////-Shows the allocated memory.
   //PrintSizeNp(CpuParticlesSize,MemCpuParticles,0);
