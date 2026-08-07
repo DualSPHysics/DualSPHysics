@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by I. Martinez-Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -43,8 +43,8 @@ class Line;
 #endif // !PI
 
 static bool Debug=false;  ///<Used to print output messages
-const std::string OutChannels="-pvUDtcbsf"; ///<Used to know output options for nodes of each line
-enum TpMagnitude { tension,force,velocity,position };
+const std::string OutChannels="-pvUDtcbsfdm"; ///<Used to know output options for nodes of each line
+enum TpMagnitude { tension,force,velocity,position,bending };
 enum TpConnection { fixed,vessel,connect};
 enum TpObject { line,connection };
 

@@ -43,6 +43,7 @@ typedef struct{
   float gamma;              ///<Politropic constant for water used in the state equation.
   float rhopzero;           ///<Reference density of the fluid [kg/m3].
   float ovrhopzero;         ///<ovrhopzero=1/RhopZero
+  float divcleankp;         ///<Kappa parameter for Divergence Cleaning model.
   float movlimit;
   float nopendp125p;        ///<Coefficient for No-Penetration mDBC ((1.25*dp)^2).
   float nopendp175;         ///<Coefficient for No-Penetration mDBC (1.75*dp).
@@ -60,8 +61,8 @@ typedef struct{
   unsigned axis;
   unsigned cellcode;
   double domposminx,domposminy,domposminz;  ///<Lower position limit of div-domain of the simulation.
-  //-Ctes. for Cubic Spline kernel.
-  float cubic_a1,cubic_a2,cubic_aa,cubic_a24,cubic_c1,cubic_d1,cubic_c2,cubic_odwdeltap;
+  //-Ctes. for WendlandC6 kernel.
+  float awc6,bwc6h;
 }StCteInteraction; 
 
 //==============================================================================
@@ -94,13 +95,14 @@ inline void SetCtegKsize(StCteInteraction& cte,float kernelh
 /// Set values for density and pressure.
 //==============================================================================
 inline void SetCtegRho(StCteInteraction& cte,float rhopzero,float ovrhopzero
-  ,float gamma,float cs0,float cteb)
+  ,float gamma,float cs0,float cteb,float divcleankp)
 {
   cte.rhopzero=rhopzero;
   cte.ovrhopzero=ovrhopzero;
   cte.gamma=gamma;
   cte.cs0=cs0;
   cte.cteb=cteb;
+  cte.divcleankp=divcleankp;
 }
 
 //==============================================================================
@@ -155,18 +157,6 @@ inline void SetCtegPeriodic(StCteInteraction& cte,byte pactive
 }
 
 //==============================================================================
-/// Set ctes. for Cubic Spline kernel.
-//==============================================================================
-inline void SetCtegKerCubic(StCteInteraction& cte
-  ,const fsph::StKCubicCte& cker)
-{
-  cte.cubic_a1=cker.a1; cte.cubic_a2=cker.a2;
-  cte.cubic_aa=cker.aa; cte.cubic_a24=cker.a24;
-  cte.cubic_c1=cker.c1; cte.cubic_c2=cker.c2;
-  cte.cubic_d1=cker.d1; cte.cubic_odwdeltap=cker.od_wdeltap;
-}
-
-//==============================================================================
 /// Set ctes. for Wendland kernel.
 //==============================================================================
 inline void SetCtegKerWendland(StCteInteraction& cte
@@ -174,6 +164,16 @@ inline void SetCtegKerWendland(StCteInteraction& cte
 {
   cte.awen =cker.awen;
   cte.bwenh=cker.bwenh;
+}
+
+//==============================================================================
+/// Set ctes. for WendlandC6 kernel.
+//==============================================================================
+inline void SetCtegKerWendlandC6(StCteInteraction& cte
+  ,const fsph::StKWendlandC6Cte& cker)
+{
+  cte.awc6 =cker.awen;
+  cte.bwc6h=cker.bwenh;
 }
 
 

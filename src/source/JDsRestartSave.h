@@ -28,6 +28,8 @@
 class JLog2;
 class JBinaryData;
 class JRangeFilter;
+class JDsMooredFloatings;
+class JChronoObjects;
 
 //##############################################################################
 //# JDsRestartSave
@@ -40,12 +42,12 @@ protected:
   static const unsigned FormatVerDef=250402;   ///<Version de formato by default.
   JLog2* Log;
 
-  const std::string AppName;   ///<Nombre de aplicacion. Application Name.
-  const std::string Dir;       ///<Directorio de datos. Data Directory.
-  const unsigned CaseNbound;   ///<Number of boundary particles ( \ref Nfixed + \ref Nmoving + \ref Nfloat ).
-  const unsigned CaseNfixed;   ///<Number of fixed boundary particles. 
-  const unsigned CaseNmoving;  ///<Number of moving boundary particles. 
-  const unsigned CaseNfloat;   ///<Number of floating boundary particles. 
+  const std::string AppName;    ///<Nombre de aplicacion. Application Name.
+  const std::string DirRestart; ///<Data Directory (restartdata).
+  const unsigned CaseNbound;    ///<Number of boundary particles ( \ref Nfixed + \ref Nmoving + \ref Nfloat ).
+  const unsigned CaseNfixed;    ///<Number of fixed boundary particles. 
+  const unsigned CaseNmoving;   ///<Number of moving boundary particles. 
+  const unsigned CaseNfloat;    ///<Number of floating boundary particles. 
 
   int SvParts; ///<Part interval (or list) for saving extra data for restart option (default=empty=disabled)
   JRangeFilter* FilterParts;
@@ -74,7 +76,7 @@ protected:
     ,unsigned& idsize)const;
 
 public:
-  JDsRestartSave(std::string appname,std::string dir
+  JDsRestartSave(std::string appname,std::string dirrestart
     ,unsigned casenbound,unsigned casenfixed,unsigned casenmoving
     ,unsigned casenfloat,JLog2* log);
   ~JDsRestartSave();
@@ -90,6 +92,8 @@ public:
   void ConfigPartData(int cpart,double timestep,int nstep);
   void AddNormals(unsigned nsave,const unsigned* idp,const tfloat3* boundnor);
   void AddFtData(unsigned ftcount,const StFloatingData* ftobjs);
+  void AddMoorDynPlusData(const JDsMooredFloatings* moorings);
+  void AddChronoData(const JChronoObjects* chrono);
   void SavePartData();
 };
 

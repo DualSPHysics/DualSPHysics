@@ -54,6 +54,8 @@ JDsRestartLoad::JDsRestartLoad(unsigned casenbound,unsigned casenfixed
   FtAceAng=NULL;
   //-MkInfo from PartBegin data.
   MkInfoBegin=NULL;
+  //-PART data for external libraries.
+  PartData=NULL;
   Reset();
 }
 
@@ -69,13 +71,16 @@ JDsRestartLoad::~JDsRestartLoad(){
 /// Initialisation of variables.
 //==============================================================================
 void JDsRestartLoad::Reset(){
-  Dir="";
+  DirRestart="";
   Cpart=0;
   FileData="";
   ResetNormals();
   ResetFtData();
   LoadBeginVars(0,0,0,0);
   LoadMkInfoBegin(NULL);
+  //-PART data for external libraries.
+  if(PartData)delete PartData;
+  PartData=NULL;
 }
 
 //==============================================================================
@@ -145,8 +150,11 @@ std::string JDsRestartLoad::GetFileNamePart(int cpart){
 /// Loads file and checks basic data (file, format and particle number).
 //==============================================================================
 void JDsRestartLoad::LoadFileData(const std::string& file,JBinaryData* data){
-  if(!fun::FileExists(file))
+  if(!fun::FileExists(file)){
+    Log->Printf("*** Check which PARTs are valid for restarting in the restart data directory: %s"
+      ,fun::GetDirParent(file).c_str());
     Run_ExceptioonFile("File with required data for restart option is missing.",file);
+  }
   //-Loads initial data.
   data->LoadFile(file);
   //-Checks format file.
@@ -164,7 +172,7 @@ void JDsRestartLoad::LoadFileData(const std::string& file,JBinaryData* data){
 /// Loads files with initial extra data.
 //==============================================================================
 void JDsRestartLoad::LoadInitData(){
-  const string file=Dir+GetFileNameInit();
+  const string file=DirRestart+GetFileNameInit();
   JBinaryData* data=new JBinaryData("JDsRestartDataBi4");
   LoadFileData(file,data);
   //-Normal data of fixed particles.
@@ -241,20 +249,23 @@ void JDsRestartLoad::LoadFtPartData(JBinaryData* data){
 //==============================================================================
 /// Loads files with initial and PART extra data.
 //==============================================================================
-void JDsRestartLoad::LoadPartData(std::string dir,int cpart){
+void JDsRestartLoad::LoadPartData(std::string dirrestart,int cpart){
   Reset();
-  Dir=fun::GetDirWithSlash(dir)+"restartdata/";
+  DirRestart=dirrestart;
   //-Loads initial constant data.
   LoadInitData();
   //-Loads PART data.
   Cpart=cpart;
-  FileData=Dir+GetFileNamePart(Cpart);
+  FileData=DirRestart+GetFileNamePart(Cpart);
   JBinaryData* data=new JBinaryData("JDsRestartDataBi4");
   LoadFileData(FileData,data);
   LoadVarNormals(data);
   LoadFtPartData(data);
-  //-Free data.
-  delete data; data=NULL;
+  //-Keeps coupling restart data when available.
+  const bool mdprestart=data->GetvBool("MdpRestart",true,false);
+  const bool chrestart=data->GetvBool("ChRestart",true,false);
+  if(mdprestart || chrestart) PartData=data;
+  else{ delete data; data=NULL; }
 }
 
 //==============================================================================

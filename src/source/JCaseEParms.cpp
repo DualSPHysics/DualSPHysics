@@ -48,6 +48,7 @@ JCaseEParms::~JCaseEParms(){
 /// Initialisation of variables.
 //==============================================================================
 void JCaseEParms::Reset(){
+  FileRow="";
   MainComment="";
   List.clear();
   Posminx=Posminy=Posminz=Posmaxx=Posmaxy=Posmaxz="default";
@@ -226,8 +227,8 @@ bool JCaseEParms::GetValueNumBool(const std::string& key,int num,bool optional
   bool ret=valdef;
   const std::string txval=fun::StrUpper(GetValueNum(key,num));
   if(!txval.empty()){
-    if(txval=="1" || txval=="TRUE")ret=true;
-    else if(txval=="0" || txval=="FALSE")ret=false;
+    if(txval=="1" || txval=="TRUE" || txval=="Y")ret=true;
+    else if(txval=="0" || txval=="FALSE" || txval=="N")ret=false;
     else Run_Exceptioon(string("The requested value \'")+key+"\' is not valid (1/0 or true/false).");
   }
   else if(!optional)Run_Exceptioon(string("The requested value \'")+key+"\' does not exist.");
@@ -309,6 +310,14 @@ JCaseEParms::JCaseEParmsItem* JCaseEParms::GetItemPointer(const std::string& key
 //==============================================================================
 /// Returns a parameter in text format.
 //==============================================================================
+std::string JCaseEParms::GetValueStrUp(const std::string& key,bool optional
+  ,std::string valdef)
+{
+  return(fun::StrUpper(GetValueStr(key,optional,valdef)));
+}
+//==============================================================================
+/// Returns a parameter in text format.
+//==============================================================================
 std::string JCaseEParms::ToString(unsigned pos)const{
   if(pos>=Count())Run_Exceptioon("The resquested parameter does not exist.");
   JCaseEParmsItem ite=List[pos];
@@ -367,6 +376,25 @@ void JCaseEParms::LoadXml(const JXml* sxml,const std::string& place
 //==============================================================================
 void JCaseEParms::SaveXml(JXml* sxml,const std::string& place)const{
   WriteXml(sxml,sxml->GetNode(place,true)->ToElement());
+}
+
+//==============================================================================
+/// Checks key names according the list with valid keys.
+//==============================================================================
+std::string JCaseEParms::CheckKeyParms(const std::string& keys
+  ,std::string& fileerr)const
+{
+  string keyerr="";
+  const string xkeys=string(" ")+fun::StrTrim(fun::StrLower(keys))+" ";
+  const unsigned n=unsigned(List.size());
+  for(unsigned c=0;c<n && keyerr.empty();c++){
+    const JCaseEParmsItem& item=List[c];
+    if(item.active=="true" || item.active.empty()){
+      if(int(xkeys.find(string(" ")+fun::StrLower(item.key)+" "))<0)keyerr=item.key;
+    }
+  }
+  if(!keyerr.empty())fileerr=FileRow;
+  return(keyerr);
 }
 
 //==============================================================================
@@ -445,6 +473,7 @@ std::string JCaseEParms::ReadPosValue(const JXml* sxml,TiXmlElement* ele
 void JCaseEParms::ReadXml(const JXml* sxml,TiXmlElement* lis
   ,bool onlyactivated)
 {
+  FileRow=sxml->ErrGetFileRow(lis);
   sxml->CheckElementNames(lis,true,"*parameter simulationdomain");
   TiXmlElement* ele=lis->FirstChildElement("parameter"); 
   while(ele){

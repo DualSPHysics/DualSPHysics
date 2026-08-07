@@ -73,11 +73,11 @@ void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart
 void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart
   ,const float* a,float* a2);
 void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart
-  ,const unsigned* a,const float4* b,unsigned* a2,float4* b2);
-
+  ,const byte* a,byte* a2);
+void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart  //<vs_advshift>
+  ,const unsigned* a,const float4* b,unsigned* a2,float4* b2);             //<vs_advshift>
 void SortArrayPeriParent(unsigned np,const unsigned* sortpart,unsigned* rsortpart
   ,const unsigned* a,unsigned* a2);
-
 
 void SortIndices(unsigned* sortpart,unsigned* sortidx,unsigned np,bool stable); //<vs_flexstruc>
 void UpdateIndices(unsigned n,const unsigned* sortidx,unsigned* idx);           //<vs_flexstruc>

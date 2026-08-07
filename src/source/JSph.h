@@ -73,7 +73,7 @@ class JGaugeSystem;
 class JPartsLoad4;
 class JCasePartBlock;
 class JChronoObjects;
-class JChronoObjectsFEA; //<vs_chronofea>
+class JChronoObjectsFea; //<vs_chronofea>
 class JDsMooredFloatings;
 class JDsFtForcePoints;
 class JSphInOut;
@@ -159,20 +159,21 @@ protected:
   std::string CaseName;
   std::string DirCase;
   std::string RunName;
-  std::string DirOut;      ///<Specifies the general output directory.
-  std::string DirDataOut;  ///<Specifies the output subdirectory for binary data.
-  std::string DirVtkOut;   ///<Specifies the output subdirectory for vtk files.
+  std::string DirOut;        ///<Specifies the general output directory.
+  std::string DirDataOut;    ///<Specifies the output subdirectory for binary data.
+  std::string DirVtkOut;     ///<Specifies the output subdirectory for vtk files.
+  std::string DirRestartOut; ///<Specifies the output subdirectory for restart files.
   std::string FileXml;
 
   //-Options for execution.
   TpStep TStep;               ///<Step Algorithm: Verlet or Symplectic.                                  | Algoritmo de paso: Verlet o Symplectic.
   int VerletSteps;            ///<Number of steps to apply Eulerian equations.
 
-  TpKernel TKernel;                ///<Kernel type: Cubic or Wendland.
-  fsph::StKCubicCte      KCubic;   ///<Constants for the Cubic Spline kernel.
+  TpKernel TKernel;                ///<Kernel type: Wendland or WendlandC6.
   fsph::StKWendlandCte   KWend;    ///<Constants for the Wendland kernel.
+  fsph::StKWendlandC6Cte KWendC6;  ///<Constants for theWendlandC6 kernel.
 
-  TpDensity TDensity;         ///<Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=0)
+  TpDensity TDensity;         ///<Density Diffusion Term 0:None, 3:Fourtakas(full) (default=3)
   float DDTValue;             ///<Value used with Density Diffusion Term (default=0.1)
   tdouble3 DDTRamp;           ///<Configuration of initial DDT ramp (Total time, time for maxvalue, maxvalue).  //<vs_ddramp>
   bool DDTArray;              ///<Use extra array to compute Density Diffusion Term. The correction is applied after particle interaction. 
@@ -181,6 +182,7 @@ protected:
   float Visco;                ///<Viscosity value.
   float ViscoBoundFactor;     ///<For boundary interaction use Visco*ViscoBoundFactor.
   JDsViscoInput* ViscoTime;   ///<Provides a viscosity value as a function of simulation time.
+  TpTurbulence TTurb;         ///<Turbulence model: SPS, none.
 
   TpBoundary TBoundary;       ///<Boundary condition: DBC, MDBC, MIXBC.
   byte SlipModes;             ///<Combination of boundary conditions (TpBSlipModx) in use.
@@ -279,12 +281,13 @@ protected:
   tdouble3 PeriZinc;    ///<Value that is added at the outer limit to modify the position.
 
   //-Variables to restart simulation.
-  std::string PartBeginDir;      ///<Searches directory for starting PART.                   | Directorio donde busca el PART de arranque.
-  unsigned PartBegin;            ///<Indicates the start (0: no resumption).                 | Indica el PART de arranque (0:Sin reanudacion).
-  unsigned PartBeginFirst;       ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
-  double PartBeginTimeStep;      ///<Initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
-  JDsRestartLoad* PartBeginData; ///<Initial data to restart simulation.
-  bool RestartChrono;            ///<Allows restart with Chrono active (default=0).
+  std::string PartBeginDir;        ///<Searches directory for starting PART.                   | Directorio donde busca el PART de arranque.
+  std::string PartBeginDirData;    ///<Searches data directory for starting PART.              | Directorio de datos donde busca el PART de arranque.
+  std::string PartBeginDirRestart; ///<Searches restart directory for starting PART.           | Directorio de restart donde busca valores de arranque.
+  unsigned PartBegin;              ///<Indicates the start (0: no resumption).                 | Indica el PART de arranque (0:Sin reanudacion).
+  unsigned PartBeginFirst;         ///<Indicates the number of the first PART to be generated. | Indica el numero del primer PART a generar.                                    
+  double PartBeginTimeStep;        ///<Initial instant of the simulation                       | Instante de inicio de la simulacion.                                          
+  JDsRestartLoad* PartBeginData;   ///<Initial data to restart simulation.
 
   JDsPartsOut* PartsOut;        ///<Stores excluded particles until they are saved. | Almacena las particulas excluidas hasta su grabacion.
   bool WrnPartsOut;           ///<Active warning according to number of out particles (default=1).
@@ -316,7 +319,7 @@ protected:
   JChronoObjects* ChronoObjects;  ///<Object for integration with Chrono Engine.
   //<vs_chronofea_ini>
   bool UseChronoFea;  ///<Use Chrono library for flexible body dynamics.
-  JChronoObjectsFEA* ChronoObjectsFEA;	///<Object to manage the Finite Element Analysis (FEA).
+  JChronoObjectsFea* ChronoObjectsFea;	///<Object to manage the Finite Element Analysis (FEA).
   //<vs_chronofea_end>
 
   //<vs_flexstruc_ini>
@@ -328,8 +331,8 @@ protected:
   //<vs_flexstruc_end>
 
   //<vs_divclean_ini>
-  bool DivCleaning;             ///<Divergence cleaning active.
-  float DivCleanKp ;             ///<Coefficient for local speed of sound.
+  bool DivCleaning;    ///<Divergence cleaning active.
+  float DivCleanKp;    ///<Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0).
   //<vs_divclean_end>
 
   JDsMooredFloatings* Moorings;     ///<Manages floating bodies with moorings. | Gestiona floating bodies con amarres.
@@ -423,6 +426,7 @@ protected:
   double TimeStep;        ///<Current instant of the simulation. | Instante actual de la simulacion.                                 
   double TimeStepM1;      ///<Instant of the simulation when the last PART was stored. | Instante de la simulacion en que se grabo el ultimo PART.         
   double TimePartNext;    ///<Instant to store next PART file.   | Instante para grabar siguiente fichero PART.
+  bool   SvPartNext;      ///<True when PART file is going to save.
   double LastDt;          ///<Last dt value added to TimeStep. | Ultimo valor de dt sumado a TimeStep.
 
   //-Control of the execution times.
@@ -514,6 +518,8 @@ protected:
     ,tfloat6* fto_acelinang,tfloat6* fto_vellinang,tdouble3* fto_center);
   void FtComputeChrono(double dt,bool predictor,const tfloat6* fto_acelinang
     ,tfloat6* fto_vellinang,tdouble3* fto_center);
+  void FtCheckValues(double dt,bool predictor,bool chrono,const tfloat6* fto_acelinang
+    ,const tfloat6* fto_vellinang,const tdouble3* fto_center);
   void FtUpdateFloatings(double dt,const tfloat6* fto_vellinang
     ,const tdouble3* fto_center);
 

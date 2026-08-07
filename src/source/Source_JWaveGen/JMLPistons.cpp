@@ -247,7 +247,6 @@ void JMLPistons::PreparePiston1d(double dp,unsigned np,const tdouble3* pos)
 
   //-Prepares GPU memory for Pistons1d.
   if(PistonsGpu)PistonsGpu->PreparePiston1d(PistonIdSize,PistonId,Piston1dCount*PoszCount*2);
-
 }
 
 //==============================================================================

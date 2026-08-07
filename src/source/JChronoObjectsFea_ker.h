@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
-<DUALSPHYSICS> Copyright (c) 2025 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
+<DUALSPHYSICS> Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
 
 EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
 
@@ -27,10 +27,10 @@ You should have received a copy of the GNU General Public License, along with Du
 //:#   los nodos para GPU (12-04-2021).
 //:#############################################################################
 
-/// \file JChronoObjectsFEA_ker.h \brief Declares functions and CUDA kernels for the FEA objects.
+/// \file JChronoObjectsFea_ker.h \brief Declares functions and CUDA kernels for the FEA objects.
 
-#ifndef _JChronoObjectsFEA_ker_
-#define _JChronoObjectsFEA_ker_
+#ifndef _JChronoObjectsFea_ker_
+#define _JChronoObjectsFea_ker_
 
 #include "DualSphDef.h"
 #include <cuda_runtime_api.h>
@@ -65,5 +65,13 @@ namespace cuchfea{
     ,bool simulate2d,const unsigned pcount,const unsigned np,const double dt
 	  ,const double timestep,float scell,unsigned domcellcode,unsigned *dcellc
     ,double maprealposminx,double maprealposminy,double maprealposminz);
+
+  //==============================================================================
+  /// Computes nodal forces from SPH accelerations.
+  /// Calcula fuerzas nodales a partir de aceleraciones SPH.
+  //==============================================================================
+  void ComputeForcesSph(unsigned count,unsigned fpini,unsigned np,float massp,bool uselinloads
+    ,unsigned nodecount,const unsigned* ridpmotg,const unsigned* partnodnumg
+    ,const float3* partnodposg,const float3* aceg,double3* forceg);
 }
-#endif //!_JChronoObjectsFEA_ker_
+#endif //!_JChronoObjectsFea_ker_

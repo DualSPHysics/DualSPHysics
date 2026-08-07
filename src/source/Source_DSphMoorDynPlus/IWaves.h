@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by I. Martinez-Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -33,10 +33,13 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _Waves_
 #define _Waves_
 
+//-Tools from DualSPHysics
 #include "JXml.h"
 #include "TypesDef.h"
 #include "JObject.h"
 #include "JLog2.h"
+
+//-Standard library
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -60,6 +63,7 @@ public:
 	
 	void Reset();
 	void LoadXml(JXml* sxml,const std::string& place);
+  static std::string GetXmlFormat();
 	void Setup(double gravity);
   void VisuConfig()const; 
 

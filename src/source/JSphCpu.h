@@ -58,8 +58,6 @@ typedef struct{
   tfloat4*        shiftvel;     //<vs_advshift>
   const float*    psiclean;     //<vs_divclean> 
   float*          psicleanrhs;  //<vs_divclean>
-  float           divcleankp;   //<vs_divclean>
-  bool            divclean;     //<vs_divclean> 
 }stinterparmsc;
 
 ///Collects parameters for particle interaction on CPU.
@@ -78,7 +76,6 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
   ,tsymatrix3f* spstaurho2,tsymatrix3f* sps2strain
   ,unsigned* fstype,tfloat4* shiftvel        //<vs_advshift>
   ,const float* psiclean,float* psicleanrhs  //<vs_divclean>
-  ,float divcleankp,bool divclean            //<vs_divclean>
 )
 {
   stinterparmsc d={np,npb,npbok,(np-npb)
@@ -94,7 +91,6 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
     ,spstaurho2,sps2strain
     ,fstype,shiftvel        //<vs_advshift>
     ,psiclean,psicleanrhs   //<vs_divclean>
-    ,divcleankp,divclean    //<vs_divclean>
   };
   return(d);
 }
@@ -103,7 +99,6 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
 ///Structure to collect interaction results.
 typedef struct{
   float viscdt;
-  float cspsiclean;    //<vs_divclean>
 }StInterResultc;
 
 
@@ -155,8 +150,7 @@ protected:
   acuint*     Dcell_c;   ///<Cells inside DomCells coded with DomCellCode.
   acdouble3*  Pos_c;
   acfloat4*   Velrho_c;
-
-  acuint*     PeriParent_c; ///<Particle index to access to the parent of periodic particles (Opt).
+  acuint*     PeriIdx_c; ///<Particle index to access to the parent of periodic particles (Opt).
 
   //-Variables for mDBC (Opt).
   acfloat3*   BoundNor_c;   ///<Normal (x,y,z) pointing from boundary particles to ghost nodes (Opt).
@@ -193,7 +187,6 @@ protected:
   acfloat*  PsiClean_c;       ///<Scalar value for divergence cleaning model.
   acfloat*  PsiCleanPre_c;    ///<Sympletic: in order to keep predictor values.
   acfloat*  PsiCleanRhs_c;    ///<Sum of Phi value for divergence cleaning.
-  acfloat*  CsPsiClean_c;     ///<Local Speed of sound.
   float     CsPsiCleanMax;    ///<Max value of the local speed of sound for stability condition.
   //<vs_divclean_end>
 
@@ -257,7 +250,8 @@ protected:
     ,float& viscdt,float* ar)const;
 
   template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-    ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
+    ,bool shiftadv,bool aleform,bool ncpress  //<vs_advshift>
+    ,bool divclean> //<vs_divclean>
     void InteractionForcesFluid
     (unsigned n,unsigned pinit,bool boundp2,TpMdbc2Mode tmdbc2x,bool bcnopen
     ,float visco,StDivDataCpu divdata,const unsigned* dcell
@@ -271,7 +265,7 @@ protected:
     ,TpShifting shiftmode,tfloat4* shiftposfs
     ,unsigned* fstype,tfloat4* shiftvel,tmatrix3d* lcorr               //<vs_advshift>
     ,float* fstresh,tfloat3* presssym,tfloat3* pressasym,float* pou    //<vs_advshift>
-    ,const float* psiclean,float* psicleanrhs,float& cspsiclean)const; //<vs_divclean>
+    ,const float* psiclean,float* psicleanrhs)const;   //<vs_divclean>
 
   void InteractionForcesDEM(unsigned nfloat,StDivDataCpu divdata,const unsigned* dcell
     ,const unsigned* ftridp,const StDemData* demobjs
@@ -279,7 +273,8 @@ protected:
     ,const unsigned* idp,float& viscdt,tfloat3* ace)const;
 
   template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-    ,bool shiftadv,bool aleform,bool ncpress,bool divclean>  //<vs_advshift>
+    ,bool shiftadv,bool aleform,bool ncpress  //<vs_advshift>
+    ,bool divclean> //<vs_divclean>
     void Interaction_ForcesCpuT(const stinterparmsc& t,StInterResultc& res)const;
   template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
     ,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
@@ -295,7 +290,6 @@ protected:
   template<TpKernel tker>
     void Interaction_Forces_ct2(const stinterparmsc& t,StInterResultc& res)const;
   void Interaction_Forces_ct(const stinterparmsc& t,StInterResultc& res)const;
-
 
   //------------------------------------------
   //-mDBC implementation in JSphCpu_mdbc.cpp
@@ -400,6 +394,7 @@ protected:
 
   void ComputeSymplecticPre(double dt);
   void ComputeSymplecticCorr(double dt);
+  void PsiComputeSymplectic(bool predictor,double dt); //<vs_divclean>
 
   double DtVariable(bool final);
 
@@ -471,12 +466,14 @@ protected:
   //<vs_flexstruc_end>
 
   //<vs_staggerfsi_ini>
+  #ifndef DISABLE_STAGGERFSI
   void ComputeVerlet_Fluid(double dt);
   void ComputeVerlet_Structure(double dt);
   void ComputeSymplecticPre_Fluid(double dt);
   void ComputeSymplecticCorr_Fluid(double dt);
   void ComputeSymplecticPre_Structure(double dt);
   void ComputeSymplecticCorr_Structure(double dt);
+  #endif //DISABLE_STAGGERFSI
   //<vs_staggerfsi_end>
 
 public:

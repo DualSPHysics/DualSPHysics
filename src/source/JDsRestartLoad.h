@@ -45,7 +45,7 @@ protected:
   const unsigned CaseNmoving;  ///<Number of moving boundary particles. 
   const unsigned CaseNfloat;   ///<Number of floating boundary particles. 
 
-  std::string Dir;   ///<Data Directory.
+  std::string DirRestart;   ///<Data Directory (restartdata).
   int Cpart;
   std::string FileData;
 
@@ -80,6 +80,9 @@ protected:
   //-MkInfo with MK domain limits computed from PartBegin data.
   JSphMk* MkInfoBegin;
 
+  //-Loaded PART extra data.
+  JBinaryData* PartData; ///<PART extra restart data from external libraries (e.g. Chrono, MoorDynPlus).
+
 protected:
   static std::string GetFileNameInit();
   static std::string GetFileNamePart(int cpart);
@@ -99,7 +102,7 @@ public:
   void Reset();
   void ResetNormals();
 
-  void LoadPartData(std::string dir,int cpart);
+  void LoadPartData(std::string dirrestart,int cpart);
   void LoadBeginVars(double timestep,ullong totalnp,double symdtpre
     ,double demdtpre);
   void LoadMkInfoBegin(const JSphMk* mkinfobegin);
@@ -107,6 +110,7 @@ public:
 
   void GetNormals(unsigned nbound,tfloat3* boundnor)const;
   void GetFtData(unsigned ftcount,StFloatingData* ftobjs)const;
+  JBinaryData* GetPartData()const{ return(PartData); }
 
   double GetPartBeginTimeStep()const{ return(PartBeginTimeStep); }
   ullong GetPartBeginTotalNp()const{  return(PartBeginTotalNp);  }

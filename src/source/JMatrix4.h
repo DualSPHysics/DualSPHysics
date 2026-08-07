@@ -32,6 +32,7 @@
 //:# - Nuevos metodos IsIdentity() y IsMovMatrix(). (20-12-2020)
 //:# - Nuevo metodo RotatedAxis(). (18-07-2023)
 //:# - Nuevo metodo Rotate() y RotateCen() para rotaciones Davenport. (13-11-2023)
+//:# - Nuevo metodo ToStr() to get values as a string. (09-04-2026)
 //:#############################################################################
 
 /// \file JMatrix4.h \brief Declares the template \ref JMatrix4

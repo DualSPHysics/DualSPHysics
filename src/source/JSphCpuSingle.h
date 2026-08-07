@@ -53,7 +53,7 @@ protected:
   void PeriodicDuplicateNormals(unsigned np,unsigned pini,tuint3 cellmax
     ,tdouble3 perinc,const unsigned* listp,tfloat3* normals
     ,tfloat3* motionvel,tfloat3* motionace)const;
-  void PeriodicSaveParent(unsigned np,unsigned pini,const unsigned* listp,unsigned* periparent)const;
+  void PeriodicSaveParent(unsigned np,unsigned pini,const unsigned* listp,unsigned* periidx)const;
 
   void PeriodicIgnore(unsigned np,typecode* code)const;
   void RunPeriodic();
@@ -68,21 +68,31 @@ protected:
   void ComputeUmbrellaRegion();                  //<vs_advshift>
 
   void Interaction_Forces(TpInterStep interstep);
-  void Interaction_Forces_Fluid(TpInterStep interstep);//<vs_staggerfsi>
-  void Interaction_Forces_Structure(TpInterStep interstep);//<vs_staggerfsi>
 
   double ComputeAceMax()const;
-  template<bool checkcode> double ComputeAceMaxSeq(unsigned np,const tfloat3* ace,const typecode* code)const;
-  template<bool checkcode> double ComputeAceMaxOmp(unsigned np,const tfloat3* ace,const typecode* code)const;
-  
+  template<bool checkcode> double ComputeAceMaxSeq(unsigned np,const tfloat3* ace
+    ,const typecode* code)const;
+  template<bool checkcode> double ComputeAceMaxOmp(unsigned np,const tfloat3* ace
+    ,const typecode* code)const;
+
+  //<vs_divclean_ini>
+  float PsiComputeMax()const;
+  float PsiComputeMaxOmp(unsigned nf,const typecode* code,const tfloat4* velrho
+    ,const float* press)const;
+  float PsiComputeMaxSeq(unsigned nf,const typecode* code,const tfloat4* velrho
+    ,const float* press)const;
+  //<vs_divclean_end>
+
   void RunInitialDDTRamp(); //<vs_ddramp>
 
-  double ComputeStep(){ return(StaggerDtFsi?ComputeStep_Stag():TStep==STEP_Verlet? ComputeStep_Ver(): ComputeStep_Sym()); }
+  double ComputeStep(){
+    #ifndef DISABLE_STAGGERFSI                       //<vs_staggerfsi> 
+    if(StaggerDtFsi)return(ComputeStep_Stag()); else //<vs_staggerfsi> 
+    #endif //DISABLE_STAGGERFSI                      //<vs_staggerfsi> 
+    return(TStep==STEP_Verlet? ComputeStep_Ver(): ComputeStep_Sym());
+  }
   double ComputeStep_Ver();
   double ComputeStep_Sym();
-  double ComputeStep_Stag(){return(TStep==STEP_Verlet? ComputeStep_Ver_Stag(): ComputeStep_Sym_Stag());}//<vs_staggerfsi>
-  double ComputeStep_Ver_Stag();//<vs_staggerfsi>
-  double ComputeStep_Sym_Stag();//<vs_staggerfsi>
 
   void RunFloating(double dt,bool predictor);
   inline tfloat3 FtPeriodicDist(const tdouble3& pos
@@ -126,6 +136,19 @@ protected:
   void InOutComputeStep(double stepdt);
   void InOutUpdatePartsData(double timestepnew);
   void InOutExtrapolateData(unsigned inoutcount,const int* inoutpart);
+
+//<vs_staggerfsi_ini>
+#ifndef DISABLE_STAGGERFSI
+protected:
+  void Interaction_Forces_Fluid(TpInterStep interstep);//<vs_staggerfsi>
+  void Interaction_Forces_Structure(TpInterStep interstep);//<vs_staggerfsi>
+
+  double ComputeStep_Stag(){ return(TStep==STEP_Verlet? ComputeStep_Ver_Stag(): ComputeStep_Sym_Stag());}//<vs_staggerfsi>
+  double ComputeStep_Ver_Stag();//<vs_staggerfsi>
+  double ComputeStep_Sym_Stag();//<vs_staggerfsi>
+#endif //DISABLE_STAGGERFSI
+//<vs_staggerfsi_end>
+
 };
 
 #endif

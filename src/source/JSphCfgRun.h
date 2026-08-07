@@ -23,6 +23,7 @@
 
 #include "JCfgRunBase.h"
 #include "DualSphDef.h"
+#include <vector>
 
 //##############################################################################
 //# JSphCfgRun
@@ -43,6 +44,8 @@ public:
   int SvPosDouble;  ///<Saves particle position using double precision (default=0)
   std::string SvExtraParts;   ///<Part interval (or list) for saving extra data for restart option (default=empty=disabled)
 
+  std::vector<std::string> Warnings; ///<List of collected warnings.
+
   int OmpThreads;
 
   TpCellMode CellMode;  ///<Cell division mode.
@@ -54,24 +57,29 @@ public:
   TpStep TStep;
   int VerletSteps;
   TpKernel TKernel;
-  TpVisco TVisco;         ///<Viscosity type: Artificial,Laminar...
+  TpVisco TVisco;         ///<Viscosity type: only Artificial, Laminar or NONE.
   float Visco;            ///<Viscosity value.
   float ViscoBoundFactor; ///<For boundary interaction use Visco*ViscoBoundFactor.
+  std::string TTrb;       ///<Turbulence model: SPS, NO, empty=undefined.
 
   double TimeMax;         ///<Total time to simulate [s].
   double TimePart;        ///<Time of output data [s].
   double TimePartExtra;   ///<Time for extra output data on motion and floating information (-1:Disabled) [s].
 
   double CFLnumber;       ///<Coefficient to multiply dt.
-  int TDensity;           ///<Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=0)
+  int TDensity;           ///<Density Diffusion Term 0:None, 3:Fourtakas(full) (default=0)
   float DDTValue;         ///<Value used with Density Diffusion Term (default=0.1)
   double DDTValueTRamp;   ///<Total time of initial ramp for DDT value (default=0)  //<vs_ddramp>
   double DDTValueTMax;    ///<Time of maximum DDT value (default=0)                 //<vs_ddramp>
   double DDTValueMax;     ///<Maximum DDT value for initial ramp (default=0)        //<vs_ddramp>
+  float DivCleanKp;       ///<Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0). //<vs_divclean>
   int Shifting;           ///<Shifting mode -1:no defined, 0:none, 1:nobound, 2:nofixed, 3:full
   bool ShiftAdvALE;       ///<Arbitrarian Eulerian-Lagrangian for Advanced shifting. //<vs_advshift>
   bool ShiftAdvNCP;       ///<Non conservative pressure for Advanced shifting.       //<vs_advshift>
-  bool Sv_Binx,Sv_Info,Sv_Csv,Sv_Vtk;
+  bool Sv_Binx;
+  bool Sv_Info;
+  bool Sv_Csv;
+  bool Sv_Vtk;
   bool SvNormals; ///<Saves normals VTK each PART (default=0).
   bool SvRes;
   bool SvTimers;
@@ -79,11 +87,9 @@ public:
   std::string CaseName;
   std::string RunName;
   std::string DirOut;
-  std::string DirDataOut;
   std::string PartBeginDir;
   unsigned PartBegin,PartBeginFirst;
-  bool RestartChrono;             ///<Allows restart with Chrono active (default=0).
-  float FtPause;
+  float FtPause;                  ///<Time to start floating bodies movement (default=0).
   bool RhopOutModif;              ///<Indicates whether \ref RhopOutMin or RhopOutMax is changed.
   float RhopOutMin,RhopOutMax;    ///<Limits for \ref RhopOut density correction.
 

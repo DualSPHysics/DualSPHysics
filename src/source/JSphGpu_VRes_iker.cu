@@ -652,8 +652,8 @@ void Interaction_BufferExtrap(unsigned bufferpartcount,const int *bufferpart,con
       Interaction_BufferExtrap_gt0<KERNEL_Wendland>(bufferpartcount,bufferpart,t,posxyb,poszb,velrhop,code1,fastsingle,order,vrmethod,mrthreshold);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-    	// Interaction_BufferExtrap_gt0<KERNEL_Wendland>(bufferpartcount,bufferpart,t,posxyb,poszb,velrhop,code1,fastsingle,order,mrthreshold);
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
     break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
@@ -952,8 +952,8 @@ void Interaction_BufferExtrapFlux(const StInterParmsbg &t,StrDataVresGpu &vres
       Interaction_BufferExtrapFlux_gt0<KERNEL_Wendland>(t,vres,dp,dt,fastsingle,vrorder,vrmethod,mrthreshold);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-    	// Interaction_BufferExtrapFlux_gt0<KERNEL_Wendland>(bufferpartcount,pini,t,posxyb,poszb,normals,fluxes,dp,dt,velflux,fastsingle,vrorder,mrthreshold);
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
     break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
@@ -1180,22 +1180,28 @@ __global__ void KerBufferShiftingGpu(unsigned n,unsigned pini,const double2 *pos
 
       if((fabs(disx)>boxsize.x/2.0 )){
         float3 normal=make_float3(mat[izone].a11,mat[izone].a21,mat[izone].a31);
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
       } 
       if((fabs(disy)>boxsize.y/2.0)){
         float3 normal=make_float3(mat[izone].a12,mat[izone].a22,mat[izone].a32);
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
       }
       if((fabs(disz)>boxsize.z/2.0)){
         float3 normal=make_float3(mat[izone].a13,mat[izone].a23,mat[izone].a33);
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
       }
+      shiftpos[p1].x=shiftp1.x;
+      shiftpos[p1].y=shiftp1.y;
+      shiftpos[p1].z=shiftp1.z;
     }
   }
 }
@@ -1968,11 +1974,9 @@ __device__ void KerComputeNormalsBox(bool boundp2,unsigned p1
         ,shiftvel,fstype,fsnormal,fsmindist,vresgdata,stm);
     }break;
   #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:{ const TpKernel tker=KERNEL_Cubic;
-      PreLoopInteractionT <tker> (simulate2d,shiftadv,bsfluid
-        ,fluidnum,fluidini,dvd,posxy,posz,dcell,poscell,velrho,code,ftomassp
-        ,shiftvel,fstype,fsnormal,fsmindist,vresgdata,stm);
-    }break;
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
+    break;
   #endif
     default: throw "Kernel unknown at Interaction_MdbcCorrection().";
   }

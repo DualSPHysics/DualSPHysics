@@ -1,11 +1,12 @@
-#DualSPHysics CPU v6.0.03 07-01-2026
+#DualSPHysics CPU v6.0.22 29-06-2026
 
-#=============== Compilation Options (YES/NO) ===============
+#=============== Build options ===============
+# USE_* options use YES/NO. ENABLE_* module options use ON/OFF, matching CMake.
 USE_DEBUG=NO
 USE_FAST_MATH=YES
 USE_NATIVE_CPU_OPTIMIZATIONS=NO
-COMPILE_CHRONO=YES
-COMPILE_MOORDYNPLUS=YES
+ENABLE_CHRONO=ON
+ENABLE_MOORDYNPLUS=ON
 
 LIBS_DIRECTORIES=-L./
 ifeq ($(GCC), 7)
@@ -14,7 +15,9 @@ else
   LIBS_DIRECTORIES:=$(LIBS_DIRECTORIES) -L../lib/linux_gcc
 endif
 
-EXECNAME=DualSPHysics6.0CPU_linux64
+EXEC_BASE=DualSPHysics6.0
+EXEC_PLATFORM=linux64
+EXECNAME=$(EXEC_BASE)CPU_$(EXEC_PLATFORM)
 EXECS_DIRECTORY=../../bin/linux
 ifeq ($(GCC), 7)
   EXECS_DIRECTORY=../../bin/linux/DSGcc7
@@ -35,10 +38,10 @@ endif
 CC=g++
 CCLINKFLAGS=-fopenmp -lgomp
 
-ifeq ($(COMPILE_CHRONO), NO)
+ifneq ($(ENABLE_CHRONO), ON)
   CCFLAGS:=$(CCFLAGS) -DDISABLE_CHRONO
 endif
-ifeq ($(COMPILE_MOORDYNPLUS), NO)
+ifneq ($(ENABLE_MOORDYNPLUS), ON)
   CCFLAGS:=$(CCFLAGS) -DDISABLE_MOORDYNPLUS
 endif
 
@@ -69,7 +72,7 @@ OBWAVEBASIC:=$(OBWAVEBASIC) $(d1)JWaveSpeFocused.o
 OBWAVEMLP=$(d1)JMLPiston1D.o $(d1)JMLPiston2D.o $(d1)JMLPistonData.o $(d1)JMLPistonDataXYZ.o
 OBWAVEMLP:=$(OBWAVEMLP) $(d1)JMLPistonDataZsurf.o $(d1)JMLPistons.o
 OBWAVERZO=$(d1)JRelaxZone.o $(d1)JRelaxZoneDrift.o $(d1)JRelaxZoneExternal.o $(d1)JRelaxZoneGridVel.o
-OBWAVERZO:=$(OBWAVERZO) $(d1)JRelaxZones.o $(d1)JRelaxZoneUniform.o
+OBWAVERZO:=$(OBWAVERZO) $(d1)JRelaxZones.o $(d1)JRelaxZoneUniform.o $(d1)JRelaxZoneMeshdata.o
 OBWAVEGEN=$(OBWAVEBASIC) $(OBWAVEMLP) $(OBWAVERZO)
 
 OBWAVERZ=JMLPistonsGpu.o JRelaxZonesGpu.o
@@ -80,18 +83,19 @@ OBINOUT:=$(OBINOUT) JSphInOutPoints.o JSphInOutVel.o JSphInOutVelAwas.o JSphInOu
 OBMESH=JMeshData.o JMeshTDatas.o JMeshTDatasLoad.o JMeshTDatasSave.o JMeshTDatasDsVel.o JMeshTDatasXml.o
 OBVRES=JSphVRes.o JSphVResZone.o JSphCpuSingle_VRes.o JSphCpu_VRes.o JCaseVRes.o JVResDataLimits.o JDsVresData.o JBoxDef.o
 OBFLEXSTRUC=JSphFlexStruc.o JSphCpu_flexstruc.o
-OBCHRONOFEA=JChronoObjectsFEA.o JBeamPoints.o
+OBCHRONOFEA=JChronoObjectsFea.o JBeamPoints.o
 
 OBJECTS=$(OBJXML) $(OBJSPHMOTION) $(OBCOMMON) $(OBCOMMONDSPH) $(OBSPH) $(OBSPHSINGLE)
 OBJECTS:=$(OBJECTS) $(OBWAVEGEN) $(OBWAVERZ) $(OBCHRONO) $(OBMOORDYNPLUS) $(OBINOUT) $(OBMESH)
 OBJECTS:=$(OBJECTS) $(OBVRES) $(OBFLEXSTRUC) $(OBCHRONOFEA)
 
+
 #=============== DualSPHysics libs to be included ===============
 JLIBS=${LIBS_DIRECTORIES}
-ifeq ($(COMPILE_CHRONO), YES)
+ifeq ($(ENABLE_CHRONO), ON)
   JLIBS:=$(JLIBS) -ldsphchrono -lChrono_core 
 endif
-ifeq ($(COMPILE_MOORDYNPLUS), YES)
+ifeq ($(ENABLE_MOORDYNPLUS), ON)
   JLIBS:=$(JLIBS) -ldsphmoordynplus_64
 endif
 
@@ -107,8 +111,8 @@ else
 endif
 
 compile_libs:
-ifeq ($(COMPILE_MOORDYNPLUS), YES)
-	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus $(MAKEFLAGS)
+ifeq ($(ENABLE_MOORDYNPLUS), ON)
+	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES $(MAKEFLAGS)
 endif
 
 $(EXECS_DIRECTORY)/$(EXECNAME):  $(OBJECTS)
@@ -121,8 +125,8 @@ $(WAVEGEN_DIR)/%.o: $(WAVEGEN_DIR)/%.cpp
 	$(CC) $(CCFLAGS) $< 
 
 clean:
-ifeq ($(COMPILE_MOORDYNPLUS), YES)
-	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus clean $(MAKEFLAGS)
+ifeq ($(ENABLE_MOORDYNPLUS), ON)
+	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES clean $(MAKEFLAGS)
 endif
 	rm -rf *.o $(WAVEGEN_DIR)/*.o
 	rm -rf $(EXECS_DIRECTORY)/$(EXECNAME) $(EXECS_DIRECTORY)/$(EXECNAME)_debug

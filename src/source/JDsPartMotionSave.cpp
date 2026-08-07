@@ -217,12 +217,16 @@ void JDsPartMotionSave::LoadPosRefCpu(double timestep,unsigned step,unsigned np
   if(LastStep!=step || LastTimestep!=timestep){
     if(!pos || !ridpmot)Run_Exceptioon("No data pointer valid.");
     for(unsigned cp=0;cp<PsCount;cp++){
-      const unsigned iref=IdpRef[cp]-CaseNfixed;
-      //Log->Printf("  IdpRef[%u]:%u  iref:%u  IdpCount:%u",cp,IdpRef[cp],iref,IdpCount);
-      if(iref>=IdpCount)Run_Exceptioon("Error: IdpRef value is invalid.");
-      const unsigned p=ridpmot[iref];
-      if(p>=np)Run_Exceptioon("Error: Index of particle is invalid.");
-      PosRef[cp]=pos[p];
+      const unsigned iref0=IdpRef[cp]; //-When object.nid<3 IdpRef[cp]=UINT_MAX.
+      if(iref0<UINT_MAX){
+        const unsigned iref=iref0-CaseNfixed;
+        //Log->Printf("  IdpRef[%u]:%u  iref:%u  IdpCount:%u",cp,IdpRef[cp],iref,IdpCount);
+        if(iref>=IdpCount)Run_Exceptioon("Error: IdpRef value is invalid.");
+        const unsigned p=ridpmot[iref];
+        if(p>=np)Run_Exceptioon("Error: Index of particle is invalid.");
+        PosRef[cp]=pos[p];
+      }
+      else Log->Printf("  IdpRef[%u]:%u",cp,IdpRef[cp]);
     }
     LastStep=step;
     LastTimestep=timestep;

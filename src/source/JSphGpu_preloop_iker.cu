@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -23,41 +23,15 @@
 namespace cusph{
 
 //------------------------------------------------------------------------------
-/// Saves particle index to access to the parent of periodic particles.
-//------------------------------------------------------------------------------
-__global__ void KerPeriodicSaveParent(unsigned n,unsigned pini
-  ,const unsigned* listp,unsigned* periparent)
-{
-  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
-  if(p<n){
-    const unsigned pnew=p+pini;
-    const unsigned rp=listp[p];
-    const unsigned pcopy=(rp&0x7FFFFFFF);
-    periparent[pnew]=pcopy;
-  }
-}
-//==============================================================================
-/// Saves particle index to access to the parent of periodic particles.
-//==============================================================================
-void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
-  ,unsigned* periparent)
-{
-  if(n){
-    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
-    KerPeriodicSaveParent <<<sgrid,SPHBSIZE>>> (n,pini,listp,periparent);
-  }
-}
-
-//------------------------------------------------------------------------------
 /// Updates PreLoop variables in periodic particles.
 //------------------------------------------------------------------------------
  __global__ void KerPeriPreLoopCorr(unsigned n,unsigned pinit
-  ,const unsigned* periparent,unsigned* fstype,float4* shiftvel)
+  ,const unsigned* periidx,unsigned* fstype,float4* shiftvel)
 {
   const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
   if(p<n){
     const unsigned p1=p+pinit;//-Number of particle.
-    const unsigned pp=periparent[p1];
+    const unsigned pp=periidx[p1];
     if(pp!=UINT_MAX)fstype[p]=fstype[pp];
     if(pp!=UINT_MAX)shiftvel[p]=shiftvel[pp];
   }
@@ -66,13 +40,13 @@ void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
 /// Updates PreLoop variables in periodic particles.
 //==============================================================================
 void PeriPreLoopCorr(unsigned n,unsigned pinit
-  ,const unsigned* periparent,unsigned* fstype,float4* shiftvel)
+  ,const unsigned* periidx,unsigned* fstype,float4* shiftvel)
 {
   if(n){
     const unsigned bsize=256;
     dim3 sgrid=GetSimpleGridSize(n,bsize);
     //-Calculates Kernel Gradient Correction.
-    KerPeriPreLoopCorr <<<sgrid,bsize>>> (n,pinit,periparent,fstype,shiftvel);
+    KerPeriPreLoopCorr <<<sgrid,bsize>>> (n,pinit,periidx,fstype,shiftvel);
   }
 }
 
@@ -283,7 +257,7 @@ void ComputeFSNormals(TpKernel tkernel,bool simulate2d,unsigned bsfluid
           ,poscell,velrho,code,fstype,fsnormal,simulate2d,shiftvel,ftomassp,listp);
       }break;
      #ifndef DISABLE_KERNELS_EXTRA
-      case KERNEL_Cubic:{ const TpKernel tker=KERNEL_Cubic;
+      case KERNEL_WendlandC6:{ const TpKernel tker=KERNEL_WendlandC6;
         KerComputeNormals <tker> <<<sgridf,bsfluid,0,stm>>> (count,fluidini
           ,dvd.scelldiv,dvd.nc,dvd.cellzero,dvd.beginendcell,dvd.cellfluid,dcell
           ,poscell,velrho,code,fstype,fsnormal,simulate2d,shiftvel,ftomassp,listp);
@@ -440,9 +414,11 @@ __device__ void KerPreLoopInteractionBox(bool boundp2,unsigned p1
         const float massrho=(boundp2 ? CTE.massb/velrhop2.w : (ftmassp2)/velrhop2.w);
 
         //-Compute gradient of concentration and partition of unity.        
-        shiftposf1.x+=massrho*frx;    
+        if(fs[p1]<2 || (fs[p1]==2 && fs[p2]==2)){
+        shiftposf1.x+=massrho*frx;
         shiftposf1.y+=massrho*fry;
-        shiftposf1.z+=massrho*frz;          
+        shiftposf1.z+=massrho*frz;
+        }         
         const float wab=cufsph::GetKernel_Wab<tker>(rr2);
         shiftposf1.w+=wab*massrho;
 
@@ -490,7 +466,7 @@ __global__ void KerPreLoopInteraction(unsigned n,unsigned pinit,int scelldiv
     bool    nearfs=false;                     //-Bool for detecting near free-surface particles. <shiftImproved>
     float4  shiftposp1=make_float4(0,0,0,0);
       
-    float mindist=CTE.kernelh;                //-Set Min Distance from free-surface to kernel radius. <shiftImproved>
+    float mindist=CTE.kernelsize;             //-Set Min Distance from free-surface to kernel size. <shiftImproved>
     float maxarccos=0.0;                      //-Variable for identify high-curvature free-surface particle <shiftImproved>
     bool bound_inter=false;                   //-Variable for identify free-surface that interact with boundary <shiftImproved>
     float3 fsnormalp1=make_float3(0,0,0);     //-Normals for near free-surface particles <shiftImproved>
@@ -611,7 +587,7 @@ void PreLoopInteraction(TpKernel tkernel,bool simulate2d,bool shiftadv
         ,shiftvel,fstype,fsnormal,fsmindist,stm);
     }break;
    #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:{ const TpKernel tker=KERNEL_Cubic;
+    case KERNEL_WendlandC6:{ const TpKernel tker=KERNEL_WendlandC6;
       PreLoopInteractionT <tker> (simulate2d,shiftadv,bsfluid
         ,fluidnum,fluidini,dvd,dcell,poscell,velrho,code,ftomassp
         ,shiftvel,fstype,fsnormal,fsmindist,stm);
@@ -637,7 +613,7 @@ __global__ void KerComputeShiftingVel(unsigned n,unsigned pinit,bool sim2d
     const float4   shiftp1=shiftvel[p1];
     const float    fsmindistp1=fsmindist[p1];
     const float3   fsnormalp1=fsnormal[p1];
-    const float    theta=min(1.f,max(0.f,(fsmindistp1-CTE.kernelsize)/(0.5*CTE.kernelsize-CTE.kernelsize)));
+    const float    theta=min(1.f,max(0.f,(CTE.kernelsize-fsmindistp1)/(CTE.kernelsize-CTE.kernelh)));
     float4         shift_final=make_float4(0,0,0,0);
     const float    normshift=(fsnormalp1.x*shiftp1.x+fsnormalp1.y*shiftp1.y+fsnormalp1.z*shiftp1.z);
 
@@ -661,15 +637,22 @@ __global__ void KerComputeShiftingVel(unsigned n,unsigned pinit,bool sim2d
     if(sim2d)shift_final.y=0.f;
 
     const float rhovar=abs(shiftp1.x*shift_final.x+shiftp1.y*shift_final.y+shiftp1.z*shift_final.z)*min(CTE.kernelh,fsmindistp1);
-    const float eps=1e-5f;
+    const float eps=fstypep1==1 || fstypep1==2 ? 5e-5 : 1e-2f;
     const float umagn_1=shiftcoef*CTE.kernelh/dt;
     const float umagn_2=abs(eps/(2.f*dt*rhovar));
-    const float umagn=min(umagn_1,umagn_2)*(min(CTE.kernelh,fsmindistp1)*dt);
+    const float umagn=-min(abs(umagn_1),abs(umagn_2))*(min(CTE.kernelh,fsmindistp1)*dt);
     // const float umagn= shiftcoef*CTE.kernelh*fsmindistp1;
     const float maxdist=0.1f*CTE.dp;
-    shift_final.x=(fabs(umagn*shift_final.x)<maxdist? umagn*shift_final.x: (umagn*shift_final.x>=0? maxdist: -maxdist));
-    shift_final.y=(fabs(umagn*shift_final.y)<maxdist? umagn*shift_final.y: (umagn*shift_final.y>=0? maxdist: -maxdist));
-    shift_final.z=(fabs(umagn*shift_final.z)<maxdist? umagn*shift_final.z: (umagn*shift_final.z>=0? maxdist: -maxdist));
+    shift_final.x*=umagn;
+    shift_final.y*=umagn;
+    shift_final.z*=umagn;
+    const float distshift=sqrt(shift_final.x*shift_final.x+shift_final.y*shift_final.y+shift_final.z*shift_final.z);
+    if(distshift>maxdist && distshift>ALMOSTZERO){
+      const float coef=maxdist/distshift;
+      shift_final.x*=coef;
+      shift_final.y*=coef;
+      shift_final.z*=coef;
+    }
     shiftvel[p1].x=(shift_final.x)/dt;
     shiftvel[p1].y=(shift_final.y)/dt;
     shiftvel[p1].z=(shift_final.z)/dt;
@@ -693,4 +676,3 @@ void ComputeShiftingVel(unsigned bsfluid,unsigned fluidnum,unsigned fluidini
 
 
 }
-

@@ -500,6 +500,47 @@ void JMeshTDatasDsVel::InterpolateInOutVelGpu(double t,unsigned izone
 }
 #endif
 
+#ifdef _WITHGPU
+//==============================================================================
+/// Interpolate velocity in time and position of selected partiles in a list.
+//==============================================================================
+void JMeshTDatasDsVel::InterpolateRzVelGpu(double t,byte zoneid,unsigned np
+  ,unsigned pini,const byte* rzid,const float* rzfactor,const double2* posxyg
+  ,const double* poszg,float4* velrhopg)
+{
+  t+=InitialTime;
+  //printf("t:%f  InitialTime:%f\n",t,InitialTime);
+  if(InConfigured!=IntpVar || (FrType!=TypeFloat && FrType!=TypeFloat3))Run_Exceptioon("Free interplation configuration is missing or data type does not match.");
+  const bool flt1=(FrType==TypeFloat);
+  //-Select previous and following times with data.
+  if(FrTimeStep!=t)IntpComputeTimeGpu(t);
+  //-Interpolate in positions.
+  const byte iz=zoneid;
+  const float*  data1=(flt1? Vel1DataTg: NULL);
+  const float3* data3=(flt1? NULL: Vel3DataTg);
+  switch(FrMode){
+    case 0:{
+      curelaxzone::RzMeshIntpVelFr0(iz,VelDir,data1,data3
+        ,np,pini,rzid,rzfactor,velrhopg);
+    }break;
+    case 1:{
+      curelaxzone::RzMeshIntpVelFr1(iz,VelDir,data1,data3
+        ,FrPla1,FrCmax1,np,pini,rzid,rzfactor,posxyg,poszg,velrhopg);
+    }break;
+    case 2:{
+      curelaxzone::RzMeshIntpVelFr2(iz,VelDir,data1,data3,FrNum1
+        ,FrPla1,FrCmax1,FrPla2,FrCmax2,np,pini,rzid,rzfactor,posxyg,poszg,velrhopg);
+    }break;
+    case 3:{
+      curelaxzone::RzMeshIntpVelFr3(iz,VelDir,data1,data3,Npt1,Npt12
+        ,FrPla1,FrCmax1,FrPla2,FrCmax2,FrPla3,FrCmax3
+        ,np,pini,rzid,rzfactor,posxyg,poszg,velrhopg);
+    }break;
+    default: Run_Exceptioon("RZ interpolation mode is invalid.");
+  }
+}
+#endif
+
 //==============================================================================
 /// Prepares data for two times, set time0 and time1 and return pointers (cpu or 
 /// gpu) for the modification of velocity data.

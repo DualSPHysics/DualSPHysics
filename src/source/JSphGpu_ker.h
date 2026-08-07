@@ -90,9 +90,6 @@ typedef struct StrInterParmsg{
   const float4* shiftvel;        //<vs_advshift>
   const float*  psiclean;        //<vs_divclean> 
   float*        psicleanrhs;     //<vs_divclean>
-  float*        cspsiclean;      //<vs_divclean>
-  float         divcleankp;      //<vs_divclean>
-  bool          divclean;        //<vs_divclean> 
   //-Other values and objects.
   cudaStream_t stm;
   StKerInfo* kerinfo;
@@ -138,9 +135,6 @@ typedef struct StrInterParmsg{
     ,const float4* shiftvel     //<vs_advshift>
     ,const float* psiclean      //<vs_divclean>
     ,float* psicleanrhs         //<vs_divclean>
-    ,float* cspsiclean          //<vs_divclean>
-    ,float divcleankp           //<vs_divclean>
-    ,bool divclean              //<vs_divclean>
     ,cudaStream_t stm
     ,StKerInfo* kerinfo)
   {
@@ -189,9 +183,6 @@ typedef struct StrInterParmsg{
     this->shiftvel=shiftvel;       //<vs_advshift>
     this->psiclean=psiclean;       //<vs_divclean>
     this->psicleanrhs=psicleanrhs; //<vs_divclean>
-    this->cspsiclean=cspsiclean;   //<vs_divclean>
-    this->divcleankp=divcleankp;   //<vs_divclean>
-    this->divclean=divclean;       //<vs_divclean>
     //-Other values and objects.
     this->stm=stm;
     this->kerinfo=kerinfo;
@@ -214,6 +205,11 @@ void ComputeAceMod(unsigned n,const float3* ace,float* acemod);
 void ComputeAceMod(unsigned n,const typecode* code,const float3* ace,float* acemod);
 
 void ComputeVelMod(unsigned n,const float4* vel,float* velmod);
+
+//-Kernel for DivClean calculation. //<vs_divclean_ini>
+unsigned PsiComputeMaxValues(unsigned n,float divcleankp,const typecode* code
+  ,const float4* velrho,float* cspsiclean);
+//<vs_divclean_end>
 
 //-Kernels for the force calculation.
 void Interaction_Forces(const StInterParmsg& t);
@@ -254,8 +250,14 @@ void MoveLinBound(byte periactive,unsigned np,unsigned ini,tdouble3 mvpos,tfloat
 void MoveMatBound(byte periactive,bool simulate2d,unsigned np,unsigned ini,tmatrix4d m,double dt
   ,const unsigned* ridpmot,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor);
 //<vs_chronofea_ini>
-void MovePartsFEA(byte periactive,bool simulate2d,unsigned np,unsigned ini,double dt
-  ,const unsigned* ftridp,const double2* cpyposxy,const double* cpyposz,const float3* cpyboundnor
+void MovePartsFea(byte periactive,bool simulate2d,unsigned np,unsigned ini,unsigned idbegin,double dt
+  ,const unsigned* ftridp,const unsigned* idp,const double2* cpyposxy,const double* cpyposz,const float3* cpyboundnor
+  ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor);
+void MovePartsFeaBeam(byte periactive,bool simulate2d,bool userot,unsigned np,unsigned ini,unsigned idbegin,double dt
+  ,unsigned nodecount,const unsigned* ftridp,const unsigned* idp
+  ,const unsigned* partnodnum,const float3* partnodpos,const float3* partnodnor
+  ,const double3* nodpos,const double3* nodvec1,const double3* nodvec2
+  ,const double3* segtan0,const double3* segtan1,const double* seglen
   ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor);
 //<vs_chronofea_end>
 void FtNormalsUpdate(unsigned np,unsigned ini,tmatrix4d m,const unsigned* ridpmot,float3* boundnor);
@@ -296,6 +298,8 @@ void PeriodicDuplicateSymplectic(unsigned n,unsigned pini
   ,double2* posxypre,double* poszpre,float4* velrhopre);
 void PeriodicDuplicateNormals(unsigned n,unsigned pini,const unsigned* listp
   ,float3* normals,float3* motionvel,float3* motionace);
+void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
+  ,unsigned* periidx);
 
 //-Kernels for Damping.
 void ComputeDampingPlane(double dt,double4 plane,float dist,float over

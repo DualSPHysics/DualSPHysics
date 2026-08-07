@@ -1,26 +1,19 @@
 //HEAD_DSTOOLS
 /* 
- <DualSPHysics codes>  Copyright (c) 2025 by Dr Jose M. Dominguez
- All rights reserved.
+<DUALSPHYSICS>  Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.joes.2025.12.001).
 
- DualSPHysics is an international collaboration between:
- - EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
- - School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
+EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
+School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
 
- Redistribution and use in source and binary forms, with or without modification, are permitted provided that 
- the following conditions are met:
- * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
- * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer
-   in the documentation and/or other materials provided with the distribution.
- * Neither the name of the DualSPHysics nor the names of its contributors may be used to endorse or promote products derived 
-   from this software without specific prior written permission.
- 
- THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, 
- BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT 
- SHALL THE COPYRIGHT OWNER BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES 
- (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
- HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) 
- ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+This file is part of DualSPHysics.
+
+DualSPHysics is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+DualSPHysics is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License, along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>.
 */
 
 //:#############################################################################
@@ -35,6 +28,9 @@
 //:# - Objeto JXml pasado como const para operaciones de lectura. (19-03-2020)  
 //:# - Comprueba opcion active en elementos de primer y segundo nivel. (19-03-2020)  
 //:# - Cambio de nombre de J.MooredFloatings a J.DsMooredFloatings. (28-06-2020)
+//:# - Permite incorporar la interaccion del fluido con los amarres. (24-12-2025)
+//:# - Permite visualizar magnitudes fisicas de los amarres en VTK. (24-12-2025)
+//:# - Permite reestablecer la simulacion de los amarres. (02-06-2026)
 //:#############################################################################
 
 /// \file JDsMooredFloatings.h \brief Declares the class \ref JDsMooredFloatings.
@@ -57,6 +53,7 @@
 
 class JLog2;
 class JXml;
+class JBinaryData;
 class TiXmlElement;
 class JDsFtForcePoints;
 
@@ -117,6 +114,36 @@ public:
 class JDsMooredFloatings : protected JObject
 {
 private:
+  struct StMdpConfig{
+    unsigned nftm;
+
+    unsigned* ftmkb;
+    tdouble3* ftvellin;
+    tdouble3* ftvelang;
+    tdouble3* ftcenter;
+    tfloat3*  ftangles;
+
+    std::string filexml;
+    std::string nodexml;
+
+    StMdpConfig() {
+      nftm=0;
+      ftmkb=NULL;
+      ftvellin=NULL;
+      ftvelang=NULL;
+      ftcenter=NULL;
+      ftangles=NULL;
+    }
+
+    void Free()  {
+      delete[] ftmkb;    ftmkb=NULL;
+      delete[] ftvellin; ftvellin=NULL;
+      delete[] ftvelang; ftvelang=NULL;
+      delete[] ftcenter; ftcenter=NULL;
+      delete[] ftangles; ftangles=NULL;
+    }
+  };
+
   JLog2* Log;
   const std::string DirCase;
   const std::string CaseName;
@@ -145,6 +172,7 @@ private:
   std::vector<JDsMooredFloating*> Floatings; ///<List of floatings with moorings.
 
   bool MoorDynPlusReady;    ///<Indicate if MoorDynPlus was initializated.
+  bool RestoreFairs; ///<Indicates if the fairlead positions should be restored in MoorDynPlus (def=false).
 
   bool FairArrays;          ///<Indicate if the fairlead arrays were initializated.
   unsigned FairNftm;        ///<Number of moored floatings.
@@ -173,6 +201,7 @@ private:
   void FreeNodeMemory();
   void PrepareData();
   void TransferData();
+  void LoadFairleadData(JDsFtForcePoints* forcepoints);
   void ComputeForces(unsigned nstep,double timestep,double dt,JDsFtForcePoints* forcepoints);
 
   template<TpKernel tker> void ComputeVelCpu(const tdouble3* pos,const typecode* code
@@ -189,7 +218,12 @@ public:
   ~JDsMooredFloatings();
   void Reset();
   void LoadXml(const JXml* sxml,const std::string& place);
-  void Config(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax);
+  void PreInit(unsigned ftcount,const StFloatingData* ftdata,tdouble3 domposmin,tdouble3 domposmax,StMdpConfig& cfg);
+  void PostInit(JDsFtForcePoints* forcepoints,StMdpConfig& cfg);
+  void Init(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax);
+  void InitFairleadPos(JDsFtForcePoints* forcepoints);
+  void LoadRestartState(unsigned ftcount,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax,JBinaryData* restartdata);
+  void SaveRestartState(JBinaryData* data)const;
 
   void VisuConfig(std::string txhead,std::string txfoot)const;
 

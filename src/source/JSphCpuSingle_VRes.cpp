@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -102,12 +102,10 @@ void JSphCpuSingle_VRes::AddWarningVRes(){
    if(Moorings)Log->PrintWarning("The use of MoorDynPlus with Variable resolution is an experimental feature.");
    if(UseChrono)Log->PrintWarning("The use of CHRONO with Variable resolution is an experimental feature.");
    if(FlexStruc)Log->PrintWarning("The use of FlexStruct with Variable resolution is an experimental feature.");
-   if(TKernel==KERNEL_Cubic) Run_Exceptioon("Cubic Kernel is not available with Variable resolution execution.");
+   if(TKernel==KERNEL_WendlandC6)Run_Exceptioon("WendlandC6 Kernel is not available with Variable resolution execution.");
    if(TStep==STEP_Verlet) Run_Exceptioon("Verlet Time Integration is not available with Variable resolution execution.");
    if(Shifting)Log->PrintWarning("Shifting==4 is recommended with Variable resolution execution.");
-   #ifdef AVAILABLE_DIVCLEAN
    if(DivCleaning) Run_Exceptioon("Divergence cleaning is not available with Variable resolution execution.");
-   #endif
 }
 
 //==============================================================================
@@ -125,7 +123,7 @@ stinterparmscb JSphCpuSingle_VRes::GetVResParms(){
 //==============================================================================
 void JSphCpuSingle_VRes::BufferInit(stinterparmscb *parms){
   VRes->CheckNormals(TBoundary,Npb,0,Pos_c->cptr()
-    ,Idp_c->cptr(),Code_c->ptr(),AC_CPTR(BoundNor_c),VResId);
+    ,Idp_c->cptr(),Code_c->ptr(),AC_CPTR(BoundNor_c),MixBModeData,VResId);
   for(unsigned i=0;i<VRes->GetCount();i++){
     acint bufferpartc("-",Arrays_Cpu,true);
     unsigned buffercountpre=VRes->CreateListCpuInit(Np,0,Pos_c->cptr()
@@ -203,13 +201,11 @@ void JSphCpuSingle_VRes::ComputeStepBuffer(double dt,std::vector<JMatrix4d> mat,
     }
 
     if(newnp){      
-      if(SpsTauRho2_c)  SpsTauRho2_c->MemsetOffset(Np,0,newnp);
-      if(BoundNor_c)    BoundNor_c->MemsetOffset(Np,0,newnp);
-      if(FSType_c)      FSType_c->MemsetOffset(Np,0,newnp);
-      if(ShiftVel_c)    ShiftVel_c->MemsetOffset(Np,0,newnp);
-      #ifdef AVAILABLE_DIVCLEAN
-      if(PsiClean_c)PsiClean_c->MemsetOffset(Np,0,newnp);
-      #endif
+      if(SpsTauRho2_c)SpsTauRho2_c->MemsetOffset(Np,0,newnp);
+      if(BoundNor_c)  BoundNor_c->MemsetOffset(Np,0,newnp);
+      if(FSType_c)    FSType_c->MemsetOffset(Np,0,newnp);
+      if(ShiftVel_c)  ShiftVel_c->MemsetOffset(Np,0,newnp);
+      if(PsiClean_c)  PsiClean_c->MemsetOffset(Np,0,newnp);
       Np+=newnp; 
       TotalNp+=newnp;
       IdMax=unsigned(TotalNp-1);
@@ -251,20 +247,20 @@ void JSphCpuSingle_VRes::PreLoopProcedureVRes(TpInterStep interstep){
       ,ShiftingAdv->GetAleActive(),SymplecticDtPre,FSType_c->ptr()
       ,FSNormal_c->ptr(),FSMinDist_c->ptr(),ShiftVel_c->ptr());
     fvres::BufferShiftingCpu(Np,Npb,Pos_c->cptr(),ShiftVel_c->ptr(),Code_c->ptr(),vresdata);
-    //-Updates pre-loop variables in periodic particles.
-    if(PeriParent_c){
-      const unsigned* periparent=PeriParent_c->ptr();
-      unsigned* fstype  =FSType_c->ptr();
-      tfloat4*  shiftvel=ShiftVel_c->ptr();
-      for(unsigned p=Npb;p<Np;p++)if(periparent[p]!=UINT_MAX){
-        fstype[p]  =fstype[periparent[p]];
-        shiftvel[p]=shiftvel[periparent[p]];
-      }
-    }
     //-Saves VTK for debug.
     if(0 && runshift && TimeStep+LastDt>=TimePartNext)DgSaveVtkParticlesCpu("Compute_FreeSurface_",Part,0,Np,Pos_c->cptr()
       ,Code_c->cptr(),FSType_c->cptr(),ShiftVel_c->cptr(),FSNormal_c->cptr());
     Timersc->TmStop(TMC_SuShifting);
+  }
+  //-Updates pre-loop variables in periodic particles.
+  if(ShiftingAdv && PeriIdx_c){
+    const unsigned* periidx=PeriIdx_c->cptr();
+    unsigned* fstype=FSType_c->ptr();
+    tfloat4* shiftvel=ShiftVel_c->ptr();
+    for(unsigned p=0;p<Np;p++)if(periidx[p]!=UINT_MAX){
+      fstype[p]=fstype[periidx[p]];
+      shiftvel[p]=shiftvel[periidx[p]];
+    }
   }
 }
 

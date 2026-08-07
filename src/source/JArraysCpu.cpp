@@ -256,6 +256,7 @@ void JArraysCpuList::SwapPtr(JArrayCpu* ar1,JArrayCpu* ar2){
   if(ptrid1<Count)PointersAr[ptrid1]=ar2;
 }
 
+//<vs_staggerfsi_ini>
 //==============================================================================
 /// Swap particle data in a specified range between two arrays
 /// Particles outside the range [start, end) remain unchanged
@@ -287,7 +288,7 @@ void JArraysCpuList::SwapPtrPart(JArrayCpu* ar1, JArrayCpu* ar2,
     // Free temporary buffer
     delete[] temp;
   }
-}
+}//<vs_staggerfsi_end>
 
 //==============================================================================
 /// Changes the number of elements in the arrays keeping the data  after resize
@@ -514,7 +515,7 @@ void JArrayCpu::PSwapPtr(JArrayCpu* ar){
     ArraysList->SwapPtr(this,ar);
   }
 }
-
+//<vs_staggerfsi_ini>
 //==============================================================================
 /// Swap Ptr data for a range of particles (from start to end)
 //==============================================================================
@@ -530,6 +531,7 @@ void JArrayCpu::PSwapPtrPart(JArrayCpu* ar, unsigned start, unsigned end) {
     ArraysList->SwapPtrPart(this, ar, start, end);
   }
 }
+//<vs_staggerfsi_end>
 //==============================================================================
 /// Run memset with Ptr using offset.
 //==============================================================================

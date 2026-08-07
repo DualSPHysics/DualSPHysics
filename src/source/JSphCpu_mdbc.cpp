@@ -170,8 +170,8 @@ void JSphCpu::Interaction_MdbcCorrection(const StDivDataCpu &divdata
   ,const byte* boundmodx,const tfloat3* boundnor,tfloat4* velrho)
 {
   switch(TKernel){
-    case KERNEL_Cubic:       Interaction_MdbcCorrectionT <KERNEL_Cubic     > (divdata,pos,code,idp,boundmodx,boundnor,velrho);  break;
     case KERNEL_Wendland:    Interaction_MdbcCorrectionT <KERNEL_Wendland  > (divdata,pos,code,idp,boundmodx,boundnor,velrho);  break;
+    case KERNEL_WendlandC6:  Interaction_MdbcCorrectionT <KERNEL_WendlandC6> (divdata,pos,code,idp,boundmodx,boundnor,velrho);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
 }
@@ -498,8 +498,8 @@ void JSphCpu::Interaction_Mdbc2Correction(const StDivDataCpu &divdata
   ,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel)
 {
   switch(TKernel){
-    case KERNEL_Cubic:       Interaction_Mdbc2CorrectionT <KERNEL_Cubic     > (divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmodx,tangenvel);  break;
     case KERNEL_Wendland:    Interaction_Mdbc2CorrectionT <KERNEL_Wendland  > (divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmodx,tangenvel);  break;
+    case KERNEL_WendlandC6:  Interaction_Mdbc2CorrectionT <KERNEL_WendlandC6> (divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmodx,tangenvel);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
 }

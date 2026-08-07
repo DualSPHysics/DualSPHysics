@@ -38,36 +38,26 @@
 //------------------------------------------------------------
 
 
-//-Enable/Disable compilation of formulations.
-#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
-#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
+//-Enable/Disable compilation of formulations for fast compilation.
+//#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 
-#define AVAILABLE_DIVCLEAN  ///<Disable compilation of divclean. //<vs_divclean>
+#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels (by default).
+#define DISABLE_STAGGERFSI  ///<Disable compilation of staggerfsi code. //<vs_staggerfsi>
 
 //#define DISABLE_TIMERS     ///<Compiles without timers. | Compilado sin timers.
 //#define DISABLE_BSMODES    ///<compiles without advanced BlockSize modes.
 
 
 //-Removes dependencies from precompiled libraries.
-//#define DISABLE_CHRONO     ///<It allows compile without ChronoLib library (dsphchrono.dll, ChronoEngine.dll and ChronoEngine_parallel.dll).
-#define DISABLE_CHRONO_OMP   ///<It allows compile without parallel module of Chrono (ignores ChronoEngine_parallel.dll).
+//#define DISABLE_CHRONO     ///<It allows compile without ChronoLib library (dsphchrono.dll, Chrono_core.dll).
 //#define DISABLE_MOORDYNPLUS    ///<It allows compile without LibDSphMoorDynPlus library.
 
 
-//-Defines AVAILABLE_CHRONO and AVAILABLE_CHRONO_OMP when these features are compiled.
+//-Defines AVAILABLE_CHRONO when these features are compiled.
 #ifdef DISABLE_CHRONO
-  #ifndef DISABLE_CHRONO_OMP
-	  #define DISABLE_CHRONO_OMP
-  #endif
   #define AVAILABLE_CHRONO false
-  #define AVAILABLE_CHRONO_OMP false
 #else
   #define AVAILABLE_CHRONO true
-  #ifdef DISABLE_CHRONO_OMP
-    #define AVAILABLE_CHRONO_OMP false
-  #else
-    #define AVAILABLE_CHRONO_OMP true
-  #endif  
 #endif
 
 //-Defines AVAILABLE_MOORDYNPLUS when this feature is compiled.
@@ -91,8 +81,6 @@
   #define AVAILABLE_MGPU false
 #endif
 
-
-#define DELTA_HEAVYFLOATING  ///<Applies DDT to fluid particles interacting with floatings with higher density (massp>MassFluid*1.2). | Aplica DDT a fluido que interaccionan con floatings pesados (massp>MassFluid*1.2). NO_COMENTARIO
 
 #define CELLDIV_OVERMEMORYNP 0.05f   ///<Memory that is reserved for the particle management in JCellDivGpu. | Memoria que se reserva de mas para la gestion de particulas en JCellDivGpu.
 #define CELLDIV_OVERMEMORYCELLS 2    ///<Number of cells in each dimension is increased to allocate memory for JCellDivGpu cells. | Numero celdas que se incrementa en cada dimension al reservar memoria para celdas en JCellDivGpu.
@@ -472,20 +460,35 @@ typedef enum{
 
 ///Types of step algorithm.
 typedef enum{ 
-  STEP_Symplectic=2,  ///<Symplectic algorithm.
+  STEP_Symplectic=2,  ///<Symplectic algorithm (by default).
   STEP_Verlet=1,      ///<Verlet algorithm.
   STEP_None=0 
 }TpStep;                    
 
 ///Types of kernel function.
 typedef enum{ 
-  KERNEL_Wendland=2,   ///<Wendland kernel.
-  KERNEL_Cubic=1,      ///<Cubic Spline kernel.
+  KERNEL_WendlandC6=3, ///<Wendland-C6 kernel (improves convergence when a large number of neighbours is used).
+  KERNEL_Wendland=2,   ///<Wendland-C2 kernel (robust and efficient general-purpose).
   KERNEL_None=0 
 }TpKernel;                  
 
 ///Types of viscosity treatment.
 //-Defined in JViscosityDef.h
+
+///Types of turbulence models.
+typedef enum{ 
+  TRB_SPS=1   ///<SPS (Sub-particle scale).
+ ,TRB_None=0   
+}TpTurbulence;
+
+///Returns the name of the turbulnce model in text format.
+inline const char* GetNameTurbulence(TpTurbulence tturb){
+  switch(tturb){
+    case TRB_SPS:  return("SPS (Sub-particle scale)");
+    case TRB_None: return("None");
+  }
+  return("???");
+}
 
 ///Types of boundary conditions.
 typedef enum{ 
@@ -577,9 +580,7 @@ typedef enum{
 ///Types of density diffussion term.
 typedef enum{ 
   DDT_None=0 
- ,DDT_DDT=1      ///<Density Diffussion Term 1 (Molteni and Colagrossi 2009). It is only applied to inner fluid particles.
- ,DDT_DDT2=2     ///<Density Diffussion Term 2 (Fourtakas et al 2019). It is only applied to inner fluid particles.
- ,DDT_DDT2Full=3 ///<Density Diffussion Term 2 (Fourtakas et al 2019). It is applied to all fluid particles.
+ ,DDT_Fourt=3   ///<Density Diffussion Term (Fourtakas et al 2019) (by default). It is applied to all fluid particles.
 }TpDensity;
 
 ///Types of Shifting applied to fluid particles. 
@@ -596,9 +597,9 @@ typedef struct{
   bool simulate2d;          ///<Toggles 2D simulation (cancels forces in Y axis).
   double simulate2dposy;    ///<Y value in 2D simulations.
 
-  TpKernel tkernel;               ///<Kernel type: Cubic or Wendland.
-  fsph::StKCubicCte      kcubic;  ///<Constants for the Cubic Spline kernel.
+  TpKernel tkernel;               ///<Kernel type: Wendland or WendlandC6.
   fsph::StKWendlandCte   kwend;   ///<Constants for the Wendland kernel.
+  fsph::StKWendlandC6Cte kwendc6; ///<Constants for the WendlandC6 kernel.
 
   float kernelh;            ///<The smoothing length of SPH kernel (h) [m].
   float cteb;               ///<Constant used in the state equation [Pa].
@@ -625,9 +626,12 @@ typedef struct{
 ///Returns empty StCteSph structure.
 inline StCteSph CteSphNull(){
   StCteSph c={false,0,KERNEL_None
-    ,{0,0,0,0,0,0,0,0}
     ,{0,0}
-    ,0,0,0,0,0,0,0,{0,0,0},0,0,0,0,0,0,0,0,0};
+    ,{0,0}
+    ,0,0,0,0,0,0,0,{0,0,0}
+    ,0,0,0,0
+    ,0,0,0,0,0
+  };
   return(c);
 }
 

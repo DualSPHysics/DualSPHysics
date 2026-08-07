@@ -176,7 +176,7 @@ void JPartsLoad4::LoadParticlesInit(const std::string& casedir
 //==============================================================================
 void JPartsLoad4::LoadParticles(const std::string& casedir
   ,const std::string& casename,unsigned partbegin
-  ,const std::string& casedirbegin)
+  ,const std::string& partbegindirdata)
 {
   Reset();
   PartBegin=partbegin;
@@ -184,7 +184,7 @@ void JPartsLoad4::LoadParticles(const std::string& casedir
   //-Loads file piece_0 and obtains configuration.
   //-Carga fichero piece_0 y obtiene configuracion.
   const string dir=fun::GetDirWithSlash(casedir);
-  const string dirbegin=(PartBegin? fun::GetDirWithSlash(casedirbegin)+"data/": "");
+  const string dirbegin=(PartBegin? partbegindirdata: "");
   if(!PartBegin){
     const string file=dir+JPartDataBi4::GetFileNameCase(casename,0,1);
     if(fun::FileExists(file))pd.LoadFileCase(dir,casename,0,1);

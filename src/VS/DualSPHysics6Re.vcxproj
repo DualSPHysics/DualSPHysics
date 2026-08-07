@@ -24,6 +24,8 @@
     <Keyword>Win32Proj</Keyword>
     <ProjectName>DualSPHysics</ProjectName>
     <CudaToolkitCustomDir>$(CUDA_PATH_V12_8)</CudaToolkitCustomDir>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+    <CudaPreferredToolArchitecture>x64</CudaPreferredToolArchitecture>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -177,11 +179,12 @@
     </PostBuildEvent>
     <CudaCompile>
       <TargetMachinePlatform>64</TargetMachinePlatform>
+      <Runtime>MT</Runtime>
       <Defines>
       </Defines>
       <UseHostInclude>false</UseHostInclude>
       <AdditionalOptions>-use_fast_math -Xcompiler "/wd 4267 /bigobj" -Wno-deprecated-gpu-targets -DCUB_IGNORE_DEPRECATED_CPP_DIALECT -DTHRUST_IGNORE_DEPRECATED_CPP_DIALECT %(AdditionalOptions)</AdditionalOptions>
-      <CodeGeneration>compute_86,sm_86</CodeGeneration>
+      <CodeGeneration>compute_60,sm_60;compute_70,sm_70;compute_80,sm_80;compute_86,sm_86;compute_120,sm_120</CodeGeneration>
     </CudaCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -237,11 +240,12 @@
     </PostBuildEvent>
     <CudaCompile>
       <TargetMachinePlatform>64</TargetMachinePlatform>
+      <Runtime>MTd</Runtime>
       <Defines>
       </Defines>
       <UseHostInclude>false</UseHostInclude>
       <AdditionalOptions>-use_fast_math -Xcompiler "/wd 4267" -Wno-deprecated-gpu-targets %(AdditionalOptions)</AdditionalOptions>
-      <CodeGeneration>compute_35,sm_35;compute_50,sm_50;compute_52,sm_52;compute_61,sm_61;compute_70,sm_70</CodeGeneration>
+      <CodeGeneration>compute_60,sm_60;compute_70,sm_70;compute_86,sm_86</CodeGeneration>
     </CudaCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">
@@ -290,7 +294,8 @@
       <Command>IF EXIST cg_variables.h move cg_variables.h $(Configuration)\</Command>
     </PostBuildEvent>
     <CudaCompile>
-      <CodeGeneration>compute_35,sm_35;compute_60,sm_60;compute_61,sm_61;compute_70,sm_70;compute_80,sm_80</CodeGeneration>
+      <Runtime>MT</Runtime>
+      <CodeGeneration>compute_60,sm_60;compute_70,sm_70;compute_80,sm_80;compute_86,sm_86;compute_120,sm_120</CodeGeneration>
     </CudaCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">
@@ -342,7 +347,8 @@
       <Command>IF EXIST cg_variables.h move cg_variables.h $(Configuration)\</Command>
     </PostBuildEvent>
     <CudaCompile>
-      <CodeGeneration>compute_30,sm_30</CodeGeneration>
+      <Runtime>MTd</Runtime>
+      <CodeGeneration>compute_60,sm_60;compute_70,sm_70;compute_86,sm_86</CodeGeneration>
     </CudaCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -430,7 +436,7 @@ rem ***Sentencia de compilacion
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
       <FileType>Document</FileType>
     </CudaCompile>
-    <CudaCompile Include="..\source\JChronoObjectsFEA_ker.cu">
+    <CudaCompile Include="..\source\JChronoObjectsFea_ker.cu">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
     </CudaCompile>
     <CudaCompile Include="..\source\JDsPips_ker.cu">
@@ -610,10 +616,10 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClInclude Include="..\source\JCfgRunBaseDef.h" />
     <ClInclude Include="..\source\JChronoData.h" />
     <ClInclude Include="..\source\JChronoGeoObj.h" />
-    <ClInclude Include="..\source\JChronoObjectsFEA.h" />
+    <ClInclude Include="..\source\JChronoObjectsFea.h" />
     <ClInclude Include="..\source\JChronoObjects.h" />
-    <ClInclude Include="..\source\JChronoObjectsFEAUndef.h" />
-    <ClInclude Include="..\source\JChronoObjectsFEA_ker.h">
+    <ClInclude Include="..\source\JChronoObjectsFeaUndef.h" />
+    <ClInclude Include="..\source\JChronoObjectsFea_ker.h">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
     </ClInclude>
     <ClInclude Include="..\source\JChronoObjectsUndef.h" />
@@ -827,6 +833,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneDrift.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneExternal.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneUniform.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JWaveAwasZsurf.h" />
     <ClInclude Include="..\source\Source_JWaveGen\JWaveDef.h" />
@@ -895,7 +902,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClCompile Include="..\source\JCfgRunBase.cpp" />
     <ClCompile Include="..\source\JChronoGeoObj.cpp" />
     <ClCompile Include="..\source\JChronoObjects.cpp" />
-    <ClCompile Include="..\source\JChronoObjectsFEA.cpp" />
+    <ClCompile Include="..\source\JChronoObjectsFea.cpp" />
     <ClCompile Include="..\source\JComputeMotionRef.cpp" />
     <ClCompile Include="..\source\JDebugSphCpu.cpp" />
     <ClCompile Include="..\source\JDsDamping.cpp" />
@@ -1032,6 +1039,7 @@ rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneDrift.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneExternal.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZones.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneUniform.cpp" />
     <ClCompile Include="..\source\Source_JWaveGen\JWaveAwasZsurf.cpp" />

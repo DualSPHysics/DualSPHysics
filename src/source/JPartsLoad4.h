@@ -112,7 +112,7 @@ public:
 
   void LoadParticlesInit(const std::string& casedir,const std::string& casename);
   void LoadParticles(const std::string& casedir,const std::string& casename
-    ,unsigned partbegin,const std::string& casedirbegin);
+    ,unsigned partbegin,const std::string& partbegindirdata);
 
   tfloat3* SetBoundNor(unsigned count);
 

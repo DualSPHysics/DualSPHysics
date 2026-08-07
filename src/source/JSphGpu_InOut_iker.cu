@@ -986,7 +986,6 @@ template<bool sim2d,TpKernel tker> __global__ void KerInteractionInOutExtrap_Dou
           const double drz=double(posp1.z-posz[p2]);
           const double rr2=drx*drx+dry*dry+drz*drz;
           if(rr2<=CTE.kernelsize2 && rr2>=ALMOSTZERO && CODE_IsFluidNotInout(code[p2])){//-Only with fluid particles but not inout particles.
-            //-Only Wendland or Cubic Spline kernel.
             //-Computes kernel.
             float fac;
             const double wab=cufsph::GetKernel_WabFac<tker>(rr2,fac);
@@ -1545,8 +1544,8 @@ void Interaction_InOutExtrap(byte doublemode,bool simulate2d,TpKernel tkernel
         ,planes,width,dirdata,determlimit,dvd,posxy,posz,code,idp,velrhop);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-      Interaction_InOutExtrapT<KERNEL_Cubic>(doublemode,simulate2d
+    case KERNEL_WendlandC6:
+      Interaction_InOutExtrapT<KERNEL_WendlandC6>(doublemode,simulate2d
         ,inoutcount,inoutpart,cfgzone,computerhopmask,computevelmask
         ,planes,width,dirdata,determlimit,dvd,posxy,posz,code,idp,velrhop);
     break;

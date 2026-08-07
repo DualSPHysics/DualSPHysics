@@ -92,8 +92,7 @@ void JSphCpu::InitVars(){
   Dcell_c=NULL;
   Pos_c=NULL;
   Velrho_c=NULL;
-
-  PeriParent_c=NULL;
+  PeriIdx_c=NULL;
 
   BoundNor_c=NULL;    //-mDBC
   MotionVel_c=NULL;   //-mDBC2  //<vs_m2dbc>
@@ -136,7 +135,6 @@ void JSphCpu::InitVars(){
   PsiClean_c=NULL;       //<vs_divclean>
   PsiCleanPre_c=NULL;    //<vs_divclean>
   PsiCleanRhs_c=NULL;    //<vs_divclean>
-  CsPsiClean_c=NULL;     //<vs_divclean>
   CsPsiCleanMax=0;       //<vs_divclean>
 
   FreeCpuMemoryParticles();
@@ -193,8 +191,7 @@ void JSphCpu::FreeCpuMemoryParticles(){
   delete Dcell_c;       Dcell_c=NULL;
   delete Pos_c;         Pos_c=NULL;
   delete Velrho_c;      Velrho_c=NULL;
-
-  delete PeriParent_c;  PeriParent_c=NULL;
+  delete PeriIdx_c;     PeriIdx_c=NULL;
 
   delete BoundNor_c;    BoundNor_c=NULL;    //-mDBC
   delete MotionVel_c;   MotionVel_c=NULL;   //-mDBC2  //<vs_m2dbc>
@@ -224,7 +221,6 @@ void JSphCpu::FreeCpuMemoryParticles(){
   delete PsiClean_c;    PsiClean_c=NULL;    //<vs_divclean>
   delete PsiCleanPre_c; PsiCleanPre_c=NULL; //<vs_divclean>
   delete PsiCleanRhs_c; PsiCleanRhs_c=NULL; //<vs_divclean>
-  delete CsPsiClean_c;  CsPsiClean_c=NULL;  //<vs_divclean>
     
   //-Free CPU memory for array objects.
   CpuParticlesSize=0;
@@ -247,6 +243,10 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
   Dcell_c =new acuint    ("Dcellc" ,Arrays_Cpu,true);
   Pos_c   =new acdouble3 ("Posc"   ,Arrays_Cpu,true);
   Velrho_c=new acfloat4  ("Velrhoc",Arrays_Cpu,true);
+  //-Create array for particle index to access to the parent of periodic particles.
+  bool use_periidx=false;
+  use_periidx|=(PeriActive && ShiftingAdv!=NULL); //<vs_advshift>
+  if(use_periidx)PeriIdx_c=new acuint("PeriIdxc",Arrays_Cpu,true);
   //-Arrays for mDBC.
   if(UseNormals){
     BoundNor_c=new acfloat3("BoundNorc",Arrays_Cpu,true);
@@ -288,9 +288,6 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
     FSType_c    =new acuint     ("FStypec"   ,Arrays_Cpu,true);
     FSNormal_c  =new acfloat3   ("FSNormalc" ,Arrays_Cpu,false); //-NO INITIAL MEMORY.
     FSMinDist_c =new acfloat    ("FSMinDistc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
-    if(PeriActive && !PeriParent_c){
-      PeriParent_c=new acuint("PeriParentc",Arrays_Cpu,true);
-    }
   }//<vs_advshift_end>
 
   //<vs_divclean_ini>
@@ -298,7 +295,6 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
     PsiClean_c    =new acfloat("PhiClean_c"   ,Arrays_Cpu,true);
     PsiCleanPre_c =new acfloat("PhiCleanPre_c",Arrays_Cpu,false);
     PsiCleanRhs_c =new acfloat("PhiCleanRhs_c",Arrays_Cpu,false);
-    CsPsiClean_c  =new acfloat("CsPhiClean_c" ,Arrays_Cpu,false); 
   }
   //<vs_divclean_end>
 
@@ -503,9 +499,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   //<vs_divclean_ini>
   if(DivCleaning){
     PsiCleanRhs_c->Reserve(); 
-    CsPsiClean_c->Reserve();
     PsiCleanRhs_c->Memset(0,Np);
-    CsPsiClean_c->Memset(0,Np);
     CsPsiCleanMax=0;
   }  
   //<vs_divclean_end>
@@ -621,7 +615,6 @@ void JSphCpu::PosInteraction_Forces(){
   if(FSNormal_c)FSNormal_c->Free();       //<vs_advshift>
   if(FSMinDist_c)FSMinDist_c->Free();     //<vs_advshift>
   if(PsiCleanRhs_c)PsiCleanRhs_c->Free(); //<vs_divclean>
-  if(CsPsiClean_c)CsPsiClean_c->Free() ;  //<vs_divclean>
 }
 
 //==============================================================================
@@ -715,8 +708,10 @@ void ComputeNoPenVel(const float dv,const float norm,const float dr
   ,unsigned& nopencount,float& nopenshift)
 {
   if(dv*norm<0.f){//-Fluid particle moving towards boundary?
-    const float ratio=max(abs(dr/norm),0.25f);
-    const float factor=-4.f*ratio+3.f;
+    const float ratio=max(min(abs(dr),0.75f),0.25f);
+    //const float factor=-4.f*ratio+3.f; // Linear
+    //const float factor = 8.f * ratio * ratio - 12.f * ratio + 4.5f; // Quadratic
+    const float factor=32.f*ratio*ratio*ratio-48.f*ratio*ratio+18.f*ratio; // Cubic 
     nopenshift-=factor*dv*norm*norm; //-delta v = sum uij dot (nj cross nj)
     nopencount++; //-boundary particle counter for average
   }
@@ -727,7 +722,8 @@ void ComputeNoPenVel(const float dv,const float norm,const float dr
 /// Realiza interaccion entre particulas: Fluid/Float-Fluid/Float or Fluid/Float-Bound
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
+  ,bool shiftadv,bool aleform,bool ncpress //<vs_advshift>
+  ,bool divclean> //<vs_divclean>
   void JSphCpu::InteractionForcesFluid(unsigned n,unsigned pinit,bool boundp2
   ,TpMdbc2Mode tmdbc2x,bool bcnopen,float visco
   ,StDivDataCpu divdata,const unsigned* dcell
@@ -741,7 +737,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
   ,TpShifting shiftmode,tfloat4* shiftposfs
   ,unsigned* fstype,tfloat4* shiftvel,tmatrix3d* lcorr               //<vs_advshift>
   ,float* fstresh,tfloat3* presssym,tfloat3* pressasym,float* pou    //<vs_advshift>
-  ,const float* psiclean,float* psicleanrhs,float& cspsiclean)const  //<vs_divclean>
+  ,const float* psiclean,float* psicleanrhs)const      //<vs_divclean>
 {
   //-Constants for mDBC No-Penetration correction.
   const float nopendp125p=(1.25f*float(Dp))*(1.25f*float(Dp));
@@ -749,12 +745,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
   //-Initialize viscth to calculate viscdt maximo con OpenMP. | Inicializa viscth para calcular visdt maximo con OpenMP.
   float viscth[OMP_MAXTHREADS*OMP_STRIDE];
   for(int th=0;th<OmpThreads;th++)viscth[th*OMP_STRIDE]=0;
-  //<vs_divclean_ini>
-  #ifdef AVAILABLE_DIVCLEAN
-    float cspsicleanth[OMP_MAXTHREADS*OMP_STRIDE];
-    for(int th=0;th<OmpThreads;th++)cspsicleanth[th*OMP_STRIDE]=0;
-  #endif
-  //<vs_divclean_end>
   //-Initialise execution with OpenMP. | Inicia ejecucion con OpenMP.
   const int pfin=int(pinit+n);
   #ifdef OMP_USE
@@ -772,6 +762,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     //-Variables for mDBC No-Penetration correction.
     tfloat3 nopenshiftp1=TFloat3(0);
     tuint3  nopencountp1=TUint3(0);
+
+    //-Variables for divergence cleaning. //<vs_divclean_ini>
+    float psicleanp1=0;
+    float psicleanr=0;
+    if(divclean)psicleanp1=psiclean[p1];
+    //<vs_divclean_end>
 
     //-Obtain data of particle p1 in case of floating objects. | Obtiene datos de particula p1 en caso de existir floatings.
     bool ftp1=false;     //-Indicate if it is floating. | Indica si es floating.
@@ -799,15 +795,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     }     
     if(aleform && !ftp1)shiftvelp1=shiftvel[p1];
     //<vs_advshift_end>
-
-    //<vs_divclean_ini>
-    float psicleanp1=0;
-    float psicleanr=0;
-    float cspsi=0;
-    #ifdef AVAILABLE_DIVCLEAN
-    if(divclean)psicleanp1=psiclean[p1];
-    #endif
-    //<vs_divclean_end>
 
     //-Obtain data of particle p1.
     const tdouble3 posp1=pos[p1];
@@ -843,11 +830,6 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
           if(USE_FLOATING){
             ftp2=CODE_IsFloating(code[p2]);
             if(ftp2)massp2=FtObjs[CODE_GetTypeValue(code[p2])].massp;
-            #ifdef DELTA_HEAVYFLOATING
-              if(ftp2 && tdensity==DDT_DDT && massp2<=(MassFluid*1.2f))deltap1=FLT_MAX;
-            #else
-              if(ftp2 && tdensity==DDT_DDT)deltap1=FLT_MAX;
-            #endif
             if(ftp2 && shift && shiftmode==SHIFT_NoBound)shiftposfsp1.x=FLT_MAX; //-With floating objects do not use shifting. | Con floatings anula shifting.
             compute=!(USE_FTEXTERNAL && ftp1 && (boundp2 || ftp2)); //-Deactivate when using DEM and if it is of type float-float or float-bound. | Se desactiva cuando se usa DEM y es float-float o float-bound.
           }
@@ -860,15 +842,13 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
 
           //-Velocity derivative (Momentum equation).
           if(compute && !ncpress){
-            const float prs=(pressp1+press[p2])/(rhop1*velrhop2.w) 
-              +(tker==KERNEL_Cubic? fsph::GetKernelCubic_Tensil(CSP,rr2,rhop1,pressp1,velrhop2.w,press[p2]): 0);
+            const float prs=(pressp1+press[p2])/(rhop1*velrhop2.w);
             const float p_vpm=-prs*massp2;
             acep1.x+=p_vpm*frx; acep1.y+=p_vpm*fry; acep1.z+=p_vpm*frz;
           }
 
           if(ncpress && compute){ //<vs_advshift_ini>
-            const float prs=(pressp1+press[p2])/(rhop1*velrhop2.w)
-              +(tker==KERNEL_Cubic? fsph::GetKernelCubic_Tensil(CSP,rr2,rhop1,pressp1,velrhop2.w,press[p2]): 0);
+            const float prs=(pressp1+press[p2])/(rhop1*velrhop2.w);
             const float p_vpm=-prs*massp2;
             const float ncprs=(-pressp1+press[p2])/(rhop1*velrhop2.w);
             const float ncp_vpm=-ncprs*massp2;
@@ -878,19 +858,16 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
 
           //-Density derivative (Continuity equation).
           float dvx=velp1.x-velrhop2.x, dvy=velp1.y-velrhop2.y, dvz=velp1.z-velrhop2.z;
-          if(compute)arp1+=massp2*(dvx*frx+dvy*fry+dvz*frz)*(rhop1/velrhop2.w);
+          const float massdvfr=(compute? massp2*(dvx*frx+dvy*fry+dvz*frz): 0);
+          if(compute)arp1+=massdvfr*(rhop1/velrhop2.w);
 
-          //<vs_divclean_ini>
-          #ifdef AVAILABLE_DIVCLEAN
-            if(divclean && compute){
-              float psicleanp2=psiclean[p2];
-              if(boundp2)psicleanp2=psicleanp1;
-              float dvpsiclean=-(psicleanp1+psicleanp2)*massp2/(velrhop2.w);
-              acep1.x+=dvpsiclean*frx; acep1.y+=dvpsiclean*fry; acep1.z+=dvpsiclean*frz;
-              psicleanr+=(float)Cs0*(float)Cs0*(massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
-            }
-          #endif
-          //<vs_divclean_end>
+          //-Divergence cleaning correction. //<vs_divclean_ini>
+          if(divclean && compute){
+            psicleanr+=massdvfr/(velrhop2.w);
+            const float psicleanp2=(boundp2? psicleanp1: psiclean[p2]);
+            const float dvpsiclean=-(psicleanp1+psicleanp2)*massp2/(velrhop2.w);
+            acep1.x+=dvpsiclean*frx; acep1.y+=dvpsiclean*fry; acep1.z+=dvpsiclean*frz;
+          }//<vs_divclean_end>
 
           if(aleform && compute){ //<vs_advshift_ini>
             tfloat4 shiftvelp2=TFloat4(0);
@@ -914,37 +891,25 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
             arp1+=massrhop*(dvx1*frx+dvy1*fry+dvz1*frz);
             // //-Density derivative (Continuity equation).
             arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*rhop1;
-            #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-            if(divclean && compute){
-              float psicleanp2=psiclean[p2];
-              if(boundp2)psicleanp2=psicleanp1;
+            if(divclean){ //<vs_divclean_ini>
               psicleanr+=psicleanp1*massp2*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
+              const float psicleanp2=(boundp2? psicleanp1: psiclean[p2]);
               const float dvpsix=shiftvelp1.x*psicleanp1+shiftvelp2.x*psicleanp2;
               const float dvpsiy=shiftvelp1.y*psicleanp1+shiftvelp2.y*psicleanp2;
               const float dvpsiz=shiftvelp1.z*psicleanp1+shiftvelp2.z*psicleanp2;
               psicleanr+=massp2*(dvpsix*frx+dvpsiy*fry+dvpsiz*frz)/velrhop2.w;
-            }
-            #endif
-          } //<vs_advshift_end>
+            }//<vs_divclean_end>
+          }//<vs_advshift_end>
 
           const float cbar=(float)Cs0;
-          //-Density Diffusion Term (Molteni and Colagrossi 2009).
-          if(tdensity==DDT_DDT && deltap1!=FLT_MAX){
-            const float rhop1over2=rhop1/velrhop2.w;
-            const float visc_densi=DDTkh*cbar*(rhop1over2-1.f)/(rr2+Eta2);
-            const float dot3=(drx*frx+dry*fry+drz*frz);
-            const float delta=visc_densi*dot3*massp2;
-            //deltap1=(boundp2? FLT_MAX: deltap1+delta);
-            deltap1=(boundp2 && TBoundary==BC_DBC? FLT_MAX: deltap1+delta);
-          }
           //-Density Diffusion Term (Fourtakas et al 2019).
-          if((tdensity==DDT_DDT2 || (tdensity==DDT_DDT2Full && !boundp2)) && deltap1!=FLT_MAX && !ftp2){
+          if(tdensity==DDT_Fourt && !boundp2 && deltap1!=FLT_MAX && !ftp2){
             const float rh=1.f+DDTgz*drz;
             const float drho=RhopZero*pow(rh,1.f/Gamma)-RhopZero;    
             const float visc_densi=DDTkh*cbar*((velrhop2.w-rhop1)-drho)/(rr2+Eta2);
             const float dot3=(drx*frx+dry*fry+drz*frz);
             const float delta=visc_densi*dot3*massp2/velrhop2.w;
-            deltap1=(boundp2? FLT_MAX: deltap1-delta); //-blocks it makes it boil - bloody DBC
+            deltap1-=delta;
           }
 
           //-Shifting correction.
@@ -963,17 +928,17 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
               const tfloat3 bnor=boundnor[p2];
               const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
               const float normx=bnor.x/norm,normy=bnor.y/norm,normz=bnor.z/norm;
-              const float normdist=(normx*drx + normy*dry + normz*drz);
+              const float normdist=abs(normx*drx + normy*dry + normz*drz);
               if(normdist<0.75f*norm && norm<nopendp175){//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
                 const tfloat3 movvelp2=motionvel[p2];
                 //-Decompose the normal and apply correction in each direction separately.
                 const float dp001=0.001f*float(Dp);
-                if(drx*normx<0.75f && abs(normx)>dp001)
-                  ComputeNoPenVel(velp1.x-movvelp2.x,normx,drx,nopencountp1.x,nopenshiftp1.x);
-                if(dry*normy<0.75f && abs(normy)>dp001)
-                  ComputeNoPenVel(velp1.y-movvelp2.y,normy,dry,nopencountp1.y,nopenshiftp1.y);
-                if(drz*normz<0.75f && abs(normz)>dp001)
-                  ComputeNoPenVel(velp1.z-movvelp2.z,normz,drz,nopencountp1.z,nopenshiftp1.z);
+                if(abs(drx*normx)<0.75f*abs(bnor.x) && abs(bnor.x)>dp001)
+                  ComputeNoPenVel(velp1.x-movvelp2.x,normx,drx/bnor.x,nopencountp1.x,nopenshiftp1.x);
+                if(abs(dry*normy)<0.75f*abs(bnor.y) && abs(bnor.y)>dp001)
+                  ComputeNoPenVel(velp1.y-movvelp2.y,normy,dry/bnor.y,nopencountp1.y,nopenshiftp1.y);
+                if(abs(drz*normz)<0.75f*abs(bnor.z) && abs(bnor.z)>dp001)
+                  ComputeNoPenVel(velp1.z-movvelp2.z,normz,drz/bnor.z,nopencountp1.z,nopenshiftp1.z);
               }
             }
           }//<vs_m2dbcNP_end>
@@ -984,7 +949,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
             const float wab=fsph::GetKernel_Wab<tker>(CSP,rr2);
             fstreshp1-=massrho*(drx*frx+dry*fry+drz*frz);
             if(ncpress && compute){
-              poup1+=massrho*wab;              
+              if(!boundp2)poup1+=massrho*wab;              
               lcorrp1.a11+=-drx*frx*massrho; lcorrp1.a12+=-drx*fry*massrho; lcorrp1.a13+=-drx*frz*massrho;
               lcorrp1.a21+=-dry*frx*massrho; lcorrp1.a22+=-dry*fry*massrho; lcorrp1.a23+=-dry*frz*massrho;
               lcorrp1.a31+=-drz*frx*massrho; lcorrp1.a32+=-drz*fry*massrho; lcorrp1.a33+=-drz*frz*massrho;
@@ -1122,25 +1087,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
       }
     }//<vs_m2dbcNP_end>
 
-    //<vs_divclean_ini>
-    #ifdef AVAILABLE_DIVCLEAN
+    //-Divergence cleaning correction. //<vs_divclean_ini>
     if(divclean){
-      float cs1=DivCleanKp*sqrt(fabs(pressp1/rhop1));
-      cspsi=cs1;
-      const int th=omp_get_thread_num();
-      if(cspsi>cspsicleanth[th*OMP_STRIDE])cspsicleanth[th*OMP_STRIDE]=cspsi;
-      psicleanrhs[p1]+=psicleanr-psiclean[p1]*max(cs1,float(Cs0))/KernelH;
-    }
-    #endif
-    //<vs_divclean_end>
+      const float cs1=DivCleanKp*sqrt(fabs(pressp1/rhop1)),cs0=float(Cs0);
+      psicleanrhs[p1]+=(cs0*cs0*psicleanr)-psicleanp1*max(cs1,cs0)/KernelH;
+    }//<vs_divclean_end>
   }
   //-Keep max value in viscdt. | Guarda en viscdt el valor maximo.
   for(int th=0;th<OmpThreads;th++)if(viscdt<viscth[th*OMP_STRIDE])viscdt=viscth[th*OMP_STRIDE];
-  //<vs_divclean_ini>
-  #ifdef AVAILABLE_DIVCLEAN
-  for(int th=0;th<OmpThreads;th++)if(cspsiclean<cspsicleanth[th*OMP_STRIDE])cspsiclean=cspsicleanth[th*OMP_STRIDE];
-  #endif
-  //<vs_divclean_end>
 }
 
 //==============================================================================
@@ -1316,16 +1270,11 @@ void JSphCpu::ComputeSpsTau(unsigned n,unsigned pini,const tfloat4* velrho
 /// Interaccion Fluid-Fluid/Bound & Bound-Fluid (forces and DEM).
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift> //<vs_divclean>
+  ,bool shiftadv,bool aleform,bool ncpress //<vs_advshift>
+  ,bool divclean> //<vs_divclean>
   void JSphCpu::Interaction_ForcesCpuT(const stinterparmsc& t,StInterResultc& res)const
 {
   float viscdt=res.viscdt;
-  //<vs_divclean_ini>
-  float cspsiclean;
-  #ifdef AVAILABLE_DIVCLEAN
-    cspsiclean=res.cspsiclean;
-  #endif
-  //<vs_divclean_end>
   if(t.npf){
     const TpMdbc2Mode tmdbc2x=(SlipModes<BSLIP_TanVel0? MDBC2_None:
       (SlipModes<=BSLIP_TanVel0? MDBC2_TanVel0: MDBC2_NoSlipOrFree));     //<vs_m2dbc>
@@ -1345,7 +1294,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
       ,t.shiftmode,t.shiftposfs
       ,t.fstype,t.shiftvel,lcorr.ptr(),fstresh.ptr()   //<vs_advshift>
       ,presssym.ptr(),pressasym.ptr(),pou.ptr()        //<vs_advshift>
-      ,t.psiclean,t.psicleanrhs,cspsiclean);           //<vs_divclean>
+      ,t.psiclean,t.psicleanrhs);                      //<vs_divclean>
     //-Interaction Fluid-Bound.
     const float viscb=Visco*ViscoBoundFactor;
     InteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,divclean>
@@ -1357,7 +1306,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
       ,t.shiftmode,t.shiftposfs
       ,t.fstype,t.shiftvel,lcorr.ptr(),fstresh.ptr()   //<vs_advshift>
       ,presssym.ptr(),pressasym.ptr(),pou.ptr()        //<vs_advshift>
-      ,t.psiclean,t.psicleanrhs,cspsiclean);           //<vs_divclean>
+      ,t.psiclean,t.psicleanrhs);                      //<vs_divclean>
 
     //-Interaction of DEM Floating-Bound & Floating-Floating. //(DEM)
     if(UseDEM)InteractionForcesDEM(CaseNfloat,t.divdata,t.dcell
@@ -1376,21 +1325,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
       ,t.pos,t.velrho,t.code,t.idp,viscdt,t.ar);
   }
   res.viscdt=viscdt;
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-  if(DivCleaning)res.cspsiclean=cspsiclean;
-  #endif                     //<vs_divclean_end>
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
   ,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
   void JSphCpu::Interaction_Forces_ct7(const stinterparmsc& t,StInterResultc& res)const
 {
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
   if(DivCleaning)Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,true>(t,res);
   else           Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,false>(t,res);
-  #else                      //<vs_divclean_end>
-    Interaction_ForcesCpuT<tker,ftmode,tvisco,tdensity,shift,shiftadv,aleform,ncpress,false>(t,res);
-  #endif                     //<vs_divclean>
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift> 
@@ -1421,10 +1363,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity>
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
   void JSphCpu::Interaction_Forces_ct4(const stinterparmsc& t,StInterResultc& res)const
 {
-       if(TDensity==DDT_None)    Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_None    >(t,res);
-  else if(TDensity==DDT_DDT)     Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_DDT     >(t,res);
-  else if(TDensity==DDT_DDT2)    Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_DDT2    >(t,res);
-  else if(TDensity==DDT_DDT2Full)Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_DDT2Full>(t,res);
+       if(TDensity==DDT_None) Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_None >(t,res);
+  else if(TDensity==DDT_Fourt)Interaction_Forces_ct5<tker,ftmode,tvisco,DDT_Fourt>(t,res);
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode> 
@@ -1445,7 +1385,7 @@ template<TpKernel tker>
 //==============================================================================
 void JSphCpu::Interaction_Forces_ct(const stinterparmsc& t,StInterResultc& res)const{
        if(TKernel==KERNEL_Wendland)  Interaction_Forces_ct2<KERNEL_Wendland>(t,res);
-  else if(TKernel==KERNEL_Cubic)     Interaction_Forces_ct2<KERNEL_Cubic   >(t,res);
+  else if(TKernel==KERNEL_WendlandC6)Interaction_Forces_ct2<KERNEL_WendlandC6>(t,res);
 }
 
 //==============================================================================
@@ -1687,6 +1627,9 @@ void JSphCpu::ComputeVerlet(double dt){
 //==============================================================================
 void JSphCpu::ComputeSymplecticPre(double dt){
   Timersc->TmStart(TMC_SuComputeStep);
+  //-Update divergence cleaning values using Symplectic-Predictor. //<vs_divclean>
+  if(DivCleaning)PsiComputeSymplectic(true,dt);                    //<vs_divclean>
+
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
   const double dt05=dt*.5;
@@ -1699,10 +1642,6 @@ void JSphCpu::ComputeSymplecticPre(double dt){
   //-Move current data to PRE variables for calculating the new data.
   PosPre_c->SwapPtr(Pos_c);       //- PosPre_c[]    <= Pos_c[]
   VelrhoPre_c->SwapPtr(Velrho_c); //- VelrhoPre_c[] <= Velrho_c[]
-  #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
-  if(DivCleaning)PsiCleanPre_c->Reserve();
-  if(DivCleaning)PsiCleanPre_c->SwapPtr(PsiClean_c);
-  #endif                    //<vs_divclean_end>
 
   //-Calculate new density for boundary and copy velocity.
   {
@@ -1736,11 +1675,6 @@ void JSphCpu::ComputeSymplecticPre(double dt){
     tdouble3*       movc=mov_c.ptr();
     tfloat4*        velrhoc=Velrho_c->ptr();
     const byte*     boundmodx=AC_CPTR(BoundModx_c); //<vs_m2dbc>
-    #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
-      float*          psicleanc=AC_PTR(PsiClean_c);
-      const float*    psicleanprec=AC_CPTR(PsiCleanPre_c);
-      const float*    psicleanrhsc=AC_CPTR(PsiCleanRhs_c);
-    #endif                    //<vs_divclean_end>
     #ifdef OMP_USE
       #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTESTEP)
     #endif
@@ -1765,13 +1699,8 @@ void JSphCpu::ComputeSymplecticPre(double dt){
           float(double(velrhoprec[p].y) + (double(acec[p].y)+Gravity.y)*  dt05),
           float(double(velrhoprec[p].z) + (double(acec[p].z)+Gravity.z)*  dt05),
           rhonew);
-
-        if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrhoprec[p]; //-Restore data of vres buffer particles. //<vs_vrres>
-
-        #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
-        float rpsicleannew=0;
-        if(DivCleaning)rpsicleannew=float(double(psicleanprec[p])+double(psicleanrhsc[p])*dt05);
-        #endif                    //<vs_divclean_end>
+        //-Restore data of vres buffer particles.               //<vs_vrres>
+        if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrhoprec[p]; //<vs_vrres>
         //-Restore data of inout particles.
         if(InOut && CODE_IsFluidInout(rcode)){
           outrho=false;
@@ -1788,9 +1717,6 @@ void JSphCpu::ComputeSymplecticPre(double dt){
         movc[p]=TDouble3(dx,dy,dz);
         velrhoc[p]=rvelrhonew;
         if(outrho && CODE_IsNormal(rcode))codec2[p]=CODE_SetOutRho(rcode); //-Only brands as excluded normal particles (not periodic). | Solo marca como excluidas las normales (no periodicas).
-        #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
-          if(DivCleaning)psicleanc[p]=rpsicleannew;
-        #endif                    //<vs_divclean_end>
       }
       else{//-Floating Particles.
         velrhoc[p]=velrhoprec[p];
@@ -1844,6 +1770,9 @@ void JSphCpu::ComputeSymplecticPre(double dt){
 //==============================================================================
 void JSphCpu::ComputeSymplecticCorr(double dt){
   Timersc->TmStart(TMC_SuComputeStep);
+  //-Update divergence cleaning values using Symplectic-Predictor. //<vs_divclean>
+  if(DivCleaning)PsiComputeSymplectic(false,dt);                   //<vs_divclean>
+
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(Shifting!=NULL);
   const bool shiftadv=(ShiftingAdv!=NULL); //<vs_advshift>
@@ -1886,11 +1815,6 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
     tfloat4*        velrhoc=Velrho_c->ptr();
     const byte*     boundmodx=AC_CPTR(BoundModx_c);   //<vs_m2dbc>
     const tfloat4*  nopenshift=AC_CPTR(NoPenShift_c); //<vs_m2dbcNP>
-    #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-      float*        psicleanc=AC_PTR(PsiClean_c);
-      const float*  psicleanprec=AC_CPTR(PsiCleanPre_c);
-      const float*  psicleanrhsc=AC_CPTR(PsiCleanRhs_c);
-    #endif                     //<vs_divclean_end>
     #ifdef OMP_USE
       #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTESTEP)
     #endif
@@ -1938,10 +1862,6 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
           dy+=double(shiftvel[p].y)*dt;
           dz+=double(shiftvel[p].z)*dt;
         } //<vs_advshift_end>
-        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-        float rpsicleannew=0;
-        if(DivCleaning)rpsicleannew=float(double(psicleanprec[p])+double(psicleanrhsc[p])*dt05);
-        #endif                     //<vs_divclean_end>
         bool outrho=(rhonew<RhopOutMin || rhonew>RhopOutMax);
         //-Restore data of inout particles.
         if(InOut && CODE_IsFluidInout(rcode)){
@@ -1964,9 +1884,6 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
         movc[p]=TDouble3(dx,dy,dz);
         if(outrho && CODE_IsNormal(rcode))codec2[p]=CODE_SetOutRho(rcode); //-Only brands as excluded normal particles (not periodic). | Solo marca como excluidas las normales (no periodicas).
         velrhoc[p]=rvelrhonew;
-        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-          if(DivCleaning)psicleanc[p]=rpsicleannew;
-        #endif                     //<vs_divclean_end>
       }
       else{//-Floating Particles.
         velrhoc[p]=velrhoprec[p];
@@ -2013,44 +1930,69 @@ void JSphCpu::ComputeSymplecticCorr(double dt){
   //-Free memory assigned to PRE variables in ComputeSymplecticPre().
   PosPre_c->Free();
   VelrhoPre_c->Free();
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-    if(DivCleaning)PsiCleanPre_c->Free();
-  #endif                     //<vs_divclean_end>
   Timersc->TmStop(TMC_SuComputeStep);
 }
+
+//<vs_divclean_ini>
+//==============================================================================
+/// Update values for divergence cleaning model using Symplectic (predictor & corrector).
+/// Actualiza los valores del modelo de limpieza de divergencia usando Symplectic.
+//==============================================================================
+void JSphCpu::PsiComputeSymplectic(bool predictor,double dt){
+  if(predictor){
+    //-Assign memory to PRE variables.
+    PsiCleanPre_c->Reserve();
+    //-Move current data to PRE variables for calculating the new data.
+    PsiCleanPre_c->SwapPtr(PsiClean_c);
+  }
+  //-Compute updated values for fluid particles.
+  const int np=int(Np);
+  const int npb=int(Npb);
+  const int npf=np-npb;
+  const double dtm=dt*.5;
+  const typecode* codec=Code_c->cptr();
+  float*          psicleanc=AC_PTR(PsiClean_c);
+  const float*    psicleanprec=AC_CPTR(PsiCleanPre_c);
+  const float*    psicleanrhsc=AC_CPTR(PsiCleanRhs_c);
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTESTEP)
+  #endif
+  for(int p=npb;p<np;p++){
+    const bool fluid=(!WithFloating || CODE_IsFluid(codec[p]));
+    psicleanc[p]=(fluid? float(double(psicleanprec[p])+double(psicleanrhsc[p])*dtm): 0);
+  }
+  //-Free memory assigned to PRE variables in predictor step.
+  if(!predictor)PsiCleanPre_c->Free();
+}
+//<vs_divclean_end>
 
 //==============================================================================
 /// Calculate variable Dt.
 /// Calcula un Dt variable.
 //==============================================================================
 double JSphCpu::DtVariable(bool final){
-  //-dt1 depends on force per unit mass.
-  const double dt1=(AceMax? (sqrt(double(KernelH)/AceMax)): DBL_MAX); 
-  //-dt2 combines the Courant and the viscous time-step controls.
-  const double dt2=double(KernelH)/(max(Cs0,VelMax*10.)+double(KernelH)*ViscDtMax);
-  //-dt3 uses the maximum speed of sound across all structure particles.      //<vs_flexstruc>
-  //const double dt3=(FlexStrucDtMax? double(KernelH)/FlexStrucDtMax: DBL_MAX); //<vs_flexstruc>
-  const double dt3=(StaggerDtFsi? dt2 : FlexStrucDtMax ? double(KernelH) / FlexStrucDtMax : DBL_MAX); //<vs_flexstruc>, <vs_staggerfsi>
-  //-dt new value of time step.
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
-  //-dt3 uses the maximum local speed of sound across all fluid particles.
-    const double dt4=(DivCleaning? double(KernelH)/CsPsiCleanMax: DBL_MAX); //<vs_divclean>
-    double dt=CFLnumber*min(dt1,min(dt2,min(dt3,dt4)));
-  #else                      //<vs_divclean_end>
-  double dt=CFLnumber*min(dt1,min(dt2,dt3));
-  #endif                     //<vs_divclean>
+  //-dt_ace depends on force per unit mass.
+  const double dt_ace=(AceMax? (sqrt(double(KernelH)/AceMax)): DBL_MAX); 
+  //-dt_vel combines the Courant and the viscous time-step controls.
+  const double dt_vel=double(KernelH)/(max(Cs0,VelMax*10.)+double(KernelH)*ViscDtMax);
+  //-dt_dclean defined by Divergence cleaning correction.                       //<vs_divclean>
+  const double dt_dclean=(DivCleaning? double(KernelH)/CsPsiCleanMax: DBL_MAX); //<vs_divclean>
+  //-dt_flexst uses the maximum speed of sound across all structure particles.                       //<vs_flexstruc>
+  const double dt_flexst=(FlexStrucDtMax && !StaggerDtFsi? double(KernelH)/FlexStrucDtMax: DBL_MAX); //<vs_flexstruc>
+  //-Compute minimum dt according to CFLnumber.
+  double dt=min(dt_ace,min(dt_vel,dt_dclean));
+  dt=min(dt,dt_flexst); //<vs_flexstruc>
+  dt*=CFLnumber;
   //-Use dt value defined by FixedDt object.
   if(FixedDt)dt=FixedDt->GetDt(TimeStep,dt);
   //-Check that the dt is valid.
   if(fun::IsNAN(dt) || fun::IsInfinity(dt)){
-    //<vs_flexstruc_ini>
-    if(FlexStruc)Run_Exceptioon(fun::PrintStr(
-      "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f, FlexStrucDtMax=%f) is NaN or infinity at nstep=%u."
-      ,dt,AceMax,VelMax,ViscDtMax,FlexStrucDtMax,Nstep));
-    //<vs_flexstruc_end>
-    Run_Exceptioon(fun::PrintStr(
-      "The computed Dt=%f (from AceMax=%f, VelMax=%f, ViscDtMax=%f) is NaN or infinity at nstep=%u."
-      ,dt,AceMax,VelMax,ViscDtMax,Nstep));
+    string tx=fun::PrintStr("The computed Dt is NaN or infinity at nstep=%u.",Nstep);
+    tx=tx+fun::PrintStr(" dt_ace=%f (from AceMax=%f)",dt_ace,AceMax);
+    tx=tx+fun::PrintStr(", dt_vel=%f (from VelMax=%f, ViscDtMax=%f)",dt_vel,VelMax,ViscDtMax);
+    if(DivCleaning)tx=tx+fun::PrintStr(", dt_dclean=%f (from CsPsiCleanMax=%f)",dt_dclean,CsPsiCleanMax); //<vs_divclean>
+    if(FlexStruc)tx=tx+fun::PrintStr(", dt_flexst=%f (from FlexStrucDtMax=%f)",dt_flexst,FlexStrucDtMax); //<vs_flexstruc>
+    Run_Exceptioon(tx);
   }
   //-Correct dt with minimum allowed value.
   if(dt<double(DtMin)){
@@ -2065,8 +2007,14 @@ double JSphCpu::DtVariable(bool final){
     if(PartDtMin>dt)PartDtMin=dt;
     if(PartDtMax<dt)PartDtMax=dt;
     //-Saves detailed information about dt in SaveDt object.
-    if(SaveDt)SaveDt->AddValues(TimeStep,dt,dt1*CFLnumber,dt2*CFLnumber
-      ,dt3*CFLnumber,AceMax,ViscDtMax,FlexStrucDtMax,VelMax);
+    if(SaveDt){
+      JDsSaveDt::StVars vars;
+      vars.SetDtAce(dt_ace*CFLnumber,AceMax);
+      vars.SetDtVel(dt_vel*CFLnumber,VelMax,ViscDtMax);
+      if(DivCleaning)vars.SetDtDivclean(dt_dclean*CFLnumber); //<vs_divclean>
+      if(FlexStruc)vars.SetDtFlexStruc(dt_flexst*CFLnumber); //<vs_flexstruc>
+      SaveDt->AddValues(TimeStep,dt,vars);
+    }
   }
   return(dt);
 }
@@ -2295,6 +2243,10 @@ void JSphCpu::RunRelaxZone(double dt){
   Timersc->TmStart(TMC_SuMotion);
   acbyte  rzid("rzid",Arrays_Cpu,false);
   acfloat rzfactor("rzfactor",Arrays_Cpu,false);
+  if(RelaxZones->Use_Meshdata()){
+    rzid.Reserve();
+    rzfactor.Reserve();
+  }
   RelaxZones->SetFluidVel(TimeStep,dt,Np-Npb,Npb,Pos_c->cptr(),Idp_c->cptr()
     ,Velrho_c->ptr(),rzid.ptr(),rzfactor.ptr());
   Timersc->TmStop(TMC_SuMotion);
@@ -2311,6 +2263,7 @@ void JSphCpu::RunDamping(double dt){
 }
 
 //<vs_staggerfsi_ini>
+#ifndef DISABLE_STAGGERFSI
 //==============================================================================
 /// Updates fluid particles according to forces and dt using Verlet.
 /// Actualizacion de particulas segun fuerzas y dt usando Verlet.
@@ -2379,6 +2332,7 @@ void JSphCpu::ComputeVerlet_Structure(double dt){
 /// Actualizacion de particulas segun fuerzas y dt usando Symplectic-Predictor.
 //==============================================================================
 void JSphCpu::ComputeSymplecticPre_Fluid(double dt){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersc->TmStart(TMC_SuComputeStep);
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
@@ -2392,10 +2346,10 @@ void JSphCpu::ComputeSymplecticPre_Fluid(double dt){
   //-Move current data to PRE variables for calculating the new data.
   PosPre_c->SwapPtr(Pos_c);       //- PosPre_c[]    <= Pos_c[]
   VelrhoPre_c->SwapPtr(Velrho_c); //- VelrhoPre_c[] <= Velrho_c[]
-  #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
+  //<vs_divclean_ini>
   if(DivCleaning)PsiCleanPre_c->Reserve();
   if(DivCleaning)PsiCleanPre_c->SwapPtr(PsiClean_c);
-  #endif                    //<vs_divclean_end>
+  //<vs_divclean_end>
 
   //-Calculate new density for boundary and copy velocity.
   {
@@ -2429,11 +2383,11 @@ void JSphCpu::ComputeSymplecticPre_Fluid(double dt){
     tdouble3*       movc=mov_c.ptr();
     tfloat4*        velrhoc=Velrho_c->ptr();
     const byte*     boundmodx=AC_CPTR(BoundModx_c); //<vs_m2dbc>
-    #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
+    //<vs_divclean_ini>
       float*          psicleanc=AC_PTR(PsiClean_c);
       const float*    psicleanprec=AC_CPTR(PsiCleanPre_c);
       const float*    psicleanrhsc=AC_CPTR(PsiCleanRhs_c);
-    #endif                    //<vs_divclean_end>
+    //<vs_divclean_end>
     #ifdef OMP_USE
       #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTESTEP)
     #endif
@@ -2461,10 +2415,10 @@ void JSphCpu::ComputeSymplecticPre_Fluid(double dt){
 
         if(CODE_IsFluidBuffer(rcode)) rvelrhonew=velrhoprec[p]; //-Restore data of vres buffer particles. //<vs_vrres>
 
-        #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
+        //<vs_divclean_ini>
         float rpsicleannew=0;
-        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*dt05;
-        #endif                    //<vs_divclean_end>
+        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*float(dt05);
+        //<vs_divclean_end>
         //-Restore data of inout particles.
         if(InOut && CODE_IsFluidInout(rcode)){
           outrho=false;
@@ -2481,9 +2435,9 @@ void JSphCpu::ComputeSymplecticPre_Fluid(double dt){
         movc[p]=TDouble3(dx,dy,dz);
         velrhoc[p]=rvelrhonew;
         if(outrho && CODE_IsNormal(rcode))codec2[p]=CODE_SetOutRho(rcode); //-Only brands as excluded normal particles (not periodic). | Solo marca como excluidas las normales (no periodicas).
-        #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
+        //<vs_divclean_ini>
           if(DivCleaning)psicleanc[p]=rpsicleannew;
-        #endif                    //<vs_divclean_end>
+        //<vs_divclean_end>
       }
       else{//-Floating Particles.
         velrhoc[p]=velrhoprec[p];
@@ -2526,6 +2480,7 @@ void JSphCpu::ComputeSymplecticPre_Fluid(double dt){
 /// Actualizacion de particulas segun fuerzas y dt usando Symplectic-Corrector.
 //==============================================================================
 void JSphCpu::ComputeSymplecticCorr_Fluid(double dt){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersc->TmStart(TMC_SuComputeStep);
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(Shifting!=NULL);
@@ -2569,11 +2524,11 @@ void JSphCpu::ComputeSymplecticCorr_Fluid(double dt){
     tfloat4*        velrhoc=Velrho_c->ptr();
     const byte*     boundmodx=AC_CPTR(BoundModx_c);   //<vs_m2dbc>
     const tfloat4*  nopenshift=AC_CPTR(NoPenShift_c); //<vs_m2dbcNP>
-    #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+    //<vs_divclean_ini>
       float*        psicleanc=AC_PTR(PsiClean_c);
       const float*  psicleanprec=AC_CPTR(PsiCleanPre_c);
       const float*  psicleanrhsc=AC_CPTR(PsiCleanRhs_c);
-    #endif                     //<vs_divclean_end>
+    //<vs_divclean_end>
     #ifdef OMP_USE
       #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTESTEP)
     #endif
@@ -2621,10 +2576,10 @@ void JSphCpu::ComputeSymplecticCorr_Fluid(double dt){
           dy+=double(shiftvel[p].y)*dt;
           dz+=double(shiftvel[p].z)*dt;
         } //<vs_advshift_end>
-        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+        //<vs_divclean_ini>
         float rpsicleannew=0;
-        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*dt05;
-        #endif                     //<vs_divclean_end>
+        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*float(dt05);
+        //<vs_divclean_end>
         bool outrho=(rhonew<RhopOutMin || rhonew>RhopOutMax);
         //-Restore data of inout particles.
         if(InOut && CODE_IsFluidInout(rcode)){
@@ -2647,9 +2602,9 @@ void JSphCpu::ComputeSymplecticCorr_Fluid(double dt){
         movc[p]=TDouble3(dx,dy,dz);
         if(outrho && CODE_IsNormal(rcode))codec2[p]=CODE_SetOutRho(rcode); //-Only brands as excluded normal particles (not periodic). | Solo marca como excluidas las normales (no periodicas).
         velrhoc[p]=rvelrhonew;
-        #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+        //<vs_divclean_ini>
           if(DivCleaning)psicleanc[p]=rpsicleannew;
-        #endif                     //<vs_divclean_end>
+        //<vs_divclean_end>
       }
       else{//-Floating Particles.
         velrhoc[p]=velrhoprec[p];
@@ -2685,9 +2640,9 @@ void JSphCpu::ComputeSymplecticCorr_Fluid(double dt){
   //-Free memory assigned to PRE variables in ComputeSymplecticPre().
   PosPre_c->Free();
   VelrhoPre_c->Free();
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+  //<vs_divclean_ini>
     if(DivCleaning)PsiCleanPre_c->Free();
-  #endif                     //<vs_divclean_end>
+  //<vs_divclean_end>
   Timersc->TmStop(TMC_SuComputeStep);
 }
 
@@ -2697,6 +2652,7 @@ void JSphCpu::ComputeSymplecticCorr_Fluid(double dt){
 /// Actualizacion de particulas segun fuerzas y dt usando Symplectic-Predictor.
 //==============================================================================
 void JSphCpu::ComputeSymplecticPre_Structure(double dt){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersc->TmStart(TMC_SuComputeStep);
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
@@ -2712,10 +2668,10 @@ void JSphCpu::ComputeSymplecticPre_Structure(double dt){
   VelrhoPre_c->CopyFrom(Velrho_c, Np);
   PosPre_c->SwapPtr(Pos_c);       //- PosPre_c[]    <= Pos_c[]
   VelrhoPre_c->SwapPtr(Velrho_c); //- VelrhoPre_c[] <= Velrho_c[]
-  #ifdef AVAILABLE_DIVCLEAN //<vs_divclean_ini>
+  //<vs_divclean_ini>
   if(DivCleaning)PsiCleanPre_c->Reserve();
   if(DivCleaning)PsiCleanPre_c->SwapPtr(PsiClean_c);
-  #endif                    //<vs_divclean_end>
+  //<vs_divclean_end>
 
   //-Calculate new density for boundary and copy velocity.
   {
@@ -2759,6 +2715,7 @@ void JSphCpu::ComputeSymplecticPre_Structure(double dt){
 /// Actualizacion de particulas segun fuerzas y dt usando Symplectic-Corrector.
 //==============================================================================
 void JSphCpu::ComputeSymplecticCorr_Structure(double dt){
+  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersc->TmStart(TMC_SuComputeStep);
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(Shifting!=NULL);
@@ -2802,11 +2759,11 @@ void JSphCpu::ComputeSymplecticCorr_Structure(double dt){
   //-Free memory assigned to PRE variables in ComputeSymplecticPre().
   PosPre_c->Free();
   VelrhoPre_c->Free();
-  #ifdef AVAILABLE_DIVCLEAN  //<vs_divclean_ini>
+  //<vs_divclean_ini>
     if(DivCleaning)PsiCleanPre_c->Free();
-  #endif                     //<vs_divclean_end>
+  //<vs_divclean_end>
   Timersc->TmStop(TMC_SuComputeStep);
 }
-
-
+#endif //DISABLE_STAGGERFSI
 //<vs_staggerfsi_end>
+

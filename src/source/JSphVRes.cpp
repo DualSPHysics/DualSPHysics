@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -606,8 +606,10 @@ unsigned JSphVRes::CreateListCpuInit(unsigned npf,unsigned pini,const tdouble3 *
 
 void JSphVRes::CheckNormals(TpBoundary tboundary,unsigned np
   ,unsigned pini,const tdouble3 *pos,const unsigned *idp,typecode *code
-  ,const tfloat3* boundnor,unsigned vresid)
+  ,const tfloat3* boundnor,const byte* mixbmodedata,unsigned vresid)
 {
+  if(tboundary==BC_MIX && !mixbmodedata)
+    Run_Exceptioon("MixBC configuration is not available.");
   unsigned nerr=0;
   byte* errpart=new byte[np];
   memset(errpart,0,sizeof(byte)*np);
@@ -619,7 +621,9 @@ void JSphVRes::CheckNormals(TpBoundary tboundary,unsigned np
     for(unsigned zone=0;zone<nzone;zone++){
       if(Tracking[zone]) ps=MovePoint(ps,Matmov[zone].GetMatrix4d());
       if(List[zone]->InZoneBox(ps)){
-        if(tboundary==BC_DBC){
+        const bool dbc=(tboundary==BC_DBC || (tboundary==BC_MIX
+          && BCM_IsDBC(mixbmodedata[CODE_GetTypeAndValue(rcode)])));
+        if(dbc){
           errpart[p]=1; nerr++;
         }else{
           if(boundnor[p]==TFloat3(0)){

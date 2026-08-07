@@ -195,6 +195,69 @@ bool JXml::CheckElementActive(const TiXmlElement* ele)const{
 }
 
 //==============================================================================
+/// Returns true when the element has at least one child element.
+/// \param ele Xml element to check.
+//==============================================================================
+bool JXml::HasChildElements(const TiXmlElement* ele)const{
+  return(ele && ele->FirstChildElement());
+}
+
+//==============================================================================
+/// Reads a value from a child element attribute or from an attribute of the
+/// current element.
+//==============================================================================
+std::string JXml::ReadElementOrAttributeStr(const TiXmlElement* ele,const std::string& name
+  ,const std::string& attrib,bool optional,const std::string& valdef)const
+{
+  if(!ele){
+    if(optional)return(valdef);
+    ErrReadAtrib(ele,name,true);
+  }
+  if(ExistsElement(ele,name))return(ReadElementStr(ele,name,attrib,optional,valdef));
+  return(GetAttributeStr(ele,name,optional,valdef));
+}
+
+//==============================================================================
+/// Reads a double value from a child element attribute or from an attribute of
+/// the current element.
+//==============================================================================
+double JXml::ReadElementOrAttributeDouble(const TiXmlElement* ele,const std::string& name
+  ,const std::string& attrib,bool optional,double valdef)const
+{
+  if(!ele){
+    if(optional)return(valdef);
+    ErrReadAtrib(ele,name,true);
+  }
+  if(ExistsElement(ele,name))return(ReadElementDouble(ele,name,attrib,optional,valdef));
+  return(GetAttributeDouble(ele,name,optional,valdef));
+}
+
+//==============================================================================
+/// Reads a float value from a child element attribute or from an attribute of
+/// the current element.
+//==============================================================================
+float JXml::ReadElementOrAttributeFloat(const TiXmlElement* ele,const std::string& name
+  ,const std::string& attrib,bool optional,float valdef)const
+{
+  return(float(ReadElementOrAttributeDouble(ele,name,attrib,optional,valdef)));
+}
+
+//==============================================================================
+/// Reads an integer value from a child element attribute or from an attribute of
+/// the current element.
+//==============================================================================
+int JXml::ReadElementOrAttributeInt(const TiXmlElement* ele,const std::string& name
+  ,const std::string& attrib,bool optional,int valdef)const
+{
+  if(!ele){
+    if(optional)return(valdef);
+    ErrReadAtrib(ele,name,true);
+  }
+  if(ExistsElement(ele,name))return(ReadElementInt(ele,name,attrib,optional,valdef));
+  return(GetAttributeInt(ele,name,optional,valdef));
+}
+
+//==============================================================================
 /// Removes the requested node.
 /// \param path Path of the requested node.
 //==============================================================================

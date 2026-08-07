@@ -237,4 +237,3 @@ void JMLPiston1D::GetConfig(std::vector<std::string> &lines,bool full)const{
   lines.push_back(fun::PrintStr("SolidPiston...: %s",(SolidPiston? "True": "False")));
 }
 
-

@@ -106,7 +106,8 @@ public:
   void Reserve(JArrayCpu* ar);
   void Free(JArrayCpu* ar);
   void SwapPtr(JArrayCpu* ar1,JArrayCpu* ar2);
-  void SwapPtrPart(JArrayCpu* ar1,JArrayCpu* ar2,unsigned start,unsigned end);
+  void SwapPtrPart(JArrayCpu* ar1,JArrayCpu* ar2,unsigned start,unsigned end); //<vs_staggerfsi>
+
   void SetDataArraySize(unsigned newsize,unsigned savesizedata);
 };
 
@@ -205,7 +206,7 @@ protected:
   void AssignReserve(void* ptr,unsigned ptrid);
   void ClearReserve();
   void PSwapPtr(JArrayCpu* ar);
-  void PSwapPtrPart(JArrayCpu* ar,unsigned start,unsigned end);
+  void PSwapPtrPart(JArrayCpu* ar,unsigned start,unsigned end); //<vs_staggerfsi>
   void PMemsetOffset(void* ptr_offset,unsigned offset,byte value,size_t size);
   void PCopyFrom(const JArrayCpu* src,size_t size);
   void PCopyFromOffset(void* dst_ptr,unsigned dst_offset,const JArrayCpu* src
@@ -253,10 +254,10 @@ public:
     :JArrayCpu(name,ttype,tasize,head,reserve){};
   //----------------------------------------------------------------------------
   void SwapPtr(JArrayCpuT* ar){ PSwapPtr((JArrayCpu*)ar); }
-  // Swap partial particle data (from start to end)
+  // Swap partial particle data (from start to end) //<vs_staggerfsi_ini>
   void SwapPtrPart(JArrayCpuT* ar, unsigned start, unsigned end) {
       PSwapPtrPart((JArrayCpu*)ar, start, end);
-  }
+  }//<vs_staggerfsi_end>
   //----------------------------------------------------------------------------
   T* ptr(){ return((T*)Ptr); }
   //----------------------------------------------------------------------------

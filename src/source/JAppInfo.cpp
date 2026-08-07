@@ -113,7 +113,9 @@ void JAppInfo::ConfigRunPaths(std::string runcommand){
 //==============================================================================
 // Configures general output options.
 //==============================================================================
-void JAppInfo::ConfigOutput(bool createdirs,bool csvsepcoma,std::string dirout,std::string dirdataout){
+void JAppInfo::ConfigOutput(bool createdirs,bool csvsepcoma,std::string dirout
+  ,std::string dirdataout)
+{
   CreateDirs=createdirs;
   CsvSepComa=csvsepcoma;
   DirOut=fun::GetDirWithSlash(dirout);

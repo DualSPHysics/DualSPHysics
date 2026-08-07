@@ -1,11 +1,12 @@
-#DualSPHysics GPU/CPU v6.0.03 07-01-2026
+#DualSPHysics GPU/CPU v6.0.22 29-06-2026
 
-#=============== Compilation Options (YES/NO) ===============
+#=============== Build options ===============
+# USE_* options use YES/NO. ENABLE_* module options use ON/OFF, matching CMake.
 USE_DEBUG=NO
 USE_FAST_MATH=YES
 USE_NATIVE_CPU_OPTIMIZATIONS=NO
-COMPILE_CHRONO=YES
-COMPILE_MOORDYNPLUS=YES
+ENABLE_CHRONO=ON
+ENABLE_MOORDYNPLUS=ON
 
 LIBS_DIRECTORIES=-L./
 ifeq ($(GCC), 7)
@@ -14,7 +15,9 @@ else
   LIBS_DIRECTORIES:=$(LIBS_DIRECTORIES) -L../lib/linux_gcc
 endif
 
-EXECNAME=DualSPHysics6.0_linux64
+EXEC_BASE=DualSPHysics6.0
+EXEC_PLATFORM=linux64
+EXECNAME=$(EXEC_BASE)_$(EXEC_PLATFORM)
 EXECS_DIRECTORY=../../bin/linux
 
 ifeq ($(GCC), 7)
@@ -36,10 +39,10 @@ endif
 CC=g++
 CCLINKFLAGS=-fopenmp -lgomp
 
-ifeq ($(COMPILE_CHRONO), NO)
+ifneq ($(ENABLE_CHRONO), ON)
   CCFLAGS:=$(CCFLAGS) -DDISABLE_CHRONO
 endif
-ifeq ($(COMPILE_MOORDYNPLUS), NO)
+ifneq ($(ENABLE_MOORDYNPLUS), ON)
   CCFLAGS:=$(CCFLAGS) -DDISABLE_MOORDYNPLUS
 endif
 
@@ -112,14 +115,13 @@ ifeq ($(CUDAVER),11)
 endif
 ifeq ($(CUDAVER),12)
   # module load cuda/12.8
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_30,code=\"sm_30,compute_30\"
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_35,code=\"sm_35,compute_35\"
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_50,code=\"sm_50,compute_50\"
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_52,code=\"sm_52,compute_52\"
-
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_61,code=\"sm_61,compute_61\"
-  # GENCODE:=$(GENCODE) -gencode=arch=compute_70,code=\"sm_70,compute_70\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_60,code=\"sm_60,compute_60\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_70,code=\"sm_70,compute_70\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_80,code=\"sm_80,compute_80\"
   GENCODE:=$(GENCODE) -gencode=arch=compute_86,code=\"sm_86,compute_86\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_89,code=\"sm_89,compute_89\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_90,code=\"sm_90,compute_90\"
+  GENCODE:=$(GENCODE) -gencode=arch=compute_120,code=\"sm_120,compute_120\"
 endif
 
 #=============== Files to compile ===============
@@ -154,7 +156,7 @@ OBWAVEBASIC:=$(OBWAVEBASIC) $(d1)JWaveSpeFocused.o
 OBWAVEMLP=$(d1)JMLPiston1D.o $(d1)JMLPiston2D.o $(d1)JMLPistonData.o $(d1)JMLPistonDataXYZ.o
 OBWAVEMLP:=$(OBWAVEMLP) $(d1)JMLPistonDataZsurf.o $(d1)JMLPistons.o
 OBWAVERZO=$(d1)JRelaxZone.o $(d1)JRelaxZoneDrift.o $(d1)JRelaxZoneExternal.o $(d1)JRelaxZoneGridVel.o
-OBWAVERZO:=$(OBWAVERZO) $(d1)JRelaxZones.o $(d1)JRelaxZoneUniform.o
+OBWAVERZO:=$(OBWAVERZO) $(d1)JRelaxZones.o $(d1)JRelaxZoneUniform.o $(d1)JRelaxZoneMeshdata.o
 OBWAVEGEN=$(OBWAVEBASIC) $(OBWAVEMLP) $(OBWAVERZO)
 
 OBWAVERZ=JMLPistonsGpu.o JRelaxZonesGpu.o
@@ -167,8 +169,8 @@ OBINOUTGPU=JSphGpuSingle_InOut.o
 OBMESH=JMeshData.o JMeshTDatas.o JMeshTDatasLoad.o JMeshTDatasSave.o JMeshTDatasDsVel.o JMeshTDatasXml.o
 OBVRES=JSphVRes.o JSphVResZone.o JSphCpuSingle_VRes.o JSphGpuSingle_VRes.o JSphCpu_VRes.o JCaseVRes.o JVResDataLimits.o JDsVresData.o JBoxDef.o
 OBFLEXSTRUC=JSphFlexStruc.o JSphCpu_flexstruc.o
-OBCUDAFEA=JChronoObjectsFEA_ker.o
-OBCHRONOFEA=JChronoObjectsFEA.o JBeamPoints.o
+OBCUDAFEA=JChronoObjectsFea_ker.o
+OBCHRONOFEA=JChronoObjectsFea.o JBeamPoints.o
 
 OBJECTS=$(OBJXML) $(OBJSPHMOTION) $(OBCOMMON) $(OBCOMMONDSPH) $(OBSPH) $(OBSPHSINGLE)
 OBJECTS:=$(OBJECTS) $(OBCOMMONGPU) $(OBSPHGPU) $(OBSPHSINGLEGPU) $(OBCUDA)
@@ -178,10 +180,10 @@ OBJECTS:=$(OBJECTS) $(OBCUDAFEA) $(OBCHRONOFEA)
 
 #=============== DualSPHysics libs to be included ===============
 JLIBS=${LIBS_DIRECTORIES}
-ifeq ($(COMPILE_CHRONO), YES)
+ifeq ($(ENABLE_CHRONO), ON)
   JLIBS:=$(JLIBS) -ldsphchrono -lChrono_core 
 endif
-ifeq ($(COMPILE_MOORDYNPLUS), YES)
+ifeq ($(ENABLE_MOORDYNPLUS), ON)
   JLIBS:=$(JLIBS) -ldsphmoordynplus_64
 endif
 
@@ -212,8 +214,8 @@ else
 endif
 
 compile_libs:
-ifeq ($(COMPILE_MOORDYNPLUS), YES)
-	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus $(MAKEFLAGS)
+ifeq ($(ENABLE_MOORDYNPLUS), ON)
+	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES $(MAKEFLAGS)
 endif
 
 $(EXECS_DIRECTORY)/$(EXECNAME):  $(OBJECTS)
@@ -225,45 +227,12 @@ $(WAVEGEN_DIR)/%.o: $(WAVEGEN_DIR)/%.cpp
 .cpp.o: 
 	$(CC) $(CCFLAGS) $< 
 
-JSphGpu_ker.o: JSphGpu_ker.cu
-	$(NCC) $(NCCFLAGS) JSphGpu_ker.cu
-
-JSphGpuSimple_ker.o: JSphGpuSimple_ker.cu
-	$(NCC) $(NCCFLAGS) JSphGpuSimple_ker.cu
-
-JCellDivGpu_ker.o: JCellDivGpu_ker.cu
-	$(NCC) $(NCCFLAGS) JCellDivGpu_ker.cu
-
-JCellDivGpuSingle_ker.o: JCellDivGpuSingle_ker.cu
-	$(NCC) $(NCCFLAGS) JCellDivGpuSingle_ker.cu
-
-JSphShifting_ker.o: JSphShifting_ker.cu
-	$(NCC) $(NCCFLAGS) JSphShifting_ker.cu
-
-JDsAccInput_ker.o: JDsAccInput_ker.cu
-	$(NCC) $(NCCFLAGS) JDsAccInput_ker.cu
-
-JDsPips_ker.o: JDsPips_ker.cu
-	$(NCC) $(NCCFLAGS) JDsPips_ker.cu
-
-JDsGauge_ker.o: JDsGauge_ker.cu
-	$(NCC) $(NCCFLAGS) JDsGauge_ker.cu
-
-JWaveOrder2_ker.o: JWaveOrder2_ker.cu
-	$(NCC) $(NCCFLAGS) JWaveOrder2_ker.cu
-
-JReduSum_ker.o: JReduSum_ker.cu
-	$(NCC) $(NCCFLAGS) JReduSum_ker.cu
-
-JRelaxZone_ker.o: JRelaxZone_ker.cu
-	$(NCC) $(NCCFLAGS) JRelaxZone_ker.cu
-
-JChronoObjectsFEA_ker.o: JChronoObjectsFEA_ker.cu
-	$(NCC) $(NCCFLAGS) JChronoObjectsFEA_ker.cu
+%.o: %.cu
+	$(NCC) $(NCCFLAGS) $<
 
 clean:
-ifeq ($(COMPILE_MOORDYNPLUS), YES)
-	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus clean $(MAKEFLAGS)
+ifeq ($(ENABLE_MOORDYNPLUS), ON)
+	$(MAKE) -C Source_DSphMoorDynPlus -f Makefile_MoorDynPlus USE_DSPH=YES clean $(MAKEFLAGS)
 endif
 	rm -rf *.o $(WAVEGEN_DIR)/*.o
 	rm -rf $(EXECS_DIRECTORY)/$(EXECNAME) $(EXECS_DIRECTORY)/$(EXECNAME)_debug
