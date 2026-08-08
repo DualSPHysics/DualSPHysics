@@ -322,14 +322,14 @@ template <unsigned blockSize> __global__ void KerPsiComputeMaxValues(unsigned n
 /// particles).
 //==============================================================================
 unsigned PsiComputeMaxValues(unsigned n,float divcleankp,const typecode* code
-  ,const float4* velrho,float* cspsiclean)
+  ,const float4* velrho,float* cspsiclean,cudaStream_t stm)
 {
   unsigned n_blocks=0;
   if(n){
     const unsigned smemSize=SPHBSIZE*sizeof(float);
     const dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
     n_blocks=sgrid.x*sgrid.y;
-    KerPsiComputeMaxValues<SPHBSIZE> <<<sgrid,SPHBSIZE,smemSize>>> 
+    KerPsiComputeMaxValues<SPHBSIZE> <<<sgrid,SPHBSIZE,smemSize,stm>>> 
       (n,divcleankp,code,velrho,cspsiclean);
   }
   return(n_blocks);
@@ -834,7 +834,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,const typecode* code,const unsigned* idp
   ,const byte* boundmodx,const float3* tangenvel     //<vs_m2dbc>
   ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
-  ,float* viscdt,float* ar,float3* ace,float* delta
+  ,float* viscdt,float* ar,float3* ace
   ,float4* nopenshift                                //<vs_m2dbcNP>
   ,TpShifting shiftmode,float4* shiftposfs
   ,unsigned* fstype,const float4* shiftvel,bool corrector,bool simulate2d       //<vs_advshift>
@@ -981,13 +981,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
     //-Stores results.
     if(shift||arp1||acep1.x||acep1.y||acep1.z||visc){
-      if(tdensity!=DDT_None){
-        if(delta){
-          const float rdelta=delta[p1];
-          delta[p1]=(rdelta==FLT_MAX || deltap1==FLT_MAX? FLT_MAX: rdelta+deltap1);
-        }
-        else if(deltap1!=FLT_MAX)arp1+=deltap1;
-      }
+      if(tdensity!=DDT_None && deltap1!=FLT_MAX)arp1+=deltap1;
       ar[p1]+=arp1;
       float3 r=ace[p1]; r.x+=acep1.x; r.y+=acep1.y; r.z+=acep1.z; ace[p1]=r;
       if(visc>viscdt[p1])viscdt[p1]=visc;
@@ -1036,7 +1030,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       ,const unsigned*
       ,const byte*,const float3*          //<vs_m2dbc>
       ,const float3*,const float3*        //<vs_m2dbcNP>
-      ,float*,float*,float3*,float*
+      ,float*,float*,float3*
       ,float4*                            //<vs_m2dbcNP>
       ,TpShifting,float4*
       ,unsigned*,const float4*,bool,bool  //<vs_advshift>
@@ -1090,7 +1084,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       (t.fluidnum,t.fluidini,t.viscob,t.viscof,dvd.scelldiv,dvd.nc,dvd.cellzero,dvd.beginendcell,dvd.cellfluid,t.dcell
       ,t.ftomassp,(const float2*)t.spstaurho2,(float2*)t.sps2strain,t.dengradcorr,t.poscell,t.velrho,t.code,t.idp
       ,t.boundmodx,t.tangenvel,t.motionvel,t.boundnor       //<vs_m2dbc>
-      ,t.viscdt,t.ar,t.ace,t.delta,t.nopenshift,t.shiftmode,t.shiftposfs
+      ,t.viscdt,t.ar,t.ace,t.nopenshift,t.shiftmode,t.shiftposfs
       ,t.fstype,t.shiftvel,t.corrector,t.simulate2d         //<vs_advshift>
       ,t.psiclean,t.psicleanrhs); //<vs_divclean>
   }
@@ -1473,35 +1467,6 @@ void ComputeSpsTau(unsigned np,unsigned npb,float smag,float blin
     dim3 sgridf=GetSimpleGridSize(npf,SPHBSIZE);
     KerComputeSpsTau <<<sgridf,SPHBSIZE,0,stm>>> (npf,npb,smag,blin,velrho
       ,(const float2*)sps2strain,(float2*)tau_rho2);
-  }
-}
-
-
-//##############################################################################
-//# Kernels for Delta-SPH.
-//# Kernels para Delta-SPH.
-//##############################################################################
-//------------------------------------------------------------------------------
-/// Adds value of delta[] to ar[] provided it is not FLT_MAX.
-/// Anhade valor de delta[] a ar[] siempre que no sea FLT_MAX.
-//------------------------------------------------------------------------------
-__global__ void KerAddDelta(unsigned n,const float* delta,float* ar)
-{
-  unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
-  if(p<n){
-    float rdelta=delta[p];
-    if(rdelta!=FLT_MAX)ar[p]+=rdelta;
-  }
-}
-
-//==============================================================================
-/// Adds value of delta[] to ar[] provided it is not FLT_MAX.
-/// Anhade valor de delta[] a ar[] siempre que no sea FLT_MAX.
-//==============================================================================
-void AddDelta(unsigned n,const float* delta,float* ar,cudaStream_t stm){
-  if(n){
-    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
-    KerAddDelta <<<sgrid,SPHBSIZE,0,stm>>> (n,delta,ar);
   }
 }
 

@@ -82,7 +82,6 @@ typedef struct StrInterParmsg{
   float*        viscdt;
   float*        ar;
   float3*       ace;
-  float*        delta;
   float4*       nopenshift;      //<vs_m2dbcNP>  
   tsymatrix3f*  sps2strain;
   float4*       shiftposfs;
@@ -127,7 +126,6 @@ typedef struct StrInterParmsg{
     ,float* viscdt
     ,float* ar
     ,float3* ace
-    ,float* delta
     ,float4* nopenshift         //<vs_m2dbcNP> 
     ,tsymatrix3f* sps2strain
     ,float4* shiftposfs
@@ -175,7 +173,6 @@ typedef struct StrInterParmsg{
     this->viscdt=viscdt;
     this->ar=ar;
     this->ace=ace;
-    this->delta=delta;
     this->nopenshift=nopenshift;  //<vs_m2dbcNP> 
     this->sps2strain=sps2strain;
     this->shiftposfs=shiftposfs;
@@ -208,7 +205,7 @@ void ComputeVelMod(unsigned n,const float4* vel,float* velmod);
 
 //-Kernel for DivClean calculation. //<vs_divclean_ini>
 unsigned PsiComputeMaxValues(unsigned n,float divcleankp,const typecode* code
-  ,const float4* velrho,float* cspsiclean);
+  ,const float4* velrho,float* cspsiclean,cudaStream_t stm=NULL);
 //<vs_divclean_end>
 
 //-Kernels for the force calculation.
@@ -226,9 +223,6 @@ void Interaction_ForcesDem(unsigned bsize,unsigned nfloat
 void ComputeSpsTau(unsigned np,unsigned npb,float smag,float blin
   ,const float4* velrho,const tsymatrix3f* sps2strain,tsymatrix3f* tau_rho2
   ,cudaStream_t stm=NULL);
-
-//-Kernels for Delta-SPH.
-void AddDelta(unsigned n,const float* delta,float* ar,cudaStream_t stm=NULL);
 
 //-Kernels for ComputeStep (position).
 void ComputeStepPos (byte periactive,bool floatings,unsigned np,unsigned npb

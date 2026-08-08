@@ -173,7 +173,6 @@ protected:
   agfloat*  ViscDt_g;     ///< (Null).
   agfloat3* Ace_g;        ///<Sum of interaction acceleration (Null).
   agfloat*  Ar_g;         ///<Sum of density variation (Null). 
-  agfloat*  Delta_g;      ///<Sum of Delta-SPH value when DELTA_DynamicExt (Null).
   agfloat4* NoPenShift_g; ///<mDBC velocity correction to prevent penetrating boundary (Null). //<vs_m2dbcNP>
   agfloat4* ShiftPosfs_g; ///<Particle displacement and free surface detection for Shifting (Null).
 
