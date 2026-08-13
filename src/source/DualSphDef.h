@@ -37,7 +37,6 @@
 // Developing features to disable by compilation directives.
 //------------------------------------------------------------
 
-
 //-Enable/Disable compilation of formulations for fast compilation.
 //#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 
@@ -80,7 +79,6 @@
 #else
   #define AVAILABLE_MGPU false
 #endif
-
 
 #define CELLDIV_OVERMEMORYNP 0.05f   ///<Memory that is reserved for the particle management in JCellDivGpu. | Memoria que se reserva de mas para la gestion de particulas en JCellDivGpu.
 #define CELLDIV_OVERMEMORYCELLS 2    ///<Number of cells in each dimension is increased to allocate memory for JCellDivGpu cells. | Numero celdas que se incrementa en cada dimension al reservar memoria para celdas en JCellDivGpu.
@@ -217,6 +215,7 @@
   #define CODE_ToFluidFixed(code,izone) (code&(~CODE_MASKTYPEVALUE))|(CODE_TYPE_FLUID_FIXED|izone)
   #define CODE_GetIzoneFluidFixed(code) (code&CODE_TYPE_FLUID_BUFFERMASK)
 //<vs_vrres_end>
+
 
 //<vs_flexstruc_ini>
 ///Structure with the information of the flexible structure.

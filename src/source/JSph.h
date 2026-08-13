@@ -178,6 +178,9 @@ protected:
   tdouble3 DDTRamp;           ///<Configuration of initial DDT ramp (Total time, time for maxvalue, maxvalue).  //<vs_ddramp>
   bool DDTArray;              ///<Use extra array to compute Density Diffusion Term. The correction is applied after particle interaction. 
 
+  bool DivCleaning;           ///<Divergence cleaning active. //<vs_divclean>
+  float DivCleanKp;           ///<Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0). //<vs_divclean>
+
   TpVisco TVisco;             ///<Viscosity type: Artificial, Laminar...
   float Visco;                ///<Viscosity value.
   float ViscoBoundFactor;     ///<For boundary interaction use Visco*ViscoBoundFactor.
@@ -329,11 +332,6 @@ protected:
   bool StaggerDtFsi;            ///<Use staggered time step for FSI with flexible structures.
   bool RsTerm;                  ///<Riemann stabilisation term for structures.
   //<vs_flexstruc_end>
-
-  //<vs_divclean_ini>
-  bool DivCleaning;    ///<Divergence cleaning active.
-  float DivCleanKp;    ///<Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0).
-  //<vs_divclean_end>
 
   JDsMooredFloatings* Moorings;     ///<Manages floating bodies with moorings. | Gestiona floating bodies con amarres.
   JDsFtForcePoints* ForcePoints; ///<Manages forces to apply on floating bodies.

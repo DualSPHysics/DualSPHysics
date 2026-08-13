@@ -289,14 +289,12 @@ void JSphCpu::AllocCpuMemoryParticles(unsigned np){
     FSNormal_c  =new acfloat3   ("FSNormalc" ,Arrays_Cpu,false); //-NO INITIAL MEMORY.
     FSMinDist_c =new acfloat    ("FSMinDistc",Arrays_Cpu,false); //-NO INITIAL MEMORY.
   }//<vs_advshift_end>
-
-  //<vs_divclean_ini>
+  //-Arrays for Divergence cleaning model. //<vs_divclean_ini>
   if(DivCleaning){
     PsiClean_c    =new acfloat("PhiClean_c"   ,Arrays_Cpu,true);
-    PsiCleanPre_c =new acfloat("PhiCleanPre_c",Arrays_Cpu,false);
-    PsiCleanRhs_c =new acfloat("PhiCleanRhs_c",Arrays_Cpu,false);
-  }
-  //<vs_divclean_end>
+    PsiCleanPre_c =new acfloat("PhiCleanPre_c",Arrays_Cpu,false); //-NO INITIAL MEMORY.
+    PsiCleanRhs_c =new acfloat("PhiCleanRhs_c",Arrays_Cpu,false); //-NO INITIAL MEMORY.
+  }//<vs_divclean_end>
 
   ////-Shows the allocated memory.
   //PrintSizeNp(CpuParticlesSize,MemCpuParticles,0);
@@ -490,19 +488,12 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   if(Shifting)ShiftPosfs_c->Reserve();
   if(TVisco==VISCO_LaminarSPS)Sps2Strain_c->Reserve();
   if(Mdbc2NoPen && interstep!=INTERSTEP_SymPredictor)NoPenShift_c->Reserve(); //<vs_m2dbcNP>
+  if(DivCleaning)PsiCleanRhs_c->Reserve(); //<vs_divclean>
 
   if(ShiftingAdv){ //<vs_advshift_ini>
     FSMinDist_c->Reserve();
     FSNormal_c->Reserve();
   } //<vs_advshift_end>
-
-  //<vs_divclean_ini>
-  if(DivCleaning){
-    PsiCleanRhs_c->Reserve(); 
-    PsiCleanRhs_c->Memset(0,Np);
-    CsPsiCleanMax=0;
-  }  
-  //<vs_divclean_end>
 
   //-Initialise arrays.
   const unsigned npf=Np-Npb;
@@ -511,6 +502,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   if(AC_CPTR(Delta_c))Delta_c->Memset(0,Np);                      //Deltac[]=0
   if(AC_CPTR(Sps2Strain_c))Sps2Strain_c->MemsetOffset(Npb,0,npf); //Sps2Strainc[]=(0)
   if(AC_CPTR(NoPenShift_c))NoPenShift_c->Memset(0,Np);            //NoPenShiftc[]=(0) //<vs_m2dbcNP>
+  if(AC_CPTR(PsiCleanRhs_c))PsiCleanRhs_c->Memset(0,Np);          //PsiCleanRhs[]=0 //<vs_divclean>
 
   //-Select particles for shifting.
   if(AC_CPTR(ShiftPosfs_c))Shifting->InitCpu(npf,Npb,Pos_c->cptr()
@@ -545,6 +537,7 @@ void JSphCpu::PreInteraction_Forces(TpInterStep interstep){
   const unsigned pini=(DtAllParticles? 0: Npb);
   VelMax=CalcVelMaxOmp(Np-pini,Velrho_c->cptr()+pini);
   ViscDtMax=0;
+  CsPsiCleanMax=0; //<vs_divclean>
   if(FlexStruc)FlexStrucDtMax=0;  //<vs_flexstruc>
   Timersc->TmStop(TMC_CfPreForces);
 }

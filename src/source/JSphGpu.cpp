@@ -181,7 +181,6 @@ void JSphGpu::InitVars(){
   ViscDt_g=NULL; 
   Ace_g=NULL;
   Ar_g=NULL;
-  Delta_g=NULL;
   NoPenShift_g=NULL;   //-mDBC2  //<vs_m2dbcNP>
   ShiftPosfs_g=NULL;   //-Shifting
 
@@ -401,7 +400,6 @@ void JSphGpu::FreeGpuMemoryParticles(){
   delete ViscDt_g;      ViscDt_g=NULL; 
   delete Ace_g;         Ace_g=NULL;
   delete Ar_g;          Ar_g=NULL;
-  delete Delta_g;       Delta_g=NULL;
   delete NoPenShift_g;  NoPenShift_g=NULL;  //-NoPenetration //<vs_m2dbcNP>
   delete ShiftPosfs_g;  ShiftPosfs_g=NULL;  //-Shifting
 
@@ -471,7 +469,6 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
   ViscDt_g    =new agfloat ("ViscDtg",Arrays_Gpu,false); //-NO INITIAL MEMORY.
   Ace_g       =new agfloat3("Aceg"   ,Arrays_Gpu,false); //-NO INITIAL MEMORY.
   Ar_g        =new agfloat ("Arg"    ,Arrays_Gpu,false); //-NO INITIAL MEMORY.
-  Delta_g     =new agfloat ("Deltag" ,Arrays_Gpu,false); //-NO INITIAL MEMORY.
   //-Arrays for mDBC No Penetration.
   if(Mdbc2NoPen){
     NoPenShift_g=new agfloat4("NoPenShiftg",Arrays_Gpu,false); //-NO INITIAL MEMORY. //<vs_m2dbcNP>
@@ -490,15 +487,12 @@ void JSphGpu::AllocGpuMemoryParticles(unsigned np){
     FSNormal_g    =new agfloat3 ("FSNormal_g" ,Arrays_Gpu,false);  //-NO INITIAL MEMORY.
     FSMinDist_g   =new agfloat  ("FSMinDist_g",Arrays_Gpu,false);  //-NO INITIAL MEMORY.
   }//<vs_advshift_end>
-
-  //<vs_divclean_ini>
+  //-Arrays for Divergence cleaning model. //<vs_divclean_ini>
   if(DivCleaning){
     PsiClean_g    =new agfloat("PhiClean_g"   ,Arrays_Gpu,true);
-    PsiCleanPre_g =new agfloat("PhiCleanPre_g",Arrays_Gpu,false);
-    PsiCleanRhs_g =new agfloat("PhiCleanRhs_g",Arrays_Gpu,false);
-  }
-  //<vs_divclean_end>
-
+    PsiCleanPre_g =new agfloat("PhiCleanPre_g",Arrays_Gpu,false); //-NO INITIAL MEMORY.
+    PsiCleanRhs_g =new agfloat("PhiCleanRhs_g",Arrays_Gpu,false); //-NO INITIAL MEMORY.
+  }//<vs_divclean_end>
   //-Check CUDA errors.
   Check_CudaErroor("Failed GPU memory allocation.");
 }
@@ -736,16 +730,17 @@ void JSphGpu::GetKernelsInfo(StBlockSizes& blocksizes,StKerInfo& kerinfo)const{
     #ifndef DISABLE_BSMODES
       StInterParmsg parms=StrInterParmsg(Simulate2D
         ,TKernel,FtMode
-        ,TVisco,TDensity,ShiftingMode,tmdbc2x,bcnopen //<vs_m2dbc>
+        ,TVisco,TDensity,ShiftingMode,tmdbc2x,bcnopen //<vs_m2dbcNP>
         ,shiftadv,corrector,aleform,ncpress         //<vs_advshift>
         ,0,0,0,0,100,0,0
         ,0,0,divdatag,NULL
         ,NULL,NULL,NULL
         ,NULL,NULL,NULL
-        ,NULL,NULL,NULL,NULL    //<vs_m2dbc>
+        ,NULL,NULL              //<vs_m2dbc>
+        ,NULL,NULL              //<vs_m2dbc>
         ,NULL,NULL,NULL
-        ,NULL,NULL,NULL,NULL
-        ,NULL                   //<vs_m2dbc>
+        ,NULL,NULL,NULL
+        ,NULL                   //<vs_m2dbcNP>
         ,NULL,NULL
         ,NULL,NULL              //<vs_advshift>
         ,NULL,NULL              //<vs_divclean>
@@ -927,30 +922,23 @@ void JSphGpu::PreInteraction_Forces(TpInterStep interstep){
   ViscDt_g->Reserve();
   Ar_g->Reserve();
   Ace_g->Reserve();
-  if(DDTArray)Delta_g->Reserve();
   if(Shifting)ShiftPosfs_g->Reserve();
   if(TVisco==VISCO_LaminarSPS)Sps2Strain_g->Reserve();
   if(Mdbc2NoPen && interstep!=INTERSTEP_SymPredictor)NoPenShift_g->Reserve(); //<vs_m2dbcNP>
+  if(DivCleaning)PsiCleanRhs_g->Reserve(); //<vs_divclean>
   if(ShiftingAdv){ //<vs_advshift_ini>
     FSMinDist_g->Reserve();
     FSNormal_g->Reserve();
   } //<vs_advshift_end>
-  //<vs_divclean_ini>
-  if(DivCleaning){
-    PsiCleanRhs_g->Reserve(); 
-    PsiCleanRhs_g->CuMemset(0,Np);
-    CsPsiCleanMax=0;
-  }  
-  //<vs_divclean_end>
 
   //-Initialise arrays.
   const unsigned npf=Np-Npb;
   ViscDt_g->CuMemset(0,Np);                                         //ViscDtg[]=0
   Ar_g->CuMemset(0,Np);                                             //Arg[]=0
   Ace_g->CuMemset(0,Np);                                            //Aceg[]=(0)
-  if(AG_CPTR(Delta_g))Delta_g->CuMemset(0,Np);                      //Deltag[]=0
   if(AG_CPTR(Sps2Strain_g))Sps2Strain_g->CuMemsetOffset(Npb,0,npf); //Sps2Straing[]=(0)
   if(AG_CPTR(NoPenShift_g))NoPenShift_g->CuMemset(0,Np);            //NoPenShiftg[]=(0) //<vs_m2dbcNP>
+  if(AG_CPTR(PsiCleanRhs_g))PsiCleanRhs_g->CuMemset(0,Np);          //PsiCleanRhs[]=0 //<vs_divclean>
   
   //-Select particles for shifting.
   if(AC_CPTR(ShiftPosfs_g))Shifting->InitGpu(npf,Npb,Posxy_g->cptr()
@@ -977,6 +965,7 @@ void JSphGpu::PreInteraction_Forces(TpInterStep interstep){
 
   ViscDt_g->CuMemset(0,Np);           //ViscDtg[]=0
   ViscDtMax=0;
+  CsPsiCleanMax=0; //<vs_divclean>
   //<vs_flexstruc_ini>
   if(FlexStruc){
     cudaMemset(FlexStrucDtg,0,sizeof(float)*CaseNflexstruc);  //FlexStrucDtg[]=0
@@ -995,7 +984,6 @@ void JSphGpu::PosInteraction_Forces(){
   ViscDt_g->Free();
   Ar_g->Free();
   Ace_g->Free();
-  Delta_g->Free();
   ShiftPosfs_g->Free();
   if(Sps2Strain_g)Sps2Strain_g->Free();
   if(BoundModx_g)BoundModx_g->Free();     //-Reserved in MdbcBoundCorrection(). //<vs_m2dbc>
