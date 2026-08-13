@@ -636,8 +636,8 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
           acep1.x+=(invtransF.a11*s*frx0+invtransF.a12*s*fry0+invtransF.a13*s*frz0)*vol0p1;
           acep1.y+=(invtransF.a21*s*frx0+invtransF.a22*s*fry0+invtransF.a23*s*frz0)*vol0p1;
           acep1.z+=(invtransF.a31*s*frx0+invtransF.a32*s*fry0+invtransF.a33*s*frz0)*vol0p1;
-        }
-      }//-<vs_rs_ini_end>
+        }//-<vs_rs_end>
+      }
 
       //-Store results.
       if(acep1.x||acep1.y||acep1.z||csp1){

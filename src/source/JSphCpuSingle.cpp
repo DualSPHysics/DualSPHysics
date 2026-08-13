@@ -1535,7 +1535,6 @@ void JSphCpuSingle::RunMotionFea(double dt){
 /// Interaccion para el calculo de fuerzas de particulas de estructura.
 //==============================================================================
 void JSphCpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   tfloat3* dengradcorr=NULL;
 
   Timersc->TmStart(TMC_CfForces);
@@ -1571,7 +1570,6 @@ void JSphCpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
 /// Interaccion para el calculo de fuerzas de particulas de fluido.
 //==============================================================================
 void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   tfloat3* dengradcorr=NULL;
   Timersc->TmStart(TMC_CfForces);
   //-Interaction of Fluid-Fluid/Bound & Bound-Fluid (forces and DEM).
@@ -1587,11 +1585,9 @@ void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
     ,AC_PTR(SpsTauRho2_c),AC_PTR(Sps2Strain_c)
     ,AC_PTR(FSType_c),AC_PTR(ShiftVel_c)        //<vs_advshift>
     ,AC_CPTR(PsiClean_c),AC_PTR(PsiCleanRhs_c)  //<vs_divclean>
-    ,DivCleanKp,DivCleaning                     //<vs_divclean>
   );
   StInterResultc res;
   res.viscdt=0;
-  res.cspsiclean=0; //<vs_divclean>
   JSphCpu::Interaction_Forces_ct(parms,res);
 
   //<vs_flexstruc_ini>
@@ -1627,11 +1623,11 @@ void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
   //-Calculates maximum value of ViscDt.
   ViscDtMax=res.viscdt;
 
-  //<vs_divclean_ini>
-  CsPsiCleanMax=res.cspsiclean;
-  //<vs_divclean_end>
   //-Calculates maximum value of Ace (periodic particles are ignored).
   AceMax=ComputeAceMax();
+  //-Calculates maximum value of Divergence cleaning correction. //<vs_divclean>
+  if (DivCleaning)CsPsiCleanMax = PsiComputeMax();                  //<vs_divclean>
+
   InterNum++;
   Timersc->TmStop(TMC_CfForces);
 }
@@ -1644,7 +1640,6 @@ void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
 /// calculadas en la interaccion usando Verlet.
 //==============================================================================
 double JSphCpuSingle::ComputeStep_Ver_Stag(){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   //-Fluid part
   //----------------------
   InterStep=INTERSTEP_Verlet;
@@ -1698,7 +1693,6 @@ double JSphCpuSingle::ComputeStep_Ver_Stag(){
 /// calculadas en la interaccion usando Symplectic.
 //==============================================================================
 double JSphCpuSingle::ComputeStep_Sym_Stag(){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   //-Calculate the number of sub-iterations and remaining time
   const double dt_flex = CFLnumber*(FlexStrucDtMax?double(KernelH)/FlexStrucDtMax:SymplecticDtPre);
   const double dt=SymplecticDtPre;

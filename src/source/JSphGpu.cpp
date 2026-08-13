@@ -1857,7 +1857,8 @@ void JSphGpu::ComputeVerlet_Structure(double dt){
 /// Actualizacion de fluido particulas segun fuerzas y dt usando Symplectic-Predictor.
 //==============================================================================
 void JSphGpu::ComputeSymplecticPre_Fluid(double dt){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
+  //-Update divergence cleaning values using Symplectic-Predictor. //<vs_divclean>
+  if(DivCleaning)PsiComputeSymplectic(true,dt);                    //<vs_divclean>
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
@@ -1882,8 +1883,7 @@ void JSphGpu::ComputeSymplecticPre_Fluid(double dt){
   cusphs::ComputeStepSymplecticPre(WithFloating,shift,inout,mdbc2x,Np,Npb
     ,VelrhoPre_g->cptr(),boundmodx,Ar_g->cptr(),Ace_g->cptr(),ShiftPosfs_g->cptr()
     ,indirvel,dt05,RhopZero,RhopOutMin,RhopOutMax,Gravity
-    ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
-    ,AG_PTR(PsiClean_g),AG_CPTR(PsiCleanPre_g),AG_CPTR(PsiCleanRhs_g),DivCleaning,NULL);  //<vs_divclean>
+    ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr(),NULL);
 
   //-Applies displacement to non-periodic fluid particles.
   cusph::ComputeStepPos2(PeriActive,WithFloating,Np,Npb
@@ -1901,7 +1901,6 @@ void JSphGpu::ComputeSymplecticPre_Fluid(double dt){
 /// Actualizacion de fluido particulas segun fuerzas y dt usando Symplectic-Corrector.
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr_Fluid(double dt){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(ShiftingMode!=SHIFT_None);
@@ -1922,7 +1921,6 @@ void JSphGpu::ComputeSymplecticCorr_Fluid(double dt){
     ,ShiftPosfs_g->cptr(),indirvel,nopenshift,shiftvel
     ,dt05,dt,RhopZero,RhopOutMin,RhopOutMax,Gravity
     ,Code_g->ptr(),movxyg.ptr(),movzg.ptr(),Velrho_g->ptr()
-    ,AG_PTR(PsiClean_g),AG_CPTR(PsiCleanPre_g),AG_CPTR(PsiCleanRhs_g),DivCleaning //<vs_divclean>
     ,StaggerDtFsi,NULL); //<vs_staggerfsi>
 
   //-Applies displacement to non-periodic fluid particles.
@@ -1943,7 +1941,6 @@ void JSphGpu::ComputeSymplecticCorr_Fluid(double dt){
 /// Actualiza las particulas de estructura de acuerdo a las fuerzas y dt utilizando el Symplectic-Predictor.
 //==============================================================================
 void JSphGpu::ComputeSymplecticPre_Structure(double dt){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool mdbc2=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=false; //(ShiftingMode!=SHIFT_None); //-We strongly recommend running the shifting correction only for the corrector. If you want to re-enable shifting in the predictor, change the value here to "true".
@@ -1993,7 +1990,6 @@ void JSphGpu::ComputeSymplecticPre_Structure(double dt){
 /// Actualiza las particulas de estructura de acuerdo a las fuerzas y dt utilizando el Symplectic-Corrector.
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr_Structure(double dt){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool mdbc2=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(ShiftingMode!=SHIFT_None);

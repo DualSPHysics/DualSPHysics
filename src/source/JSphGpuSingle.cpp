@@ -1328,7 +1328,6 @@ void JSphGpuSingle::RunMotionFea(double dt){
 /// Interaccion para el calculo de fuerzas de particulas de estructura.
 //==============================================================================
 void JSphGpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   float3* dengradcorr=NULL;
 
   Timersg->TmStart(TMG_CfForces,true);
@@ -1368,7 +1367,6 @@ void JSphGpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
 /// Interaccion para el calculo de fuerzas de particulas de fluido.
 //==============================================================================
 void JSphGpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
   float3* dengradcorr=NULL;
 
   Timersg->TmStart(TMG_CfForces,true);
@@ -1405,7 +1403,6 @@ void JSphGpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
     ,AG_PTR(ShiftPosfs_g)
     ,AG_PTR(FSType_g),AG_CPTR(ShiftVel_g)        //<vs_advshift>
     ,AG_CPTR(PsiClean_g),AG_PTR(PsiCleanRhs_g)   //<vs_divclean>
-    ,AG_PTR(CsPsiClean_g),DivCleanKp,DivCleaning //<vs_divclean>
     ,NULL,NULL);
   cusph::Interaction_Forces(parms);
 
@@ -1448,12 +1445,8 @@ void JSphGpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
   if(Np)ViscDtMax=cusph::ReduMaxFloat(Np,0,ViscDt_g->ptr(),CellDivSingle->GetAuxMem(cusph::ReduMaxFloatSize(Np)));
   //-Calculates maximum value of Ace (periodic particles are ignored). ViscDtg is used like auxiliary memory.
   AceMax=ComputeAceMax(ViscDt_g->ptr());
-
-  //<vs_divclean_ini>
-  if(DivCleaning){
-    if(Np)CsPsiCleanMax=cusph::ReduMaxFloat(Np,0,CsPsiClean_g->ptr(),CellDivSingle->GetAuxMem(cusph::ReduMaxFloatSize(Np)));
-  }
-  //<vs_divclean_end>
+  //-Calculates maximum value of Divergence cleaning correction. //<vs_divclean>
+  if (DivCleaning)CsPsiCleanMax = PsiComputeMax(ViscDt_g->ptr());   //<vs_divclean>
   //<vs_flexstruc_ini>
   //-Calculates maximum value of FlexStrucDt.
   if(CaseNflexstruc){
@@ -1529,7 +1522,6 @@ double JSphGpuSingle::ComputeStep_Ver_Stag(){
 /// calculadas en la interaccion usando Symplectic.
 //==============================================================================
 double JSphGpuSingle::ComputeStep_Sym_Stag() {
-  if(DivCleaning)Run_Exceptioon("Check the DivClean changes in version 6.0.25 for this code block...");
     //-Calculate the number of sub-iterations and remaining time
 	const double dt_flex = CFLnumber*(FlexStrucDtMax?double(KernelH)/FlexStrucDtMax:SymplecticDtPre);
 	const double dt=SymplecticDtPre;

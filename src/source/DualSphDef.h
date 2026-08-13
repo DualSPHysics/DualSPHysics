@@ -42,7 +42,7 @@
 //#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 
 #define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels (by default).
-#define DISABLE_STAGGERFSI  ///<Disable compilation of staggerfsi code. //<vs_staggerfsi>
+//#define DISABLE_STAGGERFSI  ///<Disable compilation of staggerfsi code. //<vs_staggerfsi>
 
 //#define DISABLE_TIMERS     ///<Compiles without timers. | Compilado sin timers.
 //#define DISABLE_BSMODES    ///<compiles without advanced BlockSize modes.
