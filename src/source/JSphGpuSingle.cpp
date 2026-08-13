@@ -340,6 +340,8 @@ void JSphGpuSingle::RunPeriodic(){
               cusph::PeriodicDuplicateSymplectic(count,Np,DomCells,perinc,listpg.cptr()
                 ,Idp_g->ptr(),Code_g->ptr(),Dcell_g->ptr(),Posxy_g->ptr(),Posz_g->ptr()
                 ,Velrho_g->ptr(),AG_PTR(SpsTauRho2_g),PosxyPre_g->ptr(),PoszPre_g->ptr(),VelrhoPre_g->ptr());
+              if(DivCleaning)cusph::PeriodicDuplicatePsiClean(count,Np,listpg.cptr() //<vs_divclean>
+                ,PsiClean_g->ptr(),PsiCleanPre_g->ptr());                            //<vs_divclean>
             }
             if(UseNormals){
               cusph::PeriodicDuplicateNormals(count,Np,listpg.cptr()

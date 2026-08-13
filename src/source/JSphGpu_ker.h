@@ -290,6 +290,8 @@ void PeriodicDuplicateSymplectic(unsigned n,unsigned pini
   ,tuint3 domcells,tdouble3 perinc,const unsigned* listp,unsigned* idp,typecode* code
   ,unsigned* dcell,double2* posxy,double* posz,float4* velrho,tsymatrix3f* spstau
   ,double2* posxypre,double* poszpre,float4* velrhopre);
+void PeriodicDuplicatePsiClean(unsigned n,unsigned pini,const unsigned* listp //<vs_divclean>
+  ,float* psiclean,float* psicleanpre);                                       //<vs_divclean>
 void PeriodicDuplicateNormals(unsigned n,unsigned pini,const unsigned* listp
   ,float3* normals,float3* motionvel,float3* motionace);
 void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp

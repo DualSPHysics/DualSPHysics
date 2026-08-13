@@ -142,7 +142,7 @@ void JCellDivGpu::AllocMemoryNp(ullong np,ullong npmin){
   }
   //-Show requested memory.
   const string txover=(npmin>1? fun::PrintStr(" (over-allocation: %.2fX)",double(SizeNp)/npmin): "");
-  Log->Printf("**CellDiv: Requested gpu memory for %s particles%s: %.1f MiB (%u times)."
+  Log->Printf("**CellDiv: Requested GPU memory for %s particles%s: %.1f MiB (%u times)."
     ,KINT(SizeNp),txover.c_str(),double(MemAllocGpuNp)/MEBIBYTE,MemAllocGpuNpTimes);
 }
 

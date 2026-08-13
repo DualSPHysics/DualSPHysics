@@ -1136,7 +1136,6 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
 
   //-Checks divergence cleaning compatibility. //<vs_divclean_ini>
   if(DivCleaning && TStep==STEP_Verlet)Run_Exceptioon("Divergence cleaning is not available with Verlet time integrator.");
-  if(DivCleaning && PeriActive)Run_Exceptioon("Divergence cleaning is not available with periodic open boundaries.");
   if(DivCleaning && Mgpu)Run_Exceptioon("Divergence cleaning is not yet supported by Multi-GPU executions."); //<vs_mggpu>
   //<vs_divclean_end>
 

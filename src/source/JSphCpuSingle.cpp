@@ -342,6 +342,34 @@ void JSphCpuSingle::PeriodicDuplicateSymplectic(unsigned np,unsigned pini
   }
 }
 
+//<vs_divclean_ini>
+//==============================================================================
+/// Create periodic particles starting from a list of the particles to duplicate.
+/// Assume that all the particles are valid.
+/// This kernel works for single-cpu & multi-cpu because it uses domposmin.
+///
+/// Crea particulas periodicas a partir de una lista con las particulas a duplicar.
+/// Se presupone que todas las particulas son validas.
+/// Este kernel vale para single-cpu y multi-cpu porque usa domposmin. 
+//==============================================================================
+void JSphCpuSingle::PeriodicDuplicatePsiClean(unsigned np,unsigned pini
+  ,tuint3 cellmax,tdouble3 perinc,const unsigned* listp
+  ,float* psiclean,float* psicleanpre)const
+{
+  const int n=int(np);
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTELIGHT)
+  #endif
+  for(int p=0;p<n;p++){
+    const unsigned pnew=unsigned(p)+pini;
+    const unsigned rp=listp[p];
+    const unsigned pcopy=(rp&0x7FFFFFFF);
+    psiclean[pnew]=psiclean[pcopy];
+    if(psicleanpre)psicleanpre[pnew]=psicleanpre[pcopy];
+  }
+}
+//<vs_divclean_end>
+
 //==============================================================================
 /// Create periodic particles starting from a list of the particles to duplicate.
 /// Assume that all the particles are valid.
@@ -480,6 +508,8 @@ void JSphCpuSingle::RunPeriodic(){
               PeriodicDuplicateSymplectic(count,Np,DomCells,perinc,listp.cptr()
                 ,Idp_c->ptr(),Code_c->ptr(),Dcell_c->ptr(),Pos_c->ptr(),Velrho_c->ptr()
                 ,AC_PTR(SpsTauRho2_c),PosPre_c->ptr(),VelrhoPre_c->ptr());
+              if(DivCleaning)PeriodicDuplicatePsiClean(count,Np,DomCells,perinc,listp.cptr() //<vs_divclean>
+                ,PsiClean_c->ptr(),PsiCleanPre_c->ptr());                                    //<vs_divclean>
             }
             if(UseNormals){
               PeriodicDuplicateNormals(count,Np,DomCells,perinc,listp.cptr()

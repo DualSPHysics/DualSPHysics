@@ -50,6 +50,8 @@ protected:
   void PeriodicDuplicateSymplectic(unsigned np,unsigned pini,tuint3 cellmax,tdouble3 perinc
     ,const unsigned* listp,unsigned* idp,typecode* code,unsigned* dcell,tdouble3* pos
     ,tfloat4* velrho,tsymatrix3f* spstau,tdouble3* pospre,tfloat4* velrhopre)const;
+  void PeriodicDuplicatePsiClean(unsigned np,unsigned pini,tuint3 cellmax            //<vs_divclean>
+    ,tdouble3 perinc,const unsigned* listp,float* psiclean,float* psicleanpre)const; //<vs_divclean>
   void PeriodicDuplicateNormals(unsigned np,unsigned pini,tuint3 cellmax
     ,tdouble3 perinc,const unsigned* listp,tfloat3* normals
     ,tfloat3* motionvel,tfloat3* motionace)const;
