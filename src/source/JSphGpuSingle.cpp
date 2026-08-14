@@ -1394,7 +1394,7 @@ void JSphGpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
     ,AG_CPTR(BoundModx_g),AG_CPTR(TangenVel_g)   //<vs_m2dbc>
     ,AG_CPTR(MotionVel_g),AG_CPTR(BoundNor_g)    //<vs_m2dbc>
     ,FtoMasspg,AG_CPTR(SpsTauRho2_g),dengradcorr
-    ,ViscDt_g->ptr(),Ar_g->ptr(),Ace_g->ptr(),AG_PTR(Delta_g)
+    ,ViscDt_g->ptr(),Ar_g->ptr(),Ace_g->ptr()
     ,AG_PTR(NoPenShift_g)                        //<vs_m2dbcNP>
     ,AG_PTR(Sps2Strain_g)
     ,AG_PTR(ShiftPosfs_g)
@@ -1431,9 +1431,6 @@ void JSphGpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
   //-Computes Tau for Laminar+SPS.
   if(TVisco==VISCO_LaminarSPS)cusph::ComputeSpsTau(Np,Npb,SpsSmag,SpsBlin
     ,Velrho_g->cptr(),Sps2Strain_g->cptr(),SpsTauRho2_g->ptr());
-  
-  //-Add Delta-SPH correction to Ar_g[].
-  if(AG_CPTR(Delta_g))cusph::AddDelta(Np-Npb,Delta_g->cptr()+Npb,Ar_g->ptr()+Npb);
 
   cudaDeviceSynchronize();
   Check_CudaErroor("Failed while executing kernels of interaction.");
