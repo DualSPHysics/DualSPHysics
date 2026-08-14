@@ -157,7 +157,7 @@ void JCellDivCpu::AllocMemoryNp(ullong np,ullong npmin){
   }
   //-Show requested memory.
   const string txover=(npmin>1? fun::PrintStr(" (over-allocation: %.2fX)",double(SizeNp)/npmin): "");
-  Log->Printf("**CellDiv: Requested cpu memory for %s particles%s: %.1f MiB (%u times)."
+  Log->Printf("**CellDiv: Requested CPU memory for %s particles%s: %.1f MiB (%u times)."
     ,KINT(SizeNp),txover.c_str(),double(MemAllocNp)/MEBIBYTE,MemAllocNpTimes);
 }
 

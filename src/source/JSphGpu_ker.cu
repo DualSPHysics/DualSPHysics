@@ -2612,6 +2612,44 @@ void PeriodicDuplicateSymplectic(unsigned n,unsigned pini
   }
 }
 
+//<vs_divclean_ini>
+//------------------------------------------------------------------------------
+/// Creates periodic particles from a list of particles to duplicate.
+/// It is assumed that all particles are valid.
+/// This kernel applies to single-GPU and multi-GPU because it uses domposmin.
+///
+/// Crea particulas periodicas a partir de una lista con las particulas a duplicar.
+/// Se presupone que todas las particulas son validas.
+/// Este kernel vale para single-gpu y multi-gpu porque usa domposmin. 
+//------------------------------------------------------------------------------
+__global__ void KerPeriodicDuplicatePsiClean(unsigned n,unsigned pini
+  ,const unsigned* listp,float* psiclean,float* psicleanpre)
+{
+  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  if(p<n){
+    const unsigned pnew=p+pini;
+    const unsigned rp=listp[p];
+    const unsigned pcopy=(rp&0x7FFFFFFF);
+    psiclean[pnew]=psiclean[pcopy];
+    if(psicleanpre)psicleanpre[pnew]=psicleanpre[pcopy];
+  }
+}
+
+//==============================================================================
+/// Creates periodic particles from a list of particles to duplicate.
+/// Crea particulas periodicas a partir de una lista con las particulas a duplicar.
+//==============================================================================
+void PeriodicDuplicatePsiClean(unsigned n,unsigned pini,const unsigned* listp
+  ,float* psiclean,float* psicleanpre)
+{
+  if(n){
+    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
+    KerPeriodicDuplicatePsiClean <<<sgrid,SPHBSIZE>>> (n,pini,listp
+      ,psiclean,psicleanpre);
+  }
+}
+//<vs_divclean_end>
+
 //------------------------------------------------------------------------------
 /// Creates periodic particles from a list of particles to duplicate.
 /// It is assumed that all particles are valid.
