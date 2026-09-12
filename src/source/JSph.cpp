@@ -281,10 +281,10 @@ void JSph::InitVars(){
   FtIgnoreRadius=false;
   WithFloating=false;
 
-  FlexStrucCount=0; //<vs_flexstruc>
-  FlexStrucCs0=0;   //<vs_flexstruc>
-  StaggerDtFsi=0;   //<vs_staggerfsi>
-  RsTerm=0;         //<vs_rs>
+  FlexStrucCount=0;   //<vs_flexstruc>
+  FlexStrucCs0=0;     //<vs_flexstruc>
+  StaggerDtFsi=false; //<vs_staggerfsi>
+  RsTerm=false;       //<vs_rs>
 
   DivCleaning=false;  //<vs_divclean>
   DivCleanKp=0;       //<vs_divclean>
