@@ -24,6 +24,7 @@
 #include "JLog2.h"
 #include "JAppInfo.h"
 #include "Functions.h"
+#include "FunctionsMath.h"
 #include "FunGeo3d.h"
 #include "JSimpleNeigs.h"
 #include "JTimeControl.h"
@@ -356,14 +357,6 @@ void JSphVRes::Config()
     cudaMemcpy(Trackingg    ,Tracking     ,sizeof(bool)     *ListSize,cudaMemcpyHostToDevice);
     cudaMemcpy(NInig        ,NIni         ,sizeof(unsigned) *ListSize,cudaMemcpyHostToDevice);
     cudaMemcpy(NPointsg     ,NPoints      ,sizeof(unsigned) *ListSize,cudaMemcpyHostToDevice);
-
-    tmatrix4f* matc=  new tmatrix4f[ListSize];
-    for(unsigned ci=0; ci<ListSize; ci++){
-      tmatrix4f mat_new=Matmov[ci].GetMatrix4f();
-      matc[ci]=mat_new;
-    }
-    cudaMemcpy(Matmovg,matc,sizeof(tmatrix4f)*ListSize,cudaMemcpyHostToDevice);
-    delete[] matc;  matc=NULL;
   }
 #endif
   
@@ -386,9 +379,14 @@ void JSphVRes::Config()
   //-Load data for restart.
   if(PartBegin)LoadVResData();
 
-  //-Upload interface points info on the gpu memory.
+  //-Upload motion matrices and interface data after restoring the restart state.
 #ifdef _WITHGPU
   if(!Cpu){
+    tmatrix4f* matc=new tmatrix4f[ListSize];
+    for(unsigned ci=0;ci<ListSize;ci++)matc[ci]=Matmov[ci].GetMatrix4f();
+    cudaMemcpy(Matmovg,matc,sizeof(tmatrix4f)*ListSize,cudaMemcpyHostToDevice);
+    delete[] matc; matc=NULL;
+
     tdouble2* pxy=new tdouble2[PtCount];
     double*   pz =new double[PtCount];
     for(unsigned c=0;c<PtCount;c++){
@@ -499,39 +497,34 @@ void JSphVRes::SaveVResData(int part,double timestep,int nstep){
 }
 
 //========================================================================================
-/// Load interface points arrays for restaring simulation.
+/// Load interface data and restore the geometry at the restart time.
 //=========================================================================================
 void JSphVRes::LoadVResData(){
 
   JDsVResDataLoad edat(Log);
   edat.LoadPartData(PartBeginDir,int(PartBegin));
-  
 
-  unsigned msize=16*ListSize;
-  double* matarray  = new double[msize];
-  tdouble3* pos     = new tdouble3[PtCount];
-  tfloat3*  normals = new tfloat3[PtCount];
-  tfloat3*  velmot  = new tfloat3[PtCount];
-  float*    mass    = new float  [PtCount];
-
-  edat.LoadArray(PtCount,msize,velmot,mass,matarray);
-
-  memcpy(PtPoints   ,pos      ,sizeof(tdouble3) *PtCount);
-  memcpy(PtNormals  ,normals  ,sizeof(tfloat3)  *PtCount);
-  memcpy(PtVelMot   ,normals  ,sizeof(tfloat3)  *PtCount);
-  memcpy(PtMass     ,normals  ,sizeof(float)    *PtCount);
+  const unsigned msize=16*ListSize;
+  std::vector<double> matarray(msize);
+  edat.LoadArray(PtCount,msize,PtVelMot,PtMass,matarray.data());
 
   for(unsigned i=0;i<ListSize;i++){
-    tmatrix4d mat = reinterpret_cast<tmatrix4d*>(matarray)[i]; 
-    Matmov[i]=JMatrix4d(mat);  
+    tmatrix4d mat;
+    memcpy(&mat,matarray.data()+16*i,sizeof(tmatrix4d));
+    Matmov[i]=JMatrix4d(mat);
+    if(Tracking[i]){
+      //-Initial points/normals already include the initial zone transformation.
+      //-Apply M_restart * inverse(M_initial) to recover their current geometry.
+      JMatrix4d matrestore=Matmov[i];
+      const JMatrix4d matiniinv(fmath::InverseMatrix4x4(List[i]->GetMat().GetMatrix4d()));
+      matrestore.Mul(matiniinv);
+      const unsigned pfin=NIni[i]+NPoints[i];
+      for(unsigned p=NIni[i];p<pfin;p++){
+        PtPoints[p]=matrestore.MulPoint(PtPointsIni[p]);
+        PtNormals[p]=ToTFloat3(matrestore.MulNormal(ToTDouble3(PtNormalsIni[p])));
+      }
+    }
   }
-
-
-  delete  []  pos     ;   pos     =NULL;
-  delete  []  normals ;   normals =NULL;
-  delete  []  velmot  ;   velmot  =NULL;
-  delete  []  mass    ;   mass    =NULL;
-  delete  []  matarray;   matarray=NULL;
 }
 
 

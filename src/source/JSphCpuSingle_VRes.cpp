@@ -24,6 +24,7 @@
 #include "JSphVRes.h"
 #include "JTimeControl.h"
 #include "JDsOutputTime.h"
+#include "JDsRestartSave.h"
 #include "JCellDivCpuSingle.h"
 #include "JSphInOut.h"
 #include "JXml.h"
@@ -91,7 +92,7 @@ void JSphCpuSingle_VRes::VisuConfigVRes(){
 //==============================================================================
 void JSphCpuSingle_VRes::VResInit(const JSphCfgRun* cfg, JCaseVRes casemultires, unsigned id){
    VRes=new JSphVRes(Cpu,CSP,casemultires,id,MapRealPosMin
-   ,MapRealPosMax,AppName,DirDataOut,PartBegin,PartBeginDir);
+   ,MapRealPosMax,AppName,DirDataOut,PartBegin,PartBeginDirData);
    VRes->Config();
 }
 
@@ -367,6 +368,7 @@ void JSphCpuSingle_VRes::Init(std::string appname,const JSphCfgRun* cfg,JLog2* l
 
   //-Load parameters and input data.
   LoadConfig(cfg);
+  NpDynamic=true; //-VRes creates fluid particles; save NpTotal for restart.
   LoadCaseParticles();
   VisuConfig();
   VisuConfigVRes();
@@ -473,7 +475,8 @@ void JSphCpuSingle_VRes::Finish(double dt1){
     }
     if(VRES_DG_SAVEVTK)VRes->SaveNormals(DirDataOut+"NormalsBuffer_",Part);
     if(VRES_DG_SAVEVTK)VRes->SaveVtkDomains(DirDataOut+"Domains",Part,Simulate2D);
-    if(VRES_DG_SAVEVTK)VRes->SaveVResData(Part,TimeStep,Nstep);
+    if(VRES_DG_SAVEVTK || (SvRestartData && SvRestartData->CheckSave(Part)))
+      VRes->SaveVResData(Part,TimeStep,Nstep);
 
 	  SaveData();
 	  Part++;

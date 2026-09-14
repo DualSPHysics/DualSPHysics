@@ -1552,8 +1552,17 @@ void JSph::VisuDemCoefficients()const{
 /// particulas como excluidas.
 //==============================================================================
 void JSph::LoadCodeParticles(unsigned np,const unsigned* idp,typecode* code)const{
+  ullong vresnptotal=0;
+  #ifdef _WITHMR
+  if(VResCount && PartBegin && PartBeginData)
+    vresnptotal=PartBeginData->GetPartBeginTotalNp();
+  #endif
   //-Assigns code to each group of particles.
-  for(unsigned p=0;p<np;p++)code[p]=MkInfo->GetCodeById(idp[p]);
+  for(unsigned p=0;p<np;p++){
+    //-VRes creates fluid IDs beyond CaseNp; BufferInit restores their buffer zones.
+    if(ullong(idp[p])>=CaseNp && ullong(idp[p])<vresnptotal)code[p]=CODE_TYPE_FLUID;
+    else code[p]=MkInfo->GetCodeById(idp[p]);
+  }
 }
 
 //==============================================================================
@@ -2402,7 +2411,30 @@ void JSph::RestartLoadPart(JPartsLoad4* partsloaded){
     ,partsloaded->GetDemDtForce());
   //-Loads MkInfo with current MK domain limits.
   JSphMk mkinfobegin(MkInfo);
-  mkinfobegin.ComputeMkDomainsByIdp(PartsLoaded->GetCount(),PartsLoaded->GetPos(),PartsLoaded->GetIdp());
+  const unsigned np=partsloaded->GetCount();
+  const unsigned* idp=partsloaded->GetIdp();
+  const tdouble3* pos=partsloaded->GetPos();
+  #ifdef _WITHMR
+  if(VResCount){
+    //-Compute initial MK domains without the fluid particles created by VRes.
+    const ullong nptotal=partsloaded->GetPartBeginTotalNp();
+    vector<unsigned> mkidp;
+    vector<tdouble3> mkpos;
+    mkidp.reserve(min(np,CaseNp));
+    mkpos.reserve(min(np,CaseNp));
+    for(unsigned p=0;p<np;p++){
+      if(idp[p]<CaseNp){
+        mkidp.push_back(idp[p]);
+        mkpos.push_back(pos[p]);
+      }
+      else if(ullong(idp[p])>=nptotal)
+        Run_Exceptioon("VRes restart particle Idp is outside the saved NpTotal.");
+    }
+    mkinfobegin.ComputeMkDomainsByIdp(unsigned(mkidp.size()),mkpos.data(),mkidp.data());
+  }
+  else
+  #endif
+    mkinfobegin.ComputeMkDomainsByIdp(np,pos,idp);
   PartBeginData->LoadMkInfoBegin(&mkinfobegin);
   //-Loads normals data in partsloaded object.
   if(UseNormals){

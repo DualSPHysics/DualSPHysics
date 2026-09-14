@@ -25,6 +25,7 @@
 #include "JSphGpu_VRes_iker.h"
 #include "JTimeControl.h"
 #include "JDsOutputTime.h"
+#include "JDsRestartSave.h"
 #include "JCellDivGpuSingle.h"
 #include "JSphInOut.h"
 #include "JXml.h"
@@ -95,7 +96,7 @@ void JSphGpuSingle_VRes::VisuConfigVRes(){
 //==============================================================================
 void JSphGpuSingle_VRes::VResInit(const JSphCfgRun* cfg,JCaseVRes casemultires,unsigned id){
    VRes=new JSphVRes(Cpu,CSP,casemultires,id,MapRealPosMin
-    ,MapRealPosMax,AppName,DirDataOut,PartBegin,PartBeginDir);
+    ,MapRealPosMax,AppName,DirDataOut,PartBegin,PartBeginDirData);
    VRes->Config();
 }
 
@@ -415,6 +416,7 @@ void JSphGpuSingle_VRes::Init(std::string appname,const JSphCfgRun* cfg,JLog2* l
 
   //-Load parameters and input data.
   LoadConfig(cfg);
+  NpDynamic=true; //-VRes creates fluid particles; save NpTotal for restart.
   //Log->Printf("VR_%d> DirOut..............:[%s]",VResId,DirOut.c_str());
   //Log->Printf("VR_%d> DirDataOut..........:[%s]",VResId,DirDataOut.c_str());
   //Log->Printf("VR_%d> DirVtkOut...........:[%s]",VResId,DirVtkOut.c_str());
@@ -538,7 +540,8 @@ void JSphGpuSingle_VRes::Finish(double dt1){
     if(VRES_DG_SAVEVTK)DgSaveVtkParticlesGpuMultiRes("Compute_",Part,0,Np,Posxy_g->cptr(),Posz_g->cptr(),Code_g->cptr(),Idp_g->cptr(),Velrho_g->cptr(),NULL,NULL);
     if(VRES_DG_SAVEVTK)VRes->SaveNormals(DirDataOut+"NormalsBuffer_",Part);
     if(VRES_DG_SAVEVTK)VRes->SaveVtkDomains(DirDataOut+"Domains",Part,Simulate2D);
-    if(VRES_DG_SAVEVTK)VRes->SaveVResData(Part,TimeStep,Nstep);
+    if(VRES_DG_SAVEVTK || (SvRestartData && SvRestartData->CheckSave(Part)))
+      VRes->SaveVResData(Part,TimeStep,Nstep);
 
     SaveData();
     Part++;
