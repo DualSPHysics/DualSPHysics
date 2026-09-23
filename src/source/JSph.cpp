@@ -1552,17 +1552,20 @@ void JSph::VisuDemCoefficients()const{
 /// particulas como excluidas.
 //==============================================================================
 void JSph::LoadCodeParticles(unsigned np,const unsigned* idp,typecode* code)const{
-  ullong vresnptotal=0;
-  #ifdef _WITHMR
-  if(VResCount && PartBegin && PartBeginData)
-    vresnptotal=PartBeginData->GetPartBeginTotalNp();
-  #endif
-  //-Assigns code to each group of particles.
-  for(unsigned p=0;p<np;p++){
-    //-VRes creates fluid IDs beyond CaseNp; BufferInit restores their buffer zones.
-    if(ullong(idp[p])>=CaseNp && ullong(idp[p])<vresnptotal)code[p]=CODE_TYPE_FLUID;
-    else code[p]=MkInfo->GetCodeById(idp[p]);
+  #ifdef _WITHMR //<vs_vrres_ini>
+  if(VResCount && PartBegin && PartBeginData){
+    //-Assigns code to each group of particles.
+    const ullong vresnptotal=PartBeginData->GetPartBeginTotalNp();
+    for(unsigned p=0;p<np;p++){
+      //-VRes creates fluid IDs beyond CaseNp; BufferInit restores their buffer zones.
+      if(idp[p]>=CaseNp && ullong(idp[p])<vresnptotal)code[p]=CODE_TYPE_FLUID;
+      else code[p]=MkInfo->GetCodeById(idp[p]);
+    }
   }
+  else
+  #endif         //<vs_vrres_end>
+  //-Assigns code to each group of particles.
+  for(unsigned p=0;p<np;p++)code[p]=MkInfo->GetCodeById(idp[p]);
 }
 
 //==============================================================================
@@ -2411,11 +2414,11 @@ void JSph::RestartLoadPart(JPartsLoad4* partsloaded){
     ,partsloaded->GetDemDtForce());
   //-Loads MkInfo with current MK domain limits.
   JSphMk mkinfobegin(MkInfo);
-  const unsigned np=partsloaded->GetCount();
-  const unsigned* idp=partsloaded->GetIdp();
-  const tdouble3* pos=partsloaded->GetPos();
-  #ifdef _WITHMR
+  #ifdef _WITHMR //<vs_vrres_ini>
   if(VResCount){
+    const unsigned np=partsloaded->GetCount();
+    const unsigned* idp=partsloaded->GetIdp();
+    const tdouble3* pos=partsloaded->GetPos();
     //-Compute initial MK domains without the fluid particles created by VRes.
     const ullong nptotal=partsloaded->GetPartBeginTotalNp();
     vector<unsigned> mkidp;
@@ -2433,8 +2436,8 @@ void JSph::RestartLoadPart(JPartsLoad4* partsloaded){
     mkinfobegin.ComputeMkDomainsByIdp(unsigned(mkidp.size()),mkpos.data(),mkidp.data());
   }
   else
-  #endif
-    mkinfobegin.ComputeMkDomainsByIdp(np,pos,idp);
+  #endif         //<vs_vrres_end>
+  mkinfobegin.ComputeMkDomainsByIdp(PartsLoaded->GetCount(),PartsLoaded->GetPos(),PartsLoaded->GetIdp());
   PartBeginData->LoadMkInfoBegin(&mkinfobegin);
   //-Loads normals data in partsloaded object.
   if(UseNormals){
