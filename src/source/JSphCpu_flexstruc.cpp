@@ -451,7 +451,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
       const float poissratio=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].poissratio;
       const float hgfactor=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].hgfactor;
       const tmatrix6f cmat=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].cmat;
-      const bool  rsterm=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].rsterm;//<vs_rs>
+      const bool  rsterm=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].rsterm;//<vs_rstrm>
       const tmatrix3f pk1p1=CalcFlexStrucPK1Stress(defgradp1,cmat);
       const tmatrix3f pk1kercorrp1=fmath::MulMatrix3x3(pk1p1,kercorrp1);
 

@@ -1214,7 +1214,7 @@ void JSphGpuSingle::FlexStrucInit(){
     flexstrucdata[c].poissratio=FlexStruc->GetBody(c)->GetPoissRatio();
     flexstrucdata[c].hgfactor=FlexStruc->GetBody(c)->GetHgFactor();
     flexstrucdata[c].cmat=FlexStruc->GetBody(c)->GetConstitMatrix();
-    flexstrucdata[c].rsterm=FlexStruc->GetBody(c)->UseRiemannStabilization();//<vs_rs>
+    flexstrucdata[c].rsterm=FlexStruc->GetBody(c)->UseRiemannStabilization();//<vs_rstrm>
     if(FlexStruc->GetBody(c)->UseStaggerDtFSI()){StaggerDtFsi=true;}
   }
   #ifdef DISABLE_STAGGERFSI   //<vs_staggerfsi_ini>

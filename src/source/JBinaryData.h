@@ -375,7 +375,7 @@ class JBinaryData : protected JObject
   
   void OpenFileStructure(const std::string& file,const std::string& filecode="");
   void CloseFileStructure();
-  std::ifstream* GetFileStructurx()const;
+  std::ifstream* GetFileStructure()const;
   std::string GetFileStructureName()const;
 
   void SaveFileXml(std::string file,bool svarrays=false,const std::string& head=" fmt=\"JBinaryData\"")const;

@@ -393,7 +393,7 @@ void JBinaryDataArray::ReadFileData(bool resize){
   //printf("ReadFileData Parent_name:[%s] p:%p\n",Parent->GetName().c_str(),Parent);
   //printf("ReadFileData Parent2_name:[%s] p:%p\n",(Parent->GetParent()? Parent->GetParent()->GetName().c_str(): "none"),Parent->GetParent());
   //printf("ReadFileData root_name:[%s] p:%p\n",Parent->GetItemRoot()->GetName().c_str(),Parent->GetItemRoot());
-  ifstream* pf=Parent->GetItemRoot()->GetFileStructurx();
+  ifstream* pf=Parent->GetItemRoot()->GetFileStructure();
   const string file=Parent->GetItemRoot()->GetFileStructureName();
   if(!pf || !pf->is_open())Run_ExceptioonFile("The file with data is not available.",file);
   //printf("ReadFileData[%s]> fpos:%llu count:%llu size:%llu\n",Name.c_str(),FileDataPos,FileDataCount,FileDataSize);
@@ -541,7 +541,7 @@ size_t JBinaryDataArray::GetDataCopy(size_t size,void* pointer)const{
   else{
     count=FileDataCount;
     if(size>=count){
-      ifstream* pf=Parent->GetItemRoot()->GetFileStructurx();
+      ifstream* pf=Parent->GetItemRoot()->GetFileStructure();
       const string file=Parent->GetItemRoot()->GetFileStructureName();
       if(!pf || !pf->is_open())
         Run_ExceptioonFile("The file with data is not available.",file);
@@ -1941,7 +1941,7 @@ void JBinaryData::CloseFileStructure(){
 /// Devuelve puntero al fichero abierto con OpenFileStructure().
 /// Returns pointer to open file with OpenFileStructure ().
 //==============================================================================
-std::ifstream* JBinaryData::GetFileStructurx()const{
+std::ifstream* JBinaryData::GetFileStructure()const{
   if(Parent)Run_Exceptioon("Item is not root.");
   return(FileStructure);
 }

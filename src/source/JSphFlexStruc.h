@@ -52,7 +52,7 @@ private:
   TpConstitModel ConstitModel;      ///<Constitutive model.
   float HgFactor;                   ///<Hourglass correction factor. 
   bool  StaggerDtFSI;				///<Staggered timestep for fluid and structure. //<vs_staggerfsi>
-  bool  RsTerm;						///<Riemann stabilisation term for structure.   //<vs_rs>
+  bool  RsTerm;						///<Riemann stabilisation term for structure.   //<vs_rstrm>
   tmatrix6f ConstitMatrix;          ///<Constitutive matrix.
 
   void Reset();
@@ -79,7 +79,7 @@ public:
   float GetPoissRatio()const{ return PoissRatio; };
   float GetHgFactor()const{ return HgFactor; };
   bool  UseStaggerDtFSI()const{return StaggerDtFSI;};//<vs_staggerfsi>
-  bool  UseRiemannStabilization()const{return RsTerm;};//<vs_rs>
+  bool  UseRiemannStabilization()const{return RsTerm;};//<vs_rstrm>
   float GetParticleMass()const{ return GetParticleVolume()*GetDensity(); };
   tmatrix6f GetConstitMatrix()const{ return ConstitMatrix; };
   float GetSoundSpeed()const{ return(float(sqrt(GetYoungMod()*(1.0-GetPoissRatio())/(GetDensity()*(1.0+GetPoissRatio())*(1.0-2.0*GetPoissRatio()))))); }

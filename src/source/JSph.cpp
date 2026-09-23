@@ -284,7 +284,7 @@ void JSph::InitVars(){
   FlexStrucCount=0;   //<vs_flexstruc>
   FlexStrucCs0=0;     //<vs_flexstruc>
   StaggerDtFsi=false; //<vs_staggerfsi>
-  RsTerm=false;       //<vs_rs>
+  RsTerm=false;       //<vs_rstrm>
 
   DivCleaning=false;  //<vs_divclean>
   DivCleanKp=0;       //<vs_divclean>

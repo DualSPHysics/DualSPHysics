@@ -228,7 +228,7 @@ typedef struct{
   float poissratio;                     ///<Poisson ratio.
   float hgfactor;                       ///<Hourglass correction factor.
   tmatrix6f cmat;                       ///<Constitutive matrix.
-  bool  rsterm;                         ///<Riemann stabilisation term for structure.   //<vs_rs>
+  bool  rsterm;                         ///<Riemann stabilisation term for structure.   //<vs_rstrm>
 }StFlexStrucData;
 //<vs_flexstruc_end>
 

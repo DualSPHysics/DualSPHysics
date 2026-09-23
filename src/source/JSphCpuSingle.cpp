@@ -1476,7 +1476,7 @@ void JSphCpuSingle::FlexStrucInit(){
     FlexStrucDatac[c].poissratio=FlexStruc->GetBody(c)->GetPoissRatio();
     FlexStrucDatac[c].hgfactor=FlexStruc->GetBody(c)->GetHgFactor();
     FlexStrucDatac[c].cmat=FlexStruc->GetBody(c)->GetConstitMatrix();
-    FlexStrucDatac[c].rsterm=FlexStruc->GetBody(c)->UseRiemannStabilization();//<vs_rs>
+    FlexStrucDatac[c].rsterm=FlexStruc->GetBody(c)->UseRiemannStabilization();//<vs_rstrm>
   }
   //-Configure code for flexible structures.
   FlexStruc->ConfigCode(Npb,Code_c->ptr());
