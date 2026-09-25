@@ -898,9 +898,9 @@ void JSph::LoadConfigParameters(const JXml* cxml){
     DivCleaning=(DivCleanKp>0);
   } //<vs_divclean_end>
 
-  WrnPartsOut=(eparms.GetValueInt("WrnPartsOut",true,1)!=0);
+  WrnPartsOut=eparms.GetValueBool("WrnPartsOut",true,true);
   FtPause=eparms.GetValueFloat("FtPause",true,0);
-  FtIgnoreRadius=(eparms.GetValueInt("FtIgnoreRadius",true,0)!=0);
+  FtIgnoreRadius=eparms.GetValueBool("FtIgnoreRadius",true,false);   
 
   TimeMax=eparms.GetValueDouble("TimeMax");
   TimePart=eparms.GetValueDouble("TimeOut");
@@ -911,7 +911,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   DtIni=max(0.0,eparms.GetValueDouble("DtIni",true,0));
   DtMin=max(0.0,eparms.GetValueDouble("DtMin",true,0));
   CoefDtMin=eparms.GetValueFloat("CoefDtMin",true,0.05f);
-  DtAllParticles=(eparms.GetValueInt("DtAllParticles",true,0)==1);
+  DtAllParticles=eparms.GetValueBool("DtAllParticles",true,false);   
 
   double valuefixeddt=max(0.0,eparms.GetValueDouble("DtFixed",true,0));
   string filefixeddt=eparms.GetValueStr("DtFixedFile",true);
@@ -938,9 +938,18 @@ void JSph::LoadConfigParameters(const JXml* cxml){
     if(eparms.Exists("YPeriodicIncZ")){ PeriYinc.z=eparms.GetValueDouble("YPeriodicIncZ"); PeriY=true; }
     if(eparms.Exists("ZPeriodicIncX")){ PeriZinc.x=eparms.GetValueDouble("ZPeriodicIncX"); PeriZ=true; }
     if(eparms.Exists("ZPeriodicIncY")){ PeriZinc.y=eparms.GetValueDouble("ZPeriodicIncY"); PeriZ=true; }
-    if(eparms.Exists("XYPeriodic")){ PeriX=true;  PeriY=true;  PeriZ=false;  PeriXinc=PeriYinc=PeriZinc=TDouble3(0); }
-    if(eparms.Exists("XZPeriodic")){ PeriX=true;  PeriY=false; PeriZ=true;   PeriXinc=PeriYinc=PeriZinc=TDouble3(0); }
-    if(eparms.Exists("YZPeriodic")){ PeriX=false; PeriY=true;  PeriZ=true;   PeriXinc=PeriYinc=PeriZinc=TDouble3(0); }
+    if(eparms.GetValueBool("XYPeriodic",true,false)){
+      PeriX=true;  PeriY=true;  PeriZ=false;
+      PeriXinc=PeriYinc=PeriZinc=TDouble3(0);
+    }
+    if(eparms.GetValueBool("XZPeriodic",true,false)){
+      PeriX=true;  PeriY=false; PeriZ=true;
+      PeriXinc=PeriYinc=PeriZinc=TDouble3(0);
+    }
+    if(eparms.GetValueBool("YZPeriodic",true,false)){
+      PeriX=false; PeriY=true;  PeriZ=true;
+      PeriXinc=PeriYinc=PeriZinc=TDouble3(0);
+    }
     PeriActive=DefPeriActive(PeriX,PeriY,PeriZ);
     if(Simulate2D && PeriY)Run_Exceptioon("Cannot use periodic conditions in Y with 2D simulations");
   }
