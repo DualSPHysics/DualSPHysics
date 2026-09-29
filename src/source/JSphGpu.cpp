@@ -1181,7 +1181,7 @@ void JSphGpu::PsiComputeSymplectic(bool predictor,double dt){
     PsiCleanPre_g->SwapPtr(PsiClean_g);
   }
   //-Compute updated values for fluid particles.
-  const double dtm=dt*.5;
+  const double dtm=(predictor? dt*.5: dt);
   cusphs::PsiComputeStepSymplectic(WithFloating,Np-Npb,Npb,dtm,Code_g->cptr()
     ,AG_CPTR(PsiCleanPre_g),AG_CPTR(PsiCleanRhs_g),AG_PTR(PsiClean_g),NULL);
 
@@ -1855,12 +1855,10 @@ void JSphGpu::ComputeSymplecticPre_Fluid(double dt){
   PosxyPre_g->Reserve();
   PoszPre_g->Reserve();
   VelrhoPre_g->Reserve();
-  if(DivCleaning)PsiCleanPre_g->Reserve();  //<vs_divclean>
   //-Move current data to PRE variables for calculating the new data.
   PosxyPre_g->SwapPtr(Posxy_g);   //- PosxyPre_g[]   <= Posxy_g[]
   PoszPre_g->SwapPtr(Posz_g);     //- PoszPre_g[]    <= Posz_g[]
   VelrhoPre_g->SwapPtr(Velrho_g); //- VelrhoPre_g[]  <= Velrho_g[]
-  if(DivCleaning)PsiCleanPre_g->SwapPtr(PsiClean_g); //-PhiCleanPre[]<= PhiClean_g[] //<vs_divclean>
   //-Allocate memory to compute the diplacement.
   agdouble2 movxyg("movxyg",Arrays_Gpu,true);
   agdouble  movzg("movzg",Arrays_Gpu,true);
@@ -1889,6 +1887,8 @@ void JSphGpu::ComputeSymplecticPre_Fluid(double dt){
 /// Actualizacion de fluido particulas segun fuerzas y dt usando Symplectic-Corrector.
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr_Fluid(double dt){
+  //-Update divergence cleaning values using Symplectic-Corrector. //<vs_divclean>
+  if(DivCleaning)PsiComputeSymplectic(false,dt);                   //<vs_divclean>
   Timersg->TmStart(TMG_SuComputeStep,false);
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>
   const bool shift=(ShiftingMode!=SHIFT_None);
@@ -1920,7 +1920,6 @@ void JSphGpu::ComputeSymplecticCorr_Fluid(double dt){
   PosxyPre_g->Free();
   PoszPre_g->Free();
   VelrhoPre_g->Free();
-  if(DivCleaning)PsiCleanPre_g->Free();  //<vs_divclean>
   Timersg->TmStop(TMG_SuComputeStep,true);
 }
 
@@ -1937,7 +1936,6 @@ void JSphGpu::ComputeSymplecticPre_Structure(double dt){
   PosxyPre_g->Reserve();
   PoszPre_g->Reserve();
   VelrhoPre_g->Reserve();
-  if(DivCleaning)PsiCleanPre_g->Reserve();  //<vs_divclean>
   PosxyPre_g->CuCopyFrom(Posxy_g,Np);
   PoszPre_g->CuCopyFrom(Posz_g,Np);
   VelrhoPre_g->CuCopyFrom(Velrho_g, Np);
@@ -1945,7 +1943,6 @@ void JSphGpu::ComputeSymplecticPre_Structure(double dt){
   PosxyPre_g->SwapPtr(Posxy_g);   //- PosxyPre_g[]   <= Posxy_g[]
   PoszPre_g->SwapPtr(Posz_g);     //- PoszPre_g[]    <= Posz_g[]
   VelrhoPre_g->SwapPtr(Velrho_g); //- VelrhoPre_g[]  <= Velrho_g[]
-  if(DivCleaning)PsiCleanPre_g->SwapPtr(PsiClean_g); //-PhiCleanPre[]<= PhiClean_g[] //<vs_divclean>
   //-Allocate memory to compute the diplacement.
   agdouble2 movxyg("movxyg",Arrays_Gpu,true);
   agdouble  movzg("movzg",Arrays_Gpu,true);
@@ -2010,7 +2007,6 @@ void JSphGpu::ComputeSymplecticCorr_Structure(double dt){
   PosxyPre_g->Free();
   PoszPre_g->Free();
   VelrhoPre_g->Free();
-  if(DivCleaning)PsiCleanPre_g->Free();  //<vs_divclean>
   Timersg->TmStop(TMG_SuComputeStep,true);
 }
 #endif //DISABLE_STAGGERFSI

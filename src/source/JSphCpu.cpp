@@ -735,6 +735,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
   //-Constants for mDBC No-Penetration correction.
   const float nopendp125p=(1.25f*float(Dp))*(1.25f*float(Dp));
   const float nopendp175=1.75f*float(Dp);
+  //-Constant for ALE terms of divergence cleaning (psicleanr is multiplied by Cs0^2 at the end). //<vs_divclean>
+  const float ovcs02=float(1./(Cs0*Cs0)); //<vs_divclean>
   //-Initialize viscth to calculate viscdt maximo con OpenMP. | Inicializa viscth para calcular visdt maximo con OpenMP.
   float viscth[OMP_MAXTHREADS*OMP_STRIDE];
   for(int th=0;th<OmpThreads;th++)viscth[th*OMP_STRIDE]=0;
@@ -885,12 +887,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
             // //-Density derivative (Continuity equation).
             arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*rhop1;
             if(divclean){ //<vs_divclean_ini>
-              psicleanr+=psicleanp1*massp2*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
+              //-ALE terms are divided by Cs0^2 since psicleanr is multiplied by Cs0^2 at the end.
               const float psicleanp2=(boundp2? psicleanp1: psiclean[p2]);
               const float dvpsix=shiftvelp1.x*psicleanp1+shiftvelp2.x*psicleanp2;
               const float dvpsiy=shiftvelp1.y*psicleanp1+shiftvelp2.y*psicleanp2;
               const float dvpsiz=shiftvelp1.z*psicleanp1+shiftvelp2.z*psicleanp2;
-              psicleanr+=massp2*(dvpsix*frx+dvpsiy*fry+dvpsiz*frz)/velrhop2.w;
+              psicleanr+=ovcs02*massrhop*(psicleanp1*(dvx*frx+dvy*fry+dvz*frz)+(dvpsix*frx+dvpsiy*fry+dvpsiz*frz));
             }//<vs_divclean_end>
           }//<vs_advshift_end>
 
@@ -1083,7 +1085,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     //-Divergence cleaning correction. //<vs_divclean_ini>
     if(divclean){
       const float cs1=DivCleanKp*sqrt(fabs(pressp1/rhop1)),cs0=float(Cs0);
-      psicleanrhs[p1]+=(cs0*cs0*psicleanr)-psicleanp1*max(cs1,cs0)/KernelH;
+      //-Damping term is added only once (in Fluid-Fluid interaction).
+      const float psidamp=(boundp2? 0.f: psicleanp1*max(cs1,cs0)/KernelH);
+      psicleanrhs[p1]+=(cs0*cs0*psicleanr)-psidamp;
     }//<vs_divclean_end>
   }
   //-Keep max value in viscdt. | Guarda en viscdt el valor maximo.
@@ -1942,7 +1946,7 @@ void JSphCpu::PsiComputeSymplectic(bool predictor,double dt){
   const int np=int(Np);
   const int npb=int(Npb);
   const int npf=np-npb;
-  const double dtm=dt*.5;
+  const double dtm=(predictor? dt*.5: dt);
   const typecode* codec=Code_c->cptr();
   float*          psicleanc=AC_PTR(PsiClean_c);
   const float*    psicleanprec=AC_CPTR(PsiCleanPre_c);
@@ -2569,7 +2573,7 @@ void JSphCpu::ComputeSymplecticCorr_Fluid(double dt){
         } //<vs_advshift_end>
         //<vs_divclean_ini>
         float rpsicleannew=0;
-        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*float(dt05);
+        if(DivCleaning)rpsicleannew=psicleanprec[p]+psicleanrhsc[p]*float(dt);
         //<vs_divclean_end>
         bool outrho=(rhonew<RhopOutMin || rhonew>RhopOutMax);
         //-Restore data of inout particles.
@@ -2658,10 +2662,6 @@ void JSphCpu::ComputeSymplecticPre_Structure(double dt){
   VelrhoPre_c->CopyFrom(Velrho_c, Np);
   PosPre_c->SwapPtr(Pos_c);       //- PosPre_c[]    <= Pos_c[]
   VelrhoPre_c->SwapPtr(Velrho_c); //- VelrhoPre_c[] <= Velrho_c[]
-  //<vs_divclean_ini>
-  if(DivCleaning)PsiCleanPre_c->Reserve();
-  if(DivCleaning)PsiCleanPre_c->SwapPtr(PsiClean_c);
-  //<vs_divclean_end>
 
   //-Calculate new density for boundary and copy velocity.
   {
@@ -2748,9 +2748,6 @@ void JSphCpu::ComputeSymplecticCorr_Structure(double dt){
   //-Free memory assigned to PRE variables in ComputeSymplecticPre().
   PosPre_c->Free();
   VelrhoPre_c->Free();
-  //<vs_divclean_ini>
-    if(DivCleaning)PsiCleanPre_c->Free();
-  //<vs_divclean_end>
   Timersc->TmStop(TMC_SuComputeStep);
 }
 #endif //DISABLE_STAGGERFSI

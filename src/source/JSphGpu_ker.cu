@@ -695,12 +695,13 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         // //-Density derivative (Continuity equation).
         arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*velrhop1.w;
         if(divclean){ //<vs_divclean_ini>
-          psicleanr+=psicleanp1*(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
+          //-ALE terms are divided by Cs0^2 since psicleanr is multiplied by Cs0^2 at the end.
+          const float ovcs02=1.f/(CTE.cs0*CTE.cs0);
           const float psicleanp2=(boundp2? psicleanp1: psiclean[p2]);
           const float dvpsix=shiftp1.x*psicleanp1+shiftp2.x*psicleanp2;
           const float dvpsiy=shiftp1.y*psicleanp1+shiftp2.y*psicleanp2;
           const float dvpsiz=shiftp1.z*psicleanp1+shiftp2.z*psicleanp2;
-          psicleanr+=(USE_FLOATING? ftmassp2: massp2)*(dvpsix*frx+dvpsiy*fry+dvpsiz*frz)/velrhop2.w;
+          psicleanr+=ovcs02*massrhop*(psicleanp1*(dvx*frx+dvy*fry+dvz*frz)+(dvpsix*frx+dvpsiy*fry+dvpsiz*frz));
         }//<vs_divclean_end>
       }//<vs_advshift_end>
 
