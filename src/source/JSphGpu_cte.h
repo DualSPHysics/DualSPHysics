@@ -43,7 +43,6 @@ typedef struct{
   float gamma;              ///<Politropic constant for water used in the state equation.
   float rhopzero;           ///<Reference density of the fluid [kg/m3].
   float ovrhopzero;         ///<ovrhopzero=1/RhopZero
-  float divcleankp;         ///<Kappa parameter for Divergence Cleaning model.
   float movlimit;
   float nopendp125p;        ///<Coefficient for No-Penetration mDBC ((1.25*dp)^2).
   float nopendp175;         ///<Coefficient for No-Penetration mDBC (1.75*dp).
@@ -95,14 +94,13 @@ inline void SetCtegKsize(StCteInteraction& cte,float kernelh
 /// Set values for density and pressure.
 //==============================================================================
 inline void SetCtegRho(StCteInteraction& cte,float rhopzero,float ovrhopzero
-  ,float gamma,float cs0,float cteb,float divcleankp)
+  ,float gamma,float cs0,float cteb)
 {
   cte.rhopzero=rhopzero;
   cte.ovrhopzero=ovrhopzero;
   cte.gamma=gamma;
   cte.cs0=cs0;
   cte.cteb=cteb;
-  cte.divcleankp=divcleankp;
 }
 
 //==============================================================================

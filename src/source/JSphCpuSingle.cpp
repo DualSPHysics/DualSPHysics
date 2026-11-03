@@ -1656,7 +1656,7 @@ void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
   //-Calculates maximum value of Ace (periodic particles are ignored).
   AceMax=ComputeAceMax();
   //-Calculates maximum value of Divergence cleaning correction. //<vs_divclean>
-  if (DivCleaning)CsPsiCleanMax = PsiComputeMax();                  //<vs_divclean>
+  if(DivCleaning)CsPsiCleanMax=PsiComputeMax();                  //<vs_divclean>
 
   InterNum++;
   Timersc->TmStop(TMC_CfForces);

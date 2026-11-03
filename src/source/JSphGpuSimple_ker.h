@@ -60,11 +60,6 @@ void ComputeStepSymplecticCor(bool floating,bool shift,bool shiftadv,bool inout,
   ,double dtm,double dt,float rhopzero
   ,float rhopoutmin,float rhopoutmax,tfloat3 gravity
   ,typecode* code,double2* movxy,double* movz,float4* velrho,cudaStream_t stm);
-//-Kernel for DivClean calculation. //<vs_divclean_ini>
-void PsiComputeStepSymplectic(bool floating,unsigned n,unsigned pini,double dtm
-  ,const typecode* code,const float* psicleanpre,const float* psicleanrhs
-  ,float* psiclean,cudaStream_t stm);
-//<vs_divclean_end>
 
 //<vs_flexstruc_ini>
 void CopyMotionVelFlexStruc(unsigned npfs,const typecode* code,const unsigned* flexstrucridp

@@ -519,37 +519,6 @@ void ComputeStepSymplecticCor(bool floating,bool shift,bool shiftadv,bool inout
   }
 }
 
-//<vs_divclean_ini>
-//------------------------------------------------------------------------------
-/// Update values for divergence cleaning model using Symplectic (predictor & corrector).
-/// Actualiza los valores del modelo de limpieza de divergencia usando Symplectic.
-//------------------------------------------------------------------------------
-template<bool floating> __global__ void KerPsiComputeStepSymplectic(unsigned n
-  ,unsigned pini,double dtm,const typecode* code
-  ,const float* psicleanpre,const float* psicleanrhs,float* psiclean)
-{
-  unsigned pp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
-  if(pp<n){
-    const unsigned p=pp+pini;
-    const bool fluid=(!floating || CODE_IsFluid(code[p]));
-    psiclean[p]=(fluid? float(double(psicleanpre[p])+double(psicleanrhs[p])*dtm): 0);
-  }
-}
-//==============================================================================
-/// Update values for divergence cleaning model using Symplectic (predictor & corrector).
-/// Actualiza los valores del modelo de limpieza de divergencia usando Symplectic.
-//==============================================================================   
-void PsiComputeStepSymplectic(bool floating,unsigned n,unsigned pini,double dtm
-  ,const typecode* code,const float* psicleanpre,const float* psicleanrhs
-  ,float* psiclean,cudaStream_t stm)
-{
-  if(n){
-    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
-    if(floating)KerPsiComputeStepSymplectic<true > <<<sgrid,SPHBSIZE,0,stm>>> (n,pini,dtm,code,psicleanpre,psicleanrhs,psiclean);
-    else        KerPsiComputeStepSymplectic<false> <<<sgrid,SPHBSIZE,0,stm>>> (n,pini,dtm,code,psicleanpre,psicleanrhs,psiclean);
-  }
-}
-//<vs_divclean_end>
 
 //<vs_flexstruc_ini>
 //==============================================================================

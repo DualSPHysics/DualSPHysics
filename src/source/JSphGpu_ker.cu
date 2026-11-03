@@ -1006,11 +1006,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       }
     }//<vs_m2dbcNP_end>
 
-    //-Divergence cleaning correction. //<vs_divclean_ini>
-    if(divclean){
-      const float cs1=CTE.divcleankp*sqrt(fabs(pressp1/velrhop1.w));
-      psicleanrhs[p1]+=(CTE.cs0*CTE.cs0*psicleanr)-psicleanp1*max(cs1,CTE.cs0)/CTE.kernelh;
-    }//<vs_divclean_end>
+    //-Divergence cleaning correction.      //<vs_divclean>
+    if(divclean)psicleanrhs[p1]+=psicleanr; //<vs_divclean> 
   }
 }
 
@@ -3391,6 +3388,57 @@ void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
     default: throw "Kernel unknown at Interaction_PointVel().";
   }
 }
+
+
+//<vs_divclean_ini>
+//##############################################################################
+//# Kernels for divergence cleaning model.
+//##############################################################################
+//------------------------------------------------------------------------------
+/// Update values for divergence cleaning model using Symplectic (predictor & corrector).
+/// Actualiza los valores del modelo de limpieza de divergencia usando Symplectic.
+//------------------------------------------------------------------------------
+template<bool floating> __global__ void KerPsiComputeStepSymplectic(unsigned n
+  ,unsigned pini,double dtm,float divcleankp,const typecode* code
+  ,const float4* velrho,const float* psicleanpre,const float* psicleanrhs
+  ,float* psiclean)
+{
+  unsigned pp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  if(pp<n){
+    const unsigned p=pp+pini;
+    float psiclean_new=0;
+    const bool fluid=(!floating || CODE_IsFluid(code[p]));
+    if(fluid){
+      const float rhop1=velrho[p].w;
+      const float pressp1=cufsph::ComputePressCte(rhop1);
+      const float cs1=divcleankp*sqrt(fabs(pressp1/rhop1));
+      //-Damping term is added only once (in Fluid-Fluid interaction).
+      const float psicleanp1=psicleanpre[p];
+      const float psidamp=psicleanp1*max(cs1,CTE.cs0)/CTE.kernelh;
+      //-Compute final PsiCleanRhs value.
+      const float psi_rhs=(CTE.cs0*CTE.cs0*psicleanrhs[p])-psidamp;
+      //-Compute new value for PsiClean_c array.
+      psiclean_new=float(double(psicleanp1)+double(psi_rhs)*dtm); 
+    }
+    psiclean[p]=psiclean_new;
+  }
+}
+//==============================================================================
+/// Update values for divergence cleaning model using Symplectic (predictor & corrector).
+/// Actualiza los valores del modelo de limpieza de divergencia usando Symplectic.
+//==============================================================================   
+void PsiComputeStepSymplectic(bool floating,unsigned n,unsigned pini,double dtm
+  ,float divcleankp,const typecode* code,const float4* velrho
+  ,const float* psicleanpre,const float* psicleanrhs,float* psiclean
+  ,cudaStream_t stm)
+{
+  if(n){
+    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
+    if(floating)KerPsiComputeStepSymplectic<true > <<<sgrid,SPHBSIZE,0,stm>>> (n,pini,dtm,divcleankp,code,velrho,psicleanpre,psicleanrhs,psiclean);
+    else        KerPsiComputeStepSymplectic<false> <<<sgrid,SPHBSIZE,0,stm>>> (n,pini,dtm,divcleankp,code,velrho,psicleanpre,psicleanrhs,psiclean);
+  }
+}
+//<vs_divclean_end>
 
 
 }

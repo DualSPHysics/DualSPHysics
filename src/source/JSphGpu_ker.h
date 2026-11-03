@@ -348,6 +348,13 @@ void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
   ,const double* posz,const typecode* code,const float4* velrhop,unsigned ncount
   ,const double3* npos,float3* ptvel);
 
+//-Kernel for DivClean calculation. //<vs_divclean_ini>
+void PsiComputeStepSymplectic(bool floating,unsigned n,unsigned pini
+  ,double dtm,float divcleankp,const typecode* code,const float4* velrho
+  ,const float* psicleanpre,const float* psicleanrhs,float* psiclean
+  ,cudaStream_t stm);
+//<vs_divclean_end>
+
 }
 
 #endif
