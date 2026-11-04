@@ -6,10 +6,15 @@
  Dr Angelo Tafuni, Dr Orlando Garcia Feal, 
  Dr Ivan Martinez Estevez, Dr Joseph O'Connor, 
  Dr Aaron English, Dr Francesco Ricci,
+ Dr Bonaventura Tagliafierro, Dr Yi Zhan,
+ Dr Ruofeng Feng,
  Prof. Moncho Gomez Gesteira, Prof. Peter Stansby
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
+ Department of Engineering and Architecture, University of Parma, Parma, Italy
+ Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain
+ School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA 
 
  This file is part of DualSPHysics. 
 
@@ -37,7 +42,7 @@ School of Mechanical, Aerospace and Civil Engineering, University of Manchester,
 \section compile_sec Project files
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
-\version 6.0.27 beta
+\version 6.0.27
 \date 04-11-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
@@ -69,7 +74,7 @@ Please download source files and documentation from <a href="http://dual.sphysic
 
 using namespace std;
 
-JAppInfo AppInfo("DualSPHysics6","v6.0.27 beta","04-11-2026");
+JAppInfo AppInfo("DualSPHysics6","v6.0.27","04-11-2026");
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================
