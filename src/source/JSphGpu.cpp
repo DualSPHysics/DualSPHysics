@@ -1116,7 +1116,7 @@ void JSphGpu::ComputeSymplecticPre(double dt){
 //==============================================================================
 void JSphGpu::ComputeSymplecticCorr(double dt){
   Timersg->TmStart(TMG_SuComputeStep,false);
-  //-Update divergence cleaning values using Symplectic-Predictor. //<vs_divclean>
+  //-Update divergence cleaning values using Symplectic-Corrector. //<vs_divclean>
   if(DivCleaning)PsiComputeSymplectic(false,dt);                   //<vs_divclean>
 
   const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); //<vs_m2dbc>

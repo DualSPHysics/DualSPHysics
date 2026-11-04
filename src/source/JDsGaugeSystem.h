@@ -128,7 +128,6 @@ public:
   tdouble3 GetDomPosMin()const{ return(DomPosMin); }
   tdouble3 GetDomPosMax()const{ return(DomPosMax); }
   float GetMassFluid()const{ return(CSP.massfluid); }
-  //float GetMassBound()const{ return(MassBound); }
   float GetKernelH()const{ return(CSP.kernelh); }
   float GetScell()const{ return(Scell); }
 

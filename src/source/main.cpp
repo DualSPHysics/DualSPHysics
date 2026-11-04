@@ -69,7 +69,7 @@ Please download source files and documentation from <a href="http://dual.sphysic
 
 using namespace std;
 
-JAppInfo AppInfo("DualSPHysics6","v6.0.26 beta","02-11-2026");
+JAppInfo AppInfo("DualSPHysics6","v6.0.27 beta","04-11-2026");
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================

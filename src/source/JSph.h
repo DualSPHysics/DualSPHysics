@@ -242,8 +242,8 @@ protected:
   float RhopZero;          ///<Reference density of the fluid [kg/m3].
   double CFLnumber;        ///<Coefficient to multiply dt.
   double Dp;               ///<Initial distance between particles [m].
-  float MassFluid;         ///<Reference mass of the fluid particle [kg].
-  float MassBound;         ///<Reference mass of the general boundary particle [kg].
+  float MassFluid;         ///<Reference mass of the fluid particle (MassBound==MassFluid) [kg].
+  float MassBound;         ///<Reference mass of the general boundary particle (MassBound==MassFluid) [kg].
   tfloat3 Gravity;         ///<Gravitational acceleration [m/s^2].
 
   //-Constants for computation (computed starting from previous constants).

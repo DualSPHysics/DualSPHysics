@@ -651,13 +651,13 @@ template<TpKernel tker,TpFtMode ftmode> void JSphCpu::InteractionForcesBound
           const float fac=fsph::GetKernel_Fac<tker>(CSP,rr2);
           const float frx=fac*drx,fry=fac*dry,frz=fac*drz; //-Gradients.
 
-          //===== Get mass of particle p2 ===== 
-          float massp2=MassFluid; //-Contains particle mass of incorrect fluid. | Contiene masa de particula por defecto fluid.
-          bool compute=true;      //-Deactivate when using DEM and/or bound-float. | Se desactiva cuando se usa DEM y es bound-float.
+          //-Set the mass of particle 2 and manage when it is part of floating bodies.
+          float massp2=MassFluid;
+          bool compute=true;
           if(USE_FLOATING){
             bool ftp2=CODE_IsFloating(code[p2]);
             if(ftp2)massp2=FtObjs[CODE_GetTypeValue(code[p2])].massp;
-            compute=!(USE_FTEXTERNAL && ftp2); //-Deactivate when using DEM/Chrono and/or bound-float. | Se desactiva cuando se usa DEM/Chrono y es bound-float.
+            compute=!(USE_FTEXTERNAL && ftp2); //-Deactivated when DEM or Chrono is used and is bound-float. | Se desactiva cuando se usa DEM o Chrono y es bound-float.
           }
 
           if(compute){
@@ -762,8 +762,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
     if(divclean)psicleanp1=psiclean[p1];
     //<vs_divclean_end>
 
-    //-Obtain data of particle p1 in case of floating objects. | Obtiene datos de particula p1 en caso de existir floatings.
-    bool ftp1=false;     //-Indicate if it is floating. | Indica si es floating.
+    //-Manage when particle 1 is part of floating bodies.
+    bool ftp1=false; //-Indicate if it is floating. | Indica si es floating.
     if(USE_FLOATING){
       ftp1=CODE_IsFloating(code[p1]);
       if(ftp1 && tdensity!=DDT_None)deltap1=FLT_MAX; //-DDT is not applied to floating particles.
@@ -816,10 +816,10 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
           const float fac=fsph::GetKernel_Fac<tker>(CSP,rr2);
           const float frx=fac*drx,fry=fac*dry,frz=fac*drz; //-Gradients.
 
-          //===== Get mass of particle p2 ===== 
-          float massp2=(boundp2? MassBound: MassFluid); //-Contiene masa de particula segun sea bound o fluid.
-          bool ftp2=false;    //-Indicate if it is floating | Indica si es floating.
-          bool compute=true;  //-Deactivate when using DEM and if it is of type float-float or float-bound | Se desactiva cuando se usa DEM y es float-float o float-bound.
+          //-Set the mass of particle 2 and manage when it is part of floating bodies.
+          float massp2=MassFluid;
+          bool ftp2=false; //-Indicate if it is floating | Indica si es floating.
+          bool compute=true; 
           if(USE_FLOATING){
             ftp2=CODE_IsFloating(code[p2]);
             if(ftp2)massp2=FtObjs[CODE_GetTypeValue(code[p2])].massp;

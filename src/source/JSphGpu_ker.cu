@@ -504,7 +504,7 @@ template<TpKernel tker,TpFtMode ftmode>
   (unsigned p1,const unsigned& pini,const unsigned& pfin
   ,const float* ftomassp
   ,const float4* poscell,const float4* velrho,const typecode* code,const unsigned* idp
-  ,float massf,const float4& pscellp1,const float4& velrhop1,float& arp1,float& visc)
+  ,const float4& pscellp1,const float4& velrhop1,float& arp1,float& visc)
 {
   for(int p2=pini;p2<pfin;p2++){
     const float4 pscellp2=poscell[p2];
@@ -518,21 +518,20 @@ template<TpKernel tker,TpFtMode ftmode>
       const float frx=fac*drx,fry=fac*dry,frz=fac*drz; //-Gradients.
 
       const float4 velrhop2=velrho[p2];
-      //-Obtains particle mass p2 if there are floating bodies.
-      //-Obtiene masa de particula p2 en caso de existir floatings.
-      float ftmassp2;    //-Contains mass of floating body or massf if fluid. | Contiene masa de particula floating o massf si es fluid.
-      bool compute=true; //-Deactivated when DEM is used and is float-float or float-bound. | Se desactiva cuando se usa DEM y es float-float o float-bound.
+      //-Set the mass of particle 2 and manage when it is part of floating bodies.
+      float massp2=CTE.massf;
+      bool compute=true;
       if(USE_FLOATING){
         const typecode cod=code[p2];
-        bool ftp2=CODE_IsFloating(cod);
-        ftmassp2=(ftp2? ftomassp[CODE_GetTypeValue(cod)]: massf);
+        const bool ftp2=CODE_IsFloating(cod);
+        if(ftp2)massp2=ftomassp[CODE_GetTypeValue(cod)];
         compute=!(USE_FTEXTERNAL && ftp2); //-Deactivated when DEM or Chrono is used and is bound-float. | Se desactiva cuando se usa DEM o Chrono y es bound-float.
       }
 
       if(compute){
         //-Density derivative (Continuity equation).
         const float dvx=velrhop1.x-velrhop2.x, dvy=velrhop1.y-velrhop2.y, dvz=velrhop1.z-velrhop2.z;
-        arp1+=(USE_FLOATING? ftmassp2: massf)*(dvx*frx+dvy*fry+dvz*frz)*(velrhop1.w/velrhop2.w);
+        arp1+=massp2*(dvx*frx+dvy*fry+dvz*frz)*(velrhop1.w/velrhop2.w);
 
         {//===== Viscosity ===== 
           const float dot=drx*dvx + dry*dvy + drz*dvz;
@@ -573,7 +572,7 @@ template<TpKernel tker,TpFtMode ftmode>
       unsigned pini,pfin=0;  cunsearch::ParticleRange(c2,c3,ini1,fin1,beginendcellfluid,pini,pfin);
       if(pfin){
         KerInteractionForcesBoundBox<tker,ftmode> (p1,pini,pfin,ftomassp,poscell
-          ,velrho,code,idp,CTE.massf,pscellp1,velrhop1,arp1,visc);
+          ,velrho,code,idp,pscellp1,velrhop1,arp1,visc);
       }
     }
 
@@ -599,7 +598,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   ,const float4* poscell,const float4* velrho,const typecode* code,const unsigned* idp
   ,const byte* boundmodx,const float3* tangenvel     //<vs_m2dbc>
   ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
-  ,float massp2,bool ftp1
+  ,bool ftp1
   ,const float4& pscellp1,const float4& velrhop1,float pressp1
   ,const float2& taup1_xx_xy,const float2& taup1_xz_yy,const float2& taup1_yz_zz
   ,float2& two_strainp1_xx_xy,float2& two_strainp1_xz_yy,float2& two_strainp1_yz_zz
@@ -622,15 +621,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       const float fac=cufsph::GetKernel_Fac<tker>(rr2);
       const float frx=fac*drx,fry=fac*dry,frz=fac*drz; //-Gradients.
 
-      //-Obtains mass of particle p2 if any floating bodies exist.
-      //-Obtiene masa de particula p2 en caso de existir floatings.
-      bool ftp2=false;         //-Indicates if it is floating. | Indica si es floating.
-      float ftmassp2;    //-Contains mass of floating body or massf if fluid. | Contiene masa de particula floating o massp2 si es bound o fluid.
-      bool compute=true; //-Deactivated when DEM is used and is float-float or float-bound. | Se desactiva cuando se usa DEM y es float-float o float-bound.
+      //-Set the mass of particle 2 and manage when it is part of floating bodies.
+      float massp2=CTE.massf;
+      bool compute=true;
+      bool ftp2=false;   //-Indicates if it is floating. | Indica si es floating.
       if(USE_FLOATING){
         const typecode cod=code[p2];
         ftp2=CODE_IsFloating(cod);
-        ftmassp2=(ftp2? ftomassp[CODE_GetTypeValue(cod)]: massp2);
+        if(ftp2)massp2=ftomassp[CODE_GetTypeValue(cod)];
         if(ftp2 && shift && shiftmode==SHIFT_NoBound)shiftposfsp1.x=FLT_MAX; //-Cancels shifting with floating bodies. | Con floatings anula shifting.
         compute=!(USE_FTEXTERNAL && ftp1 && (boundp2 || ftp2)); //-Deactivated when DEM or Chrono is used and is float-float or float-bound. | Se desactiva cuando se usa DEM o Chrono y es float-float o float-bound.
       }
@@ -644,31 +642,30 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       if(compute && !ncpress){
         const float pressp2=cufsph::ComputePressCte(velrhop2.w);
         const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w);
-        const float p_vpm=-prs*(USE_FLOATING? ftmassp2: massp2);
+        const float p_vpm=-prs*massp2;
         acep1.x+=p_vpm*frx; acep1.y+=p_vpm*fry; acep1.z+=p_vpm*frz;
       }
 
       if(ncpress && compute){ //<vs_advshift_ini>
         const float pressp2=cufsph::ComputePressCte(velrhop2.w);
         const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w);
-        const float p_vpm=-prs*(USE_FLOATING? ftmassp2: massp2);
+        const float p_vpm=-prs*massp2;
         const float ncprs=(-pressp1+pressp2)/(velrhop1.w*velrhop2.w);
-        const float ncp_vpm=-ncprs*(USE_FLOATING? ftmassp2: massp2);
+        const float ncp_vpm=-ncprs*massp2;
         presssym.x+=p_vpm*frx; presssym.y+=p_vpm*fry; presssym.z+=p_vpm*frz;
         pressasym.x+=ncp_vpm*frx; pressasym.y+=ncp_vpm*fry; pressasym.z+=ncp_vpm*frz;
       } //<vs_advshift_end>    
 
       //-Density derivative (Continuity equation).
       float dvx=velrhop1.x-velrhop2.x, dvy=velrhop1.y-velrhop2.y, dvz=velrhop1.z-velrhop2.z;
-      const float massdvfr=(compute? (USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz): 0);
+      const float massdvfr=(compute? massp2*(dvx*frx+dvy*fry+dvz*frz): 0);
       if(compute)arp1+=massdvfr*(velrhop1.w/velrhop2.w);
 
       //-Divergence cleaning correction. //<vs_divclean_ini>
       if(divclean && compute){
-        //psicleanr+=CTE.cs0*CTE.cs0*massdvfr/(velrhop2.w);
         psicleanr+=massdvfr/(velrhop2.w);
         const float psicleanp2=(boundp2? psicleanp1: psiclean[p2]);
-        const float dvpsiclean=-(psicleanp1+psicleanp2)*(USE_FLOATING? ftmassp2: massp2)/(velrhop2.w);
+        const float dvpsiclean=-(psicleanp1+psicleanp2)*massp2/(velrhop2.w);
         acep1.x+=dvpsiclean*frx; acep1.y+=dvpsiclean*fry; acep1.z+=dvpsiclean*frz;
       }//<vs_divclean_end>
 
@@ -676,7 +673,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         float4 shiftp2=make_float4(0.f,0.f,0.f,0.f);
         if(!boundp2 && !ftp2 && !ftp1)shiftp2=shiftvel[p2];      
 
-        float massrhop=(USE_FLOATING? ftmassp2: massp2)/velrhop2.w;
+        float massrhop=massp2/velrhop2.w;
         float rhozeroover1=CTE.rhopzero/velrhop1.w;
         float divshiftp1=shiftp1.x*frx+shiftp1.y*fry+shiftp1.z*frz;
         float divshiftp2=shiftp2.x*frx+shiftp2.y*fry+shiftp2.z*frz;
@@ -718,7 +715,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
       //-Shifting correction.
       if(shift && shiftposfsp1.x!=FLT_MAX){
-        const float massrho=(USE_FLOATING? ftmassp2: massp2)/velrhop2.w;
+        const float massrho=massp2/velrhop2.w;
         const bool noshift=(boundp2 && (shiftmode==SHIFT_NoBound || (shiftmode==SHIFT_NoFixed && CODE_IsFixed(code[p2]))));
         shiftposfsp1.x=(noshift? FLT_MAX: shiftposfsp1.x+massrho*frx); //-Removes shifting for the boundaries. | Con boundary anula shifting.
         shiftposfsp1.y+=massrho*fry;
@@ -748,7 +745,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
       //-Advanced shifting. //<vs_advshift_ini>
       if(shiftadv && compute){
-        const float massrho=(USE_FLOATING? ftmassp2: massp2)/velrhop2.w;        
+        const float massrho=massp2/velrhop2.w;        
         const float wab=cufsph::GetKernel_Wab<KERNEL_Wendland>(rr2);
         if(!boundp2)pou+=wab*massrho;
         fs_treshold-=massrho*(drx*frx+dry*fry+drz*frz);
@@ -775,14 +772,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           if(dot<0){
             const float amubar=CTE.kernelh*dot_rr2;  //amubar=CTE.kernelh*dot/(rr2+CTE.eta2);
             const float robar=(velrhop1.w+velrhop2.w)*0.5f;
-            const float pi_visc=(-visco*cbar*amubar/robar)*(USE_FLOATING? ftmassp2: massp2);
+            const float pi_visc=(-visco*cbar*amubar/robar)*massp2;
             acep1.x-=pi_visc*frx; acep1.y-=pi_visc*fry; acep1.z-=pi_visc*frz;
           }
         }
         if(tvisco==VISCO_Laminar || tvisco==VISCO_LaminarSPS){//-Laminar and Laminar+SPS viscosity.
           const float robar2=(velrhop1.w+velrhop2.w);
           const float temp=4.f*visco/((rr2+CTE.eta2)*robar2);  //-Simplication of temp=2.0f*visco/((rr2+CTE.eta2)*robar); robar=(rhopp1+velrhop2.w)*0.5f;
-          const float vtemp=(USE_FLOATING? ftmassp2: massp2)*temp*(drx*frx+dry*fry+drz*frz);  
+          const float vtemp=massp2*temp*(drx*frx+dry*fry+drz*frz);  
           acep1.x+=vtemp*dvx; acep1.y+=vtemp*dvy; acep1.z+=vtemp*dvz;
         }
         if(tvisco==VISCO_LaminarSPS){//-SPS contribution for Laminar viscosity. 
@@ -798,12 +795,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
                    taup2=tauff[p2*3+1];   stau_xz_yy.x+=taup2.x; stau_xz_yy.y+=taup2.y;
                    taup2=tauff[p2*3+2];   stau_yz_zz.x+=taup2.x; stau_yz_zz.y+=taup2.y;
           }
-          acep1.x+=(USE_FLOATING? ftmassp2: massp2)*(stau_xx_xy.x*frx + stau_xx_xy.y*fry + stau_xz_yy.x*frz);
-          acep1.y+=(USE_FLOATING? ftmassp2: massp2)*(stau_xx_xy.y*frx + stau_xz_yy.y*fry + stau_yz_zz.x*frz);
-          acep1.z+=(USE_FLOATING? ftmassp2: massp2)*(stau_xz_yy.x*frx + stau_yz_zz.x*fry + stau_yz_zz.y*frz);
+          acep1.x+=massp2*(stau_xx_xy.x*frx + stau_xx_xy.y*fry + stau_xz_yy.x*frz);
+          acep1.y+=massp2*(stau_xx_xy.y*frx + stau_xz_yy.y*fry + stau_yz_zz.x*frz);
+          acep1.z+=massp2*(stau_xz_yy.x*frx + stau_yz_zz.x*fry + stau_yz_zz.y*frz);
           //-Velocity gradients.
           if(USE_NOFLOATING || !ftp1){//-When p1 is fluid.
-            const float volp2=-(USE_FLOATING? ftmassp2: massp2)/velrhop2.w;
+            const float volp2=-massp2/velrhop2.w;
             float dv=dvx*volp2; two_strainp1_xx_xy.x+=dv*frx; two_strainp1_xx_xy.y+=dv*fry; two_strainp1_xz_yy.x+=dv*frz;
                   dv=dvy*volp2; two_strainp1_xx_xy.y+=dv*frx; two_strainp1_xz_yy.y+=dv*fry; two_strainp1_yz_zz.x+=dv*frz;
                   dv=dvz*volp2; two_strainp1_xz_yy.x+=dv*frx; two_strainp1_yz_zz.x+=dv*fry; two_strainp1_yz_zz.y+=dv*frz;
@@ -873,8 +870,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     if(divclean)psicleanp1=psiclean[p1];
     //<vs_divclean_end>
 
-    //-Obtains data of particle p1 in case there are floating bodies.
-    bool ftp1=false;   //-Indicates if it is floating. | Indica si es floating.
+    //-Manage when particle 1 is part of floating bodies.
+    bool ftp1=false; //-Indicate if it is floating. | Indica si es floating.
     if(USE_FLOATING){
       const typecode cod=code[p1];
       ftp1=CODE_IsFloating(cod);
@@ -914,7 +911,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>
           (false,p1,pini,pfin,viscof,ftomassp,tauff,dengradcorr,poscell,velrho,code,idp
           ,boundmodx,tangenvel,motionvel,boundnor //<vs_m2dbc>
-          ,CTE.massf,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
+          ,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
           ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
           ,fs_treshold,neigh,pou,shiftvel,presssym,pressasym,LCorr,shiftp1 //<vs_advshift>
@@ -929,7 +926,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>
           (true,p1,pini,pfin,viscob,ftomassp,tauff,NULL,poscell,velrho,code,idp
           ,boundmodx,tangenvel,motionvel,boundnor //<vs_m2dbc>
-          ,CTE.massb,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
+          ,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
           ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
           ,fs_treshold,neigh,pou,shiftvel,presssym,pressasym,LCorr,shiftp1 //<vs_advshift>
@@ -3189,7 +3186,7 @@ template<bool isvertical> __global__ void KerComputeOutputPartsCylinder(unsigned
       if(ok && isvertical){
         const float dx=float(rposxy.x-pcen1.x);
         const float dy=float(rposxy.y-pcen1.y);
-        ok=(dx*dx+dy*dy <= radius*radius);
+        ok=(dx*dx+dy*dy<=radius*radius);
       }
       if(ok && !isvertical){
         //cugeo::LinePointDist(ps,Point1,Point2)

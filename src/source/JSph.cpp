@@ -705,6 +705,8 @@ void JSph::LoadConfigCtes(const JXml* cxml){
   Dp=ctes.GetDp();
   MassFluid=(float)ctes.GetMassFluid();
   MassBound=(float)ctes.GetMassBound();
+  if(MassBound!=MassFluid)Run_Exceptioon(
+    "The lattice option is no longer supported, so MassBound and MassFluid must match.");
   Gravity=ToTFloat3(ctes.GetGravity());
   if(ctes.GetEps()!=0)Log->PrintWarning("Eps value is not used (this correction was removed).");
 }
