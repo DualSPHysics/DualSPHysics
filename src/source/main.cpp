@@ -10,7 +10,7 @@
  Dr Ruofeng Feng,
  Prof. Moncho Gomez Gesteira, Prof. Peter Stansby
 
- EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
+ EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
  Department of Engineering and Architecture, University of Parma, Parma, Italy
  Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain
@@ -43,7 +43,7 @@ School of Mechanical, Aerospace and Civil Engineering, University of Manchester,
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
 \version 6.0.27
-\date 04-11-2026
+\date 05-11-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
 
@@ -74,7 +74,7 @@ Please download source files and documentation from <a href="http://dual.sphysic
 
 using namespace std;
 
-JAppInfo AppInfo("DualSPHysics6","v6.0.27","04-11-2026");
+JAppInfo AppInfo("DualSPHysics6","v6.0.27","05-11-2026");
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================
@@ -89,10 +89,15 @@ std::string getlicense_lgpl(const std::string& name,bool simple){
   tx=tx+"\n Dr Angelo Tafuni, Dr Orlando Garcia Feal,";
   tx=tx+"\n Dr Ivan Martinez Estevez, Dr Joseph O'Connor,";
   tx=tx+"\n Dr Aaron English, Dr Francesco Ricci,";
+  tx=tx+"\n Dr Bonaventura Tagliafierro, Dr Yi Zhan,";
+  tx=tx+"\n Dr Ruofeng Feng,";
   tx=tx+"\n Prof. Moncho Gomez Gesteira, Prof. Peter Stansby\n";
   if(!simple){
-    tx=tx+"\n EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo";
-    tx=tx+"\n School of Mechanical, Aerospace and Civil Engineering, University of Manchester\n";
+    tx=tx+"\n EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain";
+    tx=tx+"\n School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.";
+    tx=tx+"\n Department of Engineering and Architecture, University of Parma, Parma, Italy";
+    tx=tx+"\n Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain";
+    tx=tx+"\n School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA\n";
     tx=tx+"\n DualSPHysics is free software: you can redistribute it and/or"; 
     tx=tx+"\n modify it under the terms of the GNU Lesser General Public License";
     tx=tx+"\n as published by the Free Software Foundation, either version 2.1 of"; 
