@@ -1493,6 +1493,7 @@ double JSphGpuSingle::ComputeStep_Ver_Stag(){
 	{
 		RunCellDivide(true);
         if(FlexStruc)UpdateFlexStrucGeometry();          //-Update the geometric information for each flexible structure particle. //<vs_flexstruc>
+		MdbcBoundCorrection(INTERSTEP_Verlet);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
 		PreInteraction_Forces(INTERSTEP_Verlet);         //-Allocating temporary arrays.
 		Interaction_Forces_Structure(INTERSTEP_Verlet);  //-Interaction.
 		ComputeVerlet_Structure(dt_flex);                //-Update particles using Verlet (periodic particles become invalid).
@@ -1502,6 +1503,7 @@ double JSphGpuSingle::ComputeStep_Ver_Stag(){
 	{
 		RunCellDivide(true);
         if(FlexStruc)UpdateFlexStrucGeometry();          //-Update the geometric information for each flexible structure particle. //<vs_flexstruc>
+		MdbcBoundCorrection(INTERSTEP_Verlet);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
 		PreInteraction_Forces(INTERSTEP_Verlet);         //-Allocating temporary arrays.
 		Interaction_Forces_Structure(INTERSTEP_Verlet);  //-Interaction.
 		ComputeVerlet_Structure(dt_last);                //-Update particles using Verlet (periodic particles become invalid).
@@ -1544,6 +1546,7 @@ double JSphGpuSingle::ComputeStep_Sym_Stag() {
 	InterStep = INTERSTEP_SymCorrector;
 	DemDtForce = dt;                          //-For DEM interaction.
 	RunCellDivide(true);                    //-Rearrange particles in cells.
+	if(FlexStruc)UpdateFlexStrucGeometry(); //-Update the geometric information for each flexible structure particle. //<vs_flexstruc>
 	MdbcBoundCorrection(InterStep);         //-mDBC correction.
 	PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
 	PreLoopProcedure(InterStep);            //-Pre-calculation for advanced shifting and other formulations. //<vs_advshift>
@@ -1564,6 +1567,7 @@ double JSphGpuSingle::ComputeStep_Sym_Stag() {
     {
         //-Predictor
         RunCellDivide(true);
+        MdbcBoundCorrection(INTERSTEP_SymPredictor);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
         PreInteraction_Forces(INTERSTEP_SymPredictor);
         Interaction_Forces_Structure(INTERSTEP_SymPredictor);  //-Interaction.
         ComputeSymplecticPre_Structure(dt_flex);               //-Apply Symplectic-Predictor to particles (periodic particles become invalid).
@@ -1571,6 +1575,7 @@ double JSphGpuSingle::ComputeStep_Sym_Stag() {
         //-Corrector
         RunCellDivide(true);
         if (FlexStruc)UpdateFlexStrucGeometry(); //-Update the geometric information for each flexible structure particle. //<vs_flexstruc>
+        MdbcBoundCorrection(INTERSTEP_SymCorrector);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
         PreInteraction_Forces(INTERSTEP_SymCorrector);
         Interaction_Forces_Structure(INTERSTEP_SymCorrector);  //-Interaction.
         ComputeSymplecticCorr_Structure(dt_flex);              //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
@@ -1580,6 +1585,7 @@ double JSphGpuSingle::ComputeStep_Sym_Stag() {
     {
         //-Predictor
         RunCellDivide(true);
+        MdbcBoundCorrection(INTERSTEP_SymPredictor);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
         PreInteraction_Forces(INTERSTEP_SymPredictor);         //-Allocating temporary arrays.
         Interaction_Forces_Structure(INTERSTEP_SymPredictor);  //-Interaction.
         ComputeSymplecticPre_Structure(dt_last);               //-Apply Symplectic-Predictor to particles (periodic particles become invalid).
@@ -1587,6 +1593,7 @@ double JSphGpuSingle::ComputeStep_Sym_Stag() {
         //-Corrector
         RunCellDivide(true);
         if (FlexStruc)UpdateFlexStrucGeometry();               //-Update the geometric information for each flexible structure particle. //<vs_flexstruc>
+        MdbcBoundCorrection(INTERSTEP_SymCorrector);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
         PreInteraction_Forces(INTERSTEP_SymCorrector);         //-Allocating temporary arrays.
         Interaction_Forces_Structure(INTERSTEP_SymCorrector);  //-Interaction.
         ComputeSymplecticCorr_Structure(dt_last);              //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
