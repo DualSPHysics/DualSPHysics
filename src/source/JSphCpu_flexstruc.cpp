@@ -572,6 +572,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
         //-<vs_rs_ini>
         //-Riemann stabilisation term.
         if(rsterm){
+          velrhop1 = velrhop[p1];
           const unsigned p2=flexstrucridp[pfs2];
           const tdouble3 posp2=pos[p2];
           const float dvx=velrhop1.x-velrhop[p2].x,dvy=velrhop1.y-velrhop[p2].y,dvz=velrhop1.z-velrhop[p2].z;

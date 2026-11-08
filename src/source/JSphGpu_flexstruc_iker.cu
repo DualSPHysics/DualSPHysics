@@ -614,6 +614,7 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
         //-<vs_rs_ini>
         //-Riemann stabilisation term. 
         if(rsterm){
+          velrhop1 = velrhop[p1];
           const unsigned p2=flexstrucridp[pfs2];
           const float4 pscellp2=poscell[p2];
           const float drx=pscellp1.x-pscellp2.x+CTE.poscellsize*(PSCEL_GetfX(pscellp1.w)-PSCEL_GetfX(pscellp2.w));
