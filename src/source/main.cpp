@@ -6,15 +6,15 @@
  Dr Angelo Tafuni, Dr Orlando Garcia Feal, 
  Dr Ivan Martinez Estevez, Dr Joseph O'Connor, 
  Dr Aaron English, Dr Francesco Ricci,
- Dr Bonaventura Tagliafierro, Dr Yi Zhan,
- Dr Ruofeng Feng,
+ Dr Bonaventura Tagliafierro, Dr Yi Zhan, Dr Ruofeng Feng,
  Prof. Moncho Gomez Gesteira, Prof. Peter Stansby
 
- EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain
- School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
- Department of Engineering and Architecture, University of Parma, Parma, Italy
- Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain
- School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA 
+ Institutions:
+ - Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
+ - School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, UK.
+ - Department of Engineering and Architecture, University of Parma, Parma, Italy.
+ - Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain.
+ - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.
 
  This file is part of DualSPHysics. 
 
@@ -36,14 +36,11 @@
 DualSPHysics is based on the Smoothed Particle Hydrodynamics <a href="http://www.sphysics.org">SPHysics code.</a> \n
 The package is a set of C++ and CUDA codes. \n
 DualSPHysics is developed to deal with real-life engineering problems <a href="http://www.youtube.com/user/DualSPHysics">DualSPHysics animations.</a> \n
-
-EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain. \n
-School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
 \section compile_sec Project files
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
-\version 6.0.27
-\date 05-11-2026
+\version 6.0.28
+\date 09-11-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
 
@@ -74,7 +71,7 @@ Please download source files and documentation from <a href="http://dual.sphysic
 
 using namespace std;
 
-JAppInfo AppInfo("DualSPHysics6","v6.0.27","05-11-2026");
+JAppInfo AppInfo("DualSPHysics6","v6.0.28","09-11-2026");
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================
@@ -89,22 +86,22 @@ std::string getlicense_lgpl(const std::string& name,bool simple){
   tx=tx+"\n Dr Angelo Tafuni, Dr Orlando Garcia Feal,";
   tx=tx+"\n Dr Ivan Martinez Estevez, Dr Joseph O'Connor,";
   tx=tx+"\n Dr Aaron English, Dr Francesco Ricci,";
-  tx=tx+"\n Dr Bonaventura Tagliafierro, Dr Yi Zhan,";
-  tx=tx+"\n Dr Ruofeng Feng,";
+  tx=tx+"\n Dr Bonaventura Tagliafierro, Dr Yi Zhan, Dr Ruofeng Feng,";
   tx=tx+"\n Prof. Moncho Gomez Gesteira, Prof. Peter Stansby\n";
   if(!simple){
-    tx=tx+"\n EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain";
-    tx=tx+"\n School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.";
-    tx=tx+"\n Department of Engineering and Architecture, University of Parma, Parma, Italy";
-    tx=tx+"\n Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain";
-    tx=tx+"\n School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA\n";
+    tx=tx+"\n Institutions:";
+    tx=tx+"\n - Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.";
+    tx=tx+"\n - School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, UK.";
+    tx=tx+"\n - Department of Engineering and Architecture, University of Parma, Parma, Italy.";
+    tx=tx+"\n - Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain.";
+    tx=tx+"\n - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.\n";
     tx=tx+"\n DualSPHysics is free software: you can redistribute it and/or"; 
     tx=tx+"\n modify it under the terms of the GNU Lesser General Public License";
     tx=tx+"\n as published by the Free Software Foundation, either version 2.1 of"; 
     tx=tx+"\n the License, or (at your option) any later version.\n"; 
     tx=tx+"\n DualSPHysics is distributed in the hope that it will be useful,"; 
     tx=tx+"\n but WITHOUT ANY WARRANTY; without even the implied warranty of"; 
-    tx=tx+"\n MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the"; 
+    tx=tx+"\n MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the"; 
     tx=tx+"\n GNU Lesser General Public License for more details.\n";
     tx=tx+"\n You should have received a copy of the GNU Lesser General Public License"; 
     tx=tx+"\n along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>.\n";
