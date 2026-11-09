@@ -11,10 +11,11 @@
 
  Institutions:
  - Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
- - School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, UK.
+ - School of Engineering, University of Manchester, Manchester, UK.
  - Department of Engineering and Architecture, University of Parma, Parma, Italy.
  - Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain.
  - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.
+ - EPCC, University of Edinburgh, Edinburgh, UK.
 
  This file is part of DualSPHysics. 
 
@@ -91,10 +92,11 @@ std::string getlicense_lgpl(const std::string& name,bool simple){
   if(!simple){
     tx=tx+"\n Institutions:";
     tx=tx+"\n - Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.";
-    tx=tx+"\n - School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, UK.";
+    tx=tx+"\n - School of Engineering, University of Manchester, Manchester, UK.";
     tx=tx+"\n - Department of Engineering and Architecture, University of Parma, Parma, Italy.";
     tx=tx+"\n - Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain.";
-    tx=tx+"\n - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.\n";
+    tx=tx+"\n - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.";
+    tx=tx+"\n - EPCC, University of Edinburgh, Edinburgh, UK.\n";
     tx=tx+"\n DualSPHysics is free software: you can redistribute it and/or"; 
     tx=tx+"\n modify it under the terms of the GNU Lesser General Public License";
     tx=tx+"\n as published by the Free Software Foundation, either version 2.1 of"; 
