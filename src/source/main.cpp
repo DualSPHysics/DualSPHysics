@@ -19,13 +19,19 @@
 
  This file is part of DualSPHysics. 
 
- DualSPHysics is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License 
+ DualSPHysics(TM) is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License 
  as published by the Free Software Foundation; either version 2.1 of the License, or (at your option) any later version.
  
  DualSPHysics is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more details. 
 
  You should have received a copy of the GNU Lesser General Public License along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>. 
+ 
+ Trademark notice:
+ DualSPHysics(TM) is the trademark used to identify the DualSPHysics project  and its official software releases. The GNU Lesser 
+ General Public License does not in itself grant trademark rights. Modified versions and third-party distributions must not be 
+ presented in a manner that falsely implies official status, affiliation, or endorsement by the DualSPHysics project.
+ Nothing in this trademark notice restricts the rights granted under the GNU Lesser General Public License.\n";
 
  Free download source files and documentation from DualSPHysics website (http://dual.sphysics.org).
  Full list of developers and contributors is available at https://dual.sphysics.org/developers
@@ -34,7 +40,7 @@
 
 /** \mainpage DualSPHysics Documentation
 \section main-des Description
-DualSPHysics is based on the Smoothed Particle Hydrodynamics <a href="http://www.sphysics.org">SPHysics code.</a> \n
+DualSPHysics(TM) is based on the Smoothed Particle Hydrodynamics <a href="http://www.sphysics.org">SPHysics code.</a> \n
 The package is a set of C++ and CUDA codes. \n
 DualSPHysics is developed to deal with real-life engineering problems <a href="http://www.youtube.com/user/DualSPHysics">DualSPHysics animations.</a> \n
 \section compile_sec Project files
@@ -71,7 +77,7 @@ Please download source files and documentation from <a href="http://dual.sphysic
 #pragma warning(disable : 4996) //Cancels sprintf() deprecated.
 
 using namespace std;
-#define TCSRC "J2611251544"
+#define TCSRC "J2611251605"
 
 JAppInfo AppInfo("DualSPHysics6","v6.0.29","25-11-2026",TCSRC);
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
@@ -98,7 +104,7 @@ std::string getlicense_lgpl(const std::string& name,bool simple){
     tx=tx+"\n - Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain.";
     tx=tx+"\n - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.";
     tx=tx+"\n - EPCC, University of Edinburgh, Edinburgh, UK.\n";
-    tx=tx+"\n DualSPHysics is free software: you can redistribute it and/or"; 
+    tx=tx+"\n DualSPHysics(TM) is free software: you can redistribute it and/or";
     tx=tx+"\n modify it under the terms of the GNU Lesser General Public License";
     tx=tx+"\n as published by the Free Software Foundation, either version 2.1 of"; 
     tx=tx+"\n the License, or (at your option) any later version.\n"; 
@@ -108,6 +114,14 @@ std::string getlicense_lgpl(const std::string& name,bool simple){
     tx=tx+"\n GNU Lesser General Public License for more details.\n";
     tx=tx+"\n You should have received a copy of the GNU Lesser General Public License"; 
     tx=tx+"\n along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>.\n";
+    tx=tx+"\n Trademark notice:"; 
+    tx=tx+"\n DualSPHysics(TM) is the trademark used to identify the DualSPHysics project";
+    tx=tx+"\n and its official software releases. The GNU Lesser General Public License";
+    tx=tx+"\n does not in itself grant trademark rights. Modified versions and third-party";
+    tx=tx+"\n distributions must not be presented in a manner that falsely implies";
+    tx=tx+"\n official status, affiliation, or endorsement by the DualSPHysics project.";
+    tx=tx+"\n Nothing in this trademark notice restricts the rights granted under";
+    tx=tx+"\n the GNU Lesser General Public License.\n";
     tx=tx+"\n Free download source files and documentation from DualSPHysics website (http://dual.sphysics.org).";
     tx=tx+"\n Full list of developers and contributors is available at https://dual.sphysics.org/developers";
     tx=tx+"\n Properly cite the use of DualSPHysics (Dominguez et al., 2022) (https://dual.sphysics.org/references).\n\n";
