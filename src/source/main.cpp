@@ -41,7 +41,7 @@ DualSPHysics is developed to deal with real-life engineering problems <a href="h
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
 \version 6.0.28
-\date 09-11-2026
+\date 25-11-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
 
@@ -71,8 +71,9 @@ Please download source files and documentation from <a href="http://dual.sphysic
 #pragma warning(disable : 4996) //Cancels sprintf() deprecated.
 
 using namespace std;
+#define TCSRC "J2611251315"
 
-JAppInfo AppInfo("DualSPHysics6","v6.0.28","09-11-2026");
+JAppInfo AppInfo("DualSPHysics6","v6.0.28","25-11-2026",TCSRC);
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================
@@ -124,6 +125,13 @@ bool ShowsVersionInfo(int argc,char** argv,bool show=true){
     const string vtex=JCfgRunBase::VerText(AppInfo.GetFullName(),option);
     if(show){
       printf("%s\n",vtex.c_str());
+      printf(" Build date: %s\n",AppInfo.GetBuildDate().c_str());
+      printf(" Platform: %s\n",AppInfo.GetPlatform().c_str());
+      printf(" Compiler: %s\n",AppInfo.GetCompiler().c_str());
+      if(!AppInfo.GetCudaCompiler().empty())
+        printf(" CUDA Compiler: %s\n",AppInfo.GetCudaCompiler().c_str());
+      if(!AppInfo.GetBuildDefs().empty())
+        printf(" Build defs: %s\n",AppInfo.GetBuildDefs().c_str());
       if(vtex==AppInfo.GetFullName())printf("%s",getlicense_lgpl(AppInfo.GetShortName(),true).c_str());
     }
   }
@@ -152,6 +160,19 @@ bool ShowsVersionInfo(int argc,char** argv,bool show=true){
 }
 
 //==============================================================================
+/// Returns the main compile-time definitions.
+//==============================================================================
+string GetCompileDefines(){
+  string tex;
+  if(AVAILABLE_GPU)tex=tex+string(tex.empty()? "" :", ")+(Get_FAST_CUCOMPILE()? "FAST_CUCOMPILE": "!FAST_CUCOMPILE");
+  tex=tex+string(tex.empty()? "" :", ")+(Get_DISABLE_KERNELS_EXTRA()? "DISABLE_KERNELS_EXTRA": "!DISABLE_KERNELS_EXTRA");
+  tex=tex+string(tex.empty()? "" :", ")+(Get_CODE_SIZE4()? "CODE_SIZE4": "!CODE_SIZE4");
+  if(!AVAILABLE_CHRONO)tex=tex+string(tex.empty()? "" :", ")+"!DISABLE_CHRONO";
+  if(!AVAILABLE_MOORDYNPLUS)tex=tex+string(tex.empty()? "" :", ")+"!DISABLE_MOORDYNPLUS";
+  return(tex);
+}
+
+//==============================================================================
 /// Print exception message on standard error output and log file.
 //==============================================================================
 void PrintExceptionLog(const std::string& prefix,const std::string& text
@@ -169,12 +190,11 @@ void PrintExceptionLog(const std::string& prefix,const std::string& text
 //==============================================================================
 int main(int argc, char** argv){
   int errcode=1;
-
-  //AppInfo.AddNameExtra("SaveFtAce");
   #ifdef CODE_SIZE4
     AppInfo.AddNameExtra("MK65k");
   #endif
 
+  AppInfo.ConfigBuildDefs(GetCompileDefines());
   AppInfo.ConfigRunPaths(argv[0]);
   const std::string appname=AppInfo.GetFullName();
   const std::string license=getlicense_lgpl(AppInfo.GetShortName(),false);

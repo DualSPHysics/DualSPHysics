@@ -630,6 +630,11 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   const string runpath=AppInfo.GetRunPath();
   Log->Printf("ProgramFile=\"%s\"",fun::GetPathLevels(fun::GetCanonicalPath(runpath,AppInfo.GetRunCommand()),3).c_str());
   Log->Printf("Available features: %s.",GetFeatureList().c_str());
+  Log->Printf("Build date: %s",AppInfo.GetBuildDate().c_str());
+  Log->Printf("Platform: %s",AppInfo.GetPlatform().c_str());
+  Log->Printf("Compiler: %s",AppInfo.GetCompiler().c_str());
+  if(!AppInfo.GetCudaCompiler().empty())Log->Printf("CUDA Compiler: %s",AppInfo.GetCudaCompiler().c_str());
+  if(!AppInfo.GetBuildDefs().empty())Log->Printf("Build defs: %s",AppInfo.GetBuildDefs().c_str());
   Log->Printf("ExecutionDir=\"%s\"",fun::GetPathLevels(runpath,3).c_str());
   Log->Printf("XmlFile=\"%s\"",fun::GetPathLevels(fun::GetCanonicalPath(runpath,FileXml),3).c_str());
   Log->Printf("OutputDir=\"%s\"",fun::GetPathLevels(fun::GetCanonicalPath(runpath,DirOut),3).c_str());

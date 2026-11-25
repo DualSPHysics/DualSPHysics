@@ -667,6 +667,9 @@
     <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.h">
       <Filter>Src_JWaveGen</Filter>
     </ClInclude>
+    <ClInclude Include="..\source\JAppBuildInfo.h">
+      <Filter>Common</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\source\main.cpp">
@@ -1122,6 +1125,9 @@
     <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.cpp">
       <Filter>Src_JWaveGen</Filter>
     </ClCompile>
+    <ClCompile Include="..\source\JAppBuildInfo.cpp">
+      <Filter>Common</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <CustomBuildStep Include="..\source\JSphGpu.h">
@@ -1184,6 +1190,9 @@
       <Filter>Cuda</Filter>
     </CudaCompile>
     <CudaCompile Include="..\source\JChronoObjectsFea_ker.cu">
+      <Filter>Cuda</Filter>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JAppBuildInfoCuda.cu">
       <Filter>Cuda</Filter>
     </CudaCompile>
   </ItemGroup>

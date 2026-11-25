@@ -1,4 +1,4 @@
-#DualSPHysics GPU/CPU v6.0.22 29-06-2026
+#DualSPHysics GPU/CPU v6.0.28 25-11-2026
 
 #=============== Build options ===============
 # USE_* options use YES/NO. ENABLE_* module options use ON/OFF, matching CMake.
@@ -127,8 +127,8 @@ endif
 #=============== Files to compile ===============
 OBJXML=JXml.o tinystr.o tinyxml.o tinyxmlerror.o tinyxmlparser.o
 OBJSPHMOTION=JMotion.o JMotionData.o JMotionList.o JMotionMov.o JMotionObj.o JMotionPos.o JDsMotion.o
-OBCOMMON=Functions.o FunGeo3d.o FunSphKernelsCfg.o JAppInfo.o JBinaryData.o JCfgRunBase.o JDataArrays.o
-OBCOMMON:=$(OBCOMMON) JException.o JLinearValue.o JLog2.o JObject.o JOutputCsv.o JRadixSort.o
+OBCOMMON=Functions.o FunGeo3d.o FunSphKernelsCfg.o JAppBuildInfo.o JAppInfo.o JBinaryData.o JCfgRunBase.o
+OBCOMMON:=$(OBCOMMON) JDataArrays.o JException.o JLinearValue.o JLog2.o JObject.o JOutputCsv.o JRadixSort.o
 OBCOMMON:=$(OBCOMMON) JRangeFilter.o JReadCsv.o JReadDatafile.o JSaveCsv2.o JSpVtkData.o JSpVtkShape.o
 OBCOMMON:=$(OBCOMMON) JTimeControl.o randomc.o
 OBCOMMONDSPH=JDsphConfig.o JDsPips.o JPartDataBi4.o JPartDataHead.o JDsPartFloatSave.o JDsPartMotionSave.o
@@ -144,8 +144,8 @@ OBSPHSINGLE=JCellDivCpuSingle.o JPartsLoad4.o JSphCpuSingle.o
 OBCOMMONGPU=FunctionsCuda.o JObjectGpu.o 
 OBSPHGPU=JArraysGpu.o JDebugSphGpu.o JCellDivGpu.o JSphGpu.o JDsGpuInfo.o 
 OBSPHSINGLEGPU=JCellDivGpuSingle.o JSphGpuSingle.o
-OBCUDA=JCellDivGpu_ker.o JCellDivGpuSingle_ker.o JDsPips_ker.o JDsGauge_ker.o JReduSum_ker.o JSphShifting_ker.o
-OBCUDA:=$(OBCUDA) JDsAccInput_ker.o JSphGpu_ker.o JSphGpuSimple_ker.o JWaveOrder2_ker.o 
+OBCUDA=JAppBuildInfoCuda.o JCellDivGpu_ker.o JCellDivGpuSingle_ker.o JDsPips_ker.o JDsGauge_ker.o
+OBCUDA:=$(OBCUDA) JReduSum_ker.o JSphShifting_ker.o JDsAccInput_ker.o JSphGpu_ker.o JSphGpuSimple_ker.o JWaveOrder2_ker.o 
 
 WAVEGEN_DIR=Source_JWaveGen
 d1=$(WAVEGEN_DIR)/

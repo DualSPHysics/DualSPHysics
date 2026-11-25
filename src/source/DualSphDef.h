@@ -795,6 +795,27 @@ inline const char* GetNameDivision(TpMgDivMode axis){
 #define PSCEL_GetfZ(celf) (int(PSCEL_GetZ(__float_as_uint(celf)))) ///<Returns Z coordinate of the cell (for GPU).
 
 
+//-Returns information on the main compile-time definitions.
+inline bool Get_FAST_CUCOMPILE(){
+  #ifdef FAST_CUCOMPILE
+    return(true);
+  #endif
+  return(false);
+}
+inline bool Get_DISABLE_KERNELS_EXTRA(){
+  #ifdef DISABLE_KERNELS_EXTRA
+    return(true);
+  #endif
+  return(false);
+}
+inline bool Get_CODE_SIZE4(){
+  #ifdef CODE_SIZE4
+    return(true);
+  #endif
+  return(false);
+}
+
+
 #endif
 
 
