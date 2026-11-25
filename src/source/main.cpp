@@ -31,7 +31,7 @@
  DualSPHysics(TM) is the trademark used to identify the DualSPHysics project  and its official software releases. The GNU Lesser 
  General Public License does not in itself grant trademark rights. Modified versions and third-party distributions must not be 
  presented in a manner that falsely implies official status, affiliation, or endorsement by the DualSPHysics project.
- Nothing in this trademark notice restricts the rights granted under the GNU Lesser General Public License.\n";
+ Nothing in this trademark notice restricts the rights granted under the GNU Lesser General Public License.
 
  Free download source files and documentation from DualSPHysics website (http://dual.sphysics.org).
  Full list of developers and contributors is available at https://dual.sphysics.org/developers
