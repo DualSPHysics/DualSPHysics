@@ -81,12 +81,9 @@ __global__ void KerAddAccInputAng(unsigned n,unsigned pini,typecode codesel1
       const double w2x=2.0*velang.x;
       const double w2y=2.0*velang.y;
       const double w2z=2.0*velang.z; 
-      const double vvx=velx-vellin.x;
-      const double vvy=vely-vellin.y;
-      const double vvz=velz-vellin.z; 
-      accx+=w2y*vvz - w2z*vvy;
-      accy+=w2z*vvx - w2x*vvz;
-      accz+=w2x*vvy - w2y*vvx;
+      accx+=(w2y*velz)-(w2z*(vely-vellin.y));
+      accy+=(w2z*velx)-(w2x*(velz-vellin.z));
+      accz+=(w2x*vely)-(w2y*(velx-vellin.x));
 
       //-Stores the new acceleration value.
       ace[p]=make_float3(float(accx),float(accy),float(accz));

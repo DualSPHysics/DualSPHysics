@@ -384,13 +384,10 @@ void JDsAccInput::RunCpu(double timestep,tfloat3 gravity,unsigned n,unsigned pin
             //-Coriolis acceleration 2w x (v_i - v) (term3)
             const double w2x=2.0*v.velang.x;
             const double w2y=2.0*v.velang.y;
-            const double w2z=2.0*v.velang.z; 
-            const double vvx=vel.x-v.vellin.x;
-            const double vvy=vel.y-v.vellin.y;
-            const double vvz=vel.z-v.vellin.z; 
-            acc.x+=w2y*vvz - w2z*vvy;
-            acc.y+=w2z*vvx - w2x*vvz;
-            acc.z+=w2x*vvy - w2y*vvx;
+            const double w2z=2.0*v.velang.z;
+            acc.x+=(w2y*vel.z)-(w2z*(vel.y-v.vellin.y));
+            acc.y+=(w2z*vel.x)-(w2x*(vel.z-v.vellin.z));
+            acc.z+=(w2x*vel.y)-(w2y*(vel.x-v.vellin.x));
           }
           //-Stores the new acceleration value.
           ace[p]=ToTFloat3(acc);
