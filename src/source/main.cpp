@@ -77,7 +77,7 @@ Please download source files and documentation from <a href="http://dual.sphysic
 #pragma warning(disable : 4996) //Cancels sprintf() deprecated.
 
 using namespace std;
-#define TCSRC "J2612032219"
+#define TCSRC "J2612032247"
 
 JAppInfo AppInfo("DualSPHysics6","v6.0.30","03-12-2026",TCSRC);
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.

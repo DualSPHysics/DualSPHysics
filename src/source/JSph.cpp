@@ -852,7 +852,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
 
   //-Density Diffusion Term configuration.
   {
-    string xdd=eparms.GetValueStrUp("DensityDT",true,"FO");
+    string xdd=eparms.GetValueStrUp("DensityDT",true,"NO");
     //-Compatibility with deprecated options.
     if(eparms.Exists("DeltaSPH"))Run_Exceptioon("The parameter \'DeltaSPH\' is not valid. It should be replaced by \'DensityDT\'.");
     if(xdd=="0" || xdd=="1" || xdd=="2" || xdd=="3"){

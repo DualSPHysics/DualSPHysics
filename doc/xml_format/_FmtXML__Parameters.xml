@@ -21,7 +21,7 @@
             <parameter key="Visco" value="1e-6" comment="Viscosity value. Typically 0.01 for Artificial and 1e-6 m^2/s (water kinematic viscosity) for Laminar" />
             <parameter key="ViscoBoundFactor" value="1" comment="Multiply viscosity value with boundary (default=1)" />
             <parameter key="Turbulence" value="NO" comment="Turbulence model: NO:None, SPS:Sub-particle scale (default=NO)" />
-            <parameter key="DensityDT" value="FO" comment="Density Diffusion Term: NO:None, FO:Fourtakas (default=FO)" />
+            <parameter key="DensityDT" value="NO" comment="Density Diffusion Term: NO:None, FO:Fourtakas (default=NO)" />
             <parameter key="DensityDTvalue" value="0.1" comment="DDT value (default=0.1)" />
             <parameter key="DivCleanKp" value="0" comment="Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0)" />
             <parameter key="Shifting" value="NO" comment="Shifting approach NO:None, SK:Skillen et al. 2013, RIC:Ricci et al. 2025 (default=NO)" />
