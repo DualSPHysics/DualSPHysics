@@ -823,7 +823,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
           if(USE_FLOATING){
             ftp2=CODE_IsFloating(code[p2]);
             if(ftp2)massp2=FtObjs[CODE_GetTypeValue(code[p2])].massp;
-            if(ftp2 && shift && shiftmode==SHIFT_NoBound)shiftposfsp1.x=FLT_MAX; //-With floating objects do not use shifting. | Con floatings anula shifting.
+            if(ftp2 && shift && shiftmode==SHIFT_SkNoBound)shiftposfsp1.x=FLT_MAX; //-With floating objects do not use shifting. | Con floatings anula shifting.
             compute=!(USE_FTEXTERNAL && ftp1 && (boundp2 || ftp2)); //-Deactivate when using DEM or Chrono and if it is of type float-float or float-bound. | Se desactiva cuando se usa DEM o Chrono y es float-float o float-bound.
           }
           //-Changing the mass of boundary particle with boundmodx. //<vs_m2dbc_ini>
@@ -909,7 +909,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool sh
           //-Shifting correction.
           if(shift && shiftposfsp1.x!=FLT_MAX){
             const float massrho=massp2/velrhop2.w;
-            const bool noshift=(boundp2 && (shiftmode==SHIFT_NoBound || (shiftmode==SHIFT_NoFixed && CODE_IsFixed(code[p2]))));
+            const bool noshift=(boundp2 && (shiftmode==SHIFT_SkNoBound || (shiftmode==SHIFT_SkNoFixed && CODE_IsFixed(code[p2]))));
             shiftposfsp1.x=(noshift? FLT_MAX: shiftposfsp1.x+massrho*frx); //-For boundary do not use shifting. | Con boundary anula shifting.
             shiftposfsp1.y+=massrho*fry;
             shiftposfsp1.z+=massrho*frz;

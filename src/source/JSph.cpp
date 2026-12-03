@@ -728,8 +728,10 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   xlist=xlist+" StepAlgorithm VerletSteps Kernel";
   xlist=xlist+" ViscoTreatment Visco ViscoBoundFactor Turbulence";
   xlist=xlist+" DensityDT DensityDTvalue DivCleanKp";
-  xlist=xlist+" Shifting ShiftCoef ShiftTFS";
-  xlist=xlist+" ShiftAdvCoef ShiftAdvALE ShiftAdvNCPress"; //<vs_advshift>
+  xlist=xlist+" ShiftCoef ShiftTFS";                       //-Old shifting.
+  xlist=xlist+" ShiftAdvCoef ShiftAdvALE ShiftAdvNCPress"; //-Old shifting. //<vs_advshift>
+  xlist=xlist+" Shifting ShiftSkMode ShiftSkCoef ShiftSkTFS";
+  xlist=xlist+" ShiftRicCoef ShiftRicALE ShiftRicNCPress"; //<vs_advshift>
   xlist=xlist+" RigidAlgorithm FtIgnoreRadius FtPause";
   xlist=xlist+" CoefDtMin DtIni DtMin DtFixed DtFixedFile DtAllParticles";
   xlist=xlist+" TimeMax TimeOut TimeOutExtra";
@@ -873,27 +875,64 @@ void JSph::LoadConfigParameters(const JXml* cxml){
     DDTArray=false;
   }
 
-  //-Old shifting configuration.
+  //-Shifting configuration.
   if(eparms.Exists("Shifting")){
-    TpShifting shiftmode=SHIFT_None;
-    switch(eparms.GetValueInt("Shifting",true,0)){
-      case 0:  shiftmode=SHIFT_None;     break;
-      case 1:  shiftmode=SHIFT_NoBound;  break;
-      case 2:  shiftmode=SHIFT_NoFixed;  break;
-      case 3:  shiftmode=SHIFT_Full;     break;
-      case 4:  shiftmode=SHIFT_FS;       break;
-      default: Run_ExceptioonFile("Shifting mode in <execution><parameters> is not valid.",FileXml);
+    string xsh=eparms.GetValueStrUp("Shifting");
+    string xskm=eparms.GetValueStrUp("ShiftSkMode",true);
+    //-Compatibility with deprecated options.
+    bool xshold=false;
+    if(xsh=="0" || xsh=="1" || xsh=="2" || xsh=="3" || xsh=="4"){
+      xshold=true;
+      if(xsh=="0")xsh="NO";
+      if(xsh=="1"){ xsh="SK"; xskm="NOBC"; }
+      if(xsh=="2"){ xsh="SK"; xskm="NOFX"; }
+      if(xsh=="3"){ xsh="SK"; xskm="FULL"; }
+      if(xsh=="4")xsh="RIC";
+      Log->PrintWarning("Numeric keys for the XML parameter <Shifting> are deprecated. Use the current keys instead.");
     }
-    if(shiftmode!=SHIFT_None && shiftmode<=SHIFT_Full){
-      const float shiftcoef=eparms.GetValueFloat("ShiftCoef",true,-2);
-      const float shifttfs=eparms.GetValueFloat("ShiftTFS",true,0);
+    //-Shifting selection.
+    TpShifting shiftmode=SHIFT_None;
+    if(xsh=="NO")shiftmode=SHIFT_None;
+    else if(xsh=="SK"){
+      if(xskm=="NOBC")shiftmode=SHIFT_SkNoBound;
+      else if(xskm=="NOFX")shiftmode=SHIFT_SkNoFixed;
+      else if(xskm=="FULL" || xskm=="")shiftmode=SHIFT_SkFull;
+      else if(!eparms.Exists("ShiftSkMode"))Run_Exceptioon("Shifting mode (ShiftSkMode parameter) for Skillen approach is missing.");
+      else Run_Exceptioon("Shifting mode for Skillen approach is not valid.");
+    }
+    else if(xsh=="RIC")shiftmode=SHIFT_RicFS;
+    else Run_ExceptioonFile("Shifting approach in <execution><parameters> is not valid.",FileXml);
+
+    if(shiftmode!=SHIFT_None && shiftmode<=SHIFT_SkFull){
+      //-Check for mixed use of legacy and modern configuration modes.
+      if(xshold){
+        if(eparms.Exists("ShiftSkCoef"))Run_Exceptioon("Key parameter \'ShiftSkCoef\' is not valid in legacy shifting configuration.");
+        if(eparms.Exists("ShiftSkTFS"))Run_Exceptioon("Key parameter \'ShiftSkTFS\' is not valid in legacy shifting configuration.");
+      }
+      else{
+        if(eparms.Exists("ShiftCoef"))Run_Exceptioon("Key parameter \'ShiftCoef\' is not valid in modern shifting configuration.");
+        if(eparms.Exists("ShiftTFS"))Run_Exceptioon("Key parameter \'ShiftTFS\' is not valid in modern shifting configuration.");
+      }
+      const float shiftcoef=eparms.GetValueFloat((xshold? "ShiftCoef": "ShiftSkCoef"),true,-2);
+      const float shifttfs=eparms.GetValueFloat((xshold? "ShiftTFS": "ShiftSkTFS"),true,0);
       Shifting=new JSphShifting(Simulate2D,Dp,KernelH);
       Shifting->ConfigBasic(shiftmode,shiftcoef,shifttfs);
     }
-    if(shiftmode==SHIFT_FS){ //<vs_advshift_ini>
-      const float shiftcoef=eparms.GetValueFloat("ShiftAdvCoef",true,-0.01f);
-      const bool  aleform=eparms.GetValueBool("ShiftAdvALE",true,false);
-      const bool  ncpress=eparms.GetValueBool("ShiftAdvNCPress",true,false);
+    if(shiftmode==SHIFT_RicFS){ //<vs_advshift_ini>
+      //-Check for mixed use of legacy and modern configuration modes.
+      if(xshold){
+        if(eparms.Exists("ShiftRicCoef"))Run_Exceptioon("Key parameter \'ShiftRicCoef\' is not valid in legacy shifting configuration.");
+        if(eparms.Exists("ShiftRicALE"))Run_Exceptioon("Key parameter \'ShiftRicALE\' is not valid in legacy shifting configuration.");
+        if(eparms.Exists("ShiftRicNCPress"))Run_Exceptioon("Key parameter \'ShiftRicNCPress\' is not valid in legacy shifting configuration.");
+      }
+      else{
+        if(eparms.Exists("ShiftAdvCoef"))Run_Exceptioon("Key parameter \'ShiftAdvCoef\' is not valid in modern shifting configuration.");
+        if(eparms.Exists("ShiftAdvALE"))Run_Exceptioon("Key parameter \'ShiftAdvALE\' is not valid in modern shifting configuration.");
+        if(eparms.Exists("ShiftAdvNCPress"))Run_Exceptioon("Key parameter \'ShiftAdvNCPress\' is not valid in modern shifting configuration.");
+      }
+      const float shiftcoef=eparms.GetValueFloat((xshold? "ShiftAdvCoef": "ShiftRicCoef"),true,-0.01f);
+      const bool  aleform  =eparms.GetValueBool((xshold? "ShiftAdvALE": "ShiftRicALE"),true,false);
+      const bool  ncpress  =eparms.GetValueBool((xshold? "ShiftAdvNCPress": "ShiftRicNCPress"),true,false);
       ShiftingAdv=new JSphShiftingAdv(Simulate2D,Dp,KernelH);
       ShiftingAdv->ConfigBasic(shiftcoef,aleform,ncpress);
     } //<vs_advshift_end>
@@ -1094,22 +1133,24 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
   if(cfg->Shifting>=0){
     TpShifting shiftmode=SHIFT_None;
     switch(cfg->Shifting){
-      case 0:  shiftmode=SHIFT_None;     break;
-      case 1:  shiftmode=SHIFT_NoBound;  break;
-      case 2:  shiftmode=SHIFT_NoFixed;  break;
-      case 3:  shiftmode=SHIFT_Full;     break;
-      case 4:  shiftmode=SHIFT_FS;       break;
+      case 0:  shiftmode=SHIFT_None;       break;
+      case 1:  shiftmode=SHIFT_SkNoBound;  break;
+      case 2:  shiftmode=SHIFT_SkNoFixed;  break;
+      case 3:  shiftmode=SHIFT_SkFull;     break;
+      case 4:  shiftmode=SHIFT_RicFS;      break;
       default: Run_Exceptioon("Shifting mode is not valid.");
     }
-    if(shiftmode<=SHIFT_Full){
+    //-Skillen shifting approach.
+    if(shiftmode<=SHIFT_SkFull){
       delete ShiftingAdv; ShiftingAdv=NULL; //<vs_advshift>
       if(!Shifting)Shifting=new JSphShifting(Simulate2D,Dp,KernelH);
-      Shifting->ConfigBasic(shiftmode);
+      Shifting->ConfigBasic(shiftmode,cfg->ShiSkCoef,cfg->ShiSkTFS);
     }
-    if(shiftmode==SHIFT_FS){ //<vs_advshift_ini>
+    //-Ricci shifting approach. //<vs_advshift_ini>
+    if(shiftmode==SHIFT_RicFS){
       delete Shifting; Shifting=NULL;
       if(!ShiftingAdv)ShiftingAdv=new JSphShiftingAdv(Simulate2D,Dp,KernelH);
-      ShiftingAdv->ConfigBasic(ShiftingAdv->GetShiftCoef(),cfg->ShiftAdvALE,cfg->ShiftAdvNCP);
+      ShiftingAdv->ConfigBasic(cfg->ShiRicCoef,cfg->ShiRicALE,cfg->ShiRicNCP);
     } //<vs_advshift_end>
   }
 
@@ -1957,6 +1998,7 @@ void JSph::VisuRefs(){
   if(UseChronoFea )Log->Print("- Coupling SPH-FEA for FSI (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cma.2023.115989)"); //<vs_chronofea>
   if(Moorings     )Log->Print("- Coupling with MoorDynPlus (Martinez-Estevez et al., 2026  https://doi.org/10.1016/j.joes.2025.12.001)");
   if(Shifting     )Log->Print("- Shifting algorithm (Skillen et al., 2013  https://doi.org/10.1016/j.cma.2013.05.017)");
+  if(ShiftingAdv  )Log->Print("- Advanced shifting algorithms (Ricci et al., 2025  https://doi.org/10.1016/j.cpc.2025.109609)");
   if(AccInput     )Log->Print("- External imposed forces (Longshaw and Rogers, 2015  https://doi.org/10.1016/j.advengsoft.2015.01.008)");
   if(FlexStruc    )Log->Print("- Flexible fluid-structure interaction (O'Connor and Rogers, 2021  https://doi.org/10.1016/j.jfluidstructs.2021.103312)"); //<vs_flexstruc>
   //-Wave generation:

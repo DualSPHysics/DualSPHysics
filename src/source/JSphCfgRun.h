@@ -73,9 +73,14 @@ public:
   double DDTValueTMax;    ///<Time of maximum DDT value (default=0)                 //<vs_ddramp>
   double DDTValueMax;     ///<Maximum DDT value for initial ramp (default=0)        //<vs_ddramp>
   float DivCleanKp;       ///<Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0). //<vs_divclean>
+
   int Shifting;           ///<Shifting mode -1:no defined, 0:none, 1:nobound, 2:nofixed, 3:full
-  bool ShiftAdvALE;       ///<Arbitrarian Eulerian-Lagrangian for Advanced shifting. //<vs_advshift>
-  bool ShiftAdvNCP;       ///<Non conservative pressure for Advanced shifting.       //<vs_advshift>
+  float ShiSkCoef;        ///<Coefficient for Skillen shifting computation (default=-2).
+  float ShiSkTFS;         ///<Threshold to detect free surface (default=0).
+  float ShiRicCoef;       ///<Coefficient for Ricci shifting computation (default=-0.01).         //<vs_advshift>
+  bool  ShiRicALE;        ///<Arbitrarian Eulerian-Lagrangian for Ricci shifting (default=false). //<vs_advshift>
+  bool  ShiRicNCP;        ///<Non conservative pressure for Ricci shifting (default=false).       //<vs_advshift>
+
   bool Sv_Binx;
   bool Sv_Info;
   bool Sv_Csv;
