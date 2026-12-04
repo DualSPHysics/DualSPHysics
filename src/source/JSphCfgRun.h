@@ -77,9 +77,9 @@ public:
   int Shifting;           ///<Shifting mode -1:no defined, 0:none, 1:nobound, 2:nofixed, 3:full
   float ShiSkCoef;        ///<Coefficient for Skillen shifting computation (default=-2).
   float ShiSkTFS;         ///<Threshold to detect free surface (default=0).
-  float ShiRicCoef;       ///<Coefficient for Ricci shifting computation (default=-0.01).         //<vs_advshift>
-  bool  ShiRicALE;        ///<Arbitrarian Eulerian-Lagrangian for Ricci shifting (default=false). //<vs_advshift>
-  bool  ShiRicNCP;        ///<Non conservative pressure for Ricci shifting (default=false).       //<vs_advshift>
+  float ShiAdvCoef;       ///<Coefficient for advanced shifting computation (default=-0.01).         //<vs_advshift>
+  bool  ShiAdvALE;        ///<Arbitrarian Eulerian-Lagrangian for advanced shifting (default=false). //<vs_advshift>
+  bool  ShiAdvNCP;        ///<Non conservative pressure for advanced shifting (default=false).       //<vs_advshift>
 
   bool Sv_Binx;
   bool Sv_Info;

@@ -75,9 +75,9 @@ void JSphCfgRun::Reset(){
   Shifting=-1;
   ShiSkCoef=0;
   ShiSkTFS=0;
-  ShiRicCoef=0;    //<vs_advshift>
-  ShiRicALE=false; //<vs_advshift>
-  ShiRicNCP=false; //<vs_advshift>
+  ShiAdvCoef=0;    //<vs_advshift>
+  ShiAdvALE=false; //<vs_advshift>
+  ShiAdvNCP=false; //<vs_advshift>
   Sv_Binx=true; 
   Sv_Info=true;
   Sv_Vtk=false;
@@ -196,7 +196,7 @@ void JSphCfgRun::VisuInfo()const{
   printf("        <mode>     Shifting mode: NOBC:Not applied near boundary, NOFX:Near fixed boundary, 3:FULL (default=FULL)\n");
   printf("        <coef>     Shifting coefficient (default=-2)\n");
   printf("        <TFS>      Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)\n");
-  printf("    -shiftric:<coef>:<ALE>:<NCP> Set advanced shifting correction based on Ricci et al. (2025)\n"); //<vs_advshift>
+  printf("    -shiftadv:<coef>:<ALE>:<NCP> Set advanced shifting correction based on Ricci et al. (2025)\n"); //<vs_advshift>
   printf("        <coef>     Shifting coefficient (default=-0.01)\n");                                        //<vs_advshift>
   printf("        <ALE>      ALE formulation: Y/N (default=N)\n");                                            //<vs_advshift>
   printf("        <NCP>      Non conservative pressure formulation: Y/N (default=N)\n");                      //<vs_advshift>
@@ -464,14 +464,18 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       } //<vs_divclean_end>
       else if(txword=="SHIFTING"){//-Deprecated option.
         const string tx=fun::StrUpper(txopt1);
-             if(tx=="NONE"   )Shifting=0;
-        else if(tx=="NOBOUND")Shifting=1;
-        else if(tx=="NOFIXED")Shifting=2;
-        else if(tx=="FULL"   )Shifting=3;
+        if(tx=="NONE"   )Shifting=0;
+        else if(tx=="NOBOUND" || tx=="NOFIXED" || tx=="FULL"){
+          Shifting=(tx=="NOBOUND"? 1: (tx=="NOFIXED"? 2: 3));
+          ShiSkCoef=-2; //-Default values.
+          ShiSkTFS=0;   //-Default values.
+        }
         else if(tx=="FULLADV"){ //<vs_advshift_ini>
           Shifting=4;
-          if(!txopt2.empty())ShiRicALE=OptIsEnabled(txopt2);
-          if(!txopt3.empty())ShiRicNCP=OptIsEnabled(txopt3);
+          ShiAdvCoef=-0.01f;         //-Default values.
+          ShiAdvALE=ShiAdvNCP=false; //-Default values.
+          if(!txopt2.empty())ShiAdvALE=OptIsEnabled(txopt2);
+          if(!txopt3.empty())ShiAdvNCP=OptIsEnabled(txopt3);
         } //<vs_advshift_end>
         else ErrorParm(opt,c,lv,file);
         Warnings.push_back("The execution option -shifting:mode is deprecated. Use the current execution options.");
@@ -483,19 +487,18 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
         else if(tx=="NOFX")Shifting=2;
         else if(tx=="FULL" || tx.empty())Shifting=3;
         else ErrorParm(opt,c,lv,file);
-        ShiSkCoef=-2.f;
-        ShiSkTFS=0;
+        ShiSkCoef=-2.f; //-Default values.
+        ShiSkTFS=0;     //-Default values.
         if(!txopt2.empty())ShiSkCoef=float(atof(txopt2.c_str())); 
         if(!txopt3.empty())ShiSkTFS=float(atof(txopt3.c_str())); 
       }
-      else if(txword=="SHIFTRIC"){ //<vs_advshift_ini>
+      else if(txword=="SHIFTADV"){ //<vs_advshift_ini>
         Shifting=4;
-        ShiRicCoef=-0.01f;
-        ShiRicALE=false;
-        ShiRicNCP=false;
-        if(!txopt1.empty())ShiRicCoef=float(atof(txopt1.c_str()));
-        if(!txopt2.empty())ShiRicALE=OptIsEnabled(txopt2);
-        if(!txopt3.empty())ShiRicNCP=OptIsEnabled(txopt3);
+        ShiAdvCoef=-0.01f;         //-Default values.
+        ShiAdvALE=ShiAdvNCP=false; //-Default values.
+        if(!txopt1.empty())ShiAdvCoef=float(atof(txopt1.c_str()));
+        if(!txopt2.empty())ShiAdvALE=OptIsEnabled(txopt2);
+        if(!txopt3.empty())ShiAdvNCP=OptIsEnabled(txopt3);
       } //<vs_advshift_end>
       else if(txword=="SVNORMALS")SvNormals=OptIsEnabled(txoptfull);
       else if(txword=="SVRES")SvRes=OptIsEnabled(txoptfull);

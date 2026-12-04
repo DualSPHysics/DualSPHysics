@@ -588,7 +588,7 @@ typedef enum{
  ,SHIFT_SkNoBound=1 ///<Shifting is applied to fluid particles except those that interact with all boundaries.
  ,SHIFT_SkNoFixed=2 ///<Shifting is applied to fluid particles except those that interact with fixed boundaries.
  ,SHIFT_SkFull=3    ///<Shifting is applied to all fluid particles.
- ,SHIFT_RicFS=4     ///<Advanced shifting for free-surface detection. //<vs_advshift>
+ ,SHIFT_AdvFS=4     ///<Advanced shifting for free-surface detection. //<vs_advshift>
 }TpShifting; 
 
 ///Structure with main SPH constants and configurations.

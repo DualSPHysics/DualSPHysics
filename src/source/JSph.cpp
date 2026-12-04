@@ -731,7 +731,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   xlist=xlist+" ShiftCoef ShiftTFS";                       //-Old shifting.
   xlist=xlist+" ShiftAdvCoef ShiftAdvALE ShiftAdvNCPress"; //-Old shifting. //<vs_advshift>
   xlist=xlist+" Shifting ShiftSkMode ShiftSkCoef ShiftSkTFS";
-  xlist=xlist+" ShiftRicCoef ShiftRicALE ShiftRicNCPress"; //<vs_advshift>
+  xlist=xlist+" ShiftAdvCoef ShiftAdvALE ShiftAdvNCPress"; //<vs_advshift>
   xlist=xlist+" RigidAlgorithm FtIgnoreRadius FtPause";
   xlist=xlist+" CoefDtMin DtIni DtMin DtFixed DtFixedFile DtAllParticles";
   xlist=xlist+" TimeMax TimeOut TimeOutExtra";
@@ -887,7 +887,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
       if(xsh=="1"){ xsh="SK"; xskm="NOBC"; }
       if(xsh=="2"){ xsh="SK"; xskm="NOFX"; }
       if(xsh=="3"){ xsh="SK"; xskm="FULL"; }
-      if(xsh=="4")xsh="RIC";
+      if(xsh=="4")xsh="ADV";
       Log->PrintWarning("Numeric keys for the XML parameter <Shifting> are deprecated. Use the current keys instead.");
     }
     //-Shifting selection.
@@ -900,7 +900,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
       else if(!eparms.Exists("ShiftSkMode"))Run_Exceptioon("Shifting mode (ShiftSkMode parameter) for Skillen approach is missing.");
       else Run_Exceptioon("Shifting mode for Skillen approach is not valid.");
     }
-    else if(xsh=="RIC")shiftmode=SHIFT_RicFS;
+    else if(xsh=="ADV")shiftmode=SHIFT_AdvFS;
     else Run_ExceptioonFile("Shifting approach in <execution><parameters> is not valid.",FileXml);
 
     if(shiftmode!=SHIFT_None && shiftmode<=SHIFT_SkFull){
@@ -918,21 +918,10 @@ void JSph::LoadConfigParameters(const JXml* cxml){
       Shifting=new JSphShifting(Simulate2D,Dp,KernelH);
       Shifting->ConfigBasic(shiftmode,shiftcoef,shifttfs);
     }
-    if(shiftmode==SHIFT_RicFS){ //<vs_advshift_ini>
-      //-Check for mixed use of legacy and modern configuration modes.
-      if(xshold){
-        if(eparms.Exists("ShiftRicCoef"))Run_Exceptioon("Key parameter \'ShiftRicCoef\' is not valid in legacy shifting configuration.");
-        if(eparms.Exists("ShiftRicALE"))Run_Exceptioon("Key parameter \'ShiftRicALE\' is not valid in legacy shifting configuration.");
-        if(eparms.Exists("ShiftRicNCPress"))Run_Exceptioon("Key parameter \'ShiftRicNCPress\' is not valid in legacy shifting configuration.");
-      }
-      else{
-        if(eparms.Exists("ShiftAdvCoef"))Run_Exceptioon("Key parameter \'ShiftAdvCoef\' is not valid in modern shifting configuration.");
-        if(eparms.Exists("ShiftAdvALE"))Run_Exceptioon("Key parameter \'ShiftAdvALE\' is not valid in modern shifting configuration.");
-        if(eparms.Exists("ShiftAdvNCPress"))Run_Exceptioon("Key parameter \'ShiftAdvNCPress\' is not valid in modern shifting configuration.");
-      }
-      const float shiftcoef=eparms.GetValueFloat((xshold? "ShiftAdvCoef": "ShiftRicCoef"),true,-0.01f);
-      const bool  aleform  =eparms.GetValueBool((xshold? "ShiftAdvALE": "ShiftRicALE"),true,false);
-      const bool  ncpress  =eparms.GetValueBool((xshold? "ShiftAdvNCPress": "ShiftRicNCPress"),true,false);
+    if(shiftmode==SHIFT_AdvFS){ //<vs_advshift_ini>
+      const float shiftcoef=eparms.GetValueFloat("ShiftAdvCoef",true,-0.01f);
+      const bool  aleform  =eparms.GetValueBool("ShiftAdvALE",true,false);
+      const bool  ncpress  =eparms.GetValueBool("ShiftAdvNCPress",true,false);
       ShiftingAdv=new JSphShiftingAdv(Simulate2D,Dp,KernelH);
       ShiftingAdv->ConfigBasic(shiftcoef,aleform,ncpress);
     } //<vs_advshift_end>
@@ -1137,7 +1126,7 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
       case 1:  shiftmode=SHIFT_SkNoBound;  break;
       case 2:  shiftmode=SHIFT_SkNoFixed;  break;
       case 3:  shiftmode=SHIFT_SkFull;     break;
-      case 4:  shiftmode=SHIFT_RicFS;      break;
+      case 4:  shiftmode=SHIFT_AdvFS;      break;
       default: Run_Exceptioon("Shifting mode is not valid.");
     }
     //-Skillen shifting approach.
@@ -1147,10 +1136,10 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
       Shifting->ConfigBasic(shiftmode,cfg->ShiSkCoef,cfg->ShiSkTFS);
     }
     //-Ricci shifting approach. //<vs_advshift_ini>
-    if(shiftmode==SHIFT_RicFS){
+    if(shiftmode==SHIFT_AdvFS){
       delete Shifting; Shifting=NULL;
       if(!ShiftingAdv)ShiftingAdv=new JSphShiftingAdv(Simulate2D,Dp,KernelH);
-      ShiftingAdv->ConfigBasic(cfg->ShiRicCoef,cfg->ShiRicALE,cfg->ShiRicNCP);
+      ShiftingAdv->ConfigBasic(cfg->ShiAdvCoef,cfg->ShiAdvALE,cfg->ShiAdvNCP);
     } //<vs_advshift_end>
   }
 
