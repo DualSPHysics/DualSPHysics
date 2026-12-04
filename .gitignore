@@ -11,13 +11,16 @@ src/source/___*
 
 _out_MakePackage/
 
-## Ignores output of examples in 01_DamBreak.
+## Ignores examples except selected cases.
 examples/*
 
-!examples/main/01_DamBreak
-examples/main/01_DamBreak/*_out
-examples/01_DamBreak/*
-examples_vres/*
+## Benchmark examples.
+!examples/benchmarks/
+examples/benchmarks/*
+!examples/benchmarks/02_Dambreak/
+examples/benchmarks/02_Dambreak/*_out/
+
+## Ignores variable resolution examples.
 examples_vres/*
 
 ## Ignores other directories.
