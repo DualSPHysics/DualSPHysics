@@ -112,6 +112,12 @@ protected:
 protected:
   void Interaction_Forces_Fluid(TpInterStep interstep);//<vs_staggerfsi>
   void Interaction_Forces_Structure(TpInterStep interstep);//<vs_staggerfsi>
+  void Interaction_Forces_Structure_Fast(TpInterStep interstep,bool compute_dt); //-Fast structure-only interaction in staggered substeps. //<vs_staggerfsi>
+  double2* FsPosxyPre_g;  //-Compact GPU pre-step XY position buffer (size CaseNflexstruc). //<vs_staggerfsi>
+  double*  FsPoszPre_g;   //-Compact GPU pre-step Z position buffer (size CaseNflexstruc).  //<vs_staggerfsi>
+  float4*  FsVelrhoPre_g; //-Compact GPU pre-step vel/rho buffer (size CaseNflexstruc).     //<vs_staggerfsi>
+  unsigned FsPreSize_g;   //-Allocated capacity of Fs*Pre_g buffers.                        //<vs_staggerfsi>
+  void EnsureFsPreBuffers(unsigned npfs); //-Allocates/resizes compact FlexStruc pre-buffers. //<vs_staggerfsi>
 
   double ComputeStep_Stag(){return(TStep == STEP_Verlet ? ComputeStep_Ver_Stag() : ComputeStep_Sym_Stag());}//<vs_staggerfsi>
   double ComputeStep_Sym_Stag(); //<vs_staggerfsi>

@@ -115,6 +115,24 @@ void ComputeStepPosFlexStruc(unsigned npfs,const unsigned* flexstrucridp
     ,const double2* posxypre,const double* poszpre,const double2* movxy,const double* movz
     ,double2* posxy,double* posz,unsigned* dcell,typecode* code);
 bool FlexStrucStepIsValid(unsigned npb,const typecode* code);
+//<vs_staggerfsi_ini>
+//-Fast staggered-dt structure-only kernels (operate on CaseNflexstruc only; avoid full-Np copies/cell-divides).
+void ResetFlexStrucAce(unsigned npfs,const unsigned* flexstrucridp,float3* ace,float* flexstrucdt);
+void SaveFlexStrucPre(unsigned npfs,const unsigned* flexstrucridp
+    ,const double2* posxy,const double* posz,const float4* velrhop
+    ,double2* fs_posxypre,double* fs_poszpre,float4* fs_velrhoppre);
+void ComputeStepFlexStrucSymplecticPreFast(unsigned npfs,bool simulate2d,const unsigned* flexstrucridp
+    ,const double2* fs_posxypre,const double* fs_poszpre,const float4* fs_velrhoppre
+    ,const float3* ace,double dtm,tfloat3 gravity,tdouble3 posmin,float poscellsize
+    ,double2* posxy,double* posz,unsigned* dcell,typecode* code,float4* velrhop,float4* poscell);
+void ComputeStepFlexStrucSymplecticCorFast(unsigned npfs,bool simulate2d,const unsigned* flexstrucridp
+    ,const double2* fs_posxypre,const double* fs_poszpre,const float4* fs_velrhoppre
+    ,const float3* ace,double dtm,double dt,tfloat3 gravity,tdouble3 posmin,float poscellsize
+    ,double2* posxy,double* posz,unsigned* dcell,typecode* code,float4* velrhop,float4* poscell);
+void ComputeStepFlexStrucSemiImplicitEulerFast(unsigned npfs,bool simulate2d,const unsigned* flexstrucridp
+    ,const float3* ace,double dt,tfloat3 gravity,tdouble3 posmin,float poscellsize
+    ,double2* posxy,double* posz,unsigned* dcell,typecode* code,float4* velrhop,float4* poscell);
+//<vs_staggerfsi_end>
 
 }
 

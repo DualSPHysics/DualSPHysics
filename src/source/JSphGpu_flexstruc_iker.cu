@@ -630,7 +630,9 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
           const float ur=velrhop2.x*eij.x+velrhop2.y*eij.y+velrhop2.z*eij.z;
           const float beta=(ul==ur? 0: max(0.f,(ul-ur)/fabsf(ul-ur)));
           const float cs0p1=sqrt(youngmod*(1.f-poissratio)/(rho0p1*(1.f+poissratio)*(1.f-2.f*poissratio)));
-          const float gammaij=beta*cs0p1/velrhop1.w*(velrhop1.w+velrhop2.w)/2.f*(dvx*drx+dvy*dry+dvz*drz)/rr;
+          const float rho0p2=flexstrucdata[CODE_GetIbodyFlexStruc(code[p2])].rho0;
+          const float rhop2=rho0p2/cumath::Determinant3x3(defgradp2);
+          const float gammaij=beta*cs0p1/rhop1*(rhop1+rhop2)/2.0f*(dvx*drx+dvy*dry+dvz*drz)/rr;
           const float J=cumath::Determinant3x3(defgradp1);
           const tmatrix3f invtransF=cumath::TrasMatrix3x3(cumath::InverseMatrix3x3(defgradp1));
           const float s=J*gammaij;
@@ -751,6 +753,264 @@ bool FlexStrucStepIsValid(unsigned npb,const typecode* code){
   return true;
 }
 
+
+
+//<vs_staggerfsi_ini>
+//##############################################################################
+//# Fast staggered-dt kernels for FlexStruc sub-stepping (operate on npfs only).
+//##############################################################################
+//==============================================================================
+/// Zeroes ace[] and flexstrucdt[] for ONLY FlexStruc particles (avoids full-Np memset).
+//==============================================================================
+__global__ void KerResetFlexStrucAce(unsigned npfs,const unsigned* flexstrucridp,float3* ace,float* flexstrucdt)
+{
+  const unsigned pt=blockIdx.x*blockDim.x + threadIdx.x;
+  if(pt<npfs){
+    const unsigned p=flexstrucridp[pt]; //-Global particle index in sorted arrays.
+    ace[p]=make_float3(0.f,0.f,0.f);
+    flexstrucdt[pt]=0.f;
+  }
+}
+
+//==============================================================================
+/// Launches KerResetFlexStrucAce for CaseNflexstruc particles.
+//==============================================================================
+void ResetFlexStrucAce(unsigned npfs,const unsigned* flexstrucridp,float3* ace,float* flexstrucdt){
+  if(npfs){
+    dim3 sgrid=GetSimpleGridSize(npfs,SPHBSIZE);
+    KerResetFlexStrucAce <<<sgrid,SPHBSIZE>>> (npfs,flexstrucridp,ace,flexstrucdt);
+  }
+}
+
+//==============================================================================
+/// Compactly saves pre-step pos/velrho for ONLY FlexStruc particles into device pre-buffers.
+//==============================================================================
+__global__ void KerSaveFlexStrucPre(unsigned npfs,const unsigned* flexstrucridp
+    ,const double2* posxy,const double* posz,const float4* velrhop
+    ,double2* fs_posxypre,double* fs_poszpre,float4* fs_velrhoppre)
+{
+  const unsigned pt=blockIdx.x*blockDim.x + threadIdx.x;
+  if(pt<npfs){
+    const unsigned p=flexstrucridp[pt]; //-Global particle index.
+    fs_posxypre[pt]=posxy[p];
+    fs_poszpre[pt]=posz[p];
+    fs_velrhoppre[pt]=velrhop[p];
+  }
+}
+
+//==============================================================================
+/// Launches KerSaveFlexStrucPre for CaseNflexstruc particles.
+//==============================================================================
+void SaveFlexStrucPre(unsigned npfs,const unsigned* flexstrucridp
+    ,const double2* posxy,const double* posz,const float4* velrhop
+    ,double2* fs_posxypre,double* fs_poszpre,float4* fs_velrhoppre){
+  if(npfs){
+    dim3 sgrid=GetSimpleGridSize(npfs,SPHBSIZE);
+    KerSaveFlexStrucPre <<<sgrid,SPHBSIZE>>> (npfs,flexstrucridp,posxy,posz,velrhop,fs_posxypre,fs_poszpre,fs_velrhoppre);
+  }
+}
+
+//==============================================================================
+/// Fused Symplectic-Predictor + Pos/Dcell/Code + PosCell update for ONLY FlexStruc particles.
+/// Eliminates full-Np temporary mov/pre arrays and per-substep RunCellDivide().
+//==============================================================================
+__global__ void KerComputeStepFlexStrucSymplecticPreFast(unsigned npfs,bool simulate2d,const unsigned* flexstrucridp
+    ,const double2* fs_posxypre,const double* fs_poszpre,const float4* fs_velrhoppre
+    ,const float3* ace,double dtm,float3 gravity,double3 posmin,float poscellsize
+    ,double2* posxy,double* posz,unsigned* dcell,typecode* code,float4* velrhop,float4* poscell)
+{
+  const unsigned pt=blockIdx.x*blockDim.x + threadIdx.x;
+  if(pt<npfs){
+    const unsigned p=flexstrucridp[pt];
+    const typecode rcode=code[p];
+    if(CODE_IsFlexStrucFlex(rcode)){
+      const float4 rvelrhoppre=fs_velrhoppre[pt];
+      const float3 race=ace[p];
+      //-Computes total acceleration (zeroing Y in 2D).
+      const double ax=double(race.x)+gravity.x;
+      const double ay=(simulate2d? 0.0: double(race.y)+gravity.y);
+      const double az=double(race.z)+gravity.z;
+      //-Computes half-step predictor displacement.
+      const double dx=double(rvelrhoppre.x)*dtm;
+      const double dy=(simulate2d? 0.0: double(rvelrhoppre.y)*dtm);
+      const double dz=double(rvelrhoppre.z)*dtm;
+      //-Updates velocity while keeping boundary density velrhop[p].w unchanged.
+      velrhop[p]=make_float4(
+          float(double(rvelrhoppre.x) + ax*dtm),
+          (simulate2d? 0.f: float(double(rvelrhoppre.y) + ay*dtm)),
+          float(double(rvelrhoppre.z) + az*dtm),
+          velrhop[p].w);
+      //-Updates global position, Dcell, Code, and inline PosCell for valid particles.
+      const bool outrhop=CODE_IsOutRho(rcode);
+      if(outrhop || CODE_IsNormal(rcode)){
+        KerUpdatePos<false>(fs_posxypre[pt],fs_poszpre[pt],dx,dy,dz,outrhop,p,posxy,posz,dcell,code);
+        if(CODE_IsNormal(code[p])){
+          const double2 rxy=posxy[p];
+          const double rdx=rxy.x-posmin.x;
+          const double rdy=rxy.y-posmin.y;
+          const double rdz=posz[p]-posmin.z;
+          int cx=int(rdx/poscellsize); if(cx<0)cx=0; //-Clamps cell index to non-negative domain.
+          int cy=int(rdy/poscellsize); if(cy<0)cy=0;
+          int cz=int(rdz/poscellsize); if(cz<0)cz=0;
+          poscell[p]=make_float4(
+              float(rdx-(double(poscellsize)*cx)),
+              float(rdy-(double(poscellsize)*cy)),
+              float(rdz-(double(poscellsize)*cz)),
+              __uint_as_float(PSCEL_Code(cx,cy,cz)));
+        }
+      }
+    }
+  }
+}
+
+//==============================================================================
+/// Launches KerComputeStepFlexStrucSymplecticPreFast for CaseNflexstruc particles.
+//==============================================================================
+void ComputeStepFlexStrucSymplecticPreFast(unsigned npfs,bool simulate2d,const unsigned* flexstrucridp
+    ,const double2* fs_posxypre,const double* fs_poszpre,const float4* fs_velrhoppre
+    ,const float3* ace,double dtm,tfloat3 gravity,tdouble3 posmin,float poscellsize
+    ,double2* posxy,double* posz,unsigned* dcell,typecode* code,float4* velrhop,float4* poscell){
+  if(npfs){
+    dim3 sgrid=GetSimpleGridSize(npfs,SPHBSIZE);
+    KerComputeStepFlexStrucSymplecticPreFast <<<sgrid,SPHBSIZE>>> (npfs,simulate2d,flexstrucridp
+        ,fs_posxypre,fs_poszpre,fs_velrhoppre,ace,dtm,Float3(gravity),Double3(posmin),poscellsize
+        ,posxy,posz,dcell,code,velrhop,poscell);
+  }
+}
+
+//==============================================================================
+/// Fused Symplectic-Corrector + Pos/Dcell/Code + PosCell update for ONLY FlexStruc particles.
+/// Eliminates full-Np temporary mov/pre arrays and per-substep RunCellDivide().
+//==============================================================================
+__global__ void KerComputeStepFlexStrucSymplecticCorFast(unsigned npfs,bool simulate2d,const unsigned* flexstrucridp
+    ,const double2* fs_posxypre,const double* fs_poszpre,const float4* fs_velrhoppre
+    ,const float3* ace,double dtm,double dt,float3 gravity,double3 posmin,float poscellsize
+    ,double2* posxy,double* posz,unsigned* dcell,typecode* code,float4* velrhop,float4* poscell)
+{
+  const unsigned pt=blockIdx.x*blockDim.x + threadIdx.x;
+  if(pt<npfs){
+    const unsigned p=flexstrucridp[pt];
+    const typecode rcode=code[p];
+    if(CODE_IsFlexStrucFlex(rcode)){
+      const float4 rvelrhoppre=fs_velrhoppre[pt];
+      const float3 race=ace[p];
+      //-Computes total acceleration (zeroing Y in 2D).
+      const double ax=double(race.x)+gravity.x;
+      const double ay=(simulate2d? 0.0: double(race.y)+gravity.y);
+      const double az=double(race.z)+gravity.z;
+      //-Computes full-step corrector velocity while preserving velrhop[p].w.
+      const float4 rvelrhopnew=make_float4(
+          float(double(rvelrhoppre.x) + ax*dt),
+          (simulate2d? 0.f: float(double(rvelrhoppre.y) + ay*dt)),
+          float(double(rvelrhoppre.z) + az*dt),
+          velrhop[p].w);
+      //-Computes trapezoidal displacement over dt using dtm = 0.5*dt.
+      const double dx=(double(rvelrhoppre.x)+double(rvelrhopnew.x))*dtm;
+      const double dy=(simulate2d? 0.0: (double(rvelrhoppre.y)+double(rvelrhopnew.y))*dtm);
+      const double dz=(double(rvelrhoppre.z)+double(rvelrhopnew.z))*dtm;
+      velrhop[p]=rvelrhopnew;
+      //-Updates global position, Dcell, Code, and inline PosCell for valid particles.
+      const bool outrhop=CODE_IsOutRho(rcode);
+      if(outrhop || CODE_IsNormal(rcode)){
+        KerUpdatePos<false>(fs_posxypre[pt],fs_poszpre[pt],dx,dy,dz,outrhop,p,posxy,posz,dcell,code);
+        if(CODE_IsNormal(code[p])){
+          const double2 rxy=posxy[p];
+          const double rdx=rxy.x-posmin.x;
+          const double rdy=rxy.y-posmin.y;
+          const double rdz=posz[p]-posmin.z;
+          int cx=int(rdx/poscellsize); if(cx<0)cx=0; //-Clamps cell index to non-negative domain.
+          int cy=int(rdy/poscellsize); if(cy<0)cy=0;
+          int cz=int(rdz/poscellsize); if(cz<0)cz=0;
+          poscell[p]=make_float4(
+              float(rdx-(double(poscellsize)*cx)),
+              float(rdy-(double(poscellsize)*cy)),
+              float(rdz-(double(poscellsize)*cz)),
+              __uint_as_float(PSCEL_Code(cx,cy,cz)));
+        }
+      }
+    }
+  }
+}
+
+//==============================================================================
+/// Launches KerComputeStepFlexStrucSymplecticCorFast for CaseNflexstruc particles.
+//==============================================================================
+void ComputeStepFlexStrucSymplecticCorFast(unsigned npfs,bool simulate2d,const unsigned* flexstrucridp
+    ,const double2* fs_posxypre,const double* fs_poszpre,const float4* fs_velrhoppre
+    ,const float3* ace,double dtm,double dt,tfloat3 gravity,tdouble3 posmin,float poscellsize
+    ,double2* posxy,double* posz,unsigned* dcell,typecode* code,float4* velrhop,float4* poscell){
+  if(npfs){
+    dim3 sgrid=GetSimpleGridSize(npfs,SPHBSIZE);
+    KerComputeStepFlexStrucSymplecticCorFast <<<sgrid,SPHBSIZE>>> (npfs,simulate2d,flexstrucridp
+        ,fs_posxypre,fs_poszpre,fs_velrhoppre,ace,dtm,dt,Float3(gravity),Double3(posmin),poscellsize
+        ,posxy,posz,dcell,code,velrhop,poscell);
+  }
+}
+
+//==============================================================================
+/// Fused Semi-Implicit Euler + Pos/Dcell/Code + PosCell update for ONLY FlexStruc particles (used with Verlet).
+/// Updates velrhop[p].xyz in-place while preserving velrhop[p].w (avoids SwapPtrPart boundary flip-flop).
+//==============================================================================
+__global__ void KerComputeStepFlexStrucSemiImplicitEulerFast(unsigned npfs,bool simulate2d,const unsigned* flexstrucridp
+    ,const float3* ace,double dt,float3 gravity,double3 posmin,float poscellsize
+    ,double2* posxy,double* posz,unsigned* dcell,typecode* code,float4* velrhop,float4* poscell)
+{
+  const unsigned pt=blockIdx.x*blockDim.x + threadIdx.x;
+  if(pt<npfs){
+    const unsigned p=flexstrucridp[pt];
+    const typecode rcode=code[p];
+    if(CODE_IsFlexStrucFlex(rcode)){
+      const float4 rvelrhop=velrhop[p];
+      const float3 race=ace[p];
+      //-Computes total acceleration (zeroing Y in 2D).
+      const double ax=double(race.x)+gravity.x;
+      const double ay=(simulate2d? 0.0: double(race.y)+gravity.y);
+      const double az=double(race.z)+gravity.z;
+      //-Semi-implicit Euler: updates velocity first, then advances position with new velocity.
+      const float vxnew=float(double(rvelrhop.x) + ax*dt);
+      const float vynew=(simulate2d? 0.f: float(double(rvelrhop.y) + ay*dt));
+      const float vznew=float(double(rvelrhop.z) + az*dt);
+      velrhop[p]=make_float4(vxnew,vynew,vznew,rvelrhop.w);
+      const double dx=double(vxnew)*dt;
+      const double dy=(simulate2d? 0.0: double(vynew)*dt);
+      const double dz=double(vznew)*dt;
+      //-Updates global position, Dcell, Code, and inline PosCell for valid particles.
+      const bool outrhop=CODE_IsOutRho(rcode);
+      if(outrhop || CODE_IsNormal(rcode)){
+        KerUpdatePos<false>(posxy[p],posz[p],dx,dy,dz,outrhop,p,posxy,posz,dcell,code);
+        if(CODE_IsNormal(code[p])){
+          const double2 rxy=posxy[p];
+          const double rdx=rxy.x-posmin.x;
+          const double rdy=rxy.y-posmin.y;
+          const double rdz=posz[p]-posmin.z;
+          int cx=int(rdx/poscellsize); if(cx<0)cx=0; //-Clamps cell index to non-negative domain.
+          int cy=int(rdy/poscellsize); if(cy<0)cy=0;
+          int cz=int(rdz/poscellsize); if(cz<0)cz=0;
+          poscell[p]=make_float4(
+              float(rdx-(double(poscellsize)*cx)),
+              float(rdy-(double(poscellsize)*cy)),
+              float(rdz-(double(poscellsize)*cz)),
+              __uint_as_float(PSCEL_Code(cx,cy,cz)));
+        }
+      }
+    }
+  }
+}
+
+//==============================================================================
+/// Launches KerComputeStepFlexStrucSemiImplicitEulerFast for CaseNflexstruc particles.
+//==============================================================================
+void ComputeStepFlexStrucSemiImplicitEulerFast(unsigned npfs,bool simulate2d,const unsigned* flexstrucridp
+    ,const float3* ace,double dt,tfloat3 gravity,tdouble3 posmin,float poscellsize
+    ,double2* posxy,double* posz,unsigned* dcell,typecode* code,float4* velrhop,float4* poscell){
+  if(npfs){
+    dim3 sgrid=GetSimpleGridSize(npfs,SPHBSIZE);
+    KerComputeStepFlexStrucSemiImplicitEulerFast <<<sgrid,SPHBSIZE>>> (npfs,simulate2d,flexstrucridp
+        ,ace,dt,Float3(gravity),Double3(posmin),poscellsize
+        ,posxy,posz,dcell,code,velrhop,poscell);
+  }
+}
+//<vs_staggerfsi_end>
 
 }
 

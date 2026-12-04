@@ -586,7 +586,9 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
           const float ul=velrhop1.x*eij.x+velrhop1.y*eij.y+velrhop1.z*eij.z,ur=velrhop[p2].x*eij.x+velrhop[p2].y*eij.y+velrhop[p2].z*eij.z;
           const float beta=(ul==ur? 0: max(0.f,(ul-ur)/fabs(ul-ur)));
           const float cs0p1=float(sqrt(youngmod*(1.0-poissratio)/(rho0p1*(1.0+poissratio)*(1.0-2.0*poissratio))));
-          const float gammaij=beta*cs0p1/velrhop1.w*(velrhop1.w+velrhop[p2].w)/2.0f*(dvx*drx+dvy*dry+dvz*drz)/sqrt(rr2);
+          const float rho0p2=flexstrucdata[CODE_GetIbodyFlexStruc(code[p2])].rho0;
+          const float rhop2=rho0p2/fmath::Determinant3x3(defgradp2);
+          const float gammaij=beta*cs0p1/rhop1*(rhop1+rhop2)/2.0f*(dvx*drx+dvy*dry+dvz*drz)/rr;
           const float J=fmath::Determinant3x3(defgradp1);
           const tmatrix3f invtransF=fmath::TrasMatrix3x3(fmath::InverseMatrix3x3(defgradp1));
           const tmatrix3f pij=invtransF*(J*gammaij);

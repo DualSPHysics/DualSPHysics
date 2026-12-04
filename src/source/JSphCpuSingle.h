@@ -144,6 +144,15 @@ protected:
 protected:
   void Interaction_Forces_Fluid(TpInterStep interstep);//<vs_staggerfsi>
   void Interaction_Forces_Structure(TpInterStep interstep);//<vs_staggerfsi>
+  void Interaction_Forces_Structure_Fast(TpInterStep interstep,bool compute_dt,bool update_fs_press); //-Fast structure-only interaction in staggered substeps. //<vs_staggerfsi>
+  tdouble3* FsPosPre_c;    //-Compact CPU pre-step position buffer (size CaseNflexstruc). //<vs_staggerfsi>
+  tfloat4*  FsVelrhoPre_c; //-Compact CPU pre-step vel/rho buffer (size CaseNflexstruc).  //<vs_staggerfsi>
+  unsigned  FsPreSize_c;   //-Allocated capacity of Fs*Pre_c buffers.                     //<vs_staggerfsi>
+  void EnsureFsPreBuffers(unsigned npfs); //-Allocates/resizes compact CPU FlexStruc pre-buffers. //<vs_staggerfsi>
+  void SaveFlexStrucPre();                //-Saves pre-step pos/velrho for CaseNflexstruc only.   //<vs_staggerfsi>
+  void ComputeStepFlexStrucSemiImplicitEulerFast(double dt);         //-In-place Semi-Implicit Euler for FlexStruc (Verlet). //<vs_staggerfsi>
+  void ComputeStepFlexStrucSymplecticPreFast(double dtm);            //-Fast Symplectic-Predictor for FlexStruc only.        //<vs_staggerfsi>
+  void ComputeStepFlexStrucSymplecticCorFast(double dtm,double dt);  //-Fast Symplectic-Corrector for FlexStruc only.        //<vs_staggerfsi>
 
   double ComputeStep_Stag(){ return(TStep==STEP_Verlet? ComputeStep_Ver_Stag(): ComputeStep_Sym_Stag());}//<vs_staggerfsi>
   double ComputeStep_Ver_Stag();//<vs_staggerfsi>

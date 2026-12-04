@@ -24,6 +24,7 @@
 #include "JPartsLoad4.h"
 #include "Functions.h"
 #include "FunctionsMath.h"
+#include "FunSphEos.h" //<vs_staggerfsi>
 #include "JXml.h"
 #include "JDsMotion.h"
 #include "JDsViscoInput.h"
@@ -61,6 +62,9 @@ using namespace std;
 JSphCpuSingle::JSphCpuSingle():JSphCpu(false){
   ClassName="JSphCpuSingle";
   CellDivSingle=NULL;
+#ifndef DISABLE_STAGGERFSI //<vs_staggerfsi_ini>
+  FsPosPre_c=NULL; FsVelrhoPre_c=NULL; FsPreSize_c=0; //-Compact CPU pre-step buffers for FlexStruc sub-stepping.
+#endif //<vs_staggerfsi_end>
 }
 
 //==============================================================================
@@ -69,6 +73,12 @@ JSphCpuSingle::JSphCpuSingle():JSphCpu(false){
 JSphCpuSingle::~JSphCpuSingle(){
   DestructorActive=true;
   delete CellDivSingle; CellDivSingle=NULL;
+#ifndef DISABLE_STAGGERFSI //<vs_staggerfsi_ini>
+  //-Frees compact CPU pre-step buffers for FlexStruc sub-stepping.
+  delete[] FsPosPre_c; FsPosPre_c=NULL;
+  delete[] FsVelrhoPre_c; FsVelrhoPre_c=NULL;
+  FsPreSize_c=0;
+#endif //<vs_staggerfsi_end>
 }
 
 //==============================================================================
@@ -79,6 +89,9 @@ llong JSphCpuSingle::GetAllocMemoryCpu()const{
   llong s=JSphCpu::GetAllocMemoryCpu();
   //-Allocated in other objects.
   if(CellDivSingle)s+=CellDivSingle->GetAllocMemory();
+#ifndef DISABLE_STAGGERFSI //<vs_staggerfsi_ini>
+  s+=llong(FsPreSize_c)*(sizeof(tdouble3)+sizeof(tfloat4)); //-Compact CPU FlexStruc pre-step buffers.
+#endif //<vs_staggerfsi_end>
   return(s);
 }
 
@@ -1596,6 +1609,207 @@ void JSphCpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
   Timersc->TmStop(TMC_CfForces);
 }
 
+//<vs_staggerfsi_ini>
+//==============================================================================
+/// Ensures compact CPU pre-step buffers for ONLY CaseNflexstruc particles.
+//==============================================================================
+void JSphCpuSingle::EnsureFsPreBuffers(unsigned npfs){
+  if(npfs>FsPreSize_c){
+    delete[] FsPosPre_c;    FsPosPre_c=NULL;
+    delete[] FsVelrhoPre_c; FsVelrhoPre_c=NULL;
+    FsPosPre_c=new tdouble3[npfs];
+    FsVelrhoPre_c=new tfloat4[npfs];
+    FsPreSize_c=npfs;
+  }
+}
+
+//==============================================================================
+/// Compactly saves pre-step pos/velrho for ONLY CaseNflexstruc particles.
+//==============================================================================
+void JSphCpuSingle::SaveFlexStrucPre(){
+  const int nflex=int(CaseNflexstruc);
+  const tdouble3* posc=Pos_c->cptr();
+  const tfloat4* velrhoc=Velrho_c->cptr();
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
+  #endif
+  for(int pt=0;pt<nflex;pt++){
+    const unsigned p=FlexStrucRidpc[pt]; //-Global particle index.
+    FsPosPre_c[pt]=posc[p];
+    FsVelrhoPre_c[pt]=velrhoc[p];
+  }
+}
+
+//==============================================================================
+/// Fast structure-only interaction inside CPU staggered substep loop.
+/// Zeroes ONLY CaseNflexstruc Ace_c entries and optionally refreshes their Press_c (for mDBC).
+//==============================================================================
+void JSphCpuSingle::Interaction_Forces_Structure_Fast(TpInterStep interstep,bool compute_dt,bool update_fs_press){
+  Timersc->TmStart(TMC_CfForces);
+  if(FlexStruc && CaseNflexstruc){
+    Timersc->TmStart(TMC_SuFlexStruc);
+    const int nflex=int(CaseNflexstruc);
+    tfloat3* acec=Ace_c->ptr();
+    //-Zeroes Ace_c (and refreshes Press_c after mDBC density update) only for FlexStruc particles.
+    if(update_fs_press){
+      float* pressc=Press_c->ptr();
+      const tfloat4* velrhoc=Velrho_c->cptr();
+      #ifdef OMP_USE
+        #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTELIGHT)
+      #endif
+      for(int pt=0;pt<nflex;pt++){
+        const unsigned p=FlexStrucRidpc[pt];
+        acec[p]=TFloat3(0);
+        pressc[p]=fsph::ComputePress(velrhoc[p].w,CSP);
+      }
+    }
+    else{
+      #ifdef OMP_USE
+        #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTELIGHT)
+      #endif
+      for(int pt=0;pt<nflex;pt++){
+        acec[FlexStrucRidpc[pt]]=TFloat3(0);
+      }
+    }
+    //-Updates FlexStrucDtMax only on the final substep (needed for next fluid step).
+    if(compute_dt){
+      FlexStrucDtMax=0;
+      Interaction_ForcesFlexStruc(FlexStrucDtMax);
+    }
+    else{
+      float dtfs_tmp=0;
+      Interaction_ForcesFlexStruc(dtfs_tmp);
+    }
+    Timersc->TmStop(TMC_SuFlexStruc);
+  }
+  InterNum++;
+  Timersc->TmStop(TMC_CfForces);
+}
+
+//==============================================================================
+/// Fast in-place Semi-Implicit Euler update for ONLY CaseNflexstruc particles (Verlet).
+/// Updates velrhoc[p1].xyz in-place while preserving velrhoc[p1].w (avoids SwapPtrPart).
+//==============================================================================
+void JSphCpuSingle::ComputeStepFlexStrucSemiImplicitEulerFast(double dt){
+  const tdouble3 gravity=ToTDouble3(Gravity);
+  const int nflex=int(CaseNflexstruc);
+  const tfloat3* acec=Ace_c->cptr();
+  tfloat4* velrhoc=Velrho_c->ptr();
+  tdouble3* posc=Pos_c->ptr();
+  unsigned* dcellc=Dcell_c->ptr();
+  typecode* codec=Code_c->ptr();
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
+  #endif
+  for(int pt=0;pt<nflex;pt++){
+    const unsigned p1=FlexStrucRidpc[pt];
+    const typecode rcode=codec[p1];
+    if(CODE_IsFlexStrucFlex(rcode)){
+      const tfloat4 rvelrhop=velrhoc[p1];
+      const tfloat3 race=acec[p1];
+      //-Computes total acceleration (zeroing Y in 2D).
+      const double ax=double(race.x)+gravity.x;
+      const double ay=(Simulate2D? 0.0: double(race.y)+gravity.y);
+      const double az=double(race.z)+gravity.z;
+      //-Semi-implicit Euler: updates velocity first, then advances position with new velocity.
+      const tfloat4 rvelrhopnew=TFloat4(
+          float(double(rvelrhop.x) + ax*dt),
+          (Simulate2D? 0.f: float(double(rvelrhop.y) + ay*dt)),
+          float(double(rvelrhop.z) + az*dt),
+          rvelrhop.w);
+      const double dx=double(rvelrhopnew.x)*dt;
+      const double dy=(Simulate2D? 0.0: double(rvelrhopnew.y)*dt);
+      const double dz=double(rvelrhopnew.z)*dt;
+      velrhoc[p1]=rvelrhopnew;
+      //-Updates position, Dcell, and out-of-domain Code.
+      const bool outrhop=CODE_IsOutRho(rcode);
+      if(outrhop || CODE_IsNormal(rcode))UpdatePos(posc[p1],dx,dy,dz,outrhop,p1,posc,dcellc,codec);
+    }
+  }
+}
+
+//==============================================================================
+/// Fast Symplectic-Predictor update for ONLY CaseNflexstruc particles using compact pre buffers.
+//==============================================================================
+void JSphCpuSingle::ComputeStepFlexStrucSymplecticPreFast(double dtm){
+  const tdouble3 gravity=ToTDouble3(Gravity);
+  const int nflex=int(CaseNflexstruc);
+  const tfloat3* acec=Ace_c->cptr();
+  tfloat4* velrhoc=Velrho_c->ptr();
+  tdouble3* posc=Pos_c->ptr();
+  unsigned* dcellc=Dcell_c->ptr();
+  typecode* codec=Code_c->ptr();
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
+  #endif
+  for(int pt=0;pt<nflex;pt++){
+    const unsigned p1=FlexStrucRidpc[pt];
+    const typecode rcode=codec[p1];
+    if(CODE_IsFlexStrucFlex(rcode)){
+      const tfloat4 rvelrhoppre=FsVelrhoPre_c[pt];
+      const tfloat3 race=acec[p1];
+      //-Computes total acceleration (zeroing Y in 2D).
+      const double ax=double(race.x)+gravity.x;
+      const double ay=(Simulate2D? 0.0: double(race.y)+gravity.y);
+      const double az=double(race.z)+gravity.z;
+      //-Computes half-step predictor displacement.
+      const double dx=double(rvelrhoppre.x)*dtm;
+      const double dy=(Simulate2D? 0.0: double(rvelrhoppre.y)*dtm);
+      const double dz=double(rvelrhoppre.z)*dtm;
+      //-Updates velocity while preserving velrhoc[p1].w.
+      velrhoc[p1]=TFloat4(
+          float(double(rvelrhoppre.x) + ax*dtm),
+          (Simulate2D? 0.f: float(double(rvelrhoppre.y) + ay*dtm)),
+          float(double(rvelrhoppre.z) + az*dtm),
+          velrhoc[p1].w);
+      //-Updates position, Dcell, and out-of-domain Code from saved pre-step position.
+      const bool outrhop=CODE_IsOutRho(rcode);
+      if(outrhop || CODE_IsNormal(rcode))UpdatePos(FsPosPre_c[pt],dx,dy,dz,outrhop,p1,posc,dcellc,codec);
+    }
+  }
+}
+
+//==============================================================================
+/// Fast Symplectic-Corrector update for ONLY CaseNflexstruc particles using compact pre buffers.
+//==============================================================================
+void JSphCpuSingle::ComputeStepFlexStrucSymplecticCorFast(double dtm,double dt){
+  const tdouble3 gravity=ToTDouble3(Gravity);
+  const int nflex=int(CaseNflexstruc);
+  const tfloat3* acec=Ace_c->cptr();
+  tfloat4* velrhoc=Velrho_c->ptr();
+  tdouble3* posc=Pos_c->ptr();
+  unsigned* dcellc=Dcell_c->ptr();
+  typecode* codec=Code_c->ptr();
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
+  #endif
+  for(int pt=0;pt<nflex;pt++){
+    const unsigned p1=FlexStrucRidpc[pt];
+    const typecode rcode=codec[p1];
+    if(CODE_IsFlexStrucFlex(rcode)){
+      const tfloat4 rvelrhoppre=FsVelrhoPre_c[pt];
+      const tfloat3 race=acec[p1];
+      //-Computes total acceleration (zeroing Y in 2D).
+      const double ax=double(race.x)+gravity.x;
+      const double ay=(Simulate2D? 0.0: double(race.y)+gravity.y);
+      const double az=double(race.z)+gravity.z;
+      //-Computes full-step corrector velocity while preserving velrhoc[p1].w.
+      const float vxnew=float(double(rvelrhoppre.x) + ax*dt);
+      const float vynew=(Simulate2D? 0.f: float(double(rvelrhoppre.y) + ay*dt));
+      const float vznew=float(double(rvelrhoppre.z) + az*dt);
+      velrhoc[p1]=TFloat4(vxnew,vynew,vznew,velrhoc[p1].w);
+      //-Computes trapezoidal displacement over dt using dtm = 0.5*dt.
+      const double dx=(double(rvelrhoppre.x)+double(vxnew))*dtm;
+      const double dy=(Simulate2D? 0.0: (double(rvelrhoppre.y)+double(vynew))*dtm);
+      const double dz=(double(rvelrhoppre.z)+double(vznew))*dtm;
+      //-Updates position, Dcell, and out-of-domain Code from saved pre-step position.
+      const bool outrhop=CODE_IsOutRho(rcode);
+      if(outrhop || CODE_IsNormal(rcode))UpdatePos(FsPosPre_c[pt],dx,dy,dz,outrhop,p1,posc,dcellc,codec);
+    }
+  }
+}
+//<vs_staggerfsi_end>
+
 //==============================================================================
 /// Interaction for fluid particle force computation.
 /// Interaccion para el calculo de fuerzas de particulas de fluido.
@@ -1676,12 +1890,26 @@ double JSphCpuSingle::ComputeStep_Ver_Stag(){
   InterStep=INTERSTEP_Verlet;
   MdbcBoundCorrection(InterStep);        //-mDBC correction
   PreInteraction_Forces(InterStep);      //-Allocating temporary arrays.
-  Interaction_Forces(InterStep);         //-Interaction.
+  Interaction_Forces_Fluid(InterStep);   //-Interaction (fluid only).
   const double dt=DtVariable(true);      //-Calculate new dt.
   if(CaseNmoving)CalcMotion(dt);         //-Calculate motion for moving bodies.
   DemDtForce=dt;                         //-For DEM interaction.
   if(Shifting)RunShifting(dt);           //-Shifting.
   ComputeVerlet_Fluid(dt);               //-Update particles using Verlet.
+  //-Syncs updated DBC/mDBC1 boundary density from VelrhoM1_c to Velrho_c before BoundModx_c is freed (matches GPU KerComputeStepVerlet_Stag). //<vs_staggerfsi_ini>
+  {
+    const bool mdbc2x=(SlipModes>=BSLIP_TanVel0);
+    const byte* boundmodx=AC_CPTR(BoundModx_c);
+    tfloat4* velrhoc=Velrho_c->ptr();
+    const tfloat4* velrhom1c=VelrhoM1_c->cptr();
+    const int npb=int(Npb);
+    #ifdef OMP_USE
+      #pragma omp parallel for schedule (static) if(npb>OMP_LIMIT_COMPUTELIGHT)
+    #endif
+    for(int p=0;p<npb;p++){
+      if(!mdbc2x || boundmodx[p]<BCM_MDBC2_T0)velrhoc[p].w=velrhom1c[p].w;
+    }
+  }
   if(CaseNfloat)RunFloating(dt,false);   //-Control of floating bodies.
   if(ChronoObjectsFea)RunMotionFea(dt);  //-Updates particles of FEA elements //<vs_chronofea>
   PosInteraction_Forces();               //-Free memory used for interaction.
@@ -1695,26 +1923,40 @@ double JSphCpuSingle::ComputeStep_Ver_Stag(){
 
   //-Structure part
   //----------------------
-  for (int i = 0; i<nloop; i++)
-  {
-	  RunCellDivide(true);
-      if (FlexStruc)UpdateFlexStrucGeometry();        //-Update the geometric information for each flexible structure particle.
-	  MdbcBoundCorrection(INTERSTEP_Verlet);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
-	  PreInteraction_Forces(INTERSTEP_Verlet);        //-Allocating temporary arrays.
-	  Interaction_Forces_Structure(INTERSTEP_Verlet); //-Interaction.
-	  ComputeVerlet_Structure(dt_flex);               //-Update particles using Verlet.
-	  PosInteraction_Forces();                        //-Free memory used for interaction.      
-  }
-  if (dt_last>FLT_MIN)
-  {
-	  RunCellDivide(true);
-      if (FlexStruc)UpdateFlexStrucGeometry();        //-Update the geometric information for each flexible structure particle.
-	  MdbcBoundCorrection(INTERSTEP_Verlet);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
-	  PreInteraction_Forces(INTERSTEP_Verlet);        //-Allocating temporary arrays.
-	  Interaction_Forces_Structure(INTERSTEP_Verlet); //-Interaction.
-	  ComputeVerlet_Structure(dt_last);               //-Update particles using Verlet.
-	  PosInteraction_Forces();                        //-Free memory used for interaction.      
-  }
+  if(CaseNflexstruc && (nloop>0 || dt_last>FLT_MIN)){
+    RunCellDivide(true);        //-Single cell-divide for updated fluid positions before structure sub-stepping.
+    UpdateFlexStrucGeometry();  //-Initial deformation gradient & normal update for flexible structure.
+    Ace_c->Reserve();           //-Hoisted outside substep loop (avoids repeated array alloc/free).
+    Press_c->Reserve();
+    //-Precomputes Press_c[0..Np) once (fluid density stays frozen across structure substeps).
+    {
+      float* pressc=Press_c->ptr();
+      const tfloat4* velrhoc=Velrho_c->cptr();
+      const int n=int(Np);
+      #ifdef OMP_USE
+        #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTELIGHT)
+      #endif
+      for(int p=0;p<n;p++)pressc[p]=fsph::ComputePress(velrhoc[p].w,CSP);
+    }
+    const bool has_last=(dt_last>FLT_MIN);
+    const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
+    const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
+    for(int i=0;i<total_subs;i++){
+      const double dt_sub=(i<nloop? dt_flex: dt_last);
+      const bool is_last_sub=(i==total_subs-1);
+      if(use_mdbc)MdbcBoundCorrection(INTERSTEP_Verlet);                        //-mDBC ghost correction when active.
+      Interaction_Forces_Structure_Fast(INTERSTEP_Verlet,is_last_sub,use_mdbc); //-Structure forces (updates FlexStrucDtMax on last substep only).
+      if(BoundModx_c)BoundModx_c->Free();                                       //-Releases temporary arrays reserved by MdbcBoundCorrection().
+      if(TangenVel_c)TangenVel_c->Free();
+      ComputeStepFlexStrucSemiImplicitEulerFast(dt_sub);                        //-In-place Semi-Implicit Euler update for CaseNflexstruc only.
+      if(!is_last_sub)UpdateFlexStrucGeometry();                                //-Refreshes deformation gradient & normals for next substep.
+    }
+    Ace_c->Free();
+    Press_c->Free();
+    if(!FlexStrucStepIsValid(Npb,Code_c->cptr())) //-Single post-loop validity check for flexible structure particles.
+      Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");
+    BoundChanged=true;
+  } 
   return(dt);
 }
 
@@ -1769,42 +2011,51 @@ double JSphCpuSingle::ComputeStep_Sym_Stag(){
 
   //-Structure part
   //----------------------
-  for (int i = 0; i < nloop; i++)
-  {
+  if(CaseNflexstruc && (nloop>0 || dt_last>FLT_MIN)){
+    RunCellDivide(true);                //-Single cell-divide for updated fluid positions before structure sub-stepping.
+    UpdateFlexStrucGeometry();          //-Initial deformation gradient & normal update for flexible structure.
+    EnsureFsPreBuffers(CaseNflexstruc); //-Ensures compact pre-step buffers sized to CaseNflexstruc only.
+    Ace_c->Reserve();                   //-Hoisted outside substep loop (avoids repeated array alloc/free).
+    Press_c->Reserve();
+    //-Precomputes Press_c[0..Np) once (fluid density stays frozen across structure substeps).
+    {
+      float* pressc=Press_c->ptr();
+      const tfloat4* velrhoc=Velrho_c->cptr();
+      const int n=int(Np);
+      #ifdef OMP_USE
+        #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTELIGHT)
+      #endif
+      for(int p=0;p<n;p++)pressc[p]=fsph::ComputePress(velrhoc[p].w,CSP);
+    }
+    const bool has_last=(dt_last>FLT_MIN);
+    const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
+    const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
+    for(int i=0;i<total_subs;i++){
+      const double dt_sub=(i<nloop? dt_flex: dt_last);
+      const double dtm_sub=dt_sub*0.5;
+      const bool is_last_sub=(i==total_subs-1);
+      SaveFlexStrucPre(); //-Saves pre-step pos/velrho only for flexible structure particles.
       //-Predictor
-      RunCellDivide(true);
-      MdbcBoundCorrection(INTERSTEP_SymPredictor);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
-      PreInteraction_Forces(INTERSTEP_SymPredictor);         //-Allocating temporary arrays.
-      Interaction_Forces_Structure(INTERSTEP_SymPredictor);  //-Interaction.
-      ComputeSymplecticPre_Structure(dt_flex);               //-Apply Symplectic-Predictor to particles (periodic particles become invalid).
-      PosInteraction_Forces();                               //-Free memory used for interaction.
+      if(use_mdbc)MdbcBoundCorrection(INTERSTEP_SymPredictor);                  //-mDBC correction before predictor forces.
+      Interaction_Forces_Structure_Fast(INTERSTEP_SymPredictor,false,use_mdbc); //-Structure predictor force evaluation.
+      if(BoundModx_c)BoundModx_c->Free();                                       //-Releases temporary arrays reserved by MdbcBoundCorrection().
+      if(TangenVel_c)TangenVel_c->Free();
+      ComputeStepFlexStrucSymplecticPreFast(dtm_sub);                           //-Symplectic-Predictor for CaseNflexstruc particles only.
+      UpdateFlexStrucGeometry();                                                //-Updates deformation gradient & normals at mid-step for corrector.
       //-Corrector
-      RunCellDivide(true);
-      if (FlexStruc)UpdateFlexStrucGeometry();               //-Update the geometric information for each flexible structure particle.
-      MdbcBoundCorrection(INTERSTEP_SymCorrector);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
-      PreInteraction_Forces(INTERSTEP_SymCorrector);         //-Allocating temporary arrays.
-      Interaction_Forces_Structure(INTERSTEP_SymCorrector);  //-Interaction.
-      ComputeSymplecticCorr_Structure(dt_flex);              //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
-      PosInteraction_Forces();                               //-Free memory used for interaction.      
-  }
-  if (dt_last > FLT_MIN)
-  {
-      //-Predictor
-      RunCellDivide(true);
-      MdbcBoundCorrection(INTERSTEP_SymPredictor);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
-      PreInteraction_Forces(INTERSTEP_SymPredictor);         //-Allocating temporary arrays.
-      Interaction_Forces_Structure(INTERSTEP_SymPredictor);  //-Interaction.
-      ComputeSymplecticPre_Structure(dt_last);               //-Apply Symplectic-Predictor to particles (periodic particles become invalid).
-      PosInteraction_Forces();                               //-Free memory used for interaction.
-      //-Corrector
-      RunCellDivide(true);
-      if(FlexStruc)UpdateFlexStrucGeometry();                //-Update the geometric information for each flexible structure particle.
-      MdbcBoundCorrection(INTERSTEP_SymCorrector);  //-mDBC correction of the structure particles in each sub-step. //<vs_staggerfsi>
-      PreInteraction_Forces(INTERSTEP_SymCorrector);         //-Allocating temporary arrays.
-      Interaction_Forces_Structure(INTERSTEP_SymCorrector);  //-Interaction.
-      ComputeSymplecticCorr_Structure(dt_last);              //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
-      PosInteraction_Forces();                               //-Free memory used for interaction.      
-  }
+      if(use_mdbc)MdbcBoundCorrection(INTERSTEP_SymCorrector);                        //-mDBC correction before corrector forces.
+      Interaction_Forces_Structure_Fast(INTERSTEP_SymCorrector,is_last_sub,use_mdbc); //-Structure corrector forces (updates FlexStrucDtMax on last substep only).
+      if(BoundModx_c)BoundModx_c->Free();                                             //-Releases temporary arrays reserved by MdbcBoundCorrection().
+      if(TangenVel_c)TangenVel_c->Free();
+      ComputeStepFlexStrucSymplecticCorFast(dtm_sub,dt_sub);                          //-Symplectic-Corrector for CaseNflexstruc particles only.
+      if(!is_last_sub)UpdateFlexStrucGeometry();                                      //-Updates geometry after corrector for next substep predictor.
+    }
+    Ace_c->Free();
+    Press_c->Free();
+    if(!FlexStrucStepIsValid(Npb,Code_c->cptr())) //-Single post-loop validity check for flexible structure particles.
+      Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");
+    BoundChanged=true;
+  } 
 
   return(dt);
 }
