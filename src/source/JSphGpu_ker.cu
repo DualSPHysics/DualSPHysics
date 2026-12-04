@@ -629,7 +629,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         const typecode cod=code[p2];
         ftp2=CODE_IsFloating(cod);
         if(ftp2)massp2=ftomassp[CODE_GetTypeValue(cod)];
-        if(ftp2 && shift && shiftmode==SHIFT_NoBound)shiftposfsp1.x=FLT_MAX; //-Cancels shifting with floating bodies. | Con floatings anula shifting.
+        if(ftp2 && shift && shiftmode==SHIFT_SkNoBound)shiftposfsp1.x=FLT_MAX; //-Cancels shifting with floating bodies. | Con floatings anula shifting.
         compute=!(USE_FTEXTERNAL && ftp1 && (boundp2 || ftp2)); //-Deactivated when DEM or Chrono is used and is float-float or float-bound. | Se desactiva cuando se usa DEM o Chrono y es float-float o float-bound.
       }
       //-Changing the mass of boundary particle with boundmodx. //<vs_m2dbc_ini>
@@ -716,7 +716,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       //-Shifting correction.
       if(shift && shiftposfsp1.x!=FLT_MAX){
         const float massrho=massp2/velrhop2.w;
-        const bool noshift=(boundp2 && (shiftmode==SHIFT_NoBound || (shiftmode==SHIFT_NoFixed && CODE_IsFixed(code[p2]))));
+        const bool noshift=(boundp2 && (shiftmode==SHIFT_SkNoBound || (shiftmode==SHIFT_SkNoFixed && CODE_IsFixed(code[p2]))));
         shiftposfsp1.x=(noshift? FLT_MAX: shiftposfsp1.x+massrho*frx); //-Removes shifting for the boundaries. | Con boundary anula shifting.
         shiftposfsp1.y+=massrho*fry;
         shiftposfsp1.z+=massrho*frz;
@@ -1152,11 +1152,11 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity>
   void Interaction_Forces_shift(const StInterParmsg& t)
 {
   switch(t.shiftmode){
-    case SHIFT_None:     Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,false>(t);  break;
+    case SHIFT_None:       Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,false>(t);  break;
 #ifndef FAST_CUCOMPILE
-    case SHIFT_NoBound:  Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
-    case SHIFT_NoFixed:  Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
-    case SHIFT_Full:     Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
+    case SHIFT_SkNoBound:  Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
+    case SHIFT_SkNoFixed:  Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
+    case SHIFT_SkFull:     Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
 #endif
     default: throw "SHIFT option not included in the GPU compilation...";
   }

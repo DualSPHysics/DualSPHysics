@@ -8,7 +8,7 @@
 <!-- <_parameter... or changing the key value.                                 --> 
 <case>
     <execution>
-        <parameters comment="List of main parameters for DualSPHysics v6.0.26 or higher.">
+        <parameters comment="List of main parameters for DualSPHysics v6.0.30 or higher.">
             <parameter key="SavePosDouble" value="N" comment="Saves particle position using double precision: Y/N (default=N)" />
             <parameter key="SaveExtraParts" value="0-100:10" comment="Part interval or list for saving extra data for restart option (default=0)" />
             <parameter key="Boundary" value="DBC" comment="Boundary method: DBC, mDBC, MIX:MixBC (default=DBC)" />
@@ -21,15 +21,16 @@
             <parameter key="Visco" value="1e-6" comment="Viscosity value. Typically 0.01 for Artificial and 1e-6 m^2/s (water kinematic viscosity) for Laminar" />
             <parameter key="ViscoBoundFactor" value="1" comment="Multiply viscosity value with boundary (default=1)" />
             <parameter key="Turbulence" value="NO" comment="Turbulence model: NO:None, SPS:Sub-particle scale (default=NO)" />
-            <parameter key="DensityDT" value="FO" comment="Density Diffusion Term: NO:None, FO:Fourtakas (default=FO)" />
+            <parameter key="DensityDT" value="NO" comment="Density Diffusion Term: NO:None, FO:Fourtakas (default=NO)" />
             <parameter key="DensityDTvalue" value="0.1" comment="DDT value (default=0.1)" />
             <parameter key="DivCleanKp" value="0" comment="Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0)" />
-            <parameter key="Shifting" value="0" comment="Shifting mode 0:None, 1:Ignore bound, 2:Ignore fixed, 3:Full, 4:Full advanced (default=0)" />
-            <parameter key="ShiftCoef" value="-2" comment="Coefficient for standard shifting computation (default=-2)" />
-            <parameter key="ShiftTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
-            <parameter key="ShiftAdvCoef" value="-0.01" comment="Coefficient for advanced shifting computation (default=-0.01)" />
-            <parameter key="ShiftAdvALE" value="N" comment="ALE formulation for advanced shifting: Y/N (default=N)" />
-            <parameter key="ShiftAdvNCPress" value="N" comment="Non conservative pressure formulation for advanced shifting: Y/N (default=N)" />
+            <parameter key="Shifting" value="NO" comment="Shifting approach NO:None, SK:Skillen et al. 2013, RIC:Ricci et al. 2025 (default=NO)" />
+            <parameter key="ShiftSkMode" value="FULL" comment="Shifting mode: NOBC:Not applied near boundary, NOFX:Not applied near fixed boundary, 3:FULL (default=FULL)" />
+            <parameter key="ShiftSkCoef" value="-2" comment="Shifting coefficient (default=-2)" />
+            <parameter key="ShiftSkTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
+            <parameter key="ShiftRicCoef" value="-0.01" comment="Coefficient for advanced shifting computation (default=-0.01)" />
+            <parameter key="ShiftRicALE" value="N" comment="ALE formulation for advanced shifting Y/N (default=N)" />
+            <parameter key="ShiftRicNCPress" value="N" comment="Non conservative pressure formulation for advanced shifting Y/N (default=N)" />"
             <parameter key="RigidAlgorithm" value="SPH" comment="Rigid Algorithm: FREE:collision-free, SPH, DEM, CHR:Chrono collision (default=SPH)" />
             <parameter key="FtPause" value="0.0" comment="Time to freeze the floatings at simulation start (warmup) (default=0)" units_comment="seconds" />
             <parameter key="FtIgnoreRadius" value="N" comment="Ignores floating body radius with periodic conditions: Y/N (default=N)" />

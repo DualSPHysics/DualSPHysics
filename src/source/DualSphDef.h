@@ -584,11 +584,11 @@ typedef enum{
 
 ///Types of Shifting applied to fluid particles. 
 typedef enum{
-  SHIFT_None=0     ///<Shifting is not applied.
- ,SHIFT_NoBound=1  ///<Shifting is applied to fluid particles except those that interact with all boundaries.
- ,SHIFT_NoFixed=2  ///<Shifting is applied to fluid particles except those that interact with fixed boundaries.
- ,SHIFT_Full=3     ///<Shifting is applied to all fluid particles.
- ,SHIFT_FS=4       ///<Advanced shifting for free-surface detection. //<vs_advshift>
+  SHIFT_None=0      ///<Shifting is not applied.
+ ,SHIFT_SkNoBound=1 ///<Shifting is applied to fluid particles except those that interact with all boundaries.
+ ,SHIFT_SkNoFixed=2 ///<Shifting is applied to fluid particles except those that interact with fixed boundaries.
+ ,SHIFT_SkFull=3    ///<Shifting is applied to all fluid particles.
+ ,SHIFT_RicFS=4     ///<Advanced shifting for free-surface detection. //<vs_advshift>
 }TpShifting; 
 
 ///Structure with main SPH constants and configurations.
