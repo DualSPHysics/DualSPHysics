@@ -1,6 +1,6 @@
 
 
- <MEASURETOOL>  Copyright (c) 2025 by Dr Jose M. Dominguez
+ <MEASURETOOL>  Copyright (c) 2026 by Dr Jose M. Dominguez
  All rights reserved.
 
  MeasureTool is a free tool for DualSPHysics simulations.
@@ -31,8 +31,8 @@
  THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-MeasureTool v5.4.266.01 (09-04-2025)
-=====================================
+MeasureTool v6.0.02 (20-05-2026)
+=================================
 LoadDsphConfig> .../bin/windows/DsphConfig.xml
 Information about parameters of execution:
 
@@ -149,6 +149,7 @@ Information about parameters of execution:
     -elevation[:<float>]  Fluid elevation is calculated starting from kernel
          sum for each point x,y. The threshold value is 0.5 in 3D (0.4 in 2D)
          by default.
+    -elevationrel            Fluid elevation is calculated from bottom point
     -elevationoutput:<value> Output files with fluid elevation values
        time:          Values of elevation for each time (option by default)
        pos:           Values of elevation for each position (x,y)
@@ -180,6 +181,8 @@ Information about parameters of execution:
   Define output files format:
     -savevtk <file.vtk>   Generates VTK(polydata) file with the given
                           interpolation points
+    -savevtkmesh:<0/1>    Generates VTK as a triangle mesh instead of points
+
     -savecsv <file.csv>   Generates one CSV file with the time history
                           of the obtained values
     -savecsvpart:<0/1>    Generates CSV file per PART data instead of variable

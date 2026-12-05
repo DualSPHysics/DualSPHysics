@@ -1,6 +1,6 @@
 
 
- <PARTVTK>  Copyright (c) 2025 by Dr Jose M. Dominguez
+ <PARTVTK>  Copyright (c) 2026 by Dr Jose M. Dominguez
  All rights reserved.
 
  PartVTK is a free tool for DualSPHysics simulations.
@@ -31,8 +31,8 @@
  THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-PartVTK v5.4.266.01 (09-04-2025)
-=================================
+PartVTK v6.0.02 (20-05-2026)
+=============================
 LoadDsphConfig> .../bin/windows/DsphConfig.xml
 Information about parameters of execution:
 
