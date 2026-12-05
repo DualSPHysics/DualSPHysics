@@ -30,7 +30,7 @@
             <parameter key="ShiftSkTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
             <parameter key="ShiftAdvCoef" value="-0.01" comment="Coefficient for Advanced shifting computation (default=-0.01)" />
             <parameter key="ShiftAdvALE" value="N" comment="ALE formulation for Advanced shifting Y/N (default=N)" />
-            <parameter key="ShiftAdvNCPress" value="N" comment="Non conservative pressure formulation for Advanced shifting Y/N (default=N)" />"
+            <parameter key="ShiftAdvNCPress" value="N" comment="Non conservative pressure formulation for Advanced shifting Y/N (default=N)" />
             <parameter key="RigidAlgorithm" value="SPH" comment="Rigid Algorithm: FREE:collision-free, SPH, DEM, CHR:Chrono collision (default=SPH)" />
             <parameter key="FtPause" value="0.0" comment="Time to freeze the floatings at simulation start (warmup) (default=0)" units_comment="seconds" />
             <parameter key="FtIgnoreRadius" value="N" comment="Ignores floating body radius with periodic conditions: Y/N (default=N)" />
