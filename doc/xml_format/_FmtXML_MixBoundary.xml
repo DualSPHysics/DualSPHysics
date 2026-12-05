@@ -21,7 +21,7 @@
 </special>
 <parameters>
 	<!-- *** Boundary value="MIX" is required to apply mixed boundary conditions   *** -->
-	<parameter key="Boundary" value="DBC" comment="Boundary method: DBC, mDBC, MIX:MixBC (default=DBC)" />
+	<parameter key="Boundary" value="MIX" comment="Boundary method: DBC, mDBC, MIX:MixBC (default=DBC)" />
 	<parameter key="SlipMode" value="NS" comment="Slip mode for mDBC: NS:No-slip, FS:Free slip, V0:TanVel=0, M22:mDBC 2022 (default=NS)" />
 	<parameter key="NoPenetration" value="Y" comment="Activate No-Penetration option for mDBC: Y/N (default=N)" />
 </parameters>
