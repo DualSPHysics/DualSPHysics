@@ -124,7 +124,7 @@ void JWavePaddleSolitary::GetConfig(std::vector<std::string> &lines,bool full)co
     lines.push_back(string("WaveHeight....: ")+values[0]+" [m]");
     lines.push_back(string("WaveLength....: ")+values[1]+" [m]");
     lines.push_back(string("Celerity......: ")+values[2]+" [m/s]");
-    lines.push_back(string("DurationCoef..: ")+values[3]);
+    lines.push_back(string("DurationCoef..: ")+values[3]+" [1]");
     lines.push_back(string("GenerationTime: ")+values[4]+" [s]");
     lines.push_back(string("Stroke........: ")+values[5]+" [m]");
     lines.push_back(string("Amplitude.....: ")+values[6]+" [m]");

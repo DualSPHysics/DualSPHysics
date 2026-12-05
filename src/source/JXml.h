@@ -56,6 +56,7 @@
 //:# - Funcione GetAttributeVectorWord() para FlexStruc code. (06-03-2024)
 //:# - Nuevos metodos para llong y ullong. (07-05-2024)
 //:# - Nuevos metodos ReadElementOrAttribute*() y HasChildElements(). (12-06-2026)
+//:# - GetAttributeBool() soporta valores Y/N. (05-12-2026)
 //:#############################################################################
 
 /// \file JXml.h \brief Declares the class \ref JXml.

@@ -510,10 +510,10 @@ inline const char* GetNameBoundary(TpBoundary tboundary){
 typedef enum{ 
   BSLIP_None=0      ///<Undefined.
  ,BSLIP_DBCVel0=1   ///<DBC.
- ,BSLIP_OldVel0=2   ///<Old mDBC: DBC vel=0
- ,BSLIP_TanVel0=4   ///<mDBC2 tanvel=0.
- ,BSLIP_NoSlip=8    ///<mDBC2 No-slip.
- ,BSLIP_FreeSlip=16 ///<mDBC2 Free slip.
+ ,BSLIP_OldVel0=2   ///<Old mDBC 2022 - DBC vel=0 (SlipMode=M22).
+ ,BSLIP_TanVel0=4   ///<mDBC 2025 - tanvel=0 (SlipMode=V0).
+ ,BSLIP_NoSlip=8    ///<mDBC 2025 - No-slip (SlipMode=NS).
+ ,BSLIP_FreeSlip=16 ///<mDBC 2025 - Free slip (SlipMode=FS).
 }TpBSlipType;
 
 ///Returns the name of the slip boundary method in text format.
