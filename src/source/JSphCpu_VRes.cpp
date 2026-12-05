@@ -248,7 +248,7 @@ template<TpKernel tker,bool sim2d,TpVresOrder vrorder,TpVresMethod vrmethod>
 
         cond=(1.0/treshold)*scaleh;
       }else if (vrorder==VrOrder_1st){
-        if(vrmethod==VrMethod_Liu) scaleh = kernelh2;
+        if(vrmethod==VrMethod_Liu) scaleh = kernelh2*kernelh2;
         else scaleh=1.0;
 
         int P[m_dim]{0};

@@ -220,6 +220,14 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -domain_fixed:xmin:ymin:zmin:xmax:ymax:zmax    The domain is fixed\n");
   printf("     with the specified values\n");
   printf("\n");
+  //<vs_vrres_ini>
+  printf("  Variable resolution options:\n");
+  printf("    -vres                     Execution with variable resolution algorithm\n");
+  printf("    -vres_fast:<0/1>          Precision of variable resolution interpolation (0=double, 1=single)\n");
+  printf("    -vres_order:<uint>        Maximum order vres interpolation (0=0th, 1:1st, 2:2nd)\n");
+  printf("    -vres_threshold:<float>   Threshold for vres interpolation\n");
+  printf("\n");
+  //<vs_vrres_end>
   printf("  Output options:\n");
   printf("    -sv:[formats,...] Specifies the output formats.\n");
   printf("        none    No particles files are generated\n");
@@ -246,14 +254,6 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -svsteps:<0/1>  Saves a PART for each step (activates nortimes)\n");
   printf("    -nortimes:<0/1> Removes execution dependent values from bi4 files\n");
   printf("\n");
-  //<vs_vrres_ini>
-  printf("  Variable resolution options:\n");
-  printf("    -vres                     Execution with variable resolution algorithm\n");
-  printf("    -vres_fast:<0/1>          Precision of variable resolution interpolation (0=double, 1=single)\n");
-  printf("    -vres_order:<uint>        Maximum order vres interpolation (0=0th, 1:1st, 2:2nd)\n");
-  printf("    -vres_threshold:<float>   Threshold for vres interpolation\n");
-  printf("\n");
-  //<vs_vrres_end>
 
   printf("  Examples:\n");
   printf("    DualSPHysics case out_case -sv:binx,csv \n");
