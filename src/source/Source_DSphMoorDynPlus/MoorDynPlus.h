@@ -145,6 +145,7 @@ private:
   std::vector<IConnection*> GetConnections(const TpConnection type)const;
   void AddAttachedLines();
   void RHSmaster(const double X[],double Xd[],double t,double dt,bool icgen=false);
+  void UpdateOutputState(double t,double dt);
   double GetDynamicDtM(double time,double dtmax,bool icgen=false)const;
   double IntegrateTo(double* t0,double dt,bool icgen=false);
   void Rk2(double* t0,double dt,bool icgen=false);

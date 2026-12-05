@@ -7,6 +7,15 @@ All notable changes to MoorDynPlus are documented in this file.
 ## Changes since v2.3.0
 **MoorDynPlus v2.3.X - May 21, 2026 - Ivan Martinez Estevez**
 
+### [2.3.11] - 2026-12-05
+
+#### Improved
+- End-of-step refresh now synchronizes line and connection outputs without recalculating derivatives or checking break tension again.
+- Non-finite line-state errors now report the line, node, position, and velocity.
+
+#### Fixed
+- Connection time origins are initialized before fairlead updates, preventing non-finite fairlead states during initial-condition generation.
+
 ### [2.3.10] - 2026-06-02
 
 #### Added

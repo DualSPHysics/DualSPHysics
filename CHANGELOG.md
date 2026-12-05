@@ -6,6 +6,17 @@ Historical package-style release notes are kept separately in [RELEASE_NOTES.md]
 
 ## Changes since v6.0.0
 
+### [6.0.31] - 2026-12-05
+
+#### Fixed
+
+- MoorDynPlus: initializes the fairlead time origin, preventing non-finite fairlead states during initial-condition generation.
+- MoorDynPlus: refreshes line diagnostics and coupling forces at the end-of-step state without rechecking break tension.
+
+#### Improved
+
+- MoorDynPlus: non-finite line-state diagnostics now report the line, node, position, and velocity.
+
 ### [6.0.20] - 2026-06-19
 
 #### Added

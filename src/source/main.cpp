@@ -46,7 +46,7 @@ DualSPHysics is developed to deal with real-life engineering problems <a href="h
 \section compile_sec Project files
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
-\version 6.0.30
+\version 6.0.31
 \date 05-12-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
@@ -79,7 +79,7 @@ Please download source files and documentation from <a href="http://dual.sphysic
 using namespace std;
 #define TCSRC "J2612051247"
 
-JAppInfo AppInfo("DualSPHysics6","v6.0.30","05-12-2026",TCSRC);
+JAppInfo AppInfo("DualSPHysics6","v6.0.31","05-12-2026",TCSRC);
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================
