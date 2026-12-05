@@ -12,7 +12,7 @@
 		</useboxlimit>
 		<determlimit value="1e+3" comment="Use 1e-3 for first_order or 1e+3 for zeroth_order (default=1e+3)" />
 		<extrapolatemode value="1" comment="Calculation mode for rhop and velocity extrapolation from ghost nodes 1:fast-single, 2:single, 3:double (default=1)" />
-		<refillingrate value="10" comment="Advanced refilling rate to increase performance (default=10)" />
+		<refillingrate value="10" comment="Advanced refilling interval in solver steps for performance; 0 or 1: every step (default=10)" />
 		<inoutzone>
 			<refilling value="0" comment="Refilling mode. 0:Simple full, 1:Simple below zsurf, 2:Advanced for reverse flows (very slow) (default=1)" />
 			<inputtreatment value="0" comment="Treatment of fluid entering the zone. 0:No changes, 1:Convert fluid (necessary for outlet), 2:Remove fluid (recommended for inlet)" />
@@ -27,7 +27,7 @@
 			<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated value (default=0)">
 				<velocity v="2" comment="Uniform velocity" units_comment="m/s" />
 			</imposevelocity>
-			<imposerhop mode="2" comment="Outlet rhop 0:Imposed fixed value, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
+			<imposerhop mode="2" comment="Buffer density 0:Reference density, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
 		</inoutzone>
 		<inoutzone>
 			<refilling value="1" comment="Refilling mode. 0:Simple full, 1:Simple below zsurf, 2:Advanced for reverse flows (very slow) (default=1)" />
@@ -43,7 +43,7 @@
 			<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated value (default=0)">
 				<velocity v="-2" comment="Uniform velocity" units_comment="m/s" />
 			</imposevelocity>
-			<imposerhop mode="2" comment="Outlet rhop 0:Imposed fixed value, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
+			<imposerhop mode="2" comment="Buffer density 0:Reference density, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
 		</inoutzone>
 	</inout>
 </special>
@@ -151,6 +151,7 @@
 				</particles>
 			</zone3d>
 		</inoutzone>
+		<!-- Mutually exclusive mkfluid=2 alternatives follow: select one inoutzone, not all three. -->
 		<inoutzone>
 			<zone3d comment="Input zone for 3-D simulations">
 				<particles mkfluid="2" direction="custom">
@@ -254,6 +255,7 @@
 				</box>
 			</zone3d>
 		</inoutzone>
+		<!-- The circle definitions below are alternatives: select one of these zone definitions. -->
 		<inoutzone>
 			<zone3d comment="Input zone for 3-D simulations">
 				<circle>
@@ -354,20 +356,20 @@
 	</imposevelocity>
 <!------------------------------------------------------------------------------->
 <!-- Flow velocity [l/s, gal/s or gal/min] definition instead of velocity [m/s] -->
-<!-- Flow velocity [l/s, gal/s or gal/min] is suported by uniform fixed or uniform variable velocity when zsurf is fixed or undefined. -->
+<!-- Flow velocity [l/s, gal/s or gal/min] is supported by uniform fixed or uniform variable velocity when zsurf is fixed or undefined. -->
 	<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated velocity, 3:Interpolated velocity (default=0)">
-		<flowvelocity active="true" units="l/s" ratio="1.0" comment="Velocity values are read as flow (units=l/s, gal/s or gal/min) and ratio is used to compute particle volume (ratio*dp^3)." />
+		<flowvelocity active="true" units="l/s" ratio="1.0" comment="Velocity values are read as flow (units=l/s, gal/s or gal/min) and ratio is used to compute particle volume: ratio*dp^2 in 2-D and ratio*dp^3 in 3-D.." />
 		<velocity v="2" comment="Uniform velocity" units_comment="l/s" />
 	</imposevelocity>
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
 <!-- *** Rhop definitions *** -->
 <!-- Fixed Constant rhop -->
-	<imposerhop mode="0" comment="Outlet rhop 0:Imposed fixed value, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
+	<imposerhop mode="0" comment="Buffer density 0:Reference density, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
 <!-- Fixed Hydrostatic rhop -->
-	<imposerhop mode="1" comment="Outlet rhop 0:Imposed fixed value, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
+	<imposerhop mode="1" comment="Buffer density 0:Reference density, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
 <!-- Extrapolated rhop -->
-	<imposerhop mode="2" comment="Outlet rhop 0:Imposed fixed value, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
+	<imposerhop mode="2" comment="Buffer density 0:Reference density, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
 <!-- *** Zsurf definitions *** -->
@@ -394,13 +396,13 @@
 		<savevtk value="true" comment="Creates VTK files with Zsurf for each PART (default=false)" />
 		<remove value="false" comment="Removes particles above the Zsurf limit (default=false)" />
 		<zsurffile file="FileZsurf.csv" comment="Zsurf data (time;zsurf)"/>
-	</imposevelocity>
+	</imposezsurf>
 <!-- Zsurf calculated from fluid -->
 	<imposezsurf mode="2" comment="Inlet Z-surface 0:Imposed fixed value, 1:Imposed variable value, 2:Calculated from fluid domain (default=0)">
 		<savevtk value="true" comment="Creates VTK files with Zsurf for each PART (default=false)" />
 		<remove value="false" comment="Removes particles above the Zsurf limit (default=false)" />
 		<zsurf0 value="1.0" comment="Initial Z-surface value" units_comment="m" />
-		<zsurfmin value="0.8" comment="Minimum Z-surface to reduce the calculation area (default=minimun Z inlet)" units_comment="m" />
+		<zsurfmin value="0.8" comment="Minimum Z-surface to reduce the calculation area (default=minimum Z inlet)" units_comment="m" />
 		<zsurffit valuedp="0.5" comment="Reduction of calculated zsurf with explicit value (value) or according to dp (valuedp) (default vdp=0.5)" units_comment="m" />
 	</imposezsurf>
 <!---------------------------------------------------------------------------------->

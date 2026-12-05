@@ -97,7 +97,7 @@
 			<waveperiod value="9.5" comment="Peak Period" />
 			<gainstroke value="1" comment="Gain factor to amplify/reduce the paddle stroke (default=1)" />
 			<peakcoef value="3.3" comment="Peak enhancement coefficient for JONSWAP spectrum (default=3.3)" />
-			<waves value="3" comment="Number of waves to create irregular waves (default=50)" />
+			<waves value="50" comment="Number of discrete spectral components (default=50)" />
 			<randomseed value="2" comment="Random seed to initialize a pseudorandom number generator" />
 			<serieini value="0" autofit="true" comment="Initial time in irregular wave serie (default=0 and autofit=false)" />
 			<ramptime value="0" comment="Time of ramp (default=0)" />
@@ -131,7 +131,7 @@
 			<waveperiod value="9.5" comment="Peak Period" />
 			<gainstroke value="1" comment="Gain factor to amplify/reduce the paddle stroke (default=1)" />
 			<peakcoef value="3.3" comment="Peak enhancement coefficient for JONSWAP spectrum (default=3.3)" />
-			<waves value="3" comment="Number of waves to create irregular waves (default=50)" />
+			<waves value="50" comment="Number of discrete spectral components (default=50)" />
 			<randomseed value="2" comment="Random seed to initialize a pseudorandom number generator" />
 			<serieini value="0" autofit="true" comment="Initial time in irregular wave serie (default=0 and autofit=false)" />
 			<ramptime value="0" comment="Time of ramp (default=0)" />

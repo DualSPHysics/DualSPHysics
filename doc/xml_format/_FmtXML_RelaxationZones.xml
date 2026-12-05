@@ -40,7 +40,7 @@
 			<waveorder value="1" comment="Order wave generation 1:1st order, 2:2nd order (default=1)" />
 			<waveheight value="0.1" comment="Significant Wave Height" />
 			<waveperiod value="3" comment="Peak Period" />
-			<waves value="1024" comment="Number of waves to create irregular waves (default=50)" />
+			<waves value="1024" comment="Number of discrete spectral components (default=50)" />
 			<randomseed value="2" comment="Random seed to initialize a pseudorandom number generator" />
 			<depth value="0.7" comment="Water depth for wave generation" />
 			<swl value="0.7" comment="Still water level (free-surface)" />
@@ -139,7 +139,7 @@
 				<initialtime v="0" comment="Defines the initial time of mesh data (default=0)" />
 				<timeloop tbegin="10" tend="12" comment="Defines the loop by start and end time (default=0,0)" />
 				<setpos x="0" y="0" z="0" comment="Applies a position offset to the mesh data (default=0,0,0)" />
-				<setvelmul x="1" y="1" z="1" comment="Multiply fixed value to velocity data (default=1,1,1)" units_comment="m/s" />
+				<setvelmul x="1" y="1" z="1" comment="Multiply fixed value to velocity data (default=1,1,1)" />
 				<setveladd x="0" y="0" z="0" comment="Add fixed value to velocity data (default=0,0,0)" units_comment="m/s" />
 			</meshdata>
 			<coefdt value="1000" comment="Multiplies by dt value in the calculation (using 0 is not applied) (default=1000)" />
