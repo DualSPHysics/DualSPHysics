@@ -155,6 +155,7 @@ The XML templates are the closest local reference for the parser-supported input
 - [CHANGELOG.md](CHANGELOG.md) - latest development changelog.
 - [RELEASE_NOTES.md](RELEASE_NOTES.md) - historical package release notes.
 - [CONTRIBUTING.md](CONTRIBUTING.md) - contribution expectations for external and internal developers.
+- [TRADEMARK.md](TRADEMARK.md) - policy on the use of the DualSPHysics name and logo.
 - [Q&A forum](https://github.com/DualSPHysics/DualSPHysics/wiki) - forum for questions and discussions.
 - [Documentation](https://github.com/DualSPHysics/DualSPHysics/wiki) - online documentation.
 - [Project website](https://dual.sphysics.org/).
@@ -212,3 +213,5 @@ Additional publications are listed on the [project references page](https://dual
 Contributions are welcome when they are coordinated with the maintainers and documented with the corresponding code, XML and example updates. Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes.
 
 DualSPHysics is distributed under the [GNU Lesser General Public License v2.1](LICENSE).
+
+DualSPHysics™ is the trademark used to identify the DualSPHysics project and its official software releases. See [TRADEMARK.md](TRADEMARK.md) for the policy on the use of the DualSPHysics name and logo.
