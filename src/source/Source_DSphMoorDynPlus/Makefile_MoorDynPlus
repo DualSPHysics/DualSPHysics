@@ -16,12 +16,7 @@ LIBNAME=libdsphmoordynplus_64.a
 
 EXECS_DIRECTORY=../../../bin/linux
 LIBS_DIRECTORIES=-L./
-
-ifeq ($(GCC), 7)
-  LIBS=../../lib/linux_gcc7/$(LIBNAME)
-else
-  LIBS=../../lib/linux_gcc/$(LIBNAME)
-endif
+LIBS=../../lib/linux_gcc/$(LIBNAME)
 
 ifeq ($(USE_DEBUG), YES)
   CCFLAGS=-c -O0 -g -Wall -static -static-libgcc -std=c++0x -DLINUX

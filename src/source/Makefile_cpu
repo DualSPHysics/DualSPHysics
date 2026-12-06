@@ -9,19 +9,12 @@ ENABLE_CHRONO=ON
 ENABLE_MOORDYNPLUS=ON
 
 LIBS_DIRECTORIES=-L./
-ifeq ($(GCC), 7)
-  LIBS_DIRECTORIES:=$(LIBS_DIRECTORIES) -L../lib/linux_gcc7
-else
-  LIBS_DIRECTORIES:=$(LIBS_DIRECTORIES) -L../lib/linux_gcc
-endif
+LIBS_DIRECTORIES:=$(LIBS_DIRECTORIES) -L../lib/linux_gcc
 
 EXEC_BASE=DualSPHysics6.0
 EXEC_PLATFORM=linux64
 EXECNAME=$(EXEC_BASE)CPU_$(EXEC_PLATFORM)
 EXECS_DIRECTORY=../../bin/linux
-ifeq ($(GCC), 7)
-  EXECS_DIRECTORY=../../bin/linux/DSGcc7
-endif
 
 # -std=c++0x ---> Used to avoid errors for calls to enums
 ifeq ($(USE_DEBUG), YES)
