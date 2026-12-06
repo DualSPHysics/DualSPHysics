@@ -887,6 +887,28 @@ void MoorDynPlus::RHSmaster(const double X[],double Xd[],double t,double dt,bool
   }
 }
 
+//==============================================================================
+/// Refreshes output quantities at the integrated state without calculating derivatives.
+//==============================================================================
+void MoorDynPlus::UpdateOutputState(double t,double dt){
+  std::vector<IConnection*> connFairs=GetConnections(TpConnection::vessel);
+  for(unsigned l=0; l<FairCount; l++)connFairs[l]->UpdateFairlead(t);
+
+  std::vector<IConnection*> connConns=GetConnections(TpConnection::connect);
+  for(unsigned l=0; l<ConnCount; l++){
+    const double* x=X0+NStateVars*l;
+    connConns[l]->SetState(TDouble3(x[3],x[4],x[5]),TDouble3(x[0],x[1],x[2]),t);
+  }
+
+  for(unsigned l=0; l<LineCount; l++){
+    ILine* line=Lines[l];
+    if(!line->GetDisabled())
+      line->DoRHS(X0+line->GetIndex(),F1+line->GetIndex(),t,dt,false,false,false);
+  }
+
+  for(unsigned l=0; l<ConnectionCount; l++)Connections[l]->GetNetForceAndMass();
+}
+
 //==================================================================================
 ///Function to Configure the initial boundary conditions.
 /// Used by external software coupling
@@ -1097,8 +1119,7 @@ int MoorDynPlus::FairleadsCalc(const unsigned numFts,double*** rFairIn,double***
     }
     // loop through line integration time steps (integrate solution forward by dtC)
     dtMout=IntegrateTo(&t,dtC,false); // call RK2 time integrator with variable substeps
-    //-Refresh connection forces after line states and possible break events.
-    for(unsigned l=0; l<ConnectionCount; l++) Connections[l]->GetNetForceAndMass();
+    UpdateOutputState(t,dtMout);
     for(unsigned b=0; b<numFts; b++){
       // go through connections to get fairlead forces
       CheckBody(b);

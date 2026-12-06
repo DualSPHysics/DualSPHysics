@@ -92,6 +92,9 @@ void JRelaxZones::ReadXml_RelaxZone(bool wavereg,const JXml *sxml,TiXmlElement* 
   if(waveorder==1)wave2ndorder=false;
   else if(waveorder==2)wave2ndorder=true;
   else Run_Exceptioon("Wave order value is invalid.");
+  if(!wavereg && waveorder!=1)Run_Exceptioon(
+    "Only 1st order wave generation is not supported by RZ for irregular waves (<rzwaves_spectrum>).");
+  //-More details on 2nd order in JRelaxZoneSpectrum::InitBasic(...).
   double start=sxml->ReadElementDouble(ele,"start","value",true,0);
   double duration=sxml->ReadElementDouble(ele,"duration","value",true,0);
   double depth=sxml->ReadElementDouble(ele,"depth","value");

@@ -62,7 +62,7 @@ void IConnection::Reset() {
   UseMass=Disabled=UseVol=false;
   ZAuto=false;
 
-  TimeStep=0; NumExec=0;
+  TimeStep=T0=0; NumExec=0;
   ConM=0; ConV=0; ConCdA=0; ConCa=0;
   Ref=0; AttachCount=0; AttachCount=0;
 
@@ -97,7 +97,7 @@ std::string IConnection::GetXmlFormatConnect(){
 <!-- --------------------------------------------------------------------------- -->
 <moordynplus>
     <connects>
-        <connect conref="0" x="-50.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3">
+        <connect conref="0" x="-50.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3" />
         <connect conref="1" x="-60.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3">
             <coeffini cda="0.0" ca="0.0" comment="Optional hydrodynamic coefficients for dynamic connect nodes." units_comment="cda:m^2"/>
         </connect>

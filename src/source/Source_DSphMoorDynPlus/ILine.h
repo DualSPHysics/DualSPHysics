@@ -250,7 +250,7 @@ private:
   void ReadXml(JXml* sxml,const std::string& place,TiXmlElement* eleL
     ,const unsigned lineid,std::vector<IConnection*> connects,ILineBase* linedef=NULL);
   void AllocateMemoryVectors();
-  void CalculateMassMatrix();
+  void CalculateMassMatrix(bool calculateInverse=true);
   void CheckInputParameters();
   void CheckDtMRelationship();
   void ApplyPretensionLength();
@@ -294,7 +294,8 @@ public:
   std::vector<IConnection*> GetConnConnects(unsigned ref)const;
 
   void ScaleDrag(double scaler);
-  void DoRHS(const double* X,double* Xd,double time,double dt,bool icgen=false);
+  void DoRHS(const double* X,double* Xd,double time,double dt,bool icgen=false
+    ,bool checkBreakTension=true,bool updateDerivatives=true);
   void GetFASTtens(float* FairHTen,float* FairVTen,float* AnchHTen,float* AnchVTen);
   void GetAnchStuff(tdouble3 & fnet,tmatrix3d& mass);
   void GetFairStuff(tdouble3 & fnet,tmatrix3d& mass);

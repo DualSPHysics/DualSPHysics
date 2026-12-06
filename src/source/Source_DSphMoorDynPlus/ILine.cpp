@@ -1647,7 +1647,8 @@ void ILine::ComputeBendingForces(){
 //==============================================================================
 // This is the big function that updates the States
 //==============================================================================
-void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
+void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen
+  ,bool checkBreakTension,bool updateDerivatives) {
   std::string function="DoRHS";
 
   TimeStep=time;
@@ -1667,6 +1668,13 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
   }
   //-Checks for non-finite states
   if(!fmdp::IsFinite(R) || !fmdp::IsFinite(Rd)) {
+    for(unsigned i=0; i<=N; i++) {
+      if(!fmdp::IsFinite(R[i]) || !fmdp::IsFinite(Rd[i])) {
+        Run_Exceptioon(fun::PrintStr(
+          "A non-finite state was detected in the line %d at node %u (t=%gs): R=(%g,%g,%g), Rd=(%g,%g,%g)."
+          ,Idl,i,TimeStep,R[i].x,R[i].y,R[i].z,Rd[i].x,Rd[i].y,Rd[i].z));
+      }
+    }
     Run_Exceptioon(fun::PrintStr("A non-finite state was detected in the line %d (t=%gs).",Idl,TimeStep));
   }
 
@@ -1724,7 +1732,7 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
   }
 
   //-Calculate Mass matrix
-  CalculateMassMatrix();
+  CalculateMassMatrix(updateDerivatives);
 
   //-Calculate internal forces for each segment (tension and damping)
   for(unsigned i=0; i<N; i++) {
@@ -1736,7 +1744,11 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
   }
 
   //-Checks for line for breaking tension
-  CheckTension(icgen);
+  if(checkBreakTension) CheckTension(icgen);
+  else if(Broken && BrokenSeg<N) {
+    T[BrokenSeg]=TDouble3(0);
+    Td[BrokenSeg]=TDouble3(0);
+  }
 
   //-Calculate bending forces if needed
   if(UseBending)ComputeBendingForces();
@@ -1836,12 +1848,14 @@ void ILine::DoRHS(const double* X,double* Xd,double time,double dt,bool icgen) {
     }
   }
 
-  //-Loop through internal nodes and update their States
-  for(unsigned i=1; i<N; i++) {
-    const unsigned vidx=3*i-3;
-    const unsigned offset=3*N-3;
-    fmdp::UpdateStates(offset,X+vidx,Xd+vidx,S[i],Fnet[i]);
-    if(Debug)VisuProperties(i);
+  if(updateDerivatives) {
+    //-Loop through internal nodes and update their States
+    for(unsigned i=1; i<N; i++) {
+      const unsigned vidx=3*i-3;
+      const unsigned offset=3*N-3;
+      fmdp::UpdateStates(offset,X+vidx,Xd+vidx,S[i],Fnet[i]);
+      if(Debug)VisuProperties(i);
+    }
   }
 }
 
@@ -1937,7 +1951,7 @@ void ILine::BreakLine(unsigned node){
 //============================================================================================
 /// Store in M the mass of nodes
 //============================================================================================
-void ILine::CalculateMassMatrix() {
+void ILine::CalculateMassMatrix(bool calculateInverse) {
   // calculate mass matrix
   const double d2=D*D;
   for(unsigned i=0; i<=N; i++) {
@@ -1952,7 +1966,7 @@ void ILine::CalculateMassMatrix() {
     const tmatrix3d imat=TMatrix3d();//<identity 3x3
     const tmatrix3d qmat=fmath::ProductMatrix3x3(Q[i],Q[i]);
     M[i]=imat*m_i+((imat-qmat)*Can+qmat*Cat)*Env->GetRho_w()*v_i;
-    S[i]=fmath::InverseMatrix3x3(M[i]);// invert node mass matrix (written to S[i][3x3])
+    if(calculateInverse)S[i]=fmath::InverseMatrix3x3(M[i]);// invert node mass matrix (written to S[i][3x3])
   }
 }
 

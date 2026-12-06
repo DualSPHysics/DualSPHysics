@@ -65,7 +65,7 @@
 		<bufferbox>
 			<point x="-0.30" y="0" z="-0.51" />
 			<size x="1.5" y="0.0" z="1" />
-			<dpratio value="2.0" comment="Refinement ratio"/>
+			<dpratio v="2.0" comment="Refinement ratio"/>
 			<bufferbox>
 				<point x="-0.10" y="0" z="-0.250"/>
 				<size x="0.75" y="0.0" z="0.5" />

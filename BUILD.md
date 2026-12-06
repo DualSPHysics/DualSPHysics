@@ -31,7 +31,7 @@ The Visual Studio project currently refers to `CUDA_PATH_V12_8`. If another comp
 - GCC/G++ with OpenMP support.
 - CMake 3.18 or newer for the CMake route, or GNU Make for the Makefile route.
 - NVIDIA CUDA Toolkit for GPU builds.
-- Chrono libraries when `ENABLE_CHRONO=ON`. This checkout expects Linux libraries under `src/lib/linux_gcc` or `src/lib/linux_gcc7`, depending on the selected Makefile/CMake path.
+- Chrono libraries when `ENABLE_CHRONO=ON`. This checkout expects Linux libraries under `src/lib/linux_gcc`.
 
 ## Optional modules
 

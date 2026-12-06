@@ -46,8 +46,8 @@ DualSPHysics is developed to deal with real-life engineering problems <a href="h
 \section compile_sec Project files
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
-\version 6.0.30
-\date 04-12-2026
+\version 6.0.32
+\date 05-12-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
 
@@ -77,9 +77,9 @@ Please download source files and documentation from <a href="http://dual.sphysic
 #pragma warning(disable : 4996) //Cancels sprintf() deprecated.
 
 using namespace std;
-#define TCSRC "J2612042114"
+#define TCSRC "J2612061002" //-Time code of source files (JYYMMDDHHMM).
 
-JAppInfo AppInfo("DualSPHysics6","v6.0.30","04-12-2026",TCSRC);
+JAppInfo AppInfo("DualSPHysics6","v6.0.32","06-12-2026",TCSRC);
 //JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================

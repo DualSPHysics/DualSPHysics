@@ -124,6 +124,7 @@ public:
   tdouble3 GetPositions()const {return R;}  ///<Return a TDouble3 with th positions of connection
   void SetPositions(const tdouble3& pos) {  R=pos;} ///<Stores the new positions [X Y Z]
   void SetVelocity(const tdouble3& vel) { Rd=vel; } ///<Stores the new velocity.
+  void SetState(const tdouble3& pos,const tdouble3& vel,double time) { R=pos; Rd=vel; TimeStep=time; }
   void SetVesselState(const tdouble3& pos,const tdouble3& vel,double t0){ R_ves=pos; Rd_ves=vel; T0=t0; } ///<Stores prescribed fairlead state.
   void SetRestartState(bool disabled,const tdouble3& pos,const tdouble3& vel,const tdouble3& fnet,const tdouble3& rhs,const tdouble3& rves,const tdouble3& rdves,double t0,double timestep);
   void ResetTension(){Fnet=TDouble3(0);}    ///<Restores the tension for the IConnection when it is disabled; 

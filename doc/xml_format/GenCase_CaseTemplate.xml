@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<case app="GenCase v6.0.06 (25-09-2026)" date="25-09-2026 09:16:34">
-    <casedef requiredversion="v6.0.06">
+<case app="GenCase v6.0.10 (05-12-2026)" date="05-12-2026 03:06:15">
+    <casedef requiredversion="v6.0.10">
         <constantsdef>
-            <lattice bound="2" fluid="1" comment="Type of lattice to create the initial particles (default=1)" />
             <gravity x="0" y="0" z="-9.81" comment="Gravitational acceleration" units_comment="m/s^2" />
             <rhop0 value="1000" comment="Reference density of the fluid" units_comment="kg/m^3" />
             <rhopgradient value="2" comment="Initial density gradient 1:Rhop0, 2:Water column, 3:Max. water height (default=2)" />
@@ -191,6 +190,32 @@
                         <point x="0" y="3" z="0" />
                         <point x="3" y="0" z="0" />
                     </drawtriangle>
+                    <drawrect>
+                        <point x="0" y="0" z="5" />
+                        <size x="10" y="8" z="0" />
+                    </drawrect>
+                    <drawrect>
+                        <point x="0" y="0" z="0" />
+                        <endpoint x="3" y="1" z="0" />
+                        <layers vdp="0,1,2" />
+                    </drawrect>
+                    <drawrect>
+                        <point x="0" y="0" z="5" />
+                        <size x="10" y="8" z="0" />
+                        <layers vdp="-0.5" />
+                        <hole>
+                            <point x="2" y="2" z="5" />
+                            <size x="3" y="3" z="0" />
+                        </hole>
+                        <hole>
+                            <point x="4" y="3" z="5" />
+                            <endpoint x="7" y="6" z="5" />
+                        </hole>
+                        <hole>
+                            <point x="-1" y="6" z="5" />
+                            <size x="3" y="3" z="0" />
+                        </hole>
+                    </drawrect>
                     <drawquadri>
                         <point x="0" y="0" z="4" />
                         <point x="0" y="4" z="0" />
@@ -1114,7 +1139,7 @@
         </normals>
     </casedef>
     <execution>
-        <parameters comment="List of main parameters for DualSPHysics v6.0.26 or higher.">
+        <parameters comment="List of main parameters for DualSPHysics v6.0.30 or higher.">
             <parameter key="SavePosDouble" value="N" comment="Saves particle position using double precision: Y/N (default=N)" />
             <parameter key="SaveExtraParts" value="0-100:10" comment="Part interval or list for saving extra data for restart option (default=0)" />
             <parameter key="Boundary" value="DBC" comment="Boundary method: DBC, mDBC, MIX:MixBC (default=DBC)" />
@@ -1127,15 +1152,16 @@
             <parameter key="Visco" value="1e-6" comment="Viscosity value. Typically 0.01 for Artificial and 1e-6 m^2/s (water kinematic viscosity) for Laminar" />
             <parameter key="ViscoBoundFactor" value="1" comment="Multiply viscosity value with boundary (default=1)" />
             <parameter key="Turbulence" value="NO" comment="Turbulence model: NO:None, SPS:Sub-particle scale (default=NO)" />
-            <parameter key="DensityDT" value="FO" comment="Density Diffusion Term: NO:None, FO:Fourtakas (default=FO)" />
+            <parameter key="DensityDT" value="NO" comment="Density Diffusion Term: NO:None, FO:Fourtakas (default=NO)" />
             <parameter key="DensityDTvalue" value="0.1" comment="DDT value (default=0.1)" />
             <parameter key="DivCleanKp" value="0" comment="Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0)" />
-            <parameter key="Shifting" value="0" comment="Shifting mode 0:None, 1:Ignore bound, 2:Ignore fixed, 3:Full, 4:Full advanced (default=0)" />
-            <parameter key="ShiftCoef" value="-2" comment="Coefficient for standard shifting computation (default=-2)" />
-            <parameter key="ShiftTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
-            <parameter key="ShiftAdvCoef" value="-0.01" comment="Coefficient for advanced shifting computation (default=-0.01)" />
-            <parameter key="ShiftAdvALE" value="N" comment="ALE formulation for advanced shifting: Y/N (default=N)" />
-            <parameter key="ShiftAdvNCPress" value="N" comment="Non conservative pressure formulation for advanced shifting: Y/N (default=N)" />
+            <parameter key="Shifting" value="NO" comment="Shifting approach NO:None, SK:Skillen approach, ADV:Advanced shifting (default=NO)" />
+            <parameter key="ShiftSkMode" value="FULL" comment="Shifting mode: NOBC:Not applied near boundary, NOFX:Not applied near fixed boundary, FULL:Full shifting (default=FULL)" />
+            <parameter key="ShiftSkCoef" value="-2" comment="Shifting coefficient (default=-2)" />
+            <parameter key="ShiftSkTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
+            <parameter key="ShiftAdvCoef" value="-0.01" comment="Coefficient for Advanced shifting computation (default=-0.01)" />
+            <parameter key="ShiftAdvALE" value="N" comment="ALE formulation for Advanced shifting Y/N (default=N)" />
+            <parameter key="ShiftAdvNCPress" value="N" comment="Non conservative pressure formulation for Advanced shifting Y/N (default=N)" />
             <parameter key="RigidAlgorithm" value="SPH" comment="Rigid Algorithm: FREE:collision-free, SPH, DEM, CHR:Chrono collision (default=SPH)" />
             <parameter key="FtPause" value="0.0" comment="Time to freeze the floatings at simulation start (warmup) (default=0)" units_comment="seconds" />
             <parameter key="FtIgnoreRadius" value="N" comment="Ignores floating body radius with periodic conditions: Y/N (default=N)" />

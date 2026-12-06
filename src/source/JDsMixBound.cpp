@@ -124,10 +124,10 @@ TpBSlipType JDsMixBound::ReadXmlBoundType(const JXml* sxml
   const string txbmode=fun::StrUpper(sxml->GetAttributeStr(ele,"boundtype",false));
   TpBSlipType ret=BSLIP_None;
   if(txbmode=="DBC")ret=BSLIP_DBCVel0;
-  else if(txbmode=="MDBC_V0")ret=BSLIP_OldVel0;
-  else if(txbmode=="MDBC_T0")ret=BSLIP_TanVel0;
-  else if(txbmode=="MDBC_NS")ret=BSLIP_NoSlip;
-  else if(txbmode=="MDBC_FR")ret=BSLIP_FreeSlip;
+  else if(txbmode=="MDBC-M22")ret=BSLIP_OldVel0;
+  else if(txbmode=="MDBC-V0")ret=BSLIP_TanVel0;
+  else if(txbmode=="MDBC-NS")ret=BSLIP_NoSlip;
+  else if(txbmode=="MDBC-FS")ret=BSLIP_FreeSlip;
   else sxml->ErrReadAtrib(ele,"boundtype",false,"boundtype value is unknown.");
   return(ret);
 }

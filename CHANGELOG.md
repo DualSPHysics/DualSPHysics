@@ -6,6 +6,30 @@ Historical package-style release notes are kept separately in [RELEASE_NOTES.md]
 
 ## Changes since v6.0.0
 
+### [6.0.32] - 2026-12-06
+
+#### Added
+
+- Chrono: body-force CSV output now includes contact collision forces and moments, with units.
+
+#### Fixed
+
+- Chrono: starts the first active coupling step at the actual SPH step start after `FtPause`, avoiding an extra integration interval when SPH steps past the pause threshold.
+- Chrono: reports a clock mismatch on the first active step when the restored Chrono time differs from the SPH step start.
+- Chrono: advances to the end of the current time step and records input and state times separately in its exchange CSV.
+- Chrono: corrected the ordering of off-diagonal inertia components passed for floating bodies.
+
+### [6.0.31] - 2026-12-05
+
+#### Fixed
+
+- MoorDynPlus: initializes the fairlead time origin, preventing non-finite fairlead states during initial-condition generation.
+- MoorDynPlus: refreshes line diagnostics and coupling forces at the end-of-step state without rechecking break tension.
+
+#### Improved
+
+- MoorDynPlus: non-finite line-state diagnostics now report the line, node, position, and velocity.
+
 ### [6.0.20] - 2026-06-19
 
 #### Added

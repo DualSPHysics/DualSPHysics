@@ -25,7 +25,7 @@
             <parameter key="DensityDTvalue" value="0.1" comment="DDT value (default=0.1)" />
             <parameter key="DivCleanKp" value="0" comment="Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0)" />
             <parameter key="Shifting" value="NO" comment="Shifting approach NO:None, SK:Skillen approach, ADV:Advanced shifting (default=NO)" />
-            <parameter key="ShiftSkMode" value="FULL" comment="Shifting mode: NOBC:Not applied near boundary, NOFX:Not applied near fixed boundary, 3:FULL (default=FULL)" />
+            <parameter key="ShiftSkMode" value="FULL" comment="Shifting mode: NOBC:Not applied near boundary, NOFX:Not applied near fixed boundary, FULL:Full shifting (default=FULL)" />
             <parameter key="ShiftSkCoef" value="-2" comment="Shifting coefficient (default=-2)" />
             <parameter key="ShiftSkTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
             <parameter key="ShiftAdvCoef" value="-0.01" comment="Coefficient for Advanced shifting computation (default=-0.01)" />

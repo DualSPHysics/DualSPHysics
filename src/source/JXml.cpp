@@ -560,8 +560,8 @@ bool JXml::GetAttributeBool(const TiXmlElement* ele,const std::string& name
         ret=int(NuxLib->ComputeExprBool(val,std::string("\nFile: ")+ErrGetFileRow(ele)));
       #endif
     }
-    else if(fun::StrLower(val)=="true"  || val=="1")ret=true;
-    else if(fun::StrLower(val)=="false" || val=="0")ret=false;
+    else if(fun::StrLower(val)=="true"  || fun::StrLower(val)=="y" || val=="1")ret=true;
+    else if(fun::StrLower(val)=="false" || fun::StrLower(val)=="n" || val=="0")ret=false;
     else ErrReadAtrib(ele,name,false);
   }
   else if(optional)ret=valdef;
