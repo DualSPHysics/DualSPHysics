@@ -2135,7 +2135,7 @@ void JSphCpu::CalcMotion(double stepdt){
 //==============================================================================
 void JSphCpu::RunMotion(double stepdt){
   Timersc->TmStart(TMC_SuMotion);
-  BoundChanged=false;
+  if(!CaseNflexstruc)BoundChanged=false; //-Preserves BoundChanged=true set by FlexStruc in ComputeStep().
   //-Add motion from automatic wave generation.
   if(WaveGen)CalcMotionWaveGen(stepdt);
   //-Process particles motion.
