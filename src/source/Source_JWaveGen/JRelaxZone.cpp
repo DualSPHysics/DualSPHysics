@@ -47,7 +47,8 @@ using namespace std;
 //==============================================================================
 // Constructor.
 //==============================================================================
-JRelaxZone::JRelaxZone(bool usegpu,JLog2 *log,word id,unsigned fluidbeginidp,TpWaves wavetype,bool wave2ndorder
+JRelaxZone::JRelaxZone(bool usegpu,JLog2 *log,word id,unsigned fluidbeginidp
+  ,TpWaves wavetype,bool wave2ndorder
   ,double gravity,double depth,double swl,double ramp,double start,double duration
   ,tdouble3 center,float width,tdouble3 motiondir
   ,JRelaxZoneDrift *driftobj
@@ -573,7 +574,8 @@ void JRelaxZoneRegular::SetFluidVelGpu(double timestep,double dt,unsigned n,unsi
 //==============================================================================
 // Constructor.
 //==============================================================================
-JRelaxZoneSpectrum::JRelaxZoneSpectrum(bool useomp,bool usegpu,JLog2 *log,word id,unsigned fluidbeginidp,TpWaves wavetype,bool wave2ndorder
+JRelaxZoneSpectrum::JRelaxZoneSpectrum(bool useomp,bool usegpu,JLog2 *log,word id
+  ,unsigned fluidbeginidp,TpWaves wavetype,bool wave2ndorder
   ,double gravity,double depth,double swl,double ramp,double start,double duration
   ,tdouble3 center,float width,tdouble3 motiondir
   ,JRelaxZoneDrift *driftobj
@@ -622,7 +624,8 @@ void JRelaxZoneSpectrum::PrepareWaveDataGpu(){
     double* kl=new double[WavesCount];
     const double* wl=Spectrum->GetWaveLength();
     for(unsigned c=0;c<WavesCount;c++)kl[c]=TWOPI/wl[c];
-    RzIrregGpu->PrepareWaveDataGpu(WavesCount,kl,Spectrum->GetWaveAmp(),Spectrum->GetWaveFang(),Spectrum->GetWavePhase());
+    RzIrregGpu->PrepareWaveDataGpu(WavesCount,kl,Spectrum->GetWaveAmp()
+      ,Spectrum->GetWaveFang(),Spectrum->GetWavePhase());
     delete[] kl; kl=NULL;
   }
 }
@@ -888,9 +891,5 @@ void JRelaxZoneSpectrum::SetFluidVelGpu(double timestep,double dt,unsigned n,uns
     //}
   }
 }
-
-
-
-
 
 
