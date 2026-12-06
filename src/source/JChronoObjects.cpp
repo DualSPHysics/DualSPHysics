@@ -1173,7 +1173,7 @@ void JChronoObjects::VisuBody(const JChBody* body)const{
     Log->Printf("    Center.......: (%s)",fun::Double3gStr(body->GetCenter()).c_str());
     const tmatrix3f inert=ToTMatrix3f(body->GetInertia());
     Log->Printf("    Inertia......: (%g,%g,%g) (xx,yy,zz)",inert.a11,inert.a22,inert.a33);
-    Log->Printf("    Inertia......: (%g,%g,%g) (xy,yz,xz)",inert.a12,inert.a23,inert.a13);
+    Log->Printf("    Inertia......: (%g,%g,%g) (xy,xz,yz)",inert.a12,inert.a13, inert.a23);
     if(!body->GetMotionFree()){
       const tint3 m=body->GetTranslationFree();
       const tint3 r=body->GetRotationFree();
@@ -1450,7 +1450,8 @@ void JChronoObjects::SetMovingData(word mkbound,bool simple,const tdouble3 &msim
 void JChronoObjects::RunChrono(unsigned nstep,double timestep,double dt,bool predictor){
   if(UseVarLinkCoeff)SetVarLinkCoeff(timestep);
   if(UseVarScaleForce)SetVarScaleForce(timestep);
-  if(!ChronoLib->RunChrono(timestep,dt,predictor))Run_Exceptioon("Error running Chrono library.");
+  const double targetTime=timestep+dt;
+  if(!ChronoLib->RunChrono(targetTime,dt,predictor))Run_Exceptioon("Error running Chrono library.");
   //-Saves floating body data in CSV files.
   if((LastTimeOk==timestep || NextTime<=timestep) && (SaveDataTime==0 || !predictor)){
     const JChronoData* chdata=ChronoLib->GetChronoData();
@@ -1462,13 +1463,13 @@ void JChronoObjects::RunChrono(unsigned nstep,double timestep,double dt,bool pre
         Log->AddFileInfo("ChronoExchange_mkbound_XX.csv","Saves information of data exchange between DualSPHysics and Chrono library for each body.");
         //-Saves head.
         scsv.SetHead();
-        scsv << "nstep;time [s];dt [s];chrono_dt [s];chrono_substeps;predictor;face.x [m/s^2];face.y [m/s^2];face.z [m/s^2]";
+        scsv << "nstep;input_time [s];state_time [s];dt [s];chrono_dt [s];chrono_substeps;predictor;face.x [m/s^2];face.y [m/s^2];face.z [m/s^2]";
         scsv << "fomegaace.x [rad/s^2];fomegaace.y [rad/s^2];fomegaace.z [rad/s^2];fvel.x [m/s];fvel.y [m/s];fvel.z [m/s]";
         scsv << "fcenter.x [m];fcenter.y [m];fcenter.z [m];fomega.x [rad/s];fomega.y [rad/s];fomega.z [rad/s]" << jcsv::Endl();
       }
       //-Saves data.
       scsv.SetData();
-      scsv << nstep << timestep << dt << ChronoLib->GetLastChDt() << ChronoLib->GetLastChSubsteps() << (predictor? "True": "False");
+      scsv << nstep << timestep << targetTime << dt << ChronoLib->GetLastChDt() << ChronoLib->GetLastChSubsteps() << (predictor? "True": "False");
       scsv << body->GetInputFace();
       scsv << body->GetInputFomegaAce();
       scsv << body->GetOutputVel();
