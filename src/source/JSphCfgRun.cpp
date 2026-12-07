@@ -225,6 +225,7 @@ void JSphCfgRun::VisuInfo()const{
   printf("    -vres                     Execution with variable resolution algorithm\n");
   printf("    -vres_fast:<0/1>          Precision of variable resolution interpolation (0=double, 1=single)\n");
   printf("    -vres_order:<uint>        Maximum order vres interpolation (0=0th, 1:1st, 2:2nd)\n");
+  printf("    -vres_method:<uint>       Interpolation method (0=Liu-Liu Correction, 1:Moving Least Square)\n");
   printf("    -vres_threshold:<float>   Threshold for vres interpolation\n");
   printf("\n");
   //<vs_vrres_end>
@@ -579,7 +580,6 @@ void JSphCfgRun::LoadOpts(const std::string* optlis,int optn,int lv
       else if(txword=="VRES_ORDER")VResOrder=(txoptfull!=""? atoi(txoptfull.c_str()): -1);
       else if(txword=="VRES_METHOD")VResMethod=(txoptfull!=""? atoi(txoptfull.c_str()): -1);
       else if(txword=="VRES_THRESHOLD")VResThreshold=float(txoptfull!=""?atof(txoptfull.c_str()): -1); 
-      
 #endif         //<vs_vrres_end>
       else if(txword=="OPT" && c+1<optn){ LoadFile(optlis[c+1],lv+1); c++; }
       else if(txword=="H" || txword=="HELP" || txword=="?")PrintInfo=true;
