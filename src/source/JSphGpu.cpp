@@ -1270,7 +1270,7 @@ void JSphGpu::CalcMotion(double stepdt){
 //==============================================================================
 void JSphGpu::RunMotion(double stepdt){
   Timersg->TmStart(TMG_SuMotion,false);
-  if(!CaseNflexstruc)BoundChanged=false; //-Preserves BoundChanged=true set by FlexStruc in ComputeStep().
+  BoundChanged=false;
   //-Add motion from automatic wave generation.
   if(WaveGen)CalcMotionWaveGen(stepdt);
   //-Process particles motion.
@@ -1320,6 +1320,8 @@ void JSphGpu::RunMotion(double stepdt){
       ,MotionVel_g->ptr(),MotionAce_g->ptr());
     if(!Nstep)MotionAce_g->CuMemset(0,Np); //-Avoids wrong initial acceleration. 
   } //<vs_m2dbc_end>
+  //-Preserves BoundChanged=true set by FlexStruc in ComputeStep(). //<vs_flexstruc>
+  if(CaseNflexstruc)BoundChanged=true;                              //<vs_flexstruc>
   Timersg->TmStop(TMG_SuMotion,true);
 }
 
