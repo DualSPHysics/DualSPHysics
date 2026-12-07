@@ -16,7 +16,7 @@
 				<Bi_multi value="10.0" comment="tau_max multiplier for use with Bingham model or bi-viscosity model(tau_bi=tau_max*Bi_multi)" />					
 				<HBP_m value="10" comment="Use 0 to reduce Newtonian liquid, order of 10 for power law and order of 100 for Bingham (sec) " />
 				<HBP_n value="2" comment="Use 1 to reduce to Newtonian, <1 for shear thinning >1 for shear thickenning " />                    
-				<phasetype value="0" comment="Non-Newtonian=0 only option in beta" />
+				<phasetype value="0" comment="Phase type: 0=Non-Newtonian (only supported option)" />
 			</phase>		
 		</nnphases>
 	</special>
@@ -41,7 +41,7 @@
 			<tau_yield value="0.1" comment="Specific yield stress of phase (Pa m3/kg)" />
 			<HBP_m value="5" comment="Use 0 to reduce Newtonian liquid, order of 10 for power law and order of 100 for Bingham (sec) " />
 			<HBP_n value="1" comment="Use 1 to reduce to Newtonian, <1 for shear thinning >1 for shear thickenning " />                    
-			<phasetype value="0" comment="Non-Newtonian=0 only option in beta" />					
+			<phasetype value="0" comment="Phase type: 0=Non-Newtonian (only supported option)" />					
 		</phase>
 		<phase mkfluid="1">
 			<rhop value="1000" comment="Density of the phase" />                    
@@ -49,7 +49,7 @@
 			<tau_yield value="0.1" comment="Specific yield stress of phase (Pa m3/kg)" />
 			<HBP_m value="100" comment="Use 0 to reduce Newtonian liquid, order of 10 for power law and order of 100 for Bingham (sec) " />
 			<HBP_n value="1" comment="Use 1 to reduce to Newtonian, <1 for shear thinning >1 for shear thickenning " />                    
-			<phasetype value="0" comment="Non-Newtonian=0 only option in beta" />					
+			<phasetype value="0" comment="Phase type: 0=Non-Newtonian (only supported option)" />					
 		</phase>										                
 	</nnphases>
 </special>
@@ -64,7 +64,7 @@
 			<tau_yield value="0.1" comment="Specific yield stress of phase (Pa m3/kg)" />
 			<HBP_m value="100" comment="Use 0 to reduce Newtonian liquid, order of 10 for power law and order of 100 for Bingham (sec) " />
 			<HBP_n value="1.5" comment="Use 1 to reduce to Newtonian, <1 for shear thinning >1 for shear thickenning " />                    
-			<phasetype value="0" comment="Non-Newtonian=0 only option in beta" />					
+			<phasetype value="0" comment="Phase type: 0=Non-Newtonian (only supported option)" />					
 		</phase>
 		<phase mkfluid="1">
 			<rhop value="1000" comment="Density of the phase" />                    
@@ -72,7 +72,7 @@
 			<tau_yield value="0.1" comment="Specific yield stress of phase (Pa m3/kg)" />
 			<HBP_m value="100" comment="Use 0 to reduce Newtonian liquid, order of 10 for power law and order of 100 for Bingham (sec) " />
 			<HBP_n value="0.9" comment="Use 1 to reduce to Newtonian, <1 for shear thinning >1 for shear thickenning " />                    
-			<phasetype value="0" comment="Non-Newtonian=0 only option in beta" />					
+			<phasetype value="0" comment="Phase type: 0=Non-Newtonian (only supported option)" />					
 		</phase>										                
 	</nnphases>
 </special>
@@ -89,7 +89,7 @@
 			<Bi_multi value="10.0" comment="tau_max multiplier for use with Bingham model or bi-viscosity model(tau_bi=tau_max*Bi_multi)" />					
 			<HBP_m value="100" comment="Use 0 to reduce Newtonian liquid, order of 10 for power law and order of 100 for Bingham (sec) " />
 			<HBP_n value="1" comment="Use 1 to reduce to Newtonian, <1 for shear thinning >1 for shear thickenning " />                    
-			<phasetype value="0" comment="Non-Newtonian=0 only option in beta" />					
+			<phasetype value="0" comment="Phase type: 0=Non-Newtonian (only supported option)" />					
 		</phase>
 		<phase mkfluid="1">
 			<rhop value="1000" comment="Density of the phase" />                    
@@ -97,7 +97,7 @@
 			<tau_yield value="0.001" comment="Specific yield stress of phase (Pa m3/kg)" />
 			<HBP_m value="100" comment="Use 0 to reduce Newtonian liquid, order of 10 for power law and order of 100 for Bingham (sec) " />
 			<HBP_n value="1" comment="Use 1 to reduce to Newtonian, <1 for shear thinning >1 for shear thickenning " />                    
-			<phasetype value="0" comment="Non-Newtonian=0 only option in beta" />					
+			<phasetype value="0" comment="Phase type: 0=Non-Newtonian (only supported option)" />					
 		</phase>										                
 	</nnphases>
 </special>

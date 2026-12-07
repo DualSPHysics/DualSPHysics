@@ -46,7 +46,7 @@
 				<savedata value="0.01" comment="Saves CSV with node positions, forces, velocities, accelerations and rotations (0=all steps)">
 					<start value="0" comment="Start time to save data. (default=0)" />
 					<finish value="10" comment="End time to save data. (default=#TimeMax)" />
-					<precision value="6" comment="CSV precision (default=6)" />
+					<precision value="6" comment="Requested CSV precision (default=6)" />
 				</savedata>
 				
 				<savevtk value="true" comment="Saves VTK nodes and geometry (default=false)" />
@@ -93,7 +93,7 @@
 			<!-- Disable collisions for chrono -->
 			<collision activate="false" />
 			
-			<!-- Enable/Disable the gravity in Chrono for FEA. It is applied as linear loads along the segments -->
+			<!-- Enable or disable separate FEA mesh gravity, assembled from structural element and nodal masses. -->
 			<gravity value="true" comment="Use of gravity acceleration. (default=true)"/>
 			<!-- Node section -->
 			<nodes>
@@ -111,12 +111,12 @@
 					<pointB noderef="1" comment="End of beam"/>
 					<!-- Define the section properties -->
 					<!-- Circular beam -->
-					<section shape="0" comment="Shape 0:Circular, 1:Rectangular. (default=0)">
+					<section shape="0" comment="Required shape: 0:Circular, 1:Rectangular.">
 						<radius value="0.03" comment="Radius of cylinder." units_comment="m"/>
 						<density value="7850" comment="Density of the beam." units_comment="kg/m^3"/>
-						<poisson value="0.3" comment="Poisson ratio."/>
+						<poisson value="0.3" comment="Poisson ratio. Zero is rejected, including the omitted-value default."/>
 						<youngmodulus value="210e6" comment=" Young elastic modulus." units_comment="N/m^2"/> 
-						<rgdamping value="0.0" comment="Rayleigh damping ratio."/>
+						<rgdamping value="0.0" comment="Stiffness-proportional Rayleigh coefficient beta (default=0)." units_comment="s"/>
 					</section>
 				</beamEuler>
 			</feafloating>
@@ -137,14 +137,14 @@
 					<pointB noderef="1" comment="End of beam"/>
 					<!-- Define the section properties -->
 					<!-- Rectangular beam -->
-					<section shape="1" comment="Shape 0:Circular, 1:Rectangular. (default=0)">
-						<width value="0.04" comment="Width of the beam (Y-direction)" units_comment="m"/>
-                        <thickness value="0.04" comment="Thickness of the beam (Z-direction)" units_comment="m"/>
+					<section shape="1" comment="Required shape: 0:Circular, 1:Rectangular.">
+						<width value="0.04" comment="Width of the beam section (default=1)." units_comment="m"/>
+                        <thickness value="0.04" comment="Required thickness of the beam section." units_comment="m"/>
 						<density value="7850" comment="Density of the beam." units_comment="kg/m^3"/>
-						<poisson value="0.3" comment="Poisson ratio."/>
+						<poisson value="0.3" comment="Poisson ratio. Zero is rejected, including the omitted-value default."/>
 						<youngmodulus value="210e6" comment=" Young elastic modulus." units_comment="N/m^2"/> 
-						<rgdamping value="0.0" comment="Rayleigh damping ratio."/>
-						<axrigmul value="1000" comment="Axial rigidity multiplier to avoid compressibility.(default=1)"/>
+						<rgdamping value="0.0" comment="Stiffness-proportional Rayleigh coefficient beta (default=0)." units_comment="s"/>
+						<axrigmul value="1000" comment="Requested axial rigidity multiplier (dimensionless, default=1)."/>
 					</section>
 				</beamEuler>
 			</feafloating>
@@ -157,14 +157,14 @@
 					<pointB fixed="true" x="0.0" y="0" z="-0.35" comment="Unique node. This is not shared." />
 					<!-- Define the section properties -->
 					<!-- Rectangular beam -->
-					<section shape="1" comment="Shape 0:Circular, 1:Rectangular. (default=0)">
-						<width value="0.04" comment="Width of the beam (Y-direction)" units_comment="m"/>
-                        <thickness value="0.04" comment="Thickness of the beam (Z-direction)" units_comment="m"/>
+					<section shape="1" comment="Required shape: 0:Circular, 1:Rectangular.">
+						<width value="0.04" comment="Width of the beam section (default=1)." units_comment="m"/>
+                        <thickness value="0.04" comment="Required thickness of the beam section." units_comment="m"/>
 						<density value="7850" comment="Density of the beam." units_comment="kg/m^3"/>
-						<poisson value="0.3" comment="Poisson ratio."/>
+						<poisson value="0.3" comment="Poisson ratio. Zero is rejected, including the omitted-value default."/>
 						<youngmodulus value="210e6" comment=" Young elastic modulus." units_comment="N/m^2"/> 
-						<rgdamping value="0.0" comment="Rayleigh damping ratio."/>
-						<axrigmul value="1000" comment="Axial rigidity multiplier to avoid compressibility.(default=1)"/>
+						<rgdamping value="0.0" comment="Stiffness-proportional Rayleigh coefficient beta (default=0)." units_comment="s"/>
+						<axrigmul value="1000" comment="Requested axial rigidity multiplier (dimensionless, default=1)."/>
 					</section>
 				</beamEuler>
 			</feafloating>
@@ -194,15 +194,17 @@
 <!----------------------------------------------------------------------------------->
 <!----------------------------------------------------------------------------------->
 <!--*** Beam shapes ***-->
-<section shape="0" comment="Shape 0:Circular, 1:Rectangular. (default=0)">
+
+<!-- Active legacy size is rejected; use width and thickness for rectangular sections. -->
+<section shape="0" comment="Required shape: 0:Circular, 1:Rectangular.">
 	<radius value="0.03" comment="Radius of cylinder." units_comment="m"/>
 	...
 </section>
 
 <!-- Rectangular -->
-<section shape="1" comment="Shape 0:Circular, 1:Rectangular. (default=0)">
-	<width value="0.04" comment="Width of the beam section (Y-direction)." units_comment="m"/>
-	<thickness value="0.04" comment="Thickness of the beam section (Z-direction)." units_comment="m"/>
+<section shape="1" comment="Required shape: 0:Circular, 1:Rectangular.">
+	<width value="0.04" comment="Width of the beam section (default=1)." units_comment="m"/>
+	<thickness value="0.04" comment="Required thickness of the beam section." units_comment="m"/>
 	...
 </section>
 

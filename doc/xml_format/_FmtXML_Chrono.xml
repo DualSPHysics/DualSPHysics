@@ -40,11 +40,11 @@
 			<ompthreads value="1" comment="Number of Chrono OpenMP threads (default=1)" />
 			<!-- Optional Chrono internal substepping. -->
 			<timestepper>
-				<substepping mode="off" comment="off|fixed|auto. When off, one Chrono step is used per DualSPHysics step.">
-					<maxdt value="0" comment="Maximum internal Chrono dt. 0 uses DualSPHysics dt." />
-					<maxsteps value="1" comment="Maximum Chrono substeps per DualSPHysics step." />
-					<maxdispdp value="0" comment="Adaptive limit based on body displacement / dp. 0 disables it." />
-					<maxrot value="0" comment="Adaptive limit based on body rotation [rad]. 0 disables it." />
+				<substepping mode="off" comment="off|fixed|auto. When off, no internal subdivision is requested.">
+					<maxdt value="0" comment="Requested internal Chrono dt limit in seconds. Zero disables this criterion; maxsteps can override it." />
+					<maxsteps value="1" comment="Cap on requested Chrono subdivisions (default=1)." />
+					<maxdispdp value="0" comment="Dimensionless displacement limit relative to dp, estimated from current speed. Zero disables it." />
+					<maxrot value="0" comment="Rotation limit in radians, estimated from current angular speed. Zero disables it." />
 				</substepping>
 			</timestepper>
 			<!-- Enable collisions for chrono -->
@@ -213,9 +213,9 @@
 
 <!-- ***=============================================================*** -->
 <!-- ***=============================================================*** -->
-<!-- *** Attribute "scaleforce" in bodyfloating elements to enable   *** -->
-<!-- *** the use of a coefficient to scale the forces of each object.*** -->
-<!-- *** The scale factor will be multipled by the fluid force       *** -->
+<!-- *** Use chrono/scaleforce/body to scale transferred linear forces. *** -->
+<!-- *** Rigid input includes hydrodynamic, external, mooring and weight loads. *** -->
+<!-- *** Rigid torque is not directly scaled by these coefficients. *** -->
 <chrono active="true">
 	<scaleforce>
 		<body mkbound="1" x="0.01" y="1" z="1" comment="Scale forces in all directions."/>
