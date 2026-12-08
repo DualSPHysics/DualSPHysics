@@ -13,8 +13,8 @@
 			<initialtime v="0" comment="Defines the initial time of mesh data (default=0)" />
 			<timeloop tbegin="10" tend="12" comment="Defines the loop by start and end time (default=0,0)" />
 			<setpos x="0" y="0" z="0" comment="Applies a position offset to the mesh data (default=0,0,0)" />
-			<setvelmul x="1" y="1" z="1" comment="Multiply fixed value to velocity data (default=1,1,1)" />
-			<setveladd x="0" y="0" z="0" comment="Add fixed value to velocity data (default=0,0,0)" units_comment="m/s" />
+			<setvelmul x="1" y="1" z="1" comment="Multiply each velocity component by its specified factor (default=1,1,1)" />
+			<setveladd x="0" y="0" z="0" comment="Add the specified offset to each velocity component after multiplication (default=0,0,0)" units_comment="m/s" />
 		</meshdata>
 		<meshdata file="Case_VelDir.csv" comment="Velocity data from mesh-data file (CSV or binary)" units_comment="m/s">
 			<magnitude v="true" comment="Velocity data using magnitude or 3 components (default=true)" />
@@ -39,6 +39,7 @@
 		<meshdata file="Case_Zsurf.csv" comment="Zsurf data from mesh-data file (CSV or binary)." units_comment="m" />
 		<meshdata file="Case_Zsurf.mbi4" comment="Zsurf data from mesh-data file (CSV or binary)." units_comment="m"> 
 			<initialtime v="0" comment="Defines the initial time of mesh data (default=0)" />
+			<!-- Free-surface timeloop is not supported by the bilinear/trilinear interpolation branch. -->
 			<timeloop tbegin="10" tend="12" comment="Defines the loop by start and end time (default=0,0)" />
 			<setpos x="0" y="0" z="0" comment="Applies a position offset to the mesh data (default=0,0,0)" />
 		</meshdata>

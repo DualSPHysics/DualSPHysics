@@ -295,7 +295,7 @@
 	</imposevelocity>
 <!-- Fixed Parabolic velocity -->
 	<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated velocity, 3:Interpolated velocity (default=0)">
-		<velocity3 v="0" v2="0.608" v3="3" z="4" z2="4.5" z3="5" comment="Parabolic inlet velocity" units_comment="m/s" />
+		<velocity3 v="0" v2="0.75" v3="3" z="4" z2="4.5" z3="5" comment="Parabolic inlet velocity" units_comment="m/s" />
 	</imposevelocity>
 <!-- Fixed velocity for jet circle (only for <zone3d><circle>) -->
 	<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated velocity, 3:Interpolated velocity (default=0)">
@@ -322,10 +322,10 @@
 <!-- Variable Parabolic velocity using values in XML file -->
 	<imposevelocity mode="1" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated velocity, 3:Interpolated velocity (default=0)">
 		<velocitytimes3 comment="Parabolic inlet velocity in time">
-			<timevalue time="0.0" v="0" v2="0.608" v3="3" z="4" z2="4.5" z3="5" />
+			<timevalue time="0.0" v="0" v2="0.75" v3="3" z="4" z2="4.5" z3="5" />
 			<timevalue time="2.0" v="0" v2="0" v3="0" z="4" z2="4.5" z3="5" />
 			<timevalue time="2.5" v="0" v2="0" v3="0" z="4" z2="4.5" z3="5" />
-			<timevalue time="4.5" v="0" v2="0.608" v3="3" z="4" z2="4.5" z3="5" />
+			<timevalue time="4.5" v="0" v2="0.75" v3="3" z="4" z2="4.5" z3="5" />
 		</velocitytimes3>
 	</imposevelocity>
 <!-- Variable Uniform velocity using values in a external file-->
