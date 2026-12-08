@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics v5.4.326 (18-05-2024) *** -->
+<!-- *** DualSPHysics v6.0 *** -->
 <!-- *** class: JSphInOut *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -24,7 +24,7 @@
 					<direction x="1" z="0" comment="Direction to input fluid (optional with 2-D line definition)" />
 				</line>
 			</zone2d>
-			<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated value (default=0)">
+			<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated velocity, 3:Interpolated velocity (default=0)">
 				<velocity v="2" comment="Uniform velocity" units_comment="m/s" />
 			</imposevelocity>
 			<imposerhop mode="2" comment="Buffer density 0:Reference density, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
@@ -40,7 +40,7 @@
 					<direction x="-1" z="0" comment="Direction to input fluid (optional with 2-D line definition)" />
 				</line>
 			</zone2d>
-			<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated value (default=0)">
+			<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated velocity, 3:Interpolated velocity (default=0)">
 				<velocity v="-2" comment="Uniform velocity" units_comment="m/s" />
 			</imposevelocity>
 			<imposerhop mode="2" comment="Buffer density 0:Reference density, 1:Hydrostatic, 2:Extrapolated from ghost nodes (default=0)"/>
@@ -72,12 +72,6 @@
 				<point x="-1" y="-1" z="0" />
 				<size x="4" y="2" z="1" />
 			</drawbox>
-			<setmkfluid mk="3" />
-			<drawbox>
-				<boxfill>right</boxfill>
-				<point x="-1" y="-1" z="0" />
-				<size x="4" y="2" z="1" />
-			</drawbox>
 			<setmkbound mk="0" />
 			<drawline>
 				<point x="-1.5" y="0" z="0" />
@@ -88,7 +82,7 @@
 </geometry>
 ...
 <special>
-	<inout resizetime="0.5">
+	<inout>
 		<inoutzone>
 			<zone2d comment="Input zone for 2-D simulations">
 				<particles mkfluid="1" direction="right" />
@@ -143,7 +137,7 @@
 </geometry>
 ...
 <special>
-	<inout resizetime="0.5">
+	<inout>
 		<inoutzone>
 			<zone3d comment="Input zone for 3-D simulations">
 				<particles mkfluid="1" direction="right">
@@ -186,7 +180,7 @@
 <!------------------------------------------------------------------------------->
 <!-- *** Point definitions for 2D *** -->
 <special>
-	<inout resizetime="0.5">
+	<inout>
 		<useboxlimit value="true" comment="In/out process is only applied to InOut zones delimited by BoxLimit (default=true)"/>
 		<determlimit value="1e+3" comment="Use 1e-3 for first_order or 1e+3 for zeroth_order (default=1e+3)" />
 		<extrapolatemode value="1" comment="Calculation mode for rhop and velocity extrapolation from ghost nodes 1:fast-single, 2:single, 3:double (default=1)" />
@@ -217,7 +211,7 @@
 <!------------------------------------------------------------------------------->
 <!-- *** Point definitions for 3D *** -->
 <special>
-	<inout resizetime="0.5">
+	<inout>
 		<useboxlimit value="true" comment="In/out process is only applied to InOut zones delimited by BoxLimit (default=true)"/>
 		<determlimit value="1e+3" comment="Use 1e-3 for first_order or 1e+3 for zeroth_order (default=1e+3)" />
 		<extrapolatemode value="1" comment="Calculation mode for rhop and velocity extrapolation from ghost nodes 1:fast-single, 2:single, 3:double (default=1)" />
@@ -352,13 +346,13 @@
 	<imposevelocity mode="3" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated velocity, 3:Interpolated velocity (default=0)">
 		<gridveldata file="wave_h02t2d1r1o2Velxz.csv" comment="CSV file with velocity data in different times and positions" />
 		<gridresetvelz value="true" comment="Reset Z velocity after interaction (default=false)" />
-		<_gridposzero x="0" z="0" comment="Defines position of grid (default=0)" />
+		<gridposzero x="0" z="0" comment="Defines position of grid (default=0)" />
 	</imposevelocity>
 <!------------------------------------------------------------------------------->
 <!-- Flow velocity [l/s, gal/s or gal/min] definition instead of velocity [m/s] -->
 <!-- Flow velocity [l/s, gal/s or gal/min] is supported by uniform fixed or uniform variable velocity when zsurf is fixed or undefined. -->
 	<imposevelocity mode="0" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated velocity, 3:Interpolated velocity (default=0)">
-		<flowvelocity active="true" units="l/s" ratio="1.0" comment="Velocity values are read as flow (units=l/s, gal/s or gal/min) and ratio is used to compute particle volume: ratio*dp^2 in 2-D and ratio*dp^3 in 3-D.." />
+		<flowvelocity active="true" units="l/s" ratio="1.0" comment="Velocity values are read as flow (units=l/s, gal/s or gal/min) and ratio is used to compute particle volume (ratio*dp^2 and ratio*dp^3 in 2D and 3D)" />
 		<velocity v="2" comment="Uniform velocity" units_comment="l/s" />
 	</imposevelocity>
 <!------------------------------------------------------------------------------->
