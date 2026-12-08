@@ -621,7 +621,6 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
           const float dry=pscellp1.y-pscellp2.y+CTE.poscellsize*(PSCEL_GetfY(pscellp1.w)-PSCEL_GetfY(pscellp2.w));
           const float drz=pscellp1.z-pscellp2.z+CTE.poscellsize*(PSCEL_GetfZ(pscellp1.w)-PSCEL_GetfZ(pscellp2.w));
           const float rr2=drx*drx+dry*dry+drz*drz;
-          const float wab=cufsph::GetKernel_Wab<tker>(rr2);
           const float4 velrhop2=velrhop[p2];
           const float dvx=velrhop1.x-velrhop2.x,dvy=velrhop1.y-velrhop2.y,dvz=velrhop1.z-velrhop2.z;
           const float rr=sqrt(rr2);
@@ -631,14 +630,15 @@ template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2x>
           const float beta=(ul==ur? 0: max(0.f,(ul-ur)/fabsf(ul-ur)));
           const float cs0p1=sqrt(youngmod*(1.f-poissratio)/(rho0p1*(1.f+poissratio)*(1.f-2.f*poissratio)));
           const float rho0p2=flexstrucdata[CODE_GetIbodyFlexStruc(code[p2])].rho0;
+          const float vol0p2=flexstrucdata[CODE_GetIbodyFlexStruc(code[p2])].vol0;
           const float rhop2=rho0p2/cumath::Determinant3x3(defgradp2);
           const float gammaij=beta*cs0p1/rhop1*(rhop1+rhop2)/2.0f*(dvx*drx+dvy*dry+dvz*drz)/rr;
           const float J=cumath::Determinant3x3(defgradp1);
           const tmatrix3f invtransF=cumath::TrasMatrix3x3(cumath::InverseMatrix3x3(defgradp1));
           const float s=J*gammaij;
-          acep1.x+=(invtransF.a11*s*frx0+invtransF.a12*s*fry0+invtransF.a13*s*frz0)*vol0p1;
-          acep1.y+=(invtransF.a21*s*frx0+invtransF.a22*s*fry0+invtransF.a23*s*frz0)*vol0p1;
-          acep1.z+=(invtransF.a31*s*frx0+invtransF.a32*s*fry0+invtransF.a33*s*frz0)*vol0p1;
+          acep1.x+=(invtransF.a11*s*frx0+invtransF.a12*s*fry0+invtransF.a13*s*frz0)*vol0p2;
+          acep1.y+=(invtransF.a21*s*frx0+invtransF.a22*s*fry0+invtransF.a23*s*frz0)*vol0p2;
+          acep1.z+=(invtransF.a31*s*frx0+invtransF.a32*s*fry0+invtransF.a33*s*frz0)*vol0p2;
         }//-<vs_rs_end>
       }
 
