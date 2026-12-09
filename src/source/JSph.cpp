@@ -2942,6 +2942,11 @@ void JSph::FtComputeAceVel(double dt,bool predictor,bool saveftvalues
         fto_vellinang[cf]=TFloat6(fvel,fomega);
         fto_center[cf]=fcenter;
       }
+      else{
+        //-Provide the current floating state for validation during the pause to avoid Nan values.
+        fto_vellinang[cf]=TFloat6(fobj.fvel,fobj.fomega);
+        fto_center[cf]=fobj.center;
+      }
     }
     //-Saves linear and angular acceleration of floatings (for debug).
     if(SaveFtAce)SaveFtAceFun(dt,predictor,FtObjs);
