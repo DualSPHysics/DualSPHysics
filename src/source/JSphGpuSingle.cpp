@@ -1570,19 +1570,20 @@ double JSphGpuSingle::ComputeStep_Ver_Stag(){
       const bool has_last=(dt_last>FLT_MIN);
       const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
       const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
+      if(use_mdbc)MdbcBoundCorrection(INTERSTEP_Verlet); //-Hoist mDBC correction once per outer fluid step.
       for(int i=0;i<total_subs;i++){
         const double dt_sub=(i<nloop? dt_flex: dt_last);
         const bool is_last_sub=(i==total_subs-1);
-        if(use_mdbc)MdbcBoundCorrection(INTERSTEP_Verlet);              //-mDBC ghost correction when active.
         Interaction_Forces_Structure_Fast(INTERSTEP_Verlet,is_last_sub); //-Structure force evaluation.
-        if(BoundModx_g)BoundModx_g->Free();                             //-Releases temporary arrays reserved by MdbcBoundCorrection().
-        if(TangenVel_g)TangenVel_g->Free();
         //-In-place Semi-Implicit Euler update + inline PosCell update for CaseNflexstruc particles only.
         cusph::ComputeStepFlexStrucSemiImplicitEulerFast(CaseNflexstruc,Simulate2D,FlexStrucRidpg
           ,Ace_g->cptr(),dt_sub,Gravity,Map_PosMin,PosCellSize
           ,Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Code_g->ptr(),Velrho_g->ptr(),PosCell_g->ptr());
         if(!is_last_sub)UpdateFlexStrucGeometry(); //-Refreshes deformation gradient & normals for next substep.
       }
+      if(BoundModx_g)BoundModx_g->Free(); //-Releases temporary arrays reserved by MdbcBoundCorrection().
+      if(TangenVel_g)TangenVel_g->Free();
+      if(use_mdbc && MotionVel_g && dt>0.0)cusph::CopyMotionVelAce(CaseNflexstruc,dt,FlexStrucRidpg,Velrho_g->cptr(),MotionVel_g->ptr(),MotionAce_g->ptr()); //-Syncs FlexStruc MotionVel so RunMotion zeroes stale outer-step MotionAce.
       Ace_g->Free();
       if(!cusph::FlexStrucStepIsValid(Npb,Code_g->cptr())) //-Single post-loop validity check for flexible structure particles.
         Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");
@@ -1650,6 +1651,7 @@ double JSphGpuSingle::ComputeStep_Sym_Stag() {
       const bool has_last=(dt_last>FLT_MIN);
       const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
       const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
+      if(use_mdbc)MdbcBoundCorrection(INTERSTEP_SymPredictor); //-Hoist mDBC correction once per outer fluid step.
       for(int i=0;i<total_subs;i++){
         const double dt_sub=(i<nloop? dt_flex: dt_last);
         const double dtm_sub=dt_sub*0.5;
@@ -1659,26 +1661,23 @@ double JSphGpuSingle::ComputeStep_Sym_Stag() {
           ,Posxy_g->cptr(),Posz_g->cptr(),Velrho_g->cptr()
           ,FsPosxyPre_g,FsPoszPre_g,FsVelrhoPre_g);
         //-Predictor
-        if(use_mdbc)MdbcBoundCorrection(INTERSTEP_SymPredictor);         //-mDBC correction before predictor forces.
         Interaction_Forces_Structure_Fast(INTERSTEP_SymPredictor,false); //-Structure predictor force evaluation.
-        if(BoundModx_g)BoundModx_g->Free();                              //-Releases temporary arrays reserved by MdbcBoundCorrection().
-        if(TangenVel_g)TangenVel_g->Free();
         //-Symplectic-Predictor + inline PosCell update for CaseNflexstruc particles only.
         cusph::ComputeStepFlexStrucSymplecticPreFast(CaseNflexstruc,Simulate2D,FlexStrucRidpg
           ,FsPosxyPre_g,FsPoszPre_g,FsVelrhoPre_g,Ace_g->cptr(),dtm_sub,Gravity,Map_PosMin,PosCellSize
           ,Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Code_g->ptr(),Velrho_g->ptr(),PosCell_g->ptr());
         UpdateFlexStrucGeometry(); //-Updates deformation gradient & normals at mid-step for corrector.
         //-Corrector
-        if(use_mdbc)MdbcBoundCorrection(INTERSTEP_SymCorrector);               //-mDBC correction before corrector forces.
         Interaction_Forces_Structure_Fast(INTERSTEP_SymCorrector,is_last_sub); //-Structure corrector forces.
-        if(BoundModx_g)BoundModx_g->Free();                                    //-Releases temporary arrays reserved by MdbcBoundCorrection().
-        if(TangenVel_g)TangenVel_g->Free();
         //-Symplectic-Corrector + inline PosCell update for CaseNflexstruc particles only.
         cusph::ComputeStepFlexStrucSymplecticCorFast(CaseNflexstruc,Simulate2D,FlexStrucRidpg
           ,FsPosxyPre_g,FsPoszPre_g,FsVelrhoPre_g,Ace_g->cptr(),dtm_sub,dt_sub,Gravity,Map_PosMin,PosCellSize
           ,Posxy_g->ptr(),Posz_g->ptr(),Dcell_g->ptr(),Code_g->ptr(),Velrho_g->ptr(),PosCell_g->ptr());
         if(!is_last_sub)UpdateFlexStrucGeometry(); //-Updates geometry after corrector for the next substep predictor.
       }
+      if(BoundModx_g)BoundModx_g->Free(); //-Releases temporary arrays reserved by MdbcBoundCorrection().
+      if(TangenVel_g)TangenVel_g->Free();
+      if(use_mdbc && MotionVel_g && dt>0.0)cusph::CopyMotionVelAce(CaseNflexstruc,dt,FlexStrucRidpg,Velrho_g->cptr(),MotionVel_g->ptr(),MotionAce_g->ptr()); //-Syncs FlexStruc MotionVel so RunMotion zeroes stale outer-step MotionAce.
       Ace_g->Free();
       if(!cusph::FlexStrucStepIsValid(Npb,Code_g->cptr())) //-Single post-loop validity check for flexible structure particles.
         Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");

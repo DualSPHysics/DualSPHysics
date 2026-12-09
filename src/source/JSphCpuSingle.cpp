@@ -1939,7 +1939,11 @@ double JSphCpuSingle::ComputeStep_Ver_Stag(){
     UpdateFlexStrucGeometry();  //-Initial deformation gradient & normal update for flexible structure.
     Ace_c->Reserve();           //-Hoisted outside substep loop (avoids repeated array alloc/free).
     Press_c->Reserve();
-    //-Precomputes Press_c[0..Np) once (fluid density stays frozen across structure substeps).
+    const bool has_last=(dt_last>FLT_MIN);
+    const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
+    const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
+    if(use_mdbc)MdbcBoundCorrection(INTERSTEP_Verlet); //-Hoist mDBC correction once per outer fluid step.
+    //-Precomputes Press_c[0..Np) once (frozen fluid + mDBC-updated boundary density).
     {
       float* pressc=Press_c->ptr();
       const tfloat4* velrhoc=Velrho_c->cptr();
@@ -1949,19 +1953,16 @@ double JSphCpuSingle::ComputeStep_Ver_Stag(){
       #endif
       for(int p=0;p<n;p++)pressc[p]=fsph::ComputePress(velrhoc[p].w,CSP);
     }
-    const bool has_last=(dt_last>FLT_MIN);
-    const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
-    const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
     for(int i=0;i<total_subs;i++){
       const double dt_sub=(i<nloop? dt_flex: dt_last);
       const bool is_last_sub=(i==total_subs-1);
-      if(use_mdbc)MdbcBoundCorrection(INTERSTEP_Verlet);                        //-mDBC ghost correction when active.
-      Interaction_Forces_Structure_Fast(INTERSTEP_Verlet,is_last_sub,use_mdbc); //-Structure forces (updates FlexStrucDtMax on last substep only).
-      if(BoundModx_c)BoundModx_c->Free();                                       //-Releases temporary arrays reserved by MdbcBoundCorrection().
-      if(TangenVel_c)TangenVel_c->Free();
-      ComputeStepFlexStrucSemiImplicitEulerFast(dt_sub);                        //-In-place Semi-Implicit Euler update for CaseNflexstruc only.
-      if(!is_last_sub)UpdateFlexStrucGeometry();                                //-Refreshes deformation gradient & normals for next substep.
+      Interaction_Forces_Structure_Fast(INTERSTEP_Verlet,is_last_sub,false); //-Structure forces (updates FlexStrucDtMax on last substep only).
+      ComputeStepFlexStrucSemiImplicitEulerFast(dt_sub);                     //-In-place Semi-Implicit Euler update for CaseNflexstruc only.
+      if(!is_last_sub)UpdateFlexStrucGeometry();                             //-Refreshes deformation gradient & normals for next substep.
     }
+    if(BoundModx_c)BoundModx_c->Free(); //-Releases temporary arrays reserved by MdbcBoundCorrection().
+    if(TangenVel_c)TangenVel_c->Free();
+    if(use_mdbc && MotionVel_c && dt>0.0)CopyMotionVelAce(CaseNflexstruc,dt,FlexStrucRidpc,Velrho_c->cptr(),MotionVel_c->ptr(),MotionAce_c->ptr()); //-Syncs FlexStruc MotionVel so RunMotion zeroes stale outer-step MotionAce.
     Ace_c->Free();
     Press_c->Free();
     if(!FlexStrucStepIsValid(Npb,Code_c->cptr())) //-Single post-loop validity check for flexible structure particles.
@@ -2028,7 +2029,11 @@ double JSphCpuSingle::ComputeStep_Sym_Stag(){
     EnsureFsPreBuffers(CaseNflexstruc); //-Ensures compact pre-step buffers sized to CaseNflexstruc only.
     Ace_c->Reserve();                   //-Hoisted outside substep loop (avoids repeated array alloc/free).
     Press_c->Reserve();
-    //-Precomputes Press_c[0..Np) once (fluid density stays frozen across structure substeps).
+    const bool has_last=(dt_last>FLT_MIN);
+    const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
+    const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
+    if(use_mdbc)MdbcBoundCorrection(INTERSTEP_SymPredictor); //-Hoist mDBC correction once per outer fluid step.
+    //-Precomputes Press_c[0..Np) once (frozen fluid + mDBC-updated boundary density).
     {
       float* pressc=Press_c->ptr();
       const tfloat4* velrhoc=Velrho_c->cptr();
@@ -2038,29 +2043,23 @@ double JSphCpuSingle::ComputeStep_Sym_Stag(){
       #endif
       for(int p=0;p<n;p++)pressc[p]=fsph::ComputePress(velrhoc[p].w,CSP);
     }
-    const bool has_last=(dt_last>FLT_MIN);
-    const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
-    const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
     for(int i=0;i<total_subs;i++){
       const double dt_sub=(i<nloop? dt_flex: dt_last);
       const double dtm_sub=dt_sub*0.5;
       const bool is_last_sub=(i==total_subs-1);
       SaveFlexStrucPre(); //-Saves pre-step pos/velrho only for flexible structure particles.
       //-Predictor
-      if(use_mdbc)MdbcBoundCorrection(INTERSTEP_SymPredictor);                  //-mDBC correction before predictor forces.
-      Interaction_Forces_Structure_Fast(INTERSTEP_SymPredictor,false,use_mdbc); //-Structure predictor force evaluation.
-      if(BoundModx_c)BoundModx_c->Free();                                       //-Releases temporary arrays reserved by MdbcBoundCorrection().
-      if(TangenVel_c)TangenVel_c->Free();
-      ComputeStepFlexStrucSymplecticPreFast(dtm_sub);                           //-Symplectic-Predictor for CaseNflexstruc particles only.
-      UpdateFlexStrucGeometry();                                                //-Updates deformation gradient & normals at mid-step for corrector.
+      Interaction_Forces_Structure_Fast(INTERSTEP_SymPredictor,false,false); //-Structure predictor force evaluation.
+      ComputeStepFlexStrucSymplecticPreFast(dtm_sub);                        //-Symplectic-Predictor for CaseNflexstruc particles only.
+      UpdateFlexStrucGeometry();                                             //-Updates deformation gradient & normals at mid-step for corrector.
       //-Corrector
-      if(use_mdbc)MdbcBoundCorrection(INTERSTEP_SymCorrector);                        //-mDBC correction before corrector forces.
-      Interaction_Forces_Structure_Fast(INTERSTEP_SymCorrector,is_last_sub,use_mdbc); //-Structure corrector forces (updates FlexStrucDtMax on last substep only).
-      if(BoundModx_c)BoundModx_c->Free();                                             //-Releases temporary arrays reserved by MdbcBoundCorrection().
-      if(TangenVel_c)TangenVel_c->Free();
-      ComputeStepFlexStrucSymplecticCorFast(dtm_sub,dt_sub);                          //-Symplectic-Corrector for CaseNflexstruc particles only.
-      if(!is_last_sub)UpdateFlexStrucGeometry();                                      //-Updates geometry after corrector for next substep predictor.
+      Interaction_Forces_Structure_Fast(INTERSTEP_SymCorrector,is_last_sub,false); //-Structure corrector forces (updates FlexStrucDtMax on last substep only).
+      ComputeStepFlexStrucSymplecticCorFast(dtm_sub,dt_sub);                       //-Symplectic-Corrector for CaseNflexstruc particles only.
+      if(!is_last_sub)UpdateFlexStrucGeometry();                                   //-Updates geometry after corrector for next substep predictor.
     }
+    if(BoundModx_c)BoundModx_c->Free(); //-Releases temporary arrays reserved by MdbcBoundCorrection().
+    if(TangenVel_c)TangenVel_c->Free();
+    if(use_mdbc && MotionVel_c && dt>0.0)CopyMotionVelAce(CaseNflexstruc,dt,FlexStrucRidpc,Velrho_c->cptr(),MotionVel_c->ptr(),MotionAce_c->ptr()); //-Syncs FlexStruc MotionVel so RunMotion zeroes stale outer-step MotionAce.
     Ace_c->Free();
     Press_c->Free();
     if(!FlexStrucStepIsValid(Npb,Code_c->cptr())) //-Single post-loop validity check for flexible structure particles.
