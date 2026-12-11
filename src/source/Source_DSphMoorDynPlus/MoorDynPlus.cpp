@@ -57,11 +57,7 @@ MoorDynPlus::MoorDynPlus() {
   LineDef=NULL; Log=NULL;
   Coupled=true; DsphLog=false;
   Part=0;
-#ifdef WIN32
-  Dirout="\\MoorDynPlus_out"; ///<Default output directory (Is replaced when an external software calls to LinesInit() )
-#else
-  Dirout="/MoorDynPlus_out"; ///<Default output directory (Is replaced when an external software calls to LinesInit() )
-#endif // WIN32
+  Dirout="MoorDynPlus_out"; ///<Default output directory (Is replaced when an external software calls to LinesInit() )
   Reset();
   ClassName="MoorDynPlus";
 }

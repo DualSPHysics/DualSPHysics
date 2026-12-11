@@ -27,7 +27,6 @@ No external dependencies—fully self-contained with integrated VTK export for v
 ## Quick Links
 
 - [**Build Instructions**](#build) — Get started with CMake
-- [BUILDING.md](BUILDING.md) — Detailed build guide for all platforms
 - [**Usage Examples**](#standalone-usage) — Run mooring simulations standalone
 - [**XML Configuration**](#xml-format) — Input file format and structure
 - [**Troubleshooting**](#troubleshooting) — Solutions to common issues
@@ -199,7 +198,7 @@ Windows:
 ```
 Creates reference documentation for XML input structure
 
-**5. Custom root XML node:**
+**6. Custom root XML node:**
 
 Linux:
 ```bash
@@ -219,9 +218,8 @@ MoorDynPlus generates results based on `<savedata>` configuration:
 | File Type | Description |
 |-----------|-------------|
 | `*.csv` | Connection data: position, velocity, force, tension |
-| `*.vtk` | VTK unstructured mesh for visualization (lines, nodes) |
+| `*.vtk` | VTK visualization data for lines, nodes and bathymetry/floor geometry |
 | `Run_MoorDynPlus.out` | Run log with initialization and solver information |
-| `*.vtk` | Bathymetry/floor geometry (if applicable) |
 | `moordynplus_format.xml` | XML format reference (with `-fmt` option) |
 
 ### Visualization
@@ -254,7 +252,7 @@ doc/xml_format/_FmtXML_MoorDynPlus.xml
 
 **Standalone MoorDynPlus XML:**
 
-Use `bin/windows/moordynplus2.xml` as the current runnable example. It covers `<linedefault>` inheritance, per-line overrides, time-variable line properties, and connection output through `<savedata>`.
+Use `doc/xml_format/_FmtXML_MoorDynPlus.xml` as the current format reference. It documents `<linedefault>` inheritance, per-line overrides, time-variable line properties, and connection output through `<savedata>`.
 
 A reduced excerpt of that file is:
 
@@ -408,7 +406,6 @@ Source_DSphMoorDynPlus/
 
 **Problem**: Executable not found after build
 - **Location**: Check `bin/linux/` (Linux) or `bin/windows/` (Windows)
-- **Verify**: `cmake --install . --verbose` shows install paths
 
 **Problem**: "Cannot open file: moordynplus.xml"
 - **Solution**: Ensure XML file exists in current directory or provide full path:
@@ -424,10 +421,10 @@ Source_DSphMoorDynPlus/
   ```
 
 **Problem**: XML parsing errors
-- **Solution**: Validate XML format:
+- **Solution**: Check the XML structure:
   1. Generate format reference: `MoorDynPlus -fmt:format.xml`
-  2. Validate against reference using XML validator
-  3. Check for unclosed tags, special characters
+  2. Compare the elements and attributes with the generated format reference
+  3. Use an XML parser or validator to check that the document is well-formed (the format reference is not an XSD schema)
 
 ### Performance
 
