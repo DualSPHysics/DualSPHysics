@@ -2,7 +2,7 @@
 
 This file tracks DualSPHysics development changes under `Added`, `Improved`, `Fixed` and `Removed`.
 
-Historical package release notes are available in [RELEASE_NOTES.pdf](RELEASE_NOTES.pdf) (repository source: [RELEASE_NOTES.md](RELEASE_NOTES.md)).
+Historical package release notes are available in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## Changes since v5.4
 

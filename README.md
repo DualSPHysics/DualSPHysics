@@ -50,7 +50,7 @@ This checkout contains the DualSPHysics solver source, CMake and Visual Studio b
 
 ## Package and repository files
 
-See [PACKAGE_FILES.md](PACKAGE_FILES.md) for the expected full-package file structure and the reduced layout published in the source-code repository. The full release package also includes the generated `PACKAGE_FILES.pdf` document.
+See [PACKAGE_FILES.md](PACKAGE_FILES.md) for the expected full-package file structure and the reduced layout published in the source-code repository.
 
 ## Capabilities
 
@@ -66,7 +66,7 @@ The capabilities below are grouped from the solver scope described in the refere
 | Additional physics branches | Total Lagrangian SPH flexible structures in the main source tree; package support for multiphase gas-liquid and Newtonian/non-Newtonian workflows through the documented examples and legacy multiphase source tree. |
 | Case setup, output and analysis | XML case definition through GenCase; parser-supported XML templates; binary, CSV and VTK outputs; gauges; force and floating-body data; boundary/floating/particle VTK conversion; measure and iso-surface post-processing tools when present in the package. |
 
-See [CHANGELOG.md](CHANGELOG.md) for the current development changelog and [RELEASE_NOTES.md](RELEASE_NOTES.md) for historical package release notes. The full release package also includes generated PDF versions of these documents.
+See [CHANGELOG.md](CHANGELOG.md) for the current development changelog and [RELEASE_NOTES.md](RELEASE_NOTES.md) for historical package release notes.
 
 ## Other tools and libraries
 
@@ -150,7 +150,7 @@ The XML templates are the closest local reference for the parser-supported input
 
 ## Documentation and support
 
-The Markdown documents below are the canonical repository sources. The full release package also includes generated PDF copies.
+The Markdown documents below are the canonical repository sources.
 
 - [BUILD.md](BUILD.md) - build requirements, options and commands.
 - [PACKAGE_FILES.md](PACKAGE_FILES.md) - full-package and source-repository file layout.
