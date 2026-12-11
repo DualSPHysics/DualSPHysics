@@ -1,4 +1,4 @@
-GenCase      v6.0.10    05-12-2026
+GenCase      v6.0.10    06-12-2026
 IsoSurface   v6.0.02    20-05-2026
 MeasureTool  v6.0.02    20-05-2026
 PartVTK      v6.0.02    20-05-2026

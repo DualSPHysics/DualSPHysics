@@ -1,16 +1,22 @@
 
 
- <DUALSPHYSICS5> Copyright (c) 2025 by
+ <DUALSPHYSICS5-GEOMECH> Copyright (c) 2026 by
  Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo,
  Dr Georgios Fourtakas, Prof. Benedict Rogers,
  Dr Renato Vacondio, Dr Corrado Altomare,
  Dr Angelo Tafuni, Dr Orlando Garcia Feal,
  Dr Ivan Martinez Estevez, Dr Joseph O'Connor,
  Dr Aaron English, Dr Francesco Ricci,
+ Dr Bonaventura Tagliafierro, Dr Yi Zhan, Dr Ruofeng Feng,
  Prof. Moncho Gomez Gesteira, Prof. Peter Stansby
 
- EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo
- School of Mechanical, Aerospace and Civil Engineering, University of Manchester
+ Institutions:
+ - Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
+ - School of Engineering, University of Manchester, Manchester, UK.
+ - Department of Engineering and Architecture, University of Parma, Parma, Italy.
+ - Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain.
+ - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.
+ - EPCC, University of Edinburgh, Edinburgh, UK.
 
  DualSPHysics is free software: you can redistribute it and/or
  modify it under the terms of the GNU Lesser General Public License
@@ -19,7 +25,7 @@
 
  DualSPHysics is distributed in the hope that it will be useful,
  but WITHOUT ANY WARRANTY; without even the implied warranty of
- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  GNU Lesser General Public License for more details.
 
  You should have received a copy of the GNU Lesser General Public License
@@ -27,14 +33,11 @@
 
  Free download source files and documentation from DualSPHysics website (http://dual.sphysics.org).
  Full list of developers and contributors is available at https://dual.sphysics.org/developers
- Properly cite the use of DualSPHysics (Dominguez et al., 2022) (https://dual.sphysics.org/references).
+ Properly cite the use of DualSPHysics-Geomech (Feng et al., 2026) (https://dual.sphysics.org/references).
 
 
-DualSPHysics5 v5.4.355 (08-04-2025)
-====================================
-LoadDsphConfig> .../bin/windows/DsphConfig.xml
-Available features: Project Chrono coupling, MoorDynPlus coupling, Wave generation, FlexStruc, mDBC no-slip, GPU execution, OpenMP execution.
-
+DualSPHysics5-Geomech v1.01 (v5.2.269) (14-11-2026)
+====================================================
 Information about execution parameters:
 
   DualSPHysics [name_case [dir_out]] [options]
@@ -45,32 +48,31 @@ Information about execution parameters:
     -info       Shows version features in JSON format
     -opt <file> Loads a file configuration
 
-  Execution options for CPU:
+  Execution options:
     -cpu        Execution on CPU (option by default)
-    -ompthreads:<int>  Only for CPU execution, indicates the number of threads
-                by host for parallel execution, this takes the number of cores
-                of the device by default (or using zero value)
+    -gpu[:id]   Execution on GPU and id of the device
 
-  Execution options for Single-GPU:
-    -gpu[:id]   Execution on GPU and optional id of the device
-
-  General execution options:
     -stable     The result is always the same but the execution is slower
     -saveposdouble:<0/1>  Saves position using double precision (default=0)
     -svextraparts:<int>  PART interval for saving extra data (default=0)
     -svextraparts:<list> List of PARTs for saving extra data (default=0)
 
+    -ompthreads:<int>  Only for CPU execution, indicates the number of threads
+                   by host for parallel execution, this takes the number of 
+                   cores of the device by default (or using zero value)
+
     -cellmode:<mode>  Specifies the cell division mode
         full      Lowest and the least expensive in memory (by default)
         half      Fastest and the most expensive in memory
     -cellfixed:<0/1>  Cell domain is fixed according maximum domain size
-                      (default=0)
 
   Formulation options:
-    -dbc                    Dynamic Boundary Condition DBC (by default)
-    -mdbc                   Modified Dynamic Boundary Condition mDBC (vel=0 mode)
-    -mdbc_noslip[:nopen]    Modified Dynamic Boundary Condition mDBC (no-slip mode)
-    -mdbc_freeslip[:nopen]  Modified Dynamic Boundary Condition mDBC (free-slip mode)
+    -cdbc          Corrected Dummy Boundary Condition cDBC (by default)
+    -mdbc          Modified Dynamic Boundary Condition mDBC (mode: vel=0)
+    -mdbc_noslip   Modified Dynamic Boundary Condition mDBC (mode: no-slip)
+    -mdbc_freeslip Modified Dynamic Boundary Condition mDBC (mode: free-slip)
+    -mdbc_fast:<0/1>        Fast single precision calculation on GPU (default=1)
+    -mdbc_threshold:<float> Kernel support limit to apply mDBC correction [0-1]
 
     -initnorpla:<inlinecfg>  Initialize definition for <boundnormal_plane>
     -initnorpart:<inlinecfg> Initialize definition for <boundnormal_parts>
@@ -83,31 +85,28 @@ Information about execution parameters:
     -cubic           Cubic spline kernel
 
     -viscoart:<float>          Artificial viscosity [0-1]
-    -viscolam:<float>          Laminar viscosity [order of 1E-6]
     -viscolamsps:<float>       Laminar+SPS viscosity [order of 1E-6]
     -viscoboundfactor:<float>  Multiplies the viscosity value of boundary
 
-    -ddt:<mode> Specifies the Density Diffusion Term to correct density
+    -ddt:<mode> Specifies the Stress Diffusion Term to correct stress Field
         none       Not used (by default)
         1          Diffusion term by Molteni and Colagrossi 2009
-        2          Diffusion term by Fourtakas et al 2019 (inner fluid particles)
-        3          Diffusion term by Fourtakas et al 2019 (all fluid particles)
+        2          Diffusion term by Feng et al 2021 (inner fluid particles)
+        3          Diffusion term by Feng et al 2021 (all fluid particles)
     -ddtvalue:<float> Constant for DDT (0.1 by default)
     -ddtramp:tramp:tmax:maxvalue  Total time of DDT ramp and time for maxvalue
 
-    -shifting:<mode> Set Shifting correction (with default parameters)
+    -shifting:<mode> Specifies the use of Shifting correction
         none       Shifting is disabled (by default)
         nobound    Shifting is not applied near boundary
         nofixed    Shifting is not applied near fixed boundary
         full       Shifting is always applied
-        fulladv    Advanced shifting for free-surface (mode:ale:ncp)
 
   Simulation options:
     -name <string>      Specifies path and name of the case 
     -runname <string>   Specifies name for case execution
     -dirout <dir>       Specifies the general output directory 
-    -dirdataout <dir>   Specifies the output subdirectory for binary data
-                        files (default=data) 
+    -dirdataout <dir>   Specifies the output subdirectory for binary data 
 
     -partbegin:begin[:first] dir 
      Specifies the beginning of the simulation starting from a given PART
@@ -117,7 +116,6 @@ Information about execution parameters:
 
     -tmax:<float>   Maximum time of simulation
     -tout:<float>   Time between output files
-    -toutx:<float>  Time between extra output files on motion and floatings
 
     -cfl:<float> CFL number coefficient to multiply dt
     -ftpause:<float> Time to start floating bodies movement. By default 0
@@ -149,14 +147,9 @@ Information about execution parameters:
     -svsteps:<0/1>  Saves a PART for each step (activates nortimes)
     -nortimes:<0/1> Removes execution dependent values from bi4 files
 
-  Variable resolution options:
-    -vres                     Execution with variable resolution algorithm
-    -vres_fast:<0/1>          Precision of variable resolution interpolation (0=double, 1=single)
-    -vres_order:<uint>        Maximum order vres interpolation (0=0th, 1:1st, 2:2nd)
-    -vres_threshold:<float>   Threshold for vres interpolation
-
   Examples:
     DualSPHysics case out_case -sv:binx,csv 
     DualSPHysics -name case -dirout out_case -sv:binx,csv 
 
 Finished execution (code=0).
+
