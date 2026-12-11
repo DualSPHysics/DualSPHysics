@@ -6,7 +6,7 @@ Historical package release notes are available in [RELEASE_NOTES.pdf](RELEASE_NO
 
 ## Changes since v5.4
 
-### [6.0.33] - 2026-12-08
+### [6.0.34] - 2026-12-11
 
 #### Added
 
@@ -76,6 +76,7 @@ Historical package release notes are available in [RELEASE_NOTES.pdf](RELEASE_NO
 - Solver: improved pressure calculation using Monaghan's equation for `gamma=7`.
 - Solver: improved binary file I/O checks and error messages.
 - DivClean: simplified implementation and removed unused CPU code.
+- FlexStruct: updated staggered time-stepping policy to preserve the user selection at the equality thresholds, warn without disabling for `1 < cs/cf < 1.5`, disable below `cs/cf = 1` or without fluid, and recommend activation above `cs/cf = 5`.
 - Chrono: significantly improved performance with Project Chrono v9.
 - Wave generation: included the source code, removing the dependency on the precompiled `JWaveGenLib` library.
 - Gauges: extended gauge evaluation when the simulation end time (`tmax`) increases during execution.

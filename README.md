@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-6.0.21%20beta-1f6feb?logo=git&logoColor=white" alt="Version 6.0.21 beta">
+  <img src="https://img.shields.io/badge/version-v6.0-1f6feb?logo=git&logoColor=white" alt="DualSPHysics v6.0">
   <img src="https://img.shields.io/badge/CUDA-GPU-76b900?logo=nvidia&logoColor=white" alt="CUDA GPU execution">
   <img src="https://img.shields.io/badge/OpenMP-CPU-4b32c3" alt="OpenMP CPU execution">
   <img src="https://img.shields.io/badge/CMake-%3E%3D3.18-064f8c?logo=cmake&logoColor=white" alt="CMake 3.18 or newer">
@@ -46,11 +46,11 @@
 
 DualSPHysics is based on the SPHysics model and is developed for engineering problems where free-surface deformation, moving bodies, complex boundaries or strong multiphysics coupling make mesh-based methods difficult to apply.
 
-This checkout contains the DualSPHysics solver source, CMake and Visual Studio build files, Linux Makefiles, XML format templates, example documentation, Windows binaries and optional coupling sources/libraries used by this development branch.
+This checkout contains the DualSPHysics solver source, CMake and Visual Studio build files, Linux Makefiles, XML format templates, example documentation, platform binaries and optional coupling sources/libraries used by this development branch.
 
 ## Package and repository files
 
-See [PACKAGE_FILES.md](PACKAGE_FILES.md) for the expected full-package file structure and the reduced layout published in the source-code repository.
+See [PACKAGE_FILES.md](PACKAGE_FILES.md) for the expected full-package file structure and the reduced layout published in the source-code repository. The full release package also includes the generated `PACKAGE_FILES.pdf` document.
 
 ## Capabilities
 
@@ -66,7 +66,7 @@ The capabilities below are grouped from the solver scope described in the refere
 | Additional physics branches | Total Lagrangian SPH flexible structures in the main source tree; package support for multiphase gas-liquid and Newtonian/non-Newtonian workflows through the documented examples and legacy multiphase source tree. |
 | Case setup, output and analysis | XML case definition through GenCase; parser-supported XML templates; binary, CSV and VTK outputs; gauges; force and floating-body data; boundary/floating/particle VTK conversion; measure and iso-surface post-processing tools when present in the package. |
 
-See [CHANGELOG.md](CHANGELOG.md) for the current development changelog and [RELEASE_NOTES.md](RELEASE_NOTES.md) for historical package release notes.
+See [CHANGELOG.md](CHANGELOG.md) for the current development changelog and [RELEASE_NOTES.md](RELEASE_NOTES.md) for historical package release notes. The full release package also includes generated PDF versions of these documents.
 
 ## Other tools and libraries
 
@@ -143,21 +143,22 @@ The XML templates are the closest local reference for the parser-supported input
 | Solver parameters, floating-body algorithm and mDBC | [_FmtXML__Parameters.xml](doc/xml_format/_FmtXML__Parameters.xml), [_FmtXML_MixBoundary.xml](doc/xml_format/_FmtXML_MixBoundary.xml) |
 | Wave generation, AWAS, multi-layer pistons and relaxation zones | [_FmtXML_WavePaddles.xml](doc/xml_format/_FmtXML_WavePaddles.xml), [_FmtXML_WavePaddlesAwas.xml](doc/xml_format/_FmtXML_WavePaddlesAwas.xml), [_FmtXML_MLPistons.xml](doc/xml_format/_FmtXML_MLPistons.xml), [_FmtXML_RelaxationZones.xml](doc/xml_format/_FmtXML_RelaxationZones.xml) |
 | Inlet/outlet and mesh-based inlet data | [_FmtXML_InOut.xml](doc/xml_format/_FmtXML_InOut.xml), [_FmtXML_InOutMesh.xml](doc/xml_format/_FmtXML_InOutMesh.xml) |
-| Variable resolution and flexible structures | [_FmtXML__VRes.xml](doc/xml_format/_FmtXML__VRes.xml), [_FmtXML__FlexibleStructure.xml](doc/xml_format/_FmtXML__FlexibleStructure.xml) |
+| Variable resolution and flexible structures | [_FmtXML__VRes.xml](doc/xml_format/_FmtXML__VRes.xml), [_FmtXML_FlexibleStructure.xml](doc/xml_format/_FmtXML_FlexibleStructure.xml) |
 | Chrono rigid bodies and Chrono FEA | [_FmtXML_Chrono.xml](doc/xml_format/_FmtXML_Chrono.xml), [_FmtXML_ChronoFEA.xml](doc/xml_format/_FmtXML_ChronoFEA.xml) |
 | MoorDynPlus moorings | [_FmtXML_MoorDynPlus.xml](doc/xml_format/_FmtXML_MoorDynPlus.xml) |
 | Output, gauges, damping, shifting and initialization | [_FmtXML_OutputParts.xml](doc/xml_format/_FmtXML_OutputParts.xml), [_FmtXML_Gauges.xml](doc/xml_format/_FmtXML_Gauges.xml), [_FmtXML_Damping.xml](doc/xml_format/_FmtXML_Damping.xml), [_FmtXML_Shifting.xml](doc/xml_format/_FmtXML_Shifting.xml), [_FmtXML_Initialize.xml](doc/xml_format/_FmtXML_Initialize.xml) |
 
 ## Documentation and support
 
+The Markdown documents below are the canonical repository sources. The full release package also includes generated PDF copies.
+
 - [BUILD.md](BUILD.md) - build requirements, options and commands.
 - [PACKAGE_FILES.md](PACKAGE_FILES.md) - full-package and source-repository file layout.
 - [CHANGELOG.md](CHANGELOG.md) - latest development changelog.
 - [RELEASE_NOTES.md](RELEASE_NOTES.md) - historical package release notes.
 - [CONTRIBUTING.md](CONTRIBUTING.md) - contribution expectations for external and internal developers.
-- [TRADEMARK.md](TRADEMARK.md) - policy on the use of the DualSPHysics name and logo.
-- [Q&A forum](https://github.com/DualSPHysics/DualSPHysics/wiki) - forum for questions and discussions.
-- [Documentation](https://github.com/DualSPHysics/DualSPHysics/wiki) - online documentation.
+- [GitHub Discussions](https://github.com/DualSPHysics/DualSPHysics/discussions) - questions and community discussions.
+- [Documentation](https://dualsphysics.github.io/docs/) - online documentation.
 - [Project website](https://dual.sphysics.org/).
 - [Developers and contributors](https://dual.sphysics.org/developers/).
 
@@ -213,5 +214,3 @@ Additional publications are listed on the [project references page](https://dual
 Contributions are welcome when they are coordinated with the maintainers and documented with the corresponding code, XML and example updates. Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes.
 
 DualSPHysics is distributed under the [GNU Lesser General Public License v2.1](LICENSE).
-
-DualSPHysics™ is the trademark used to identify the DualSPHysics project and its official software releases. See [TRADEMARK.md](TRADEMARK.md) for the policy on the use of the DualSPHysics name and logo.
