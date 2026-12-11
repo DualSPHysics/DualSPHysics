@@ -14,22 +14,24 @@ DualSPHysics_v6.0/
 │   ├── help/
 │   └── xml_format/
 ├── examples/
-│   ├── chrono/
-│   ├── chronofea/
-│   ├── flexstruc/
-│   ├── geomech/
-│   ├── inletmesh/
-│   ├── inletoutlet/
+│   ├── benchmarks/
 │   ├── main/
 │   ├── mdbc/
+│   ├── inletoutlet/
+│   ├── inletmesh/
+│   ├── wavecoupling/
+│   ├── vresolution/
+│   ├── flexstruc/
 │   ├── moordynplus/
-│   ├── motion/
+│   ├── chrono/
+│   ├── chronofea/
+│   ├── shiftingadv/
+│   ├── divclean/
 │   ├── mphase_liquidgas/
 │   ├── mphase_nnewtonian/
-│   ├── others/
-│   ├── shiftingadv/
-│   ├── vresolution/
-│   └── wavecoupling/
+│   ├── geomech/
+│   ├── motion/
+│   └── others/
 ├── src/
 │   ├── lib/
 │   ├── source/
@@ -69,8 +71,8 @@ DualSPHysics/
 │   ├── help/
 │   └── xml_format/
 ├── examples/
-│   ├── main/
-│   │   └── 01_DamBreak/
+│   ├── benchmarks/
+│   │   └── 02_Dambreak/
 │   └── others/
 └── src/
     ├── lib/
