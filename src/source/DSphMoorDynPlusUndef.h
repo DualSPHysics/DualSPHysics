@@ -27,8 +27,8 @@ class JBinaryData;
 inline bool MoorDynPlus_LinesInit(const std::string filexml,const std::string nodexml
   ,const std::string dirout,const unsigned numFts,const unsigned ftmkbound[]
   ,const tdouble3 vellin[],const tdouble3 velang[],const tfloat3 gravity
-  ,const double tmax,const double dtout,const tdouble3 ftcenter[]=NULL
-  ,const tfloat3 ftangles[]=NULL){ return(true); }
+  ,const double tmax,const double dtout,const bool usesphfluidvel
+  ,const tdouble3 ftcenter[]=NULL,const tfloat3 ftangles[]=NULL){ return(true); }
 inline bool MoorDynPlus_LinesInitRestart(const std::string filexml,const std::string nodexml
   ,const std::string dirout,const unsigned numFts,const unsigned ftmkbound[]
   ,const tfloat3 gravity,const double tmax,const double dtout,JBinaryData* data){ return(true); }

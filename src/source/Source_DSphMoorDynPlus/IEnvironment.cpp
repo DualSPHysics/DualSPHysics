@@ -100,13 +100,12 @@ std::string IEnvironment::GetXmlFormat(){
 <moordynplus>
     <!-- A complete example. -->
     <solver>
-        <gravity x="0" y="0" z="-9.81" comment="Gravity vector (x,y,z). (default=0,0,-9.81). Legacy scalar syntax: <gravity value=\"9.81\"/>." units_comment="m/s^2"/>
-        <depth value="0.5" comment="Water depth. Required when <floorgeo> is not defined." units_comment="m"/>
+        <depth value="0.5" comment="Water depth. Legacy alias: waterDepth (depth takes precedence). Required when <floorgeo> is not defined." units_comment="m"/>
         <freesurface value="0" comment="Z position of the water free surface. (default=0)" units_comment="m"/>
         <rho value="1000" comment="Water density. (default=1000)" units_comment="kg/m^3"/>
-        <dtM value="0.0001" auto="true" comment="Maximum mooring model time step. auto=true reduces it dynamically when needed. (default=0.0001, auto=true)" units_comment="s"/>
-        <kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM." units_comment="Pa/m"/>
-        <cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit." units_comment="Pa*s/m"/>
+        <dtM value="0.0001" auto="true" comment="Maximum mooring model time step. auto=true reduces it dynamically when needed. The last substep may be shortened to reach the target time. (default=0.0001, auto=true)" units_comment="s"/>
+        <kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM. (default=3.0e6)" units_comment="Pa/m"/>
+        <cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit. (default=3.0e5)" units_comment="Pa*s/m"/>
         <friction value="0" comment="General bottom friction coefficient. (default=0.0)"/>
         <fricDamp value="200" comment="Damping coefficient used to model friction with speeds near zero. (default=200.0)" units_comment="N*s/m"/>
         <statDynFricScale value="1.0" comment="Ratio between static and dynamic friction. (default=1.0)"/>
@@ -119,17 +118,17 @@ std::string IEnvironment::GetXmlFormat(){
     <!-- dtM automatic control. -->
     <solver>
         <!-- auto=true  -> dtM value is only a maximum. MoorDynPlus can reduce the internal substep from the current line stiffness, bending stiffness and bottom-contact damping. -->
-        <!-- auto=false -> dtM value is fixed. Use only after checking stability for the selected line discretisation and contact parameters. -->
+        <!-- auto=false -> dtM value is fixed except for the last substep, which may be shortened to reach the target time. Use only after checking stability for the selected line discretisation and contact parameters. -->
         <!-- Typical robust option for contact-heavy cases: -->
         <dtM value="0.001" auto="true" comment="MoorDynPlus internal step." units_comment="s"/>
-        <!-- Fixed-step option: -->
-        <dtM value="3.0e-5" auto="false" comment="MoorDynPlus internal step." units_comment="s"/>
+        <!-- Alternative fixed-step option (use instead of the previous dtM): -->
+        <!-- <dtM value="3.0e-5" auto="false" comment="MoorDynPlus internal step." units_comment="s"/> -->
     </solver>
 
     <!-- Bottom contact model used when <contact activate="true"/> is enabled in a line. -->
     <solver>
-        <kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM." units_comment="Pa/m"/>
-        <cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit." units_comment="Pa*s/m"/>
+        <kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM. (default=3.0e6)" units_comment="Pa/m"/>
+        <cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit. (default=3.0e5)" units_comment="Pa*s/m"/>
         <friction value="0" comment="General bottom friction coefficient. (default=0.0)"/>
         <fricDamp value="200" comment="Damping coefficient used to model friction with speeds near zero. (default=200.0)" units_comment="N*s/m"/>
         <statDynFricScale value="1.0" comment="Ratio between static and dynamic friction. (default=1.0)"/>

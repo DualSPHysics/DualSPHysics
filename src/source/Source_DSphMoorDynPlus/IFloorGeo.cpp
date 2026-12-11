@@ -129,13 +129,15 @@ std::string IFloorGeo::GetXmlFormat(){
     <!-- Irregular sea floor geometry. Use this when anchors use z="auto" or when line contact needs bathymetry.-->
     <solver>
         <floorgeo file="CaseChains_FloorGeo.vtk" scell="0.1" mkbound="" zmindef="-0.5" interpolate="true" savevtk="true" comment="Compact form. Legacy VTK POLYDATA; optional mkbound filters CELL_DATA Mk values." units_comment="scell:m, zmindef:m"/>
-        <!-- Alternative -->
+    </solver>
+    <!-- Alternative (use instead of the compact form) -->
+    <solver>
         <floorgeo file="CaseFloorGeo.vtk" comment="External sea floor geometry in legacy VTK POLYDATA.">
-            <scell value="0.1" comment="XY sampling size." units_comment="m"/>
-            <mkbound value="0-10" comment="Mkbound filter."/>
-            <zmindef value="-0.5" comment="Z position for points outside the geometry domain." units_comment="m"/>
-            <interpolate value="true" comment="Interpolate values within the geometry."/>
-            <savevtk value="true" vtkfile="SeaFloorGeo_Contact" comment="VTK file name for the contact geometry."/>
+            <scell value="0.1" comment="XY sampling size. Required and greater than zero." units_comment="m"/>
+            <mkbound value="0-10" comment="Optional Mkbound filter. (default=no filter)"/>
+            <zmindef value="-0.5" comment="Z position for points outside the geometry domain. (default=freesurface minus depth when available)" units_comment="m"/>
+            <interpolate value="true" comment="Interpolate values within the geometry. (default=true)"/>
+            <savevtk value="true" vtkfile="SeaFloorGeo_Contact" comment="Save VTK contact geometry (default=true) with optional file name."/>
         </floorgeo>
     </solver>
 )xml";

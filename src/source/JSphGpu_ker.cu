@@ -3358,6 +3358,7 @@ template<TpKernel tker> __global__ void KerInteractionPointVel(float aker
       ptvel[p]=make_float3(float(sumvel.x),float(sumvel.y),float(sumvel.z));
       //printf("  ***[%d] -> pos:(%g,%g,%g) vel:(%g,%g,%g)\n",p,px,py,pz,sumvel.x,sumvel.y,sumvel.z);
     }
+    else ptvel[p]=make_float3(0,0,0); //-If the point is out of the domain, the velocity is set to zero.
   }
 }
 

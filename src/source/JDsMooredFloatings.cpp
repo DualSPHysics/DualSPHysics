@@ -251,8 +251,8 @@ void JDsMooredFloatings::ConfigFloatings(unsigned ftcount
   //-Ordena floatings amarrados segun MkBound de floating.
   const unsigned nftm=FtCount();
   for(unsigned c=0;c<nftm-1;c++)for(unsigned c2=c+1;c2<nftm;c2++)if(Floatings[c]->FloatingMkBound>Floatings[c2]->FloatingMkBound){
-    JDsMooredFloating* mo=Floatings[c]; Floatings[c]=Floatings[c2]; Floatings[c2]=mo;
-  }
+      JDsMooredFloating* mo=Floatings[c]; Floatings[c]=Floatings[c2]; Floatings[c2]=mo;
+    }
   //-Asigna id general de floating y numero de floating amarrado.
   for(unsigned cfm=0;cfm<nftm;cfm++){
     JDsMooredFloating* mo=Floatings[cfm];
@@ -361,7 +361,8 @@ void JDsMooredFloatings::Init(unsigned ftcount,const StFloatingData* ftdata
 
   //-Initializes moorings in MoorDynPlus library.
   if(MoorDynPlus_LinesInit(cfg.filexml,cfg.nodexml,MdpDir,cfg.nftm,cfg.ftmkb
-    ,cfg.ftvellin,cfg.ftvelang,Gravity,TimeMax,DtOut,cfg.ftcenter,cfg.ftangles)){
+                          ,cfg.ftvellin,cfg.ftvelang,Gravity,TimeMax,DtOut
+                          ,SphFluidVel,cfg.ftcenter,cfg.ftangles)){
     cfg.Free();
     Run_Exceptioon("Error initializing moorings in MoorDynPlus library.");
   }
@@ -374,9 +375,9 @@ void JDsMooredFloatings::Init(unsigned ftcount,const StFloatingData* ftdata
 //=============================================================================
 /// Configures object with restart data.
 //=============================================================================
-void JDsMooredFloatings::LoadRestartState(unsigned ftcount,const StFloatingData* ftdata
-  ,JDsFtForcePoints* forcepoints,tdouble3 domposmin,tdouble3 domposmax
-  ,JBinaryData* restartdata)
+void JDsMooredFloatings::LoadRestartState(unsigned ftcount
+  ,const StFloatingData* ftdata,JDsFtForcePoints* forcepoints,tdouble3 domposmin
+  ,tdouble3 domposmax,JBinaryData* restartdata)
 {
   //-Pre-configuration for MoorDynPlus.
   StMdpConfig cfg;
@@ -779,6 +780,7 @@ template<TpKernel tker> void JDsMooredFloatings::ComputeVelCpu(const tdouble3* p
       //-Stores result. | Guarda resultado.
       nvel[cn]=ToTFloat3(sumvel);
     }
+    else nvel[cn]=TFloat3(0); //-If the point is out of the domain, the velocity is set to zero.
   }
 }
 
@@ -821,7 +823,6 @@ template<TpKernel tker> void JDsMooredFloatings::ComputeVelGpu(const double2* po
   const size_t spos=fcuda::Malloc(&nposg,ncount);
   const size_t svel=fcuda::Malloc(&nvelg,ncount);
   cudaMemcpy(nposg,npos,spos,cudaMemcpyHostToDevice);
-  cudaMemcpy(nvelg,nvel,svel,cudaMemcpyHostToDevice);
  
   //-Computes the interaction
   cusph::Interaction_PointVel(csp,dvd,Double3(DomPosMin),Double3(DomPosMax),MinKerSum

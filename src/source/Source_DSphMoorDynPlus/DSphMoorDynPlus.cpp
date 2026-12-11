@@ -30,14 +30,15 @@ bool MoorDynPlus_LinesInit(const std::string filexml,const std::string nodexml
                       ,const std::string dirout,const unsigned numFt
                       ,const unsigned ftmkbound[],const tdouble3 vellin[]
                       ,const tdouble3 velang[],const tfloat3 gravity
-                      ,const double tmax,const double dtout
+                      ,const double tmax,const double dtout,const bool usesphfluidvel
                       ,const tdouble3 ftcenter[],const tfloat3 ftangles[]) {
   // double pos[6]={center.x,center.y,center.z,angles.x,angles.y,angles.z};
   // double vel[6]={vellin.x,vellin.y,vellin.z,velang.x,velang.y,velang.z};
   double pos[6]={ 0,0,0,0,0,0 };
   double vel[6]={ 0,0,0,0,0,0 };
   return (moordynplus.LinesInit(pos,vel,filexml,nodexml,dirout.c_str(),gravity,tmax
-                                ,dtout,ftmkbound,numFt,ftcenter,ftangles) != 0);
+                                ,dtout,usesphfluidvel,ftmkbound,numFt,ftcenter
+                                ,ftangles) != 0);
 }
 
 //==============================================================================

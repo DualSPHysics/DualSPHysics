@@ -7,6 +7,13 @@ All notable changes to MoorDynPlus are documented in this file.
 ## Changes since v2.3.0
 **MoorDynPlus v2.3.X - May 21, 2026 - Ivan Martinez Estevez**
 
+### [2.3.12] - 2026-12-11
+
+#### Fixed
+- Restart state now preserves per-node external fluid velocities used to calculate line drag. Older restart files remain supported.
+- Standalone fairlead velocity and force arrays are initialized before use, removing nondeterministic forces and tension jumps.
+- Standalone time integration no longer increments the simulation clock a second time after `FairleadsCalc` already advanced it.
+
 ### [2.3.11] - 2026-12-05
 
 #### Improved

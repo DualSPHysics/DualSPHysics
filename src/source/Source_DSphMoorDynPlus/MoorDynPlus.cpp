@@ -55,7 +55,7 @@ MoorDynPlus::MoorDynPlus() {
   RootNodeXml="moordynplus";
   Waves=NULL;   Env=NULL; OutManager=NULL;
   LineDef=NULL; Log=NULL;
-  Coupled=true; DsphLog=false;
+  Coupled=true; DsphLog=false; UseSphFluidVel=false;
   Part=0;
   Dirout="MoorDynPlus_out"; ///<Default output directory (Is replaced when an external software calls to LinesInit() )
   Reset();
@@ -90,7 +90,7 @@ void MoorDynPlus::Reset() {
   FairleadVel=NULL; FairleadFor=NULL;
 
   FairleadCounts.clear(); References.clear(); OutLines.clear();
-  XmlReaded=FairArrays=HeaderProg=UseWaves=false;
+  XmlReaded=FairArrays=HeaderProg=UseWaves=UseSphFluidVel=false;
   BodyCount=LineCount=ConnectionCount=0;
   FairCount=AnchCount=ConnCount=0;
   TimeMax=DtOut=0;
@@ -144,14 +144,14 @@ std::string MoorDynPlus::GetXmlFormat(){
 <!-- --------------------------------------------------------------------------- -->
 <special>
     <moorings active="true">
-        <start value="4" ramptime="0" comment="Start time of the application of mooring forces with configurable ramp time. (default ramptime=0)" units_comment="s"/>
+        <start value="4" ramptime="0" comment="Start time of the application of mooring forces with configurable ramp time. (default value=0, ramptime=0)" units_comment="s"/>
         <savevtk_lines value="true" comment="Saves VTK with mooring lines. (default=true)"/>
         <savevtk_moorings value="true" comment="Saves VTK with moorings. (default=true)"/>
         <savecsv_points value="true" comment="Saves CSV with link points. (default=true)"/>
         <savevtk_points value="false" comment="Saves VTK with link points. (default=false)"/>
         <savevtk_nodes value="true" comment="Saves VTK with node data. (default=true)"/>
         <reset_moorings value="false" comment="Restores fairlead positions in MoorDynPlus after creating force points. (default=false)"/>
-        <sphfluidvel value="true" minkersum="0.1" comment="Applies the SPH velocity on nodes. minkersum must be between 0 and 1. (default=false)"/>
+        <sphfluidvel value="true" minkersum="0.1" comment="Applies the SPH velocity on nodes. minkersum must be between 0 and 1. (default=false, minkersum=0)"/>
         <mooredfloatings>
             <floating active="true" mkbound="45" comment="Mkbound of the floating body the mooring is linked to"/>
             <floating active="true" mkbound="50" comment="Mkbound of the floating body the mooring is linked to"/>
@@ -911,8 +911,8 @@ void MoorDynPlus::UpdateOutputState(double t,double dt){
 //==================================================================================
 int MoorDynPlus::LinesInit(double X[],double XD[],const std::string filexml
   ,const std::string nodexml,const char* dir,const tfloat3 gravity,const double tmax
-  ,const double dtout,const unsigned ftmkbound[],const unsigned numFts
-  ,const tdouble3 ftcenter[],const tfloat3 ftangles[]) {
+  ,const double dtout,const bool usesphfluidvel,const unsigned ftmkbound[]
+  ,const unsigned numFts,const tdouble3 ftcenter[],const tfloat3 ftangles[]) {
   std::string function="LinesInit";
   std::string dir_in=dir;
   if((numFts==0) || (!ftmkbound)) Run_Exceptioon("The number of driven-object floatings cannot be 0.");
@@ -923,6 +923,7 @@ int MoorDynPlus::LinesInit(double X[],double XD[],const std::string filexml
   RootNodeXml=nodexml;
   TimeMax=tmax;
   DtOut=dtout;
+  UseSphFluidVel=usesphfluidvel;
   if(!XmlReaded) LoadXml();  //Check if Xml was read before
   Env->SetG(gravity);
   Env->SetTimeMax(tmax);
@@ -991,6 +992,22 @@ void MoorDynPlus::SaveRestartState(JBinaryData* data)const{
     std::copy(X0,X0+NX,vx);
   }
 
+  data->SetvBool("MdpUseSphFluidVel",UseSphFluidVel);
+  if(UseSphFluidVel){
+    unsigned fvelcount=0;
+    for(unsigned cl=0;cl<LineCount;cl++)fvelcount+=Lines[cl]->GetN()+1;
+    data->SetvUint("MdpFvelCount",fvelcount);
+    if(fvelcount){
+      tdouble3* fvel=data->CreateArrayDouble3("MdpFvel",fvelcount,false);
+      unsigned cfvel=0;
+      for(unsigned cl=0;cl<LineCount;cl++){
+        const std::vector<tdouble3> linefvel=Lines[cl]->GetNodeFluidVel();
+        std::copy(linefvel.begin(),linefvel.end(),fvel+cfvel);
+        cfvel+=unsigned(linefvel.size());
+      }
+    }
+  }
+
   if(LineCount){
     byte* disabled=data->CreateArrayByte("MdpLineDisabled",LineCount,false);
     byte* broken  =data->CreateArrayByte("MdpLineBroken"  ,LineCount,false);
@@ -1050,6 +1067,28 @@ void MoorDynPlus::LoadRestartState(JBinaryData* data){
   const double timestep=data->GetvDouble("MdpTimeStep");
 
   if(NX)data->CopyArrayData("MdpX0",NX,X0);
+
+  UseSphFluidVel=data->GetvBool("MdpUseSphFluidVel",true,data->GetArray("MdpFvel")!=NULL);
+  if(UseSphFluidVel){
+    unsigned fvelcount=0;
+    for(unsigned cl=0;cl<LineCount;cl++)fvelcount+=Lines[cl]->GetN()+1;
+    if(fvelcount && !data->GetArray("MdpFvel"))
+      Run_Exceptioon("MoorDynPlus restart fluid-velocity data is missing.");
+    if(data->GetvUint("MdpFvelCount",true,fvelcount)!=fvelcount)
+      Run_Exceptioon("MoorDynPlus restart fluid-velocity data does not match the XML configuration.");
+    std::vector<tdouble3> fvel(fvelcount);
+    if(fvelcount)data->CopyArrayData("MdpFvel",fvelcount,fvel.data());
+    unsigned cfvel=0;
+    for(unsigned cl=0;cl<LineCount;cl++){
+      const unsigned linecount=Lines[cl]->GetN()+1;
+      Lines[cl]->SetNodeFluidVel(std::vector<tdouble3>(fvel.begin()+cfvel,fvel.begin()+cfvel+linecount));
+      cfvel+=linecount;
+    }
+  }
+  else{
+    for(unsigned cl=0;cl<LineCount;cl++)
+      Lines[cl]->SetNodeFluidVel(std::vector<tdouble3>(Lines[cl]->GetN()+1,TDouble3(0)));
+  }
 
   if(LineCount){
     std::vector<byte> disabled(LineCount);
@@ -1608,7 +1647,6 @@ void MoorDynPlus::Run(const std::string filexml,const std::string nodexml
       Log->Print(IApi::PrintProgress(t));  // if output should print to console
       NextTime+=DtOut;
     }
-    t+=dtm;
   }
   if(!saverestartfile.empty()){
     JBinaryData savedata("JDsRestartDataBi4");
@@ -1646,6 +1684,9 @@ void MoorDynPlus::AllocateArrays(){
         FairleadPos[c][cp]=new double[3];
         FairleadVel[c][cp]=new double[3];
         FairleadFor[c][cp]=new double[3];
+        std::fill(FairleadPos[c][cp],FairleadPos[c][cp]+3,0.0);
+        std::fill(FairleadVel[c][cp],FairleadVel[c][cp]+3,0.0);
+        std::fill(FairleadFor[c][cp],FairleadFor[c][cp]+3,0.0);
       }
     }
   }catch(std::bad_alloc const&) {
@@ -1692,6 +1733,7 @@ void MoorDynPlus::LoadFairData(const std::vector<std::vector<tdouble3>>& pos,dou
     for(unsigned cp=0;cp<nFairs;cp++) {
       const tdouble3 npos=pos[c][cp]+disp;
       FairleadPos[c][cp][0]=npos.x;  FairleadPos[c][cp][1]=npos.y;  FairleadPos[c][cp][2]=npos.z;
+      FairleadVel[c][cp][0]=0.0; FairleadVel[c][cp][1]=0.0; FairleadVel[c][cp][2]=0.0;
     }
   }
 }

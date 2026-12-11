@@ -87,6 +87,7 @@ private:
   bool ItArrays;            ///<Indicate if the integration arrays to store the stats were initialised.
   bool UseWaves;            ///<True if waves are used, else false
   bool DsphLog;             ///<True if DualSPHysics sends a JLog2 object, else false
+  bool UseSphFluidVel;      ///<True if the fluid velocity from DualSPHysics is used, else false
 
   //-Simulation parameters
   double TimeMax;  ///<Maximum time of the simulation.
@@ -165,7 +166,7 @@ public:
   void SaveXmlFormat(const std::string& file)const;
   int LinesInit(double X[],double XD[],const std::string filexml
     ,const std::string nodexml,const char* dir,const tfloat3 gravity
-    ,const double tmax,const double dtout,const unsigned ftmkbound[]=NULL
+    ,const double tmax,const double dtout,bool usesphfluidvel,const unsigned ftmkbound[]=NULL
     ,const unsigned numFts=0,const tdouble3 ftcenter[]=NULL,const tfloat3 ftangles[]=NULL);
   int LinesInitRestart(const std::string filexml,const std::string nodexml
     ,const char* dir,const tfloat3 gravity,const double tmax,const double dtout

@@ -47,7 +47,7 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 class IApi{
 
-#define MOORDYN_VERSION "v2.3.11 (05-12-2026)"
+#define MOORDYNPLUS_VERSION "v2.3.12 (11-12-2026)"
 
 public:
 
@@ -75,7 +75,7 @@ static std::string GetLicense() {
   tx=tx+"\nFOR A PARTICULAR PURPOSE.See the GNU General Public License for details.\n";
   tx=tx+"\nYou should have received a copy of the GNU General Public License along with ";
   tx=tx+"\nMoorDynPlus.  If not, see <http://www.gnu.org/licenses/>.\n";
-  tx=tx+"\n\nRunning MoorDynPlus "+MOORDYN_VERSION+" GPL v3";
+  tx=tx+"\n\nRunning MoorDynPlus "+MOORDYNPLUS_VERSION+" GPL v3";
   tx=tx+"\n===================================================";
   return tx;
 }

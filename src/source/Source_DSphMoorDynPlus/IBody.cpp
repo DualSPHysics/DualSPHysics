@@ -79,9 +79,9 @@ std::string IBody::GetXmlFormat(){
 <!-- --------------------------------------------------------------------------- -->
 <moordynplus>
     <bodies>
-        <body ref="45" comment="Fluid-driven object to attach mooring lines.."/>
+        <body ref="45" comment="Fluid-driven object to attach mooring lines."/>
         <body ref="50" comment="Fluid-driven object to attach mooring lines.">
-            <depth value="0.5" comment="Water depth for this body. Overrides the global water depth only for its lines." units_comment="m"/>
+            <depth value="0.5" comment="Water depth for this body. Overrides the global water depth for its lines unless a line depth is defined or floorgeo is used." units_comment="m"/>
         </body>
     </bodies>
 </moordynplus>

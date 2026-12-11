@@ -112,6 +112,7 @@ Historical package release notes are available in [RELEASE_NOTES.pdf](RELEASE_NO
 - MoorDynPlus: fixed division-by-zero risks in line dynamics and contact calculations.
 - MoorDynPlus: initializes the fairlead time origin, preventing non-finite fairlead states during initial-condition generation.
 - MoorDynPlus: refreshes line diagnostics and coupling forces at the end-of-step state without rechecking break tension.
+- MoorDynPlus: restart now preserves per-node external fluid velocities used by line drag, avoiding force reconstruction discontinuities.
 
 #### Removed
 

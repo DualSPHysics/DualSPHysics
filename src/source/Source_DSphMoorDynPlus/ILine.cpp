@@ -458,6 +458,7 @@ std::string ILineBase::GetXmlFormat(){
         <cdn value="1.6" comment="Transverse drag coefficient. (default=1.6)"/>
         <cdt value="0.05" comment="Tangential drag coefficient. (default=0.05)"/>
         <contact activate="true" comment="Enable bottom contact forces for this line. (default=true)"/>
+        <bending value="0" comment="Bending stiffness. Values less than or equal to zero disable bending. (default=disabled)" units_comment="N*m^2"/>
         <segments value="15" comment="Number of line segments."/>
         <length value="0.2" comment="Unstretched length. Define only <length> or <pretension>." units_comment="m"/>
         <breaktension value="120" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/>
@@ -479,10 +480,11 @@ std::string ILineBase::GetXmlFormat(){
         <contact activate="false" comment="Line ignores bottom contact forces."/>
     </linedefault>
 
-    <!-- Break tension. It can be defined fo the whole line or within a range of nodes. -->
+    <!-- Break tension. It can be defined for the whole line or within a range of nodes. -->
     <linedefault comment="Shared properties for each line.">
         <breaktension value="120" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/> % This applies to the whole line.
-        <breaktension value="150" firstnode="4" lastnode="14" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/> %This applies only to nodes 1..14.
+        <!-- Alternative (use instead of the previous breaktension):   -->
+        <breaktension value="150" firstnode="4" lastnode="14" comment="Maximum tension before breaking. value=0 disables breaking. Applies only to nodes 4..14." units_comment="N"/>
     </linedefault>
 
     <!-- Full output properties for nodes. -->
@@ -516,7 +518,7 @@ std::string ILineBase::GetXmlFormatVariableValues(){
                 <c time="5" value="3.4e3" comment="EA value at t=5 s." units_comment="time:s, value:N"/>
             </ea>
 
-            <!-- Variable E -->
+            <!-- Alternative variable E (use instead of EA):-->
             <e comment="Variable Young's modulus. Interpolated linearly in time." units_comment="N/m^2">
                 <c time="0" value="2.76246e+08" comment="Initial Young's modulus." units_comment="time:s, value:N/m^2"/>
                 <c time="5" value="3.00000e+08" comment="Young's modulus at t=5 s." units_comment="time:s, value:N/m^2"/>
@@ -558,6 +560,7 @@ std::string ILineBase::GetXmlFormatVariableValues(){
             <vessel bodyref="50" x="0.25" y="0.75" z="-1.8" comment="Fairlead linked to body ref=50." units_comment="m"/>
             <fix x="-1.2" y="0.75" z="-2.5" comment="Fixed anchor." units_comment="m"/>
             <ea file="LineEA_Time.csv" comment="Variable line stiffness EA. columns: time value." units_comment="time:s, value:N"/>
+            <!-- Alternative to EA: -->
             <e file="LineE_Time.csv" comment="Variable Young's modulus. columns: time value." units_comment="time:s, value:N/m^2"/>
             <ba file="LineBA_Time.csv" comment="Variable line internal damping. Negative values are interpreted as damping ratio. columns: time value." units_comment="time:s, value:Ns or ratio"/>
             <cdn file="LineCDN_Time.csv" comment="Variable transverse drag coefficient. columns: time value." units_comment="time:s, value:-"/>
@@ -866,12 +869,6 @@ std::string ILine::GetXmlFormat(){
             <connect conref="1" comment="Connect connection."/>
         </line>
 
-        <!-- Body-to-connect line. Exactly two active connection elements are required. -->
-        <line>
-            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
-            <connect conref="1" comment="Connect connection."/>
-        </line>
-
         <!-- Connect-to-fix line. Exactly two active connection elements are required. -->
         <line>
             <connect conref="1" comment="Connect connection."/>
@@ -888,6 +885,7 @@ std::string ILine::GetXmlFormat(){
         <line>
             <vessel bodyref="50" x="-0.55" y="0" z="-2.0" comment="Fairlead linked to body ref=50." units_comment="m"/>
             <fix x="-0.5" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+            <depth value="0.5" comment="Per-line water depth override when floorgeo is not used." units_comment="m"/>
             <length value="1.2" comment="Unstretched length." units_comment="m"/>
             <segments value="24" comment="Number of line segments."/>
             <ea value="3.1e3" comment="Per-line stiffness override. Define only <ea> or <e>." units_comment="N"/>
