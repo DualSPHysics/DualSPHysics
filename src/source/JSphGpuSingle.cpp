@@ -1230,17 +1230,17 @@ void JSphGpuSingle::FlexStrucInit(){
     flexstrucdata[c].rsterm=FlexStruc->GetBody(c)->UseRiemannStabilization();//<vs_rstrm>
     if(FlexStruc->GetBody(c)->UseStaggerDtFSI()){StaggerDtFsi=true;}
   }
-  if(StaggerDtFsi && (!CaseNfluid || FlexStrucCs0<=Cs0)){ //<vs_staggerfsi_ini>
+  if(StaggerDtFsi && (!CaseNfluid || FlexStrucCs0<Cs0)){ //<vs_staggerfsi_ini>
     Log->PrintfWarning("Staggered dt FSI disabled automatically (%s: FlexStrucCs0=%.2f m/s, Cs0=%.2f m/s); using synchronous stepping.",
-      (!CaseNfluid? "no fluid particles": "FlexStrucCs0 <= Cs0"),FlexStrucCs0,Cs0);
+      (!CaseNfluid? "no fluid particles": "FlexStrucCs0 < Cs0"),FlexStrucCs0,Cs0);
     StaggerDtFsi=false;
   }
-  else if(CaseNfluid && FlexStrucCs0>Cs0 && FlexStrucCs0<=1.5*Cs0 && StaggerDtFsi){
-    Log->PrintfWarning("Staggered dt FSI is not recommended (FlexStrucCs0=%.2f m/s, Cs0=%.2f m/s).",FlexStrucCs0,Cs0);
+  else if(CaseNfluid && StaggerDtFsi && FlexStrucCs0>Cs0 && FlexStrucCs0<1.5*Cs0){
+    Log->PrintfWarning("Staggered dt FSI retained as selected, but is not recommended for 1 < FlexStrucCs0/Cs0 < 1.5 (FlexStrucCs0=%.2f m/s, Cs0=%.2f m/s).",FlexStrucCs0,Cs0);
   }
   #ifndef DISABLE_STAGGERFSI
-  else if(CaseNfluid && FlexStrucCs0>=5*Cs0 && !StaggerDtFsi){
-    Log->PrintfWarning("Staggered dt FSI is recommended (FlexStrucCs0=%.2f m/s, Cs0=%.2f m/s).",FlexStrucCs0,Cs0);
+  else if(CaseNfluid && !StaggerDtFsi && FlexStrucCs0>5*Cs0){
+    Log->PrintfWarning("Staggered dt FSI is recommended for FlexStrucCs0/Cs0 > 5 (FlexStrucCs0=%.2f m/s, Cs0=%.2f m/s).",FlexStrucCs0,Cs0);
   }
   #endif //<vs_staggerfsi_end>
   #ifdef DISABLE_STAGGERFSI   //<vs_staggerfsi_ini>
