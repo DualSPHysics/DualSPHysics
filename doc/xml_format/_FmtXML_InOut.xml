@@ -345,7 +345,6 @@
 <!-- Interpolated velocity from a CSV file -->
 	<imposevelocity mode="3" comment="Imposed velocity 0:fixed value, 1:variable value, 2:Extrapolated velocity, 3:Interpolated velocity (default=0)">
 		<gridveldata file="wave_h02t2d1r1o2Velxz.csv" comment="CSV file with velocity data in different times and positions" />
-		<gridresetvelz value="true" comment="Reset Z velocity after interaction (default=false)" />
 		<gridposzero x="0" z="0" comment="Defines position of grid (default=0)" />
 	</imposevelocity>
 <!------------------------------------------------------------------------------->

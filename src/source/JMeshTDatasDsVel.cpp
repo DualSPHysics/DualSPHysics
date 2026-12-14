@@ -103,6 +103,13 @@ void JMeshTDatasDsVel::ConfigVel(std::string file,tdouble3 setpos
   InitialTime=initialtime;
   LoopTbeginRq=looptbegin;
   LoopTmaxRq=looptmax;
+  //-Checks support in CPU mode.
+  if(Cpu){
+    if(InitialTime!=0)Run_Exceptioon(
+      "The initialtime option in <meshdata> is not yet supported in CPU mode.");
+    if(LoopTbeginRq!=DBL_MAX || LoopTmaxRq!=DBL_MAX)Run_Exceptioon(
+      "The timeloop option in <meshdata> is not yet supported in CPU mode.");
+  }
   SetPos=setpos;
   IntpConfigFreePos();
 #ifdef _WITHGPU
