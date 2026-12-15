@@ -32,6 +32,7 @@
     - [Coupling libraries](#coupling-libraries)
   - [Repository layout](#repository-layout)
   - [Getting started](#getting-started)
+    - [Git LFS](#git-lfs)
     - [Users](#users)
     - [Developers](#developers)
   - [Build summary](#build-summary)
@@ -109,6 +110,21 @@ Main folders:
   - [src_mphase/DSPH_v5.0_NNewtonian](src_mphase/DSPH_v5.0_NNewtonian) - non-Newtonian DualSPHysics 5.0 source tree.
 
 ## Getting started
+
+### Git LFS
+
+[Git LFS](https://git-lfs.com/) is required to download the large binary dependencies in this repository. Install it with your platform's package manager or the installer from the Git LFS website, then initialize it before cloning:
+
+```text
+git lfs install
+```
+
+If you already cloned the repository without Git LFS, download the missing files with:
+
+```text
+git lfs install
+git lfs pull
+```
 
 ### Users
 
