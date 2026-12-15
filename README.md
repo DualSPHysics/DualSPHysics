@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://dual.sphysics.org/">
-    <img src="https://design.sphysics.org/img/logo_dualsphysics.png" alt="DualSPHysics" width="300">
+    <img src="https://dual.sphysics.org/wp-content/uploads/logos/dualsphysics.png" alt="DualSPHysics" width="300">
   </a>
 </p>
 
