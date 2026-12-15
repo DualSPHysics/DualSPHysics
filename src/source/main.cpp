@@ -1,25 +1,37 @@
 /*
- <DUALSPHYSICS>  Copyright (c) 2025, 
+ <DUALSPHYSICS>  Copyright (c) 2026, 
  Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo, 
  Dr Georgios Fourtakas, Prof. Benedict Rogers, 
  Dr Renato Vacondio, Dr Corrado Altomare, 
  Dr Angelo Tafuni, Dr Orlando Garcia Feal, 
  Dr Ivan Martinez Estevez, Dr Joseph O'Connor, 
  Dr Aaron English, Dr Francesco Ricci,
+ Dr Bonaventura Tagliafierro, Dr Yi Zhan, Dr Ruofeng Feng,
  Prof. Moncho Gomez Gesteira, Prof. Peter Stansby
 
- EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
- School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
+ Institutions:
+ - Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
+ - School of Engineering, University of Manchester, Manchester, UK.
+ - Department of Engineering and Architecture, University of Parma, Parma, Italy.
+ - Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain.
+ - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.
+ - EPCC, University of Edinburgh, Edinburgh, UK.
 
  This file is part of DualSPHysics. 
 
- DualSPHysics is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License 
+ DualSPHysics(TM) is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License 
  as published by the Free Software Foundation; either version 2.1 of the License, or (at your option) any later version.
  
  DualSPHysics is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more details. 
 
  You should have received a copy of the GNU Lesser General Public License along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>. 
+ 
+ Trademark notice:
+ DualSPHysics(TM) is the trademark used to identify the DualSPHysics project  and its official software releases. The GNU Lesser 
+ General Public License does not in itself grant trademark rights. Modified versions and third-party distributions must not be 
+ presented in a manner that falsely implies official status, affiliation, or endorsement by the DualSPHysics project.
+ Nothing in this trademark notice restricts the rights granted under the GNU Lesser General Public License.
 
  Free download source files and documentation from DualSPHysics website (http://dual.sphysics.org).
  Full list of developers and contributors is available at https://dual.sphysics.org/developers
@@ -28,17 +40,14 @@
 
 /** \mainpage DualSPHysics Documentation
 \section main-des Description
-DualSPHysics is based on the Smoothed Particle Hydrodynamics <a href="http://www.sphysics.org">SPHysics code.</a> \n
+DualSPHysics(TM) is based on the Smoothed Particle Hydrodynamics <a href="http://www.sphysics.org">SPHysics code.</a> \n
 The package is a set of C++ and CUDA codes. \n
 DualSPHysics is developed to deal with real-life engineering problems <a href="http://www.youtube.com/user/DualSPHysics">DualSPHysics animations.</a> \n
-
-EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain. \n
-School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
 \section compile_sec Project files
 Please download source files and documentation from <a href="http://dual.sphysics.org">DualSPHysics website.</a> \n
 \author <a href="http://dual.sphysics.org/index.php/developers">DualSPHysics Developers.</a> 
-\version 5.4.355
-\date 07-04-2025
+\version 6.0.36
+\date 14-12-2026
 \copyright GNU Lesser General Public License <a href="http://www.gnu.org/licenses/">GNU licenses.</a>
 */
 
@@ -57,48 +66,62 @@ Please download source files and documentation from <a href="http://dual.sphysic
 #ifdef _WITHGPU
   #include "JSphGpuSingle.h"
 #endif
-#ifdef _WITHMR
+#ifdef _WITHMR  //<vs_vrres_ini>
   #include "JSphVResDriver.h"
   #include "JSphCpuSingle_VRes.h"
   #ifdef _WITHGPU
     #include "JSphGpuSingle_VRes.h"
   #endif
-#endif
+#endif          //<vs_vrres_end>
 
 #pragma warning(disable : 4996) //Cancels sprintf() deprecated.
 
 using namespace std;
+#define TCSRC "J2612142344" //-Time code of source files (JYYMMDDHHMM).
 
-JAppInfo AppInfo("DualSPHysics5","v5.4.355","08-04-2025");
-//JAppInfo AppInfo("DualSPHysics5","v5.4.353","ShiftAdv","v0.32","11-12-2024"); //-for user versions.
-//JAppInfo AppInfo("DualSPHysics5","v5.0.???","UserVersion","v1.0","??-??-????"); //-for user versions.
+JAppInfo AppInfo("DualSPHysics6","v6.0.36","14-12-2026",TCSRC);
+//JAppInfo AppInfo("DualSPHysics6","v6.0.??","UserVersion","v1.0","??-??-????"); //-for user versions.
 
 //==============================================================================
 /// LGPL License.
 //==============================================================================
 std::string getlicense_lgpl(const std::string& name,bool simple){
   std::string tx=(simple? "": "\n");
-  tx=tx+"\n <"+fun::StrUpper(name)+"> Copyright (c) 2025 by"; 
+  tx=tx+"\n <"+fun::StrUpper(name)+"> Copyright (c) 2026 by"; 
   tx=tx+"\n Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo,";
   tx=tx+"\n Dr Georgios Fourtakas, Prof. Benedict Rogers,";
   tx=tx+"\n Dr Renato Vacondio, Dr Corrado Altomare,";
   tx=tx+"\n Dr Angelo Tafuni, Dr Orlando Garcia Feal,";
   tx=tx+"\n Dr Ivan Martinez Estevez, Dr Joseph O'Connor,";
   tx=tx+"\n Dr Aaron English, Dr Francesco Ricci,";
+  tx=tx+"\n Dr Bonaventura Tagliafierro, Dr Yi Zhan, Dr Ruofeng Feng,";
   tx=tx+"\n Prof. Moncho Gomez Gesteira, Prof. Peter Stansby\n";
   if(!simple){
-    tx=tx+"\n EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo";
-    tx=tx+"\n School of Mechanical, Aerospace and Civil Engineering, University of Manchester\n";
-    tx=tx+"\n DualSPHysics is free software: you can redistribute it and/or"; 
+    tx=tx+"\n Institutions:";
+    tx=tx+"\n - Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.";
+    tx=tx+"\n - School of Engineering, University of Manchester, Manchester, UK.";
+    tx=tx+"\n - Department of Engineering and Architecture, University of Parma, Parma, Italy.";
+    tx=tx+"\n - Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain.";
+    tx=tx+"\n - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.";
+    tx=tx+"\n - EPCC, University of Edinburgh, Edinburgh, UK.\n";
+    tx=tx+"\n DualSPHysics(TM) is free software: you can redistribute it and/or";
     tx=tx+"\n modify it under the terms of the GNU Lesser General Public License";
     tx=tx+"\n as published by the Free Software Foundation, either version 2.1 of"; 
     tx=tx+"\n the License, or (at your option) any later version.\n"; 
     tx=tx+"\n DualSPHysics is distributed in the hope that it will be useful,"; 
     tx=tx+"\n but WITHOUT ANY WARRANTY; without even the implied warranty of"; 
-    tx=tx+"\n MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the"; 
+    tx=tx+"\n MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the"; 
     tx=tx+"\n GNU Lesser General Public License for more details.\n";
     tx=tx+"\n You should have received a copy of the GNU Lesser General Public License"; 
     tx=tx+"\n along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>.\n";
+    tx=tx+"\n Trademark notice:"; 
+    tx=tx+"\n DualSPHysics(TM) is the trademark used to identify the DualSPHysics project";
+    tx=tx+"\n and its official software releases. The GNU Lesser General Public License";
+    tx=tx+"\n does not in itself grant trademark rights. Modified versions and third-party";
+    tx=tx+"\n distributions must not be presented in a manner that falsely implies";
+    tx=tx+"\n official status, affiliation, or endorsement by the DualSPHysics project.";
+    tx=tx+"\n Nothing in this trademark notice restricts the rights granted under";
+    tx=tx+"\n the GNU Lesser General Public License.\n";
     tx=tx+"\n Free download source files and documentation from DualSPHysics website (http://dual.sphysics.org).";
     tx=tx+"\n Full list of developers and contributors is available at https://dual.sphysics.org/developers";
     tx=tx+"\n Properly cite the use of DualSPHysics (Dominguez et al., 2022) (https://dual.sphysics.org/references).\n\n";
@@ -116,6 +139,13 @@ bool ShowsVersionInfo(int argc,char** argv,bool show=true){
     const string vtex=JCfgRunBase::VerText(AppInfo.GetFullName(),option);
     if(show){
       printf("%s\n",vtex.c_str());
+      printf(" Build date: %s\n",AppInfo.GetBuildDate().c_str());
+      printf(" Platform: %s\n",AppInfo.GetPlatform().c_str());
+      printf(" Compiler: %s\n",AppInfo.GetCompiler().c_str());
+      if(!AppInfo.GetCudaCompiler().empty())
+        printf(" CUDA Compiler: %s\n",AppInfo.GetCudaCompiler().c_str());
+      if(!AppInfo.GetBuildDefs().empty())
+        printf(" Build defs: %s\n",AppInfo.GetBuildDefs().c_str());
       if(vtex==AppInfo.GetFullName())printf("%s",getlicense_lgpl(AppInfo.GetShortName(),true).c_str());
     }
   }
@@ -127,7 +157,7 @@ bool ShowsVersionInfo(int argc,char** argv,bool show=true){
     features.push_back(fun::JSONProperty("MultiGPU",AVAILABLE_MGPU));
     features.push_back(fun::JSONProperty("CHRONO_Coupling",AVAILABLE_CHRONO));
     features.push_back(fun::JSONProperty("MoorDynPlus_Coupling",AVAILABLE_MOORDYNPLUS));
-    features.push_back(fun::JSONProperty("WaveGen",AVAILABLE_WAVEGEN));
+    features.push_back(fun::JSONProperty("WaveGen",true));
     features.push_back(fun::JSONProperty("FlexStruc",AVAILABLE_FLEXSTRUC)); //<vs_flexstruc>
     features.push_back(fun::JSONProperty("DDT_Fourtakas",true));
     //-Defines main information about the version program.
@@ -141,6 +171,19 @@ bool ShowsVersionInfo(int argc,char** argv,bool show=true){
   }
   else finish=false;
   return(finish);
+}
+
+//==============================================================================
+/// Returns the main compile-time definitions.
+//==============================================================================
+string GetCompileDefines(){
+  string tex;
+  if(AVAILABLE_GPU)tex=tex+string(tex.empty()? "" :", ")+(Get_FAST_CUCOMPILE()? "FAST_CUCOMPILE": "!FAST_CUCOMPILE");
+  tex=tex+string(tex.empty()? "" :", ")+(Get_DISABLE_KERNELS_EXTRA()? "DISABLE_KERNELS_EXTRA": "!DISABLE_KERNELS_EXTRA");
+  tex=tex+string(tex.empty()? "" :", ")+(Get_CODE_SIZE4()? "CODE_SIZE4": "!CODE_SIZE4");
+  if(!AVAILABLE_CHRONO)tex=tex+string(tex.empty()? "" :", ")+"!DISABLE_CHRONO";
+  if(!AVAILABLE_MOORDYNPLUS)tex=tex+string(tex.empty()? "" :", ")+"!DISABLE_MOORDYNPLUS";
+  return(tex);
 }
 
 //==============================================================================
@@ -161,12 +204,11 @@ void PrintExceptionLog(const std::string& prefix,const std::string& text
 //==============================================================================
 int main(int argc, char** argv){
   int errcode=1;
-
-  //AppInfo.AddNameExtra("SaveFtAce");
   #ifdef CODE_SIZE4
     AppInfo.AddNameExtra("MK65k");
   #endif
 
+  AppInfo.ConfigBuildDefs(GetCompileDefines());
   AppInfo.ConfigRunPaths(argv[0]);
   const std::string appname=AppInfo.GetFullName();
   const std::string license=getlicense_lgpl(AppInfo.GetShortName(),false);
@@ -181,7 +223,7 @@ int main(int argc, char** argv){
     cfg.LoadArgv(argc,argv);
     //cfg.VisuConfig();
     if(!cfg.PrintInfo){
-      AppInfo.ConfigOutput(cfg.CreateDirs,cfg.CsvSepComa,cfg.DirOut,cfg.DirDataOut);
+      AppInfo.ConfigOutput(cfg.CreateDirs,cfg.CsvSepComa,cfg.DirOut,"data");
       AppInfo.LogInit(AppInfo.GetDirOut()+"/Run.out");
       log=AppInfo.LogPtr();
       log->AddFileInfo(cfg.DirOut+"/Run.out","Log file of the simulation.");
@@ -192,34 +234,28 @@ int main(int argc, char** argv){
       #ifndef _WITHGPU
         cfg.Cpu=true;
       #endif
-      if(cfg.Cpu){
-        #if defined(_WITHMR)               //<vs_vrres_ini>
-        if(cfg.VRes){
-          JSphVResDriver<JSphCpuSingle_VRes, stinterparmscb> sph;
+      #if defined(_WITHMR)      //<vs_vrres_ini>
+      if(cfg.VRes){
+        if(cfg.Cpu){
+          JSphVResDriver<JSphCpuSingle_VRes,stinterparmscb> sph;
           sph.Run(appname,&cfg,log);
         }else{
-          JSphCpuSingle sph;
-          sph.Run(appname,&cfg,log);        //<vs_vrres_end>
-        }
-        #else
-          JSphCpuSingle sph;
+          #if defined(_WITHGPU)
+          JSphVResDriver<JSphGpuSingle_VRes,StInterParmsbg> sph;
           sph.Run(appname,&cfg,log);
-        #endif
-      }else{
-      #if defined(_WITHGPU) && defined(_WITHMR)               //<vs_vrres_ini>
-      if(cfg.VRes){                             
-        JSphVResDriver<JSphGpuSingle_VRes, StInterParmsbg> sph;
-        sph.Run(appname,&cfg,log);
-      }else{
-        JSphGpuSingle sph;
+          #endif //_WITHGPU
+        }
+      }else
+      #endif //_WITHMR          //<vs_vrres_end>
+      if(cfg.Cpu){
+        JSphCpuSingle sph;
         sph.Run(appname,&cfg,log);
       }
-      #elif defined(_WITHGPU)                                 //<vs_vrres_end>
       else{
+        #if defined(_WITHGPU)
         JSphGpuSingle sph;
         sph.Run(appname,&cfg,log);
-      }
-      #endif
+        #endif //_WITHGPU
       }
     }
     errcode=0;

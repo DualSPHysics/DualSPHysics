@@ -1,5 +1,5 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by I. Martinez-Estevez
 
 Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
@@ -33,23 +33,31 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _Environment_
 #define _Environment_
 
-#include "JXml.h"
-#include "TypesDef.h"
+
+//-Tools from DualSPHysics
 #include "JObject.h"
 #include "JLog2.h"
+#include "JXml.h"
+#include "TypesDef.h"
+
+//-Standard library
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <cstdint>
+
+class IFloorGeo;
 
 class IEnvironment : protected JObject
 {
 private:
+	IFloorGeo* FloorGeo;     ///<External irregular seabed geometry.
 	JLog2* Log;
 	bool DtMmod;             ///<True if the dtM0 was adjusted.
 	bool DtMauto;            ///<True if the dtM0 is adjusted automatically.
 	double TimeMax;          ///<Time of simulation
-	double G;                ///<Gravity (m/s^2)
-	double WtrDpth;          ///<Depth of the water (m)
+	tfloat3 G;               ///<Gravity vector (m/s^2)
+	double Depth;            ///<Water depth (m)
 	double Rho_w;            ///<Density
 	double Kb;               ///<Bottom stiffness (Pa/m)
 	double Cb;               ///<Bottom damping   (Pa/m/s)
@@ -62,7 +70,7 @@ private:
 	double ICdt;             ///<Convergence analysis time step for IC generation
 	double ICTmax;           ///<Max time for IC generation
 	double ICthresh;         ///<Threshold for relative change in tensions to call it converged
-	double DtM0;             ///<Default value for desired mooring model time step
+	double DtM0;             ///<Maximum desired mooring model time step
 	double FreeSurface;      ///<Z position of water free surface	
 	
 	void ReadXml(JXml* sxml,TiXmlElement* lis); ///<Reads the Xml file
@@ -73,13 +81,16 @@ public:
 	
 	void Reset();
 	void LoadXml(JXml* sxml,const std::string& place);
+  static std::string GetXmlFormat();
+  void SaveFloorGeoVtk(const std::string& dirout)const;
   void VisuConfig()const; 
 
 	bool   GetDtMmod()   const { return DtMmod;          }; ///<Returns if the dtM value was modified.
 	bool   GetDtMauto()  const { return DtMauto;         }; ///<Returns if the dtM value is calculated automatically.
 	double GetTimeMax()  const { return TimeMax;         }; ///<Time of simulation
-	double GetG()        const { return G;               }; ///<Returns the Gravity		
-	double GetWaterDepth()const { return WtrDpth;        }; ///<Returns the depth of the water
+	tfloat3 GetG()       const { return G;               }; ///<Returns the Gravity vector
+	double GetGMagnitude() const { return std::abs(G.z); }; ///<Returns the magnitude of gravity (absolute Z component)		
+	double GetDepth()		 const { return Depth;           }; ///<Returns the depth of the water
 	double GetRho_w()    const { return Rho_w;           }; ///<Returns the density	
 	double GetKb()       const { return Kb;              }; ///<Returns the bottom stiffness  		
 	double GetCb()       const { return Cb;              }; ///<Returns the botom damping     			
@@ -91,13 +102,18 @@ public:
 	double GetICdt()     const { return ICdt;            }; ///<Returns the Convergence analysis time step for IC generation
 	double GetICTmax()   const { return ICTmax;          }; ///<Returns the Max time for IC generation
 	double GetICthresh() const { return ICthresh;        }; ///<Returns the Threshold for relative change in tensions to call it converged
-	double GetDtM0()     const { return DtM0;            }; ///<Returns the Default value for desired mooring model time step	
+	double GetDtM0()     const { return DtM0;            }; ///<Returns the maximum desired mooring model time step
 	double GetFreeSurface()const { return FreeSurface;   }; ///<Returns the Z position of water free surface	
 	double GetStatDynFricScale()const { return StatDynFricScale; }; ///<Returns the Ratio of static to dynamic friction 
+	
+	bool   GetUseFloorGeo()const; ///<Returns true when external seabed geometry is enabled.
+	double GetFloorGeoZ(const double x,const double y)const; ///<Returns seabed Z according to external geometry.
+	double GetFloorGeoDepth(const tdouble3& p)const; ///<Returns water depth at XY position according to seabed.
+	bool   IsInTouchFloorGeo(const tdouble3& p)const; ///<Returns true if point is above or touching seabed.
 
 	void SetDtM0       (const double dtm){ DtM0=dtm; DtMmod=true;}; ///<Sets a new value of Dtm0
-  void SetG          (const tfloat3 g) { G=std::abs(g.z);};       ///<Sets the Gravity		
-  void SetTimeMax    (const double t)  { TimeMax=t;      };       ///<Sets Time of simulation	
+	void SetG          (const tfloat3 g) { G=g;};                   ///<Sets the Gravity vector		
+	void SetTimeMax    (const double t)  { TimeMax=t;      };       ///<Sets Time of simulation	
 	void SetFreeSurface(const double fs) { FreeSurface=fs; };       ///<Sets the Z position of water free surface
 };
 

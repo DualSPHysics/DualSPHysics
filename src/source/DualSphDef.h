@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -34,49 +34,29 @@
 #include <algorithm>
 
 
-
 // Developing features to disable by compilation directives.
 //------------------------------------------------------------
 
-//------------------------------------------------------------
+//-Enable/Disable compilation of formulations for fast compilation.
+//#define FAST_CUCOMPILE  ///<Disable CUDA compilation of some formulations in Interaction_Forces().
 
-
-//#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels.
+#define DISABLE_KERNELS_EXTRA  ///<Compiles Wendland kernel and ignores the rest of the SPH kernels (by default).
+//#define DISABLE_STAGGERFSI  ///<Disable compilation of staggerfsi code. //<vs_staggerfsi>
 
 //#define DISABLE_TIMERS     ///<Compiles without timers. | Compilado sin timers.
 //#define DISABLE_BSMODES    ///<compiles without advanced BlockSize modes.
 
 
 //-Removes dependencies from precompiled libraries.
-//#define DISABLE_CHRONO     ///<It allows compile without ChronoLib library (dsphchrono.dll, ChronoEngine.dll and ChronoEngine_parallel.dll).
-#define DISABLE_CHRONO_OMP   ///<It allows compile without parallel module of Chrono (ignores ChronoEngine_parallel.dll).
-//#define DISABLE_WAVEGEN    ///<It allows compile without Wave-Paddles, Multi-Layer Pistons and Relaxation Zones libraries.
+//#define DISABLE_CHRONO     ///<It allows compile without ChronoLib library (dsphchrono.dll, Chrono_core.dll).
 //#define DISABLE_MOORDYNPLUS    ///<It allows compile without LibDSphMoorDynPlus library.
 
 
-//-Defines AVAILABLE_CHRONO and AVAILABLE_CHRONO_OMP when these features are compiled.
+//-Defines AVAILABLE_CHRONO when these features are compiled.
 #ifdef DISABLE_CHRONO
-  #ifndef DISABLE_CHRONO_OMP
-	  #define DISABLE_CHRONO_OMP
-  #endif
   #define AVAILABLE_CHRONO false
-  #define AVAILABLE_CHRONO_OMP false
 #else
   #define AVAILABLE_CHRONO true
-  #ifdef DISABLE_CHRONO_OMP
-    #define AVAILABLE_CHRONO_OMP false
-  #else
-    #define AVAILABLE_CHRONO_OMP true
-  #endif  
-#endif
-
-//-Defines AVAILABLE_WAVEGEN when this feature is compiled.
-#ifdef DISABLE_WAVEGEN
-  #define AVAILABLE_WAVEGEN false
-  #define DISABLE_MLPISTONS
-  #define DISABLE_RZ
-#else
-  #define AVAILABLE_WAVEGEN true
 #endif
 
 //-Defines AVAILABLE_MOORDYNPLUS when this feature is compiled.
@@ -100,9 +80,6 @@
   #define AVAILABLE_MGPU false
 #endif
 
-
-#define DELTA_HEAVYFLOATING  ///<Applies DDT to fluid particles interacting with floatings with higher density (massp>MassFluid*1.2). | Aplica DDT a fluido que interaccionan con floatings pesados (massp>MassFluid*1.2). NO_COMENTARIO
-
 #define CELLDIV_OVERMEMORYNP 0.05f   ///<Memory that is reserved for the particle management in JCellDivGpu. | Memoria que se reserva de mas para la gestion de particulas en JCellDivGpu.
 #define CELLDIV_OVERMEMORYCELLS 2    ///<Number of cells in each dimension is increased to allocate memory for JCellDivGpu cells. | Numero celdas que se incrementa en cada dimension al reservar memoria para celdas en JCellDivGpu.
 #define CELLDIV_OVERMEMORYNCELLS 6553598 ///<Number of cells (6.5M for 100 MiB on GPU) to increase memory allocation for JCellDivGpu cells.
@@ -116,9 +93,8 @@
 #define BSIZE_FORCES 128  ///<Blocksize for particle interaction (default=128).
 
 #define AVAILABLE_FLEXSTRUC true //<vs_flexstruc>
-#define MAX_NUM_MKCLAMP 8 ///<Maximum number of mkclamps for each flexible structure. <vs_flexstruc>
+#define MAX_NUM_MKCLAMP 8 ///<Maximum number of mkclamps for each flexible structure. //<vs_flexstruc>
 
-// #define AVAILABLE_DIVCLEAN  //<vs_divclean>
 //#define CODE_SIZE4  //-Enables or disables the use of unsigned type (32 bits) for code (allows valid 65530 MKs). | Activa o desactiva el uso de unsigned (32 bits) para code (permite 65530 MKs validos).
 #ifdef CODE_SIZE4
   #define CODE_MKRANGEMAX 65530        //-Maximum valid MK value. | Valor maximo de MK valido.
@@ -240,6 +216,7 @@
   #define CODE_GetIzoneFluidFixed(code) (code&CODE_TYPE_FLUID_BUFFERMASK)
 //<vs_vrres_end>
 
+
 //<vs_flexstruc_ini>
 ///Structure with the information of the flexible structure.
 typedef struct{
@@ -251,6 +228,7 @@ typedef struct{
   float poissratio;                     ///<Poisson ratio.
   float hgfactor;                       ///<Hourglass correction factor.
   tmatrix6f cmat;                       ///<Constitutive matrix.
+  bool  rsterm;                         ///<Riemann stabilisation term for structure.   //<vs_rstrm>
 }StFlexStrucData;
 //<vs_flexstruc_end>
 
@@ -271,6 +249,7 @@ typedef struct{
   tfloat3 faceang;  ///<Angular acceleration of the floating object computed from velocity difference (units:rad/s^2).
   tmatrix3f inertiaini; ///<Initial state inertia tensor in world coordinates (computed or user-given).
   bool usechrono;   ///<Activates the use of Chrono library.
+  bool usefea;      ///<Activates the use of Finite Element Analysis of Chrono library. //<vs_chronofea>
   //-Additional data stored for output results only.
   tfloat3 extforcelin;  ///<External linear forces (moorings and imposed forces) (units:N).
   tfloat3 extforceang;  ///<External angular forces (moorings and imposed forces) (units:N*m*rad).
@@ -414,6 +393,53 @@ typedef struct{
   bool setgravity;
 }StAceInput;
 
+///Structure that stores the block size to be used in each interaction kernel during GPU execution.
+typedef struct{
+  unsigned forcesfluid;
+  unsigned forcesbound;
+  unsigned forcesdem;
+}StBlockSizes;
+
+///Structure to collect kernel information.
+typedef struct StrKerDataInfo{
+  int regs;   ///<Registers.
+  int bsauto; ///<Block size for occupancy.
+  int bsmax;  ///<Maximum block size.
+  StrKerDataInfo(){ Clear(); }
+  StrKerDataInfo(int regs,int bsauto,int bsmax)
+  {
+    this->regs=regs; 
+    this->bsauto=bsauto; 
+    this->bsmax=bsmax;
+  }
+  void Clear(){ regs=bsauto=bsmax=0; }
+}StKerDataInfo; 
+
+///Structure to collect kernel information.
+typedef struct StrKerInfo{
+  StKerDataInfo forcesbound_aux;
+  StKerDataInfo forcesfluid_aux;
+  StKerDataInfo forcesbound_rg0;
+  StKerDataInfo forcesbound_rg1;
+  StKerDataInfo forcesfluid_rg0_np0;
+  StKerDataInfo forcesfluid_rg1_np0;
+  StKerDataInfo forcesfluid_rg0_np1;
+  StKerDataInfo forcesfluid_rg1_np1;
+  StKerDataInfo forcesdem;
+  StrKerInfo(){ Clear(); }
+  void Clear(){ 
+    forcesbound_aux.Clear();
+    forcesfluid_aux.Clear();
+    forcesbound_rg0.Clear();
+    forcesbound_rg1.Clear();
+    forcesfluid_rg0_np0.Clear();
+    forcesfluid_rg1_np0.Clear();
+    forcesfluid_rg0_np1.Clear();
+    forcesfluid_rg1_np1.Clear();
+    forcesdem.Clear();
+  }
+}StKerInfo; 
+
 ///Controls the output of information on the screen and/or log.
 typedef enum{ 
   MOUT_ScrFile=3,  ///<Output on the screen and log.
@@ -433,46 +459,114 @@ typedef enum{
 
 ///Types of step algorithm.
 typedef enum{ 
-  STEP_Symplectic=2,  ///<Symplectic algorithm.
+  STEP_Symplectic=2,  ///<Symplectic algorithm (by default).
   STEP_Verlet=1,      ///<Verlet algorithm.
   STEP_None=0 
 }TpStep;                    
 
 ///Types of kernel function.
 typedef enum{ 
-  KERNEL_Wendland=2,   ///<Wendland kernel.
-  KERNEL_Cubic=1,      ///<Cubic Spline kernel.
+  KERNEL_WendlandC6=3, ///<Wendland-C6 kernel (improves convergence when a large number of neighbours is used).
+  KERNEL_Wendland=2,   ///<Wendland-C2 kernel (robust and efficient general-purpose).
   KERNEL_None=0 
 }TpKernel;                  
 
 ///Types of viscosity treatment.
 //-Defined in JViscosityDef.h
 
+///Types of turbulence models.
+typedef enum{ 
+  TRB_SPS=1   ///<SPS (Sub-particle scale).
+ ,TRB_None=0   
+}TpTurbulence;
+
+///Returns the name of the turbulnce model in text format.
+inline const char* GetNameTurbulence(TpTurbulence tturb){
+  switch(tturb){
+    case TRB_SPS:  return("SPS (Sub-particle scale)");
+    case TRB_None: return("None");
+  }
+  return("???");
+}
+
 ///Types of boundary conditions.
 typedef enum{ 
   BC_DBC=1    ///<Dynamic Boundary Condition (DBC).
  ,BC_MDBC=2   ///<mDBC.
+ ,BC_MIX=3    ///<Mix boundary conditions.
 }TpBoundary;
 
-///Slip modes for mDBC. 
-typedef enum{ 
-  SLIP_None=0      ///<mDBC is not used.
- ,SLIP_Vel0=1      ///<mDBC original: DBC vel=0
- ,SLIP_NoSlip=2    ///<mDBC2 slip mode: No-slip
- ,SLIP_FreeSlip=3  ///<mDBC2 slip mode: Free slip (in development).
-}TpSlipMode;
+///Returns the name of the boundary method in text format.
+inline const char* GetNameBoundary(TpBoundary tboundary){
+  switch(tboundary){
+    case BC_DBC:  return("DBC");
+    case BC_MDBC: return("mDBC");
+    case BC_MIX:  return("MixBC");
+  }
+  return("???");
+}
 
+///Boundary slip mode for DBC and mDBC. 
+typedef enum{ 
+  BSLIP_None=0      ///<Undefined.
+ ,BSLIP_DBCVel0=1   ///<DBC.
+ ,BSLIP_OldVel0=2   ///<Old mDBC 2022 - DBC vel=0 (SlipMode=M22).
+ ,BSLIP_TanVel0=4   ///<mDBC 2025 - tanvel=0 (SlipMode=V0).
+ ,BSLIP_NoSlip=8    ///<mDBC 2025 - No-slip (SlipMode=NS).
+ ,BSLIP_FreeSlip=16 ///<mDBC 2025 - Free slip (SlipMode=FS).
+}TpBSlipType;
+
+///Returns the name of the slip boundary method in text format.
+inline const char* GetNameBSlip(TpBSlipType btype){
+  switch(btype){
+    case BSLIP_DBCVel0:  return("DBC vel=0");
+    case BSLIP_OldVel0:  return("Old-mDBC vel=0");
+    case BSLIP_TanVel0:  return("mDBC TanVel=0");
+    case BSLIP_NoSlip:   return("mDBC No-slip");
+    case BSLIP_FreeSlip: return("mDBC Free-slip");
+  }
+  return("???");
+}
+
+///Boundary mode for interaction.
 typedef enum{
-  MDBC2_None=0    ///<mDBC original
- ,MDBC2_Std=1     ///mDBC2 
- ,MDBC2_NoPen=2   ///mDBC2 No Penetration.
+  MDBC2_None=10         ///<DBC or Old mDBC.
+ ,MDBC2_TanVel0=11      ///<mDBC2 tanvel=0.
+ ,MDBC2_NoSlipOrFree=12 ///<mDBC2 No Penetration.
 }TpMdbc2Mode;
 
-#define MDBC2_KEEPVEL  ///<En MdbcBoundCorrection() no modifica velrho para usarlo en interaccion en lugar de velmotion.
+///Bit codes for boundary condition modes.
+#define BCM_DBC   0x00            //-Bits for DBC....................: 0000 0000
+#define BCM_MDBC1 0x01            //-Bits for old mDBC...............: 0000 0001
+#define BCM_MDBC2_T0 0x03         //-Bits for mDBC2 tanvel=0.........: 0000 0011
+#define BCM_MDBC2_NS 0x07         //-Bits for mDBC2 No-slip..........: 0000 0111
+#define BCM_MDBC2_FR 0x0F         //-Bits for mDBC2 Free slip........: 0000 1111
 
-#define BMODE_DBC 0       ///<Boundary particle use DBC.
-#define BMODE_MDBC2 1     ///<Boundary particle use mDBC2.
-#define BMODE_MDBC2OFF 2  ///<Boundary particle use mDBC2 but mass is disabled.
+#define BCM_MASK_BMODE 0x0F       //-Bitmask for boundary condition..: 0000 1111
+#define BCM_MASK_MDBC2_NOPEN 0x10 //-Bitmask for mDBC2 no-penetration: 0001 0000
+#define BCM_MASK_MDBC2_OFF 0x20   //-Bitmask for mDBC2 mass disabled.: 0010 0000
+#define BCM_MASK_MDBC2 0x02       //-Bitmask for mDBC2...............: 0000 0010
+#define BCM_MASK_MDBC2_NSFR 0x04  //-Bitmask for mDBC2 NoSlip or Free: 0000 0100
+
+#define BCM_IsDBC(v)        ((v&BCM_MASK_BMODE)==BCM_DBC)
+#define BCM_IsMDBC1(v)      ((v&BCM_MASK_BMODE)==BCM_MDBC1)
+#define BCM_IsMDBC2_T0(v)   ((v&BCM_MASK_BMODE)==BCM_MDBC2_T0)
+#define BCM_IsMDBC2_NS(v)   ((v&BCM_MASK_BMODE)==BCM_MDBC2_NS)
+#define BCM_IsMDBC2_FR(v)   ((v&BCM_MASK_BMODE)==BCM_MDBC2_FR)
+#define BCM_IsMDBC2_NSFR(v) (v&BCM_MASK_MDBC2_NSFR)
+
+#define BCM_IsNoPen(v)      (v&BCM_MASK_MDBC2_NOPEN)
+#define BCM_IsMassOff(v)    (v&BCM_MASK_MDBC2_OFF)
+
+inline TpBSlipType BCM_GetBSlipType(byte bmode){
+  if(BCM_IsDBC(bmode))return(BSLIP_DBCVel0);
+  if(BCM_IsMDBC1(bmode))return(BSLIP_OldVel0);
+  if(BCM_IsMDBC2_T0(bmode))return(BSLIP_TanVel0);
+  if(BCM_IsMDBC2_NS(bmode))return(BSLIP_NoSlip);
+  if(BCM_IsMDBC2_FR(bmode))return(BSLIP_FreeSlip);
+  return(BSLIP_None);
+}
+
 
 ///Types of interaction step.
 typedef enum{ 
@@ -485,18 +579,16 @@ typedef enum{
 ///Types of density diffussion term.
 typedef enum{ 
   DDT_None=0 
- ,DDT_DDT=1      ///<Density Diffussion Term 1 (Molteni and Colagrossi 2009). It is only applied to inner fluid particles.
- ,DDT_DDT2=2     ///<Density Diffussion Term 2 (Fourtakas et al 2019). It is only applied to inner fluid particles.
- ,DDT_DDT2Full=3 ///<Density Diffussion Term 2 (Fourtakas et al 2019). It is applied to all fluid particles.
+ ,DDT_Fourt=3   ///<Density Diffussion Term (Fourtakas et al 2019) (by default). It is applied to all fluid particles.
 }TpDensity;
 
 ///Types of Shifting applied to fluid particles. 
 typedef enum{
-  SHIFT_None=0     ///<Shifting is not applied.
- ,SHIFT_NoBound=1  ///<Shifting is applied to fluid particles except those that interact with all boundaries.
- ,SHIFT_NoFixed=2  ///<Shifting is applied to fluid particles except those that interact with fixed boundaries.
- ,SHIFT_Full=3     ///<Shifting is applied to all fluid particles.
- ,SHIFT_FS=4       ///<Advanced shifting for free-surface detection. //<vs_advshift>
+  SHIFT_None=0      ///<Shifting is not applied.
+ ,SHIFT_SkNoBound=1 ///<Shifting is applied to fluid particles except those that interact with all boundaries.
+ ,SHIFT_SkNoFixed=2 ///<Shifting is applied to fluid particles except those that interact with fixed boundaries.
+ ,SHIFT_SkFull=3    ///<Shifting is applied to all fluid particles.
+ ,SHIFT_AdvFS=4     ///<Advanced shifting for free-surface detection. //<vs_advshift>
 }TpShifting; 
 
 ///Structure with main SPH constants and configurations.
@@ -504,9 +596,9 @@ typedef struct{
   bool simulate2d;          ///<Toggles 2D simulation (cancels forces in Y axis).
   double simulate2dposy;    ///<Y value in 2D simulations.
 
-  TpKernel tkernel;               ///<Kernel type: Cubic or Wendland.
-  fsph::StKCubicCte      kcubic;  ///<Constants for the Cubic Spline kernel.
+  TpKernel tkernel;               ///<Kernel type: Wendland or WendlandC6.
   fsph::StKWendlandCte   kwend;   ///<Constants for the Wendland kernel.
+  fsph::StKWendlandC6Cte kwendc6; ///<Constants for the WendlandC6 kernel.
 
   float kernelh;            ///<The smoothing length of SPH kernel (h) [m].
   float cteb;               ///<Constant used in the state equation [Pa].
@@ -533,9 +625,12 @@ typedef struct{
 ///Returns empty StCteSph structure.
 inline StCteSph CteSphNull(){
   StCteSph c={false,0,KERNEL_None
-    ,{0,0,0,0,0,0,0,0}
     ,{0,0}
-    ,0,0,0,0,0,0,0,{0,0,0},0,0,0,0,0,0,0,0,0};
+    ,{0,0}
+    ,0,0,0,0,0,0,0,{0,0,0}
+    ,0,0,0,0
+    ,0,0,0,0,0
+  };
   return(c);
 }
 
@@ -698,6 +793,27 @@ inline const char* GetNameDivision(TpMgDivMode axis){
 #define PSCEL_GetfX(celf) (int(PSCEL_GetX(__float_as_uint(celf)))) ///<Returns X coordinate of the cell (for GPU).
 #define PSCEL_GetfY(celf) (int(PSCEL_GetY(__float_as_uint(celf)))) ///<Returns Y coordinate of the cell (for GPU).
 #define PSCEL_GetfZ(celf) (int(PSCEL_GetZ(__float_as_uint(celf)))) ///<Returns Z coordinate of the cell (for GPU).
+
+
+//-Returns information on the main compile-time definitions.
+inline bool Get_FAST_CUCOMPILE(){
+  #ifdef FAST_CUCOMPILE
+    return(true);
+  #endif
+  return(false);
+}
+inline bool Get_DISABLE_KERNELS_EXTRA(){
+  #ifdef DISABLE_KERNELS_EXTRA
+    return(true);
+  #endif
+  return(false);
+}
+inline bool Get_CODE_SIZE4(){
+  #ifdef CODE_SIZE4
+    return(true);
+  #endif
+  return(false);
+}
 
 
 #endif

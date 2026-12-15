@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -23,11 +23,63 @@
 
 namespace cumath{
 
+//<vs_chronofea_ini>
+//------------------------------------------------------------------------------
+/// Clamps a value to [0,1].
+//------------------------------------------------------------------------------
+__device__ inline double Clamp01(const double v){ return(v<0.?0.:(v>1.?1.:v)); }
+
+//------------------------------------------------------------------------------
+/// Adds two double3 vectors.
+//------------------------------------------------------------------------------
+__device__ inline double3 AddDouble3(const double3 a,const double3 b){ return(make_double3(a.x+b.x,a.y+b.y,a.z+b.z)); }
+
+//------------------------------------------------------------------------------
+/// Subtracts two double3 vectors.
+//------------------------------------------------------------------------------
+__device__ inline double3 SubDouble3(const double3 a,const double3 b){ return(make_double3(a.x-b.x,a.y-b.y,a.z-b.z)); }
+
+//------------------------------------------------------------------------------
+/// Multiplies a double3 vector by a scalar.
+//------------------------------------------------------------------------------
+__device__ inline double3 MulDouble3(const double3 a,const double v){ return(make_double3(a.x*v,a.y*v,a.z*v)); }
+
+//------------------------------------------------------------------------------
+/// Returns the dot product of two double3 vectors.
+//------------------------------------------------------------------------------
+__device__ inline double DotDouble3(const double3 a,const double3 b){ return(a.x*b.x+a.y*b.y+a.z*b.z); }
+
+//------------------------------------------------------------------------------
+/// Returns the cross product of two double3 vectors.
+//------------------------------------------------------------------------------
+__device__ inline double3 CrossDouble3(const double3 a,const double3 b){
+  return(make_double3(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x));
+}
+
+//------------------------------------------------------------------------------
+/// Returns the Euclidean length of a double3 vector.
+//------------------------------------------------------------------------------
+__device__ inline double LengthDouble3(const double3 a){ return(sqrt(DotDouble3(a,a))); }
+
+//------------------------------------------------------------------------------
+/// Returns true when a double3 vector has a usable non-zero length.
+//------------------------------------------------------------------------------
+__device__ inline bool IsValidDouble3(const double3 a){ return(LengthDouble3(a)>1e-12); }
+
+//------------------------------------------------------------------------------
+/// Returns a unit double3 vector, or zero when the input length is too small.
+//------------------------------------------------------------------------------
+__device__ inline double3 UnitDouble3(const double3 a){
+  const double m=LengthDouble3(a);
+  return(m>1e-12? MulDouble3(a,1./m): make_double3(0,0,0));
+}
+//<vs_chronofea_end>
+
 //------------------------------------------------------------------------------
 /// Resuelve punto en el plano.
 /// Solves point in the plane.
 //------------------------------------------------------------------------------
-__device__ double PointPlane(const float4& pla,const double3& pt){ 
+__device__ double PointPlane(const float4& pla,const double3& pt){
   return(pt.x*pla.x+pt.y*pla.y+pt.z*pla.z+pla.w);
 }
 

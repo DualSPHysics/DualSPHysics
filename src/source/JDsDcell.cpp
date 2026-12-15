@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -69,7 +69,7 @@ unsigned JDsDcell::CalcCellCode(const tuint3& ncells){
 //==============================================================================
 /// Returns true when cellcode is invalid for the number of cells.
 //==============================================================================
-bool JDsDcell::InvalidCellCode(unsigned dcc,const tuint3& ncells){
+bool JDsDcell::InvalidCellCode(TpCellCode dcc,const tuint3& ncells){
   return(dcc==0
       || DCEL_MaxCellx(dcc)<ncells.x 
       || DCEL_MaxCelly(dcc)<ncells.y 
@@ -79,14 +79,14 @@ bool JDsDcell::InvalidCellCode(unsigned dcc,const tuint3& ncells){
 //==============================================================================
 /// Returns dcellcode as string with bits distribution.
 //==============================================================================
-std::string JDsDcell::DcellCodeStr(unsigned dcc){
+std::string JDsDcell::DcellCodeStr(TpCellCode dcc){
   return(fun::PrintStr("1+%u_%u_%u",DCEL_GetSx(dcc)-1,DCEL_GetSy(dcc),DCEL_GetSz(dcc)));
 }
 
 //==============================================================================
 /// Prints information on dcell code (for debug).
 //==============================================================================
-void JDsDcell::PrintDcellCodeInfo(unsigned dcc){
+void JDsDcell::PrintDcellCodeInfo(TpCellCode dcc){
   const unsigned sx=DCEL_GetSx(dcc);
   const unsigned sy=DCEL_GetSy(dcc);
   const unsigned sz=DCEL_GetSz(dcc);

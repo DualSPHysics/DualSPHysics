@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -55,6 +55,8 @@
 //:# - Funciones GetAttributeFloat3Def0() y GetAttributeDouble3Def0 usan 0 como valor por defecto en lugar de FLT_MAX. (21-03-2022)
 //:# - Funcione GetAttributeVectorWord() para FlexStruc code. (06-03-2024)
 //:# - Nuevos metodos para llong y ullong. (07-05-2024)
+//:# - Nuevos metodos ReadElementOrAttribute*() y HasChildElements(). (12-06-2026)
+//:# - GetAttributeBool() soporta valores Y/N. (05-12-2026)
 //:#############################################################################
 
 /// \file JXml.h \brief Declares the class \ref JXml.
@@ -220,6 +222,51 @@ public:
     const TiXmlElement* ele2=ele->FirstChildElement(name.c_str());
     return(ele2!=NULL && ExistsAttribute(ele2,attrib)); 
   }
+
+  //==============================================================================
+  /// Returns true when the element has at least one child element.
+  /// \param ele Xml element to check.
+  //==============================================================================
+  bool HasChildElements(const TiXmlElement* ele)const;
+
+  //==============================================================================
+  /// Reads a value from a child element attribute or from an attribute of the
+  /// current element.
+  /// This accepts both XML styles: <parent><name value="..."/></parent> and
+  /// <parent name="..."/>.
+  /// \param ele Xml element where the value is searched.
+  /// \param name Child element name or attribute name.
+  /// \param attrib Attribute name used when \a name exists as child element.
+  /// \param optional If it does not exist, returns \a valdef instead of throwing
+  /// an exception.
+  /// \param valdef Value by default when \a optional is true.
+  //==============================================================================
+  std::string ReadElementOrAttributeStr(const TiXmlElement* ele,const std::string& name
+    ,const std::string& attrib,bool optional=false,const std::string& valdef="")const;
+
+  //==============================================================================
+  /// Reads a double value from a child element attribute or from an attribute of
+  /// the current element.
+  /// See \ref ReadElementOrAttributeStr() for the accepted XML styles.
+  //==============================================================================
+  double ReadElementOrAttributeDouble(const TiXmlElement* ele,const std::string& name
+    ,const std::string& attrib,bool optional=false,double valdef=0)const;
+
+  //==============================================================================
+  /// Reads a float value from a child element attribute or from an attribute of
+  /// the current element.
+  /// See \ref ReadElementOrAttributeStr() for the accepted XML styles.
+  //==============================================================================
+  float ReadElementOrAttributeFloat(const TiXmlElement* ele,const std::string& name
+    ,const std::string& attrib,bool optional=false,float valdef=0)const;
+
+  //==============================================================================
+  /// Reads an integer value from a child element attribute or from an attribute of
+  /// the current element.
+  /// See \ref ReadElementOrAttributeStr() for the accepted XML styles.
+  //==============================================================================
+  int ReadElementOrAttributeInt(const TiXmlElement* ele,const std::string& name
+    ,const std::string& attrib,bool optional=false,int valdef=0)const;
 
   //==============================================================================
   /// Returns the number of elements with a requested name of a node TiXmlNode.

@@ -1,12 +1,12 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by I. Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
-This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
-redistribute it and/or modify it under the terms of the GNU General Public 
-License as published by the Free Software Foundation, either version 3 of 
+This file is part of MoorDynPlus. MoorDynPlus is free software: you can
+redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of
 the License, or (at your option) any later version.
 
 Linking the MoorDynPlus library statically or dynamically with other modules is
@@ -31,10 +31,15 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 /// \file FunMoorDynPlus.cpp \brief Implements the common functions for MoorDynPlus.
 
 #include "FunMoorDynPlus.h"
+
+//-Tools from DualSPHysics
 #include "Functions.h"
+
+//-Standard library
 #include <cstdlib>
 #include <cstring>
 #include <cmath>
+#include <algorithm>
 
 namespace fmdp{
   //=====================================================================
@@ -46,12 +51,12 @@ namespace fmdp{
   }
 
   //==============================================================================
-  /// 3D double array destruction functions.
+  /// 3D double array destruction functions with explicit second dimension.
   //==============================================================================
-  void FreeArray3D(double*** v,unsigned sizex) {
-    for(unsigned c=0;c<sizex;c++) {
-      unsigned sizey=sizeof(v[c])/sizeof(double);
-      for(unsigned f=0;f<sizey;f++)delete[] v[c][f];
+  void FreeArray3D(double*** v,const std::vector<unsigned>& sizey) {
+    if(!v)return;
+    for(unsigned c=0;c<sizey.size();c++) {
+      for(unsigned f=0;f<sizey[c];f++)delete[] v[c][f];
       delete[] v[c];
     }
     delete[] v;
@@ -87,11 +92,11 @@ namespace fmdp{
         array3d=new double**[sizex];
       }
       catch (std::bad_alloc const&){ fun::Run_ExceptioonFun(fun::PrintStr("Could not allocate the requested memory.")); }
-      for(unsigned c=0;c<sizex;c++) {  
+      for(unsigned c=0;c<sizex;c++) {
         array3d[c]=new double*[sizey];
         for(unsigned e=0;e<sizey;e++) {
           array3d[c][e]=new double[sizez];
-          for(unsigned f=0; f<sizey; f++) { array3d[c][e][f]=0; }
+          for(unsigned f=0; f<sizez; f++) { array3d[c][e][f]=0; }
         }
       }
     }
@@ -138,6 +143,35 @@ namespace fmdp{
   }
 
   //==============================================================================
+  /// Returns squared vector length.
+  //==============================================================================
+  double Length2(const tdouble3& v) {
+    return(v.x*v.x+v.y*v.y+v.z*v.z);
+  }
+
+  //==============================================================================
+  /// Returns vector length.
+  //==============================================================================
+  double Length(const tdouble3& v) {
+    return(sqrt(std::max(0.0,Length2(v))));
+  }
+
+  //==============================================================================
+  /// Returns unit vector from r1 to r2 using fallback for degenerate cases.
+  //==============================================================================
+  void UnitVector(tdouble3& u,const tdouble3& r1,const tdouble3& r2
+    ,const tdouble3& fallback,const double tol)
+  {
+    const tdouble3 dr=r2-r1;
+    const double len2=Length2(dr);
+    if(IsFinite(len2) && len2>tol*tol) u=dr/sqrt(len2);
+    else {
+      const double flen2=Length2(fallback);
+      u=(IsFinite(flen2) && flen2>tol*tol? fallback/sqrt(flen2): TDouble3(0,0,-1));
+    }
+  }
+
+  //==============================================================================
   /// Convert rad/s to Hz
   //==============================================================================
   double RadToHertz(const double r){
@@ -159,7 +193,7 @@ namespace fmdp{
   /// Update the states of the nodes
   //==============================================================================
   void UpdateStates(const unsigned offset,const double* X,double* Xd,const tmatrix3d& mat,const tdouble3& fnet) {
-    // calculate RHS constant (premultiplying force vector by inverse of mass matrix  ... i.e. rhs=S*Forces) 
+    // calculate RHS constant (premultiplying force vector by inverse of mass matrix  ... i.e. rhs=S*Forces)
     for(unsigned i=0;i<3;i++) {
       const tdouble3 RHSiI=GetRowMatrix3x3(i,mat)*fnet;
       Xd[offset+i]=X[i]; // dxdt=V  (velocities)

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -117,6 +117,7 @@ public:
   void Reserve(JArrayGpu* ar);
   void Free(JArrayGpu* ar);
   void SwapPtr(JArrayGpu* ar1,JArrayGpu* ar2);
+  void SwapPtrPart(JArrayGpu* ar1,JArrayGpu* ar2,unsigned start,unsigned end); //<vs_staggerfsi>
 
   void SaveDataArray(unsigned savesizedata);
   void RestoreDataArray(unsigned newsize);
@@ -220,6 +221,7 @@ protected:
   void AssignReserve(void* ptr,unsigned ptrid);
   void ClearReserve();
   void PSwapPtr(JArrayGpu* ar);
+  void PSwapPtrPart(JArrayGpu* ar,unsigned start,unsigned end); //<vs_staggerfsi>
   void PMemsetOffset(void* ptr_offset,unsigned offset,byte value,size_t size);
   void PMemsetAsyncOffset(void* ptr_offset,unsigned offset,byte value,size_t size,cudaStream_t stm);
 
@@ -293,6 +295,10 @@ public:
     :JArrayGpu(name,ttype,tasize,head,reserve){};
   //----------------------------------------------------------------------------
   void SwapPtr(JArrayGpuT* ar){ PSwapPtr((JArrayGpu*)ar); }
+  //-Swap partial particle data (from start to end) //<vs_staggerfsi_ini>
+  void SwapPtrPart(JArrayGpuT* ar,unsigned start,unsigned end) {
+      PSwapPtrPart((JArrayGpu*)ar,start,end);
+  } //<vs_staggerfsi_end>
   //----------------------------------------------------------------------------
   T* ptr(){ return((T*)Ptr); }
   //----------------------------------------------------------------------------
@@ -398,6 +404,12 @@ public:
       ,(void*)(dst_ptr? dst_ptr+dst_offset: NULL)
       ,dst_offset
       ,size);
+  }
+  //----------------------------------------------------------------------------
+  void CuCopyToHostOffset2(unsigned src_offset,T2* dst_ptr,unsigned dst_offset
+    ,size_t size)const
+  { 
+    CuCopyToHostOffset(src_offset,(T*)dst_ptr,dst_offset,size);
   }
   //----------------------------------------------------------------------------
   //----------------------------------------------------------------------------

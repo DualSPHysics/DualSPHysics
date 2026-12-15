@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -110,9 +110,7 @@ void JSphCpuSingle::InOutInit(double timestepini){
   if(SpsTauRho2_c)SpsTauRho2_c->MemsetOffset(Np,0,newnp);
   if(BoundNor_c)BoundNor_c->MemsetOffset(Np,0,newnp);
   if(FSType_c)FSType_c->MemsetOffset(Np,3,newnp); //<vs_advshift>
-  #ifdef AVAILABLE_DIVCLEAN
-  if(PsiClean_c)PsiClean_c->MemsetOffset(Np,0,newnp);
-  #endif
+  if(PsiClean_c)PsiClean_c->MemsetOffset(Np,0,newnp); //<vs_divclean>
   if(DBG_INOUT_PARTINIT)DgSaveVtkParticlesCpu("CfgInOut_InletIni.vtk",0
     ,Np,Np+newnp,Pos_c->cptr(),Code_c->cptr(),Idp_c->cptr(),Velrho_c->cptr());
 
@@ -226,9 +224,7 @@ void JSphCpuSingle::InOutComputeStep(double stepdt){
   if(SpsTauRho2_c)SpsTauRho2_c->MemsetOffset(Np,0,newnp);
   if(BoundNor_c)BoundNor_c->MemsetOffset(Np,0,newnp);
   if(FSType_c)FSType_c->MemsetOffset(Np,3,newnp); //<vs_advshift>
-  #ifdef AVAILABLE_DIVCLEAN
-  if(PsiClean_c)PsiClean_c->MemsetOffset(Np,0,newnp);
-  #endif
+  if(PsiClean_c)PsiClean_c->MemsetOffset(Np,0,newnp); //<vs_divclean>
 
   //-Updates number of particles.
   if(newnp){

@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -42,8 +42,6 @@
 
 class JDataArrays;
 class JSphGpuSingle;
-class JSphMgpuNodeUnit;
-class JSphDomain;
 
 //##############################################################################
 //# JDebugSphGpu
@@ -73,6 +71,8 @@ public:
   static tdouble3* GetPosd3(unsigned n,const tdouble2* posxy,const double* posz);
   static tfloat3*  GetPosCell_Pos (unsigned n,const tfloat4* poscell);
   static tuint3*   GetPosCell_Cell(unsigned n,const tfloat4* poscell);
+
+  static unsigned FindValue(unsigned value,unsigned n,const unsigned* v,unsigned first=0);
 
   static std::string PrepareVars(const std::string& vlist);
   static bool FindVar(const std::string& var,const std::string& vlist){

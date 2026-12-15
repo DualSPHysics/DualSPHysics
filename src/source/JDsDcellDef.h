@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -21,6 +21,8 @@
 #ifndef _JDsDcellDef_
 #define _JDsDcellDef_
 
+typedef unsigned TpCellCode;
+
 //##############################################################################
 // Codification of local cells according to the position (using 1+31 bits).
 //##############################################################################
@@ -36,7 +38,7 @@
 #define DCEL_Cellx(dcc,cel) ((*((unsigned*)&cel))>>((dcc>>10)&31))              //-Coordenada X de celda. | X coordinate of the cell.
 #define DCEL_Celly(dcc,cel) (((*((unsigned*)&cel))<<(dcc>>25))>>((dcc>>5)&31))  //-Coordenada Y de celda. | Y coordinate of the cell.
 #define DCEL_Cellz(dcc,cel) (((*((unsigned*)&cel))<<(dcc&31))>>(dcc&31))        //-Coordenada Z de celda. | Z coordinate of the cell.
-#define DCEL_Cell(dcc,cx,cy,cz) ((cx<<((dcc>>10)&31))|(cy<<((dcc>>15)&31))|cz)  //-Valor de celda para cx, cy y cz. | Cell value for cx,cy and cz.
+#define DCEL_Cell(dcc,cx,cy,cz) (((cx)<<((dcc>>10)&31))|((cy)<<((dcc>>15)&31))|(cz))  //-Valor de celda para cx, cy y cz. | Cell value for cx,cy and cz.
 //#define DCEL_MaxCellx(dcc) ((0xffffffff>>((dcc>>10)&31)))            //-Coordenada X de celda maxima. | Maximum X coordinate of the cell (using 32bits).
 #define DCEL_MaxCellx(dcc) ((0xffffffff>>((dcc>>10)&31))>>1)           //-Coordenada X de celda maxima. | Maximum X coordinate of the cell (ignores 1 bit).
 #define DCEL_MaxCelly(dcc) ((0xffffffff<<(dcc>>25))>>((dcc>>5)&31))    //-Coordenada Y de celda maxima. | Maximum Y coordinate of the cell.

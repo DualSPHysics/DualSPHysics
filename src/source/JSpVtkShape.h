@@ -1,6 +1,6 @@
 ﻿//HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -84,6 +84,10 @@ public:
     ,const tfloat3& p4,word v=0);
   void AddQuadWire(const tdouble3& p1,const tdouble3& p2,const tdouble3& p3
     ,const tdouble3& p4,word v=0);
+  void AddQuadSize(const tfloat3& p0,const tfloat3& sizexyz,word v=0);
+  void AddQuadSize(const tdouble3& p0,const tdouble3& sizexyz,word v=0);
+  void AddQuadSizeWire(const tfloat3& p0,const tfloat3& sizexyz,word v=0);
+  void AddQuadSizeWire(const tdouble3& p0,const tdouble3& sizexyz,word v=0);
   void AddQuadOrtho(const tfloat3& p1,const tfloat3& v1,float sidesize,word v=0);
   void AddQuadOrtho(const tdouble3& p1,const tdouble3& v1,double sidesize,word v=0);
   void AddQuadOrthoWire(const tfloat3& p1,const tfloat3& v1,float sidesize,word v=0);

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -44,6 +44,8 @@ typedef struct{
   float rhopzero;           ///<Reference density of the fluid [kg/m3].
   float ovrhopzero;         ///<ovrhopzero=1/RhopZero
   float movlimit;
+  float nopendp125p;        ///<Coefficient for No-Penetration mDBC ((1.25*dp)^2).
+  float nopendp175;         ///<Coefficient for No-Penetration mDBC (1.75*dp).
   //-Values on formulation options.
   unsigned tboundary;  
   //-Values for open periodic boundaries.
@@ -52,14 +54,14 @@ typedef struct{
   double yperincx,yperincy,yperincz;
   double zperincx,zperincy,zperincz;
   //-Values for map definition.
-  double maprealposminx,maprealposminy,maprealposminz;
-  double maprealsizex,maprealsizey,maprealsizez;
+  double maprealposminx,maprealposminy,maprealposminz;    ///<Real lower limit of global simulation domain (without the periodic condition borders).
+  double maprealsizex,maprealsizey,maprealsizez;          ///<Real size of global simulation domain (without the periodic condition borders).
   //-Values depending on the assigned domain (can change).
   unsigned axis;
   unsigned cellcode;
-  double domposminx,domposminy,domposminz;
-  //-Ctes. for Cubic Spline kernel.
-  float cubic_a1,cubic_a2,cubic_aa,cubic_a24,cubic_c1,cubic_d1,cubic_c2,cubic_odwdeltap;
+  double domposminx,domposminy,domposminz;  ///<Lower position limit of div-domain of the simulation.
+  //-Ctes. for WendlandC6 kernel.
+  float awc6,bwc6h;
 }StCteInteraction; 
 
 //==============================================================================
@@ -84,6 +86,8 @@ inline void SetCtegKsize(StCteInteraction& cte,float kernelh
   cte.dp=dp;
   cte.scell=scell;
   cte.movlimit=movlimit;
+  cte.nopendp125p=(1.25f*dp)*(1.25f*dp);
+  cte.nopendp175=1.75f*dp;
 }
 
 //==============================================================================
@@ -124,7 +128,7 @@ inline void SetCtegMap(StCteInteraction& cte,const tdouble3& maprealposmin
 /// Set values depending on the assigned domain (can change).
 //==============================================================================
 inline void SetCtegDomain(StCteInteraction& cte,TpMgDivMode axis
-  ,unsigned cellcode,const tdouble3& dompmin)
+  ,TpCellCode cellcode,const tdouble3& dompmin)
 {
   cte.axis=unsigned(axis);
   cte.cellcode=cellcode;
@@ -151,18 +155,6 @@ inline void SetCtegPeriodic(StCteInteraction& cte,byte pactive
 }
 
 //==============================================================================
-/// Set ctes. for Cubic Spline kernel.
-//==============================================================================
-inline void SetCtegKerCubic(StCteInteraction& cte
-  ,const fsph::StKCubicCte& cker)
-{
-  cte.cubic_a1=cker.a1; cte.cubic_a2=cker.a2;
-  cte.cubic_aa=cker.aa; cte.cubic_a24=cker.a24;
-  cte.cubic_c1=cker.c1; cte.cubic_c2=cker.c2;
-  cte.cubic_d1=cker.d1; cte.cubic_odwdeltap=cker.od_wdeltap;
-}
-
-//==============================================================================
 /// Set ctes. for Wendland kernel.
 //==============================================================================
 inline void SetCtegKerWendland(StCteInteraction& cte
@@ -170,6 +162,16 @@ inline void SetCtegKerWendland(StCteInteraction& cte
 {
   cte.awen =cker.awen;
   cte.bwenh=cker.bwenh;
+}
+
+//==============================================================================
+/// Set ctes. for WendlandC6 kernel.
+//==============================================================================
+inline void SetCtegKerWendlandC6(StCteInteraction& cte
+  ,const fsph::StKWendlandC6Cte& cker)
+{
+  cte.awc6 =cker.awen;
+  cte.bwc6h=cker.bwenh;
 }
 
 

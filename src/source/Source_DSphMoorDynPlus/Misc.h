@@ -1,7 +1,8 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYN>     Copyright (c) 2014-2018 by Matt Hall
+<MOORDYNPLUS> Copyright (c) 2018-2026 by I. Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -52,11 +53,6 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 
 #include <memory>
 
- //#ifdef USEGL
- // #include <GL/gl.h>  // for openGL drawing option
- // #include <GL/glu.h> // used in arrow function
- //#endif
-
 #include "kiss_fft.h"  // used for any wave kinematics functions
 
 #ifdef OSX
@@ -89,7 +85,6 @@ typedef std::complex<float>  floatC;  ///<Make shorthand for complex float type
 
 const doubleC i1(0.,1.); ///<Set imaginary number 1
 const floatC i1f(0.,1.); ///<Set imaginary number 1
-constexpr int wordy=0; ///<Flag to enable excessive output if is greater than 0 for troubleshooting
 
 // below are function prototypes for misc functions
 

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics (27-03-2023) *** -->
+<!-- *** DualSPHysics v6.0 *** -->
 <!-- *** class: JWavePaddles *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -34,13 +34,13 @@
 	<wavepaddles>
 		<piston>
 			<mkbound value="10" comment="Mk-Bound of selected particles" />
-			<start value="0" comment="Start time (default=0)" />
-			<duration value="0" comment="Movement duration, Zero is the end of simulation (default=0)" />
-			<depth value="30" comment="Water depth (default=0)" />
+			<start value="0" comment="Start time [s] (default=0)" />
+			<duration value="0" comment="Movement duration, Zero is the end of simulation [s] (default=0)" />
+			<depth value="30" comment="Water depth [m]" />
 			<pistondir x="1" y="0" z="0" comment="Movement direction (default=(1,0,0))" />
 			<waveorder value="1" comment="Order wave generation 1:1st order, 2:2nd order (default=1)" />
-			<waveheight value="1.5" comment="Wave height" />
-			<waveperiod value="9.5" comment="Wave period" />
+			<waveheight value="1.5" comment="Wave height [m]" />
+			<waveperiod value="9.5" comment="Wave period [s]" />
 			<gainstroke value="1" comment="Gain factor to amplify/reduce the paddle stroke (default=1)" />
 			<phase value="0" comment="Initial wave phase in function of PI (default=0)" />
 			<ramp value="0" comment="Periods of ramp (default=0)" />
@@ -60,14 +60,14 @@
 	<wavepaddles>
 		<flap>
 			<mkbound value="11" comment="Mk-Bound of selected particles" />
-			<start value="2" comment="Start time (default=0)" />
-			<duration value="0" comment="Movement duration, Zero is the end of simulation (default=0)" />
-			<depth value="1.4" comment="Water depth (default=0)" />
-			<variabledraft value="0" comment="Position of the wavemaker hinge with respect to the bottom (above the bottom >0; below the bottom <0) (default=0)" />
+			<start value="2" comment="Start time [s] (default=0)" />
+			<duration value="0" comment="Movement duration, Zero is the end of simulation [s] (default=0)" />
+			<depth value="1.4" comment="Water depth [m]" />
+			<variabledraft value="0" comment="Position of the wavemaker hingerelative to the bottom (positive above, negative below) [m] (default=0)" />
 			<flapaxis0 x="3" y="0" z="0" comment="Point 0 of axis rotation" />
 			<flapaxis1 x="3" y="1" z="0" comment="Point 1 of axis rotation" />
-			<waveheight value="0.1" comment="Wave height" />
-			<waveperiod value="5" comment="Wave period" />
+			<waveheight value="0.1" comment="Wave height [m]" />
+			<waveperiod value="5" comment="Wave period [s]" />
 			<gainstroke value="1" comment="Gain factor to amplify/reduce the paddle stroke (default=1)" />
 			<phase value="1" comment="Initial wave phase in function of PI (default=0)" />
 			<ramp value="3" comment="Periods of ramp (default=0)" />
@@ -86,21 +86,21 @@
 	<wavepaddles>
 		<piston_spectrum>
 			<mkbound value="12" comment="Mk-Bound of selected particles" />
-			<depth value="50" comment="Water depth (default=0)" />
-			<start value="0" comment="Start time (default=0)" />
-			<duration value="0" comment="Movement duration, Zero is the end of simulation (default=0)" />
+			<depth value="50" comment="Water depth [m]" />
+			<start value="0" comment="Start time [s] (default=0)" />
+			<duration value="0" comment="Movement duration, Zero is the end of simulation [s] (default=0)" />
 			<pistondir x="1" y="0" z="0" comment="Movement direction (default=(1,0,0))" />
 			<spectrum value="jonswap" comment="Spectrum type: jonswap,pierson-moskowitz" />
 			<discretization value="stretched" comment="Spectrum discretization: regular,random,stretched,cosstretched (default=stretched)" />
 			<waveorder value="1" comment="Order wave generation 1:1st order, 2:2nd order (default=1)" />
-			<waveheight value="1.5" comment="Significant Wave Height (Hs)" />
-			<waveperiod value="9.5" comment="Peak Period" />
+			<waveheight value="1.5" comment="Significant Wave Height (Hs) [m]" />
+			<waveperiod value="9.5" comment="Peak Period [s]" />
 			<gainstroke value="1" comment="Gain factor to amplify/reduce the paddle stroke (default=1)" />
 			<peakcoef value="3.3" comment="Peak enhancement coefficient for JONSWAP spectrum (default=3.3)" />
-			<waves value="3" comment="Number of waves to create irregular waves (default=50)" />
+			<waves value="50" comment="Number of discrete spectral components (default=50)" />
 			<randomseed value="2" comment="Random seed to initialize a pseudorandom number generator" />
-			<serieini value="0" autofit="true" comment="Initial time in irregular wave serie (default=0 and autofit=false)" />
-			<ramptime value="0" comment="Time of ramp (default=0)" />
+			<serieini value="0" autofit="true" comment="Initial time in irregular wave serie [s] (default=0 and autofit=false)" />
+			<ramptime value="0" comment="Time of ramp [s] (default=0)" />
 			<saveserie timemin="0" timemax="300" timedt="0.05" xpos="0" comment="Saves serie data (optional)" />
 			<saveseriewaves timemin="0" timemax="1000" xpos="0" comment="Saves serie heights" />
 			<calcserielength timemax="1000" comment="Calculates serie length (optional)" />
@@ -119,22 +119,22 @@
 	<wavepaddles>
 		<flap_spectrum>
 			<mkbound value="12" comment="Mk-Bound of selected particles" />
-			<depth value="50" comment="Water depth (default=0)" />
-			<variabledraft value="0" comment="Position of the wavemaker hinge with respect to the bottom (above the bottom >0; below the bottom <0) (default=0)" />
-			<start value="0" comment="Start time (default=0)" />
-			<duration value="0" comment="Movement duration, Zero is the end of simulation (default=0)" />
+			<depth value="50" comment="Water depth [m]" />
+			<variabledraft value="0" comment="Position of the wavemaker hinge relative to the bottom (positive above, negative below) [m] (default=0)" />
+			<start value="0" comment="Start time [s] (default=0)" />
+			<duration value="0" comment="Movement duration, Zero is the end of simulation [s] (default=0)" />
 			<flapaxis0 x="3" y="0" z="0" comment="Point 0 of axis rotation" />
 			<flapaxis1 x="3" y="1" z="0" comment="Point 1 of axis rotation" />
 			<spectrum value="jonswap" comment="Spectrum type: jonswap, pierson-moskowitz" />
 			<discretization value="stretched" comment="Spectrum discretization: regular,random,stretched,cosstretched (default=stretched)" />
-			<waveheight value="1.5" comment="Significant Wave Height (Hs)" />
-			<waveperiod value="9.5" comment="Peak Period" />
+			<waveheight value="1.5" comment="Significant Wave Height (Hs) [m]" />
+			<waveperiod value="9.5" comment="Peak Period [s]" />
 			<gainstroke value="1" comment="Gain factor to amplify/reduce the paddle stroke (default=1)" />
 			<peakcoef value="3.3" comment="Peak enhancement coefficient for JONSWAP spectrum (default=3.3)" />
-			<waves value="3" comment="Number of waves to create irregular waves (default=50)" />
+			<waves value="50" comment="Number of discrete spectral components (default=50)" />
 			<randomseed value="2" comment="Random seed to initialize a pseudorandom number generator" />
-			<serieini value="0" autofit="true" comment="Initial time in irregular wave serie (default=0 and autofit=false)" />
-			<ramptime value="0" comment="Time of ramp (default=0)" />
+			<serieini value="0" autofit="true" comment="Initial time in irregular wave serie [s] (default=0 and autofit=false)" />
+			<ramptime value="0" comment="Time of ramp [s] (default=0)" />
 			<saveserie timemin="0" timemax="300" timedt="0.05" xpos="0" comment="Saves serie data (optional)" />
 			<saveseriewaves timemin="0" timemax="1000" xpos="0" comment="Saves serie heights" />
 			<calcserielength timemax="1000" comment="Calculates serie length (optional)" />
@@ -153,27 +153,27 @@
 	<wavepaddles>
 		<piston_focused>
 			<mkbound value="12" comment="Mk-Bound of selected particles" />
-			<depth value="0.6625" comment="Water depth (default=0)" />
-			<start value="0" comment="Start time (default=0)" />
-			<duration value="0" comment="Movement duration, Zero is the end of simulation (default=0)" />
+			<depth value="0.6625" comment="Water depth [m]" />
+			<start value="0" comment="Start time [s] (default=0)" />
+			<duration value="0" comment="Movement duration, Zero is the end of simulation [s] (default=0)" />
 			<pistondir x="1" y="0" z="0" comment="Movement direction (default=(1,0,0))" />
 			<spectrum value="jonswap" comment="Spectrum type: jonswap,pierson-moskowitz" />
 			<discretization value="regular" comment="Spectrum discretization: regular,random,stretched,cosstretched (default=regular)" />
 			<randomseed value="2" comment="Random seed to initialize a pseudorandom number generator (only for random discretisation)" />
 			<waveorder value="1" comment="Order wave generation 1:1st order, 2:2nd order (default=1)" />
-			<waveheight value="0.13" comment="Significant Wave Height (Hs)" />
-			<waveperiod value="1.5" comment="Peak Period" />
+			<waveheight value="0.13" comment="Significant Wave Height (Hs) [m]" />
+			<waveperiod value="1.5" comment="Peak Period [s]" />
 			<gainstroke value="1" comment="Gain factor to amplify/reduce the paddle stroke (default=1)" />
 			<peakcoef value="3.3" comment="Peak enhancement coefficient for JONSWAP spectrum (default=3.3)" />
 			<waves value="64" comment="Number of waves to create focused waves (default=128)" />
-			<xf value="12.5" comment="Focused location" />
+			<xf value="12.5" comment="Focused location [m]" />
 			<fphase value="250" comment="Focused phase [deg] (default=0)" />
 			<maxwaveh nwaves="1000" comment="Number of waves to compute maximum wave H (default=1000)" />
-			<maxwaveh time="0" comment="Time to compute maximum wave H (default=1000 waves)" />
-			<ramptime value="2" comment="Time for initial ramp generation (default=0)" />
-			<fpretime value="0" comment="Initial extra time for focus generation (default=5)." />
-			<fmovtime value="30" comment="Final time for paddle motion (default=0)" />
-			<fmovramp value="2" comment="Final ramp time before final time motion (default=0)" />
+			<maxwaveh time="0" comment="Time to compute maximum wave H [s] (default=1000 waves)" />
+			<ramptime value="2" comment="Time for initial ramp generation [s] (default=0)" />
+			<fpretime value="0" comment="Initial extra time for focus generation [s] (default=5)." />
+			<fmovtime value="30" comment="Final time for paddle motion [s] (default=0)" />
+			<fmovramp value="2" comment="Final ramp time before final time motion [s] (default=0)" />
 			<!-- Each <savemotion> line generates a different file with paddle displacement and theoretical elevation and velocity. -->
 			<!-- In <savemotion> when "time" is not defined, it is automatically calculated accoding to simulation time. -->
 			<!-- In <savemotion> when "timedt" is not defined, it is automatically calculated accoding to TimeOut of simulation. -->

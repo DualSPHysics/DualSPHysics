@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -32,6 +32,7 @@
 //:# - Nuevos metodos IsIdentity() y IsMovMatrix(). (20-12-2020)
 //:# - Nuevo metodo RotatedAxis(). (18-07-2023)
 //:# - Nuevo metodo Rotate() y RotateCen() para rotaciones Davenport. (13-11-2023)
+//:# - Nuevo metodo ToStr() to get values as a string. (09-04-2026)
 //:#############################################################################
 
 /// \file JMatrix4.h \brief Declares the template \ref JMatrix4
@@ -113,6 +114,16 @@ public:
     a21=0; a22=1; a23=0; a24=0;
     a31=0; a32=0; a33=1; a34=0;
     a41=0; a42=0; a43=0; a44=1;
+  }
+
+//==============================================================================
+/// Becomes the identity matrix only selected row.
+//==============================================================================
+  void SetIdentity(unsigned row){
+    if(row==0){ a11=1; a12=0; a13=0; a14=0; }
+    if(row==1){ a21=0; a22=1; a23=0; a24=0; }
+    if(row==2){ a31=0; a32=0; a33=1; a34=0; }
+    if(row==3){ a41=0; a42=0; a43=0; a44=1; }
   }
 
 //==============================================================================

@@ -1,0 +1,1067 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="DebugCPU|x64">
+      <Configuration>DebugCPU</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="ReleaseCPU|x64">
+      <Configuration>ReleaseCPU</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{55F71337-32A6-4C26-8CBA-A06A9183D6F2}</ProjectGuid>
+    <RootNamespace>DualSPHysics</RootNamespace>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectName>DualSPHysics</ProjectName>
+    <CudaToolkitCustomDir>$(CUDA_PATH_V12_8)</CudaToolkitCustomDir>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+    <CudaPreferredToolArchitecture>x64</CudaPreferredToolArchitecture>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseOfMfc>false</UseOfMfc>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseOfMfc>false</UseOfMfc>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseOfMfc>false</UseOfMfc>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseOfMfc>false</UseOfMfc>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(VCTargetsPath)Microsoft.CPP.UpgradeFromVC71.props" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(VCTargetsPath)Microsoft.CPP.UpgradeFromVC71.props" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(VCTargetsPath)Microsoft.CPP.UpgradeFromVC71.props" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(VCTargetsPath)Microsoft.CPP.UpgradeFromVC71.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <_ProjectFileVersion>10.0.30319.1</_ProjectFileVersion>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|x64'">../../bin/windows/</OutDir>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">../../bin/windows/</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Intermediate/$(ProjectName)_$(Configuration)_$(PlatformName)/</IntDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Intermediate/$(ProjectName)_$(Configuration)_$(PlatformName)/</IntDir>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    </LinkIncremental>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">../../bin/windows/</OutDir>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">../../bin/windows/</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">Intermediate/$(ProjectName)_$(Configuration)_$(PlatformName)/</IntDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">Intermediate/$(ProjectName)_$(Configuration)_$(PlatformName)/</IntDir>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">
+    </LinkIncremental>
+    <LinkIncremental Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'" />
+    <CodeAnalysisRuleSet Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">AllRules.ruleset</CodeAnalysisRuleSet>
+    <CodeAnalysisRuleSet Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">AllRules.ruleset</CodeAnalysisRuleSet>
+    <CodeAnalysisRules Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'" />
+    <CodeAnalysisRules Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'" />
+    <CodeAnalysisRuleAssemblies Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'" />
+    <CodeAnalysisRuleAssemblies Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'" />
+    <CodeAnalysisRuleSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AllRules.ruleset</CodeAnalysisRuleSet>
+    <CodeAnalysisRuleSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AllRules.ruleset</CodeAnalysisRuleSet>
+    <CodeAnalysisRules Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
+    <CodeAnalysisRules Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+    <CodeAnalysisRuleAssemblies Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
+    <CodeAnalysisRuleAssemblies Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(ProjectName)6.0_win64</TargetName>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(ProjectName)6.0_win64_debug</TargetName>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">$(ProjectName)6.0CPU_win64</TargetName>
+    <TargetName Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">$(ProjectName)6.0CPU_win64_debug</TargetName>
+    <PreBuildEventUseInBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</PreBuildEventUseInBuild>
+    <PreBuildEventUseInBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</PreBuildEventUseInBuild>
+    <PreLinkEventUseInBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</PreLinkEventUseInBuild>
+    <PreLinkEventUseInBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</PreLinkEventUseInBuild>
+    <PostBuildEventUseInBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</PostBuildEventUseInBuild>
+    <PostBuildEventUseInBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</PostBuildEventUseInBuild>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <EnableMicrosoftCodeAnalysis>false</EnableMicrosoftCodeAnalysis>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">
+    <EnableMicrosoftCodeAnalysis>false</EnableMicrosoftCodeAnalysis>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">
+    <EnableMicrosoftCodeAnalysis>false</EnableMicrosoftCodeAnalysis>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <EnableMicrosoftCodeAnalysis>false</EnableMicrosoftCodeAnalysis>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <PreBuildEvent>
+      <Command>
+      </Command>
+    </PreBuildEvent>
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <InlineFunctionExpansion>
+      </InlineFunctionExpansion>
+      <IntrinsicFunctions>
+      </IntrinsicFunctions>
+      <FavorSizeOrSpeed>
+      </FavorSizeOrSpeed>
+      <OmitFramePointers>
+      </OmitFramePointers>
+      <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <AdditionalIncludeDirectories>$(CUDA_PATH_V12_8)/include;$(ProjectDir)..\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_WITHGPU;WIN32;_CONSOLE;_WITHMR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <GenerateXMLDocumentationFiles>false</GenerateXMLDocumentationFiles>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <OpenMPSupport>true</OpenMPSupport>
+      <RuntimeTypeInfo>
+      </RuntimeTypeInfo>
+      <CompileAs>CompileAsCpp</CompileAs>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>cudart_static.lib;dsphchrono.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_$(Configuration).lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <OutputFile>$(TargetPath)</OutputFile>
+      <AdditionalLibraryDirectories>$(CUDA_PATH_V12_8)/lib/$(PlatformName);../lib/vs2022;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>false</EnableCOMDATFolding>
+      <IgnoreAllDefaultLibraries>
+      </IgnoreAllDefaultLibraries>
+      <LinkStatus>
+      </LinkStatus>
+    </Link>
+    <PostBuildEvent>
+      <Command>IF EXIST cg_variables.h move cg_variables.h $(Configuration)\
+</Command>
+    </PostBuildEvent>
+    <CudaCompile>
+      <TargetMachinePlatform>64</TargetMachinePlatform>
+      <Runtime>MT</Runtime>
+      <Defines>
+      </Defines>
+      <UseHostInclude>false</UseHostInclude>
+      <AdditionalOptions>-use_fast_math -Xcompiler "/wd 4267 /bigobj" -Wno-deprecated-gpu-targets -DCUB_IGNORE_DEPRECATED_CPP_DIALECT -DTHRUST_IGNORE_DEPRECATED_CPP_DIALECT %(AdditionalOptions)</AdditionalOptions>
+      <CodeGeneration>compute_60,sm_60;compute_70,sm_70;compute_80,sm_80;compute_86,sm_86;compute_120,sm_120</CodeGeneration>
+    </CudaCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <PreBuildEvent>
+      <Command>
+      </Command>
+    </PreBuildEvent>
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <InlineFunctionExpansion>
+      </InlineFunctionExpansion>
+      <IntrinsicFunctions>false</IntrinsicFunctions>
+      <FavorSizeOrSpeed>Neither</FavorSizeOrSpeed>
+      <OmitFramePointers>
+      </OmitFramePointers>
+      <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <AdditionalIncludeDirectories>$(CUDA_PATH_V12_8)/include;$(ProjectDir)..\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_WITHGPU;WIN32;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <GenerateXMLDocumentationFiles>false</GenerateXMLDocumentationFiles>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>
+      </MultiProcessorCompilation>
+      <OpenMPSupport>true</OpenMPSupport>
+      <RuntimeTypeInfo>
+      </RuntimeTypeInfo>
+      <CompileAs>CompileAsCpp</CompileAs>
+      <MinimalRebuild>true</MinimalRebuild>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>cudart_static.lib;dsphchrono.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_$(Configuration).lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <OutputFile>$(TargetPath)</OutputFile>
+      <AdditionalLibraryDirectories>$(CUDA_PATH_V12_8)/lib/$(PlatformName);../lib/vs2022;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <OptimizeReferences>
+      </OptimizeReferences>
+      <EnableCOMDATFolding>
+      </EnableCOMDATFolding>
+      <IgnoreAllDefaultLibraries>
+      </IgnoreAllDefaultLibraries>
+      <LinkStatus>
+      </LinkStatus>
+      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
+    </Link>
+    <PostBuildEvent>
+      <Command>IF EXIST cg_variables.h move cg_variables.h $(Configuration)\
+</Command>
+    </PostBuildEvent>
+    <CudaCompile>
+      <TargetMachinePlatform>64</TargetMachinePlatform>
+      <Runtime>MTd</Runtime>
+      <Defines>
+      </Defines>
+      <UseHostInclude>false</UseHostInclude>
+      <AdditionalOptions>-use_fast_math -Xcompiler "/wd 4267" -Wno-deprecated-gpu-targets %(AdditionalOptions)</AdditionalOptions>
+      <CodeGeneration>compute_60,sm_60;compute_70,sm_70;compute_86,sm_86</CodeGeneration>
+    </CudaCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">
+    <PreBuildEvent>
+      <Command>
+      </Command>
+    </PreBuildEvent>
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <InlineFunctionExpansion>
+      </InlineFunctionExpansion>
+      <IntrinsicFunctions>
+      </IntrinsicFunctions>
+      <FavorSizeOrSpeed>
+      </FavorSizeOrSpeed>
+      <OmitFramePointers>
+      </OmitFramePointers>
+      <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_CONSOLE;_WITHMR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <OpenMPSupport>true</OpenMPSupport>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <GenerateXMLDocumentationFiles>false</GenerateXMLDocumentationFiles>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <RuntimeTypeInfo>
+      </RuntimeTypeInfo>
+      <CompileAs>CompileAsCpp</CompileAs>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <OutputFile>$(TargetPath)</OutputFile>
+      <AdditionalLibraryDirectories>../lib/vs2022;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>false</EnableCOMDATFolding>
+      <AdditionalDependencies>dsphchrono.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_Release.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <LinkStatus>
+      </LinkStatus>
+    </Link>
+    <PostBuildEvent>
+      <Command>IF EXIST cg_variables.h move cg_variables.h $(Configuration)\</Command>
+    </PostBuildEvent>
+    <CudaCompile>
+      <Runtime>MT</Runtime>
+      <CodeGeneration>compute_60,sm_60;compute_70,sm_70;compute_80,sm_80;compute_86,sm_86;compute_120,sm_120</CodeGeneration>
+    </CudaCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">
+    <PreBuildEvent>
+      <Command>
+      </Command>
+    </PreBuildEvent>
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <InlineFunctionExpansion>
+      </InlineFunctionExpansion>
+      <IntrinsicFunctions>false</IntrinsicFunctions>
+      <FavorSizeOrSpeed>Neither</FavorSizeOrSpeed>
+      <OmitFramePointers>
+      </OmitFramePointers>
+      <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <OpenMPSupport>true</OpenMPSupport>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <GenerateXMLDocumentationFiles>false</GenerateXMLDocumentationFiles>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>
+      </MultiProcessorCompilation>
+      <RuntimeTypeInfo>
+      </RuntimeTypeInfo>
+      <CompileAs>CompileAsCpp</CompileAs>
+      <MinimalRebuild>true</MinimalRebuild>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+    </ClCompile>
+    <Link>
+      <OutputFile>$(TargetPath)</OutputFile>
+      <AdditionalLibraryDirectories>../lib/vs2022;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <OptimizeReferences>
+      </OptimizeReferences>
+      <EnableCOMDATFolding>
+      </EnableCOMDATFolding>
+      <AdditionalDependencies>dsphchrono.lib;LibDSphMoorDynPlus_$(PlatformName)_$(PlatformToolset)_Debug.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <LinkStatus>
+      </LinkStatus>
+      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
+    </Link>
+    <PostBuildEvent>
+      <Command>IF EXIST cg_variables.h move cg_variables.h $(Configuration)\</Command>
+    </PostBuildEvent>
+    <CudaCompile>
+      <Runtime>MTd</Runtime>
+      <CodeGeneration>compute_60,sm_60;compute_70,sm_70;compute_86,sm_86</CodeGeneration>
+    </CudaCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <CudaCompile Include="..\source\FunctionsGeo3d_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\FunctionsMath_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JAppBuildInfoCuda.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JCellDivGpu_ker.cu">
+      <Command Condition="'$(Configuration)|$(Platform)'=='Release|x64'">rem ***Vars de compilacion
+set CudaPath=$(CUDA_PATH_V12_8)
+set CudaNvcc="%CudaPath%\bin\nvcc.exe"
+set CudaInc="%CudaPath%\include"
+rem ***Seleccion de GPU hardware para compilacion
+set gpuhw=-gencode=arch=compute_30,code=\"sm_30,compute_30\"
+set gpuhw=-gencode=arch=compute_35,code=\"sm_35,compute_35\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_20,code=\"sm_20,compute_20\"
+rem ***Activa la visualizacion de registros por kernel
+set ptxinfo=--ptxas-options -v
+set ptxinfo=
+rem ***Sentencia de compilacion
+%CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -DWIN32 -D_CONSOLE -D_MBCS -Xcompiler /EHsc,/W3,/nologo,/O2,/Zi,/MT -m 64 -I%CudaInc% -I./ -o Intermediate\$(Configuration)\%(Filename).obj ..\%(Filename)%(Extension)
+</Command>
+      <Command Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">rem ***Vars de compilacion
+set CudaPath=$(CUDA_PATH_V12_8)
+set CudaNvcc="%CudaPath%\bin\nvcc.exe"
+set CudaInc="%CudaPath%\include"
+rem ***Seleccion de GPU hardware para compilacion
+set gpuhw=-gencode=arch=compute_30,code=\"sm_30,compute_30\"
+set gpuhw=-gencode=arch=compute_35,code=\"sm_35,compute_35\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_20,code=\"sm_20,compute_20\"
+rem ***Activa la visualizacion de registros por kernel
+set ptxinfo=--ptxas-options -v
+set ptxinfo=
+rem ***Sentencia de compilacion
+%CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -DWIN32 -D_CONSOLE -D_MBCS -Xcompiler /EHsc,/W3,/nologo,/O2,/Zi,/MT -m 64 -I%CudaInc% -I./ -o Intermediate\$(Configuration)\%(Filename).obj ..\%(Filename)%(Extension)
+</Command>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Intermediate\$(Configuration)\%(Filename).obj</Outputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Intermediate\$(Configuration)\%(Filename).obj</Outputs>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <FileType>Document</FileType>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JCellDivGpuSingle_ker.cu">
+      <Command Condition="'$(Configuration)|$(Platform)'=='Release|x64'">rem ***Vars de compilacion
+set CudaPath=$(CUDA_PATH_V12_8)
+set CudaNvcc="%CudaPath%\bin\nvcc.exe"
+set CudaInc="%CudaPath%\include"
+rem ***Seleccion de GPU hardware para compilacion
+set gpuhw=-gencode=arch=compute_30,code=\"sm_30,compute_30\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_35,code=\"sm_35,compute_35\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_20,code=\"sm_20,compute_20\"
+rem ***Activa la visualizacion de registros por kernel
+set ptxinfo=--ptxas-options -v
+set ptxinfo=
+rem ***Sentencia de compilacion
+%CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -DWIN32 -D_CONSOLE -D_MBCS -Xcompiler /EHsc,/W3,/nologo,/O2,/Zi,/MT -m 64 -I%CudaInc% -I./ -o Intermediate\$(Configuration)\%(Filename).obj ..\%(Filename)%(Extension)
+</Command>
+      <Command Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">rem ***Vars de compilacion
+set CudaPath=$(CUDA_PATH_V12_8)
+set CudaNvcc="%CudaPath%\bin\nvcc.exe"
+set CudaInc="%CudaPath%\include"
+rem ***Seleccion de GPU hardware para compilacion
+set gpuhw=-gencode=arch=compute_30,code=\"sm_30,compute_30\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_35,code=\"sm_35,compute_35\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_20,code=\"sm_20,compute_20\"
+rem ***Activa la visualizacion de registros por kernel
+set ptxinfo=--ptxas-options -v
+set ptxinfo=
+rem ***Sentencia de compilacion
+%CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -DWIN32 -D_CONSOLE -D_MBCS -Xcompiler /EHsc,/W3,/nologo,/O2,/Zi,/MT -m 64 -I%CudaInc% -I./ -o Intermediate\$(Configuration)\%(Filename).obj ..\%(Filename)%(Extension)
+</Command>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Intermediate\$(Configuration)\%(Filename).obj</Outputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Intermediate\$(Configuration)\%(Filename).obj</Outputs>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <FileType>Document</FileType>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JChronoObjectsFea_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JDsPips_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JDsGauge_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JReduSum_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JRelaxZone_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphGpu_flexstruc_iker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphGpu_InOut_iker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphGpu_mdbc_iker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphGpu_preloop_iker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphGpu_VRes_iker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphShifting_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JDsAccInput_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphGpuSimple_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JSphGpu_ker.cu">
+      <Command Condition="'$(Configuration)|$(Platform)'=='Release|x64'">rem ***Vars de compilacion
+set CudaPath=$(CUDA_PATH_V12_8)
+set CudaNvcc="%CudaPath%\bin\nvcc.exe"
+set CudaInc="%CudaPath%\include"
+rem ***Seleccion de GPU hardware para compilacion
+set gpuhw=-gencode=arch=compute_30,code=\"sm_30,compute_30\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_35,code=\"sm_35,compute_35\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_20,code=\"sm_20,compute_20\"
+rem ***Activa la visualizacion de registros por kernel y creacion de _ptxasinfo
+set ptxinfo=--ptxas-options -v
+set ptxinfo=
+rem ***Sentencia de compilacion sin salida _ptxasinfo
+%CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -DWIN32 -D_CONSOLE -D_MBCS -Xcompiler /EHsc,/W3,/nologo,/O2,/Zi,/MT -m 64 -I%CudaInc% -I./ -o Intermediate\$(Configuration)\%(Filename).obj ..\%(Filename)%(Extension) -D _CRT_SECURE_NO_DEPRECATE 
+rem ***Sentencia de compilacion con salida _ptxasinfo
+rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -DWIN32 -D_CONSOLE -D_MBCS -Xcompiler /EHsc,/W3,/nologo,/O2,/Zi,/MT -m 64 -I%CudaInc% -I./ -o Intermediate\$(Configuration)\%(Filename).obj ..\%(Filename)%(Extension) -D _CRT_SECURE_NO_DEPRECATE 1&gt;$(OutDir)$(ProjectName)_$(Configuration)64_ptxasinfo
+</Command>
+      <Command Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">rem ***Vars de compilacion
+set CudaPath=$(CUDA_PATH_V12_8)
+set CudaNvcc="%CudaPath%\bin\nvcc.exe"
+set CudaInc="%CudaPath%\include"
+rem ***Seleccion de GPU hardware para compilacion
+set gpuhw=-gencode=arch=compute_30,code=\"sm_30,compute_30\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_35,code=\"sm_35,compute_35\"
+set gpuhw=-gencode=arch=compute_13,code=\"sm_13,compute_13\" -gencode=arch=compute_20,code=\"sm_20,compute_20\"
+set gpuhw=-gencode=arch=compute_20,code=\"sm_20,compute_20\"
+rem ***Activa la visualizacion de registros por kernel y creacion de _ptxasinfo
+set ptxinfo=--ptxas-options -v
+set ptxinfo=
+rem ***Sentencia de compilacion sin salida _ptxasinfo
+%CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -DWIN32 -D_CONSOLE -D_MBCS -Xcompiler /EHsc,/W3,/nologo,/O2,/Zi,/MT -m 64 -I%CudaInc% -I./ -o Intermediate\$(Configuration)\%(Filename).obj ..\%(Filename)%(Extension) -D _CRT_SECURE_NO_DEPRECATE 
+rem ***Sentencia de compilacion con salida _ptxasinfo
+rem %CudaNvcc% -ccbin "$(VCInstallDir)bin" %gpuhw% -use_fast_math -c %ptxinfo% -DWIN32 -D_CONSOLE -D_MBCS -Xcompiler /EHsc,/W3,/nologo,/O2,/Zi,/MT -m 64 -I%CudaInc% -I./ -o Intermediate\$(Configuration)\%(Filename).obj ..\%(Filename)%(Extension) -D _CRT_SECURE_NO_DEPRECATE 1&gt;$(OutDir)$(ProjectName)_$(Configuration)64_ptxasinfo
+</Command>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Intermediate\$(Configuration)\%(Filename).obj</Outputs>
+      <Outputs Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Intermediate\$(Configuration)\%(Filename).obj</Outputs>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+      </AdditionalInputs>
+      <AdditionalInputs Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+      </AdditionalInputs>
+      <FileType>Document</FileType>
+    </CudaCompile>
+    <CudaCompile Include="..\source\JWaveOrder2_ker.cu">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CudaCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\source\DSPHChronoLib.h" />
+    <ClInclude Include="..\source\DSphMoorDynPlus.h" />
+    <ClInclude Include="..\source\DSphMoorDynPlusUndef.h" />
+    <ClInclude Include="..\source\DualSphDef.h" />
+    <ClInclude Include="..\source\Functions.h" />
+    <ClInclude Include="..\source\FunctionsBasic_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\FunctionsCuda.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\FunGeo3d.h" />
+    <ClInclude Include="..\source\FunctionsMath.h" />
+    <ClInclude Include="..\source\FunSphEos.h" />
+    <ClInclude Include="..\source\FunSphEos_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\FunSphKernel.h" />
+    <ClInclude Include="..\source\FunSphKernelDef.h" />
+    <ClInclude Include="..\source\FunSphKernelsCfg.h" />
+    <ClInclude Include="..\source\FunSphKernel_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JAppBuildInfo.h" />
+    <ClInclude Include="..\source\JAppInfo.h" />
+    <ClInclude Include="..\source\JAppInfoDef.h" />
+    <ClInclude Include="..\source\JArraysCpu.h" />
+    <ClInclude Include="..\source\JBeamPoints.h" />
+    <ClInclude Include="..\source\JBinaryData.h" />
+    <ClInclude Include="..\source\JBoxDef.h" />
+    <ClInclude Include="..\source\JCaseVRes.h" />
+    <ClInclude Include="..\source\JCellDivCpu.h" />
+    <ClInclude Include="..\source\JCellDivCpuSingle.h" />
+    <ClInclude Include="..\source\JCellDivDataCpu.h" />
+    <ClInclude Include="..\source\JCellDivDataGpu.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+      </ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JCellDivGpu.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JCellDivGpuSingle.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JCellDivGpuSingle_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JCellDivGpu_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JCellSearch_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JCellSearch_inline.h" />
+    <ClInclude Include="..\source\JCfgRunBase.h" />
+    <ClInclude Include="..\source\JCfgRunBaseDef.h" />
+    <ClInclude Include="..\source\JChronoData.h" />
+    <ClInclude Include="..\source\JChronoGeoObj.h" />
+    <ClInclude Include="..\source\JChronoObjectsFea.h" />
+    <ClInclude Include="..\source\JChronoObjects.h" />
+    <ClInclude Include="..\source\JChronoObjectsFeaUndef.h" />
+    <ClInclude Include="..\source\JChronoObjectsFea_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JChronoObjectsUndef.h" />
+    <ClInclude Include="..\source\JComputeMotionRef.h" />
+    <ClInclude Include="..\source\JDebugSphCpu.h" />
+    <ClInclude Include="..\source\JDsDamping.h" />
+    <ClInclude Include="..\source\JDataArrays.h" />
+    <ClInclude Include="..\source\JDebugSphGpu.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JDsDcell.h" />
+    <ClInclude Include="..\source\JDsDcellDef.h" />
+    <ClInclude Include="..\source\JDsGpuInfo.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JDsMixBound.h" />
+    <ClInclude Include="..\source\JDsMotionDef.h" />
+    <ClInclude Include="..\source\JDsOutputParts.h" />
+    <ClInclude Include="..\source\JDsPartFloatSave.h" />
+    <ClInclude Include="..\source\JDsPartMotionSave.h" />
+    <ClInclude Include="..\source\JDsphConfig.h" />
+    <ClInclude Include="..\source\JDsPips.h" />
+    <ClInclude Include="..\source\JDsPips_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JDsRestartLoad.h" />
+    <ClInclude Include="..\source\JDsRestartSave.h" />
+    <ClInclude Include="..\source\JDsTimers.h" />
+    <ClInclude Include="..\source\JDsTimersCpu.h" />
+    <ClInclude Include="..\source\JDsTimersGpu.h" />
+    <ClInclude Include="..\source\JDsVresData.h" />
+    <ClInclude Include="..\source\JException.h" />
+    <ClInclude Include="..\source\JArraysGpu.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JDsGaugeItem.h" />
+    <ClInclude Include="..\source\JDsGaugeSystem.h" />
+    <ClInclude Include="..\source\JDsGauge_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JLinearValue.h" />
+    <ClInclude Include="..\source\JLinearValueDef.h" />
+    <ClInclude Include="..\source\JLog2.h" />
+    <ClInclude Include="..\source\JMatrix4.h" />
+    <ClInclude Include="..\source\JMeanValues.h" />
+    <ClInclude Include="..\source\JMeshData.h" />
+    <ClInclude Include="..\source\JMeshDataDef.h" />
+    <ClInclude Include="..\source\JMeshTDatas.h" />
+    <ClInclude Include="..\source\JMeshTDatasDsVel.h" />
+    <ClInclude Include="..\source\JMeshTDatasLoad.h" />
+    <ClInclude Include="..\source\JMeshTDatasSave.h" />
+    <ClInclude Include="..\source\JMeshTDatasXml.h" />
+    <ClInclude Include="..\source\JMLPistons.h" />
+    <ClInclude Include="..\source\JMLPistonsGpu.h" />
+    <ClInclude Include="..\source\JDsMooredFloatings.h" />
+    <ClInclude Include="..\source\JMotion.h" />
+    <ClInclude Include="..\source\JMotionData.h" />
+    <ClInclude Include="..\source\JMotionEvent.h" />
+    <ClInclude Include="..\source\JMotionList.h" />
+    <ClInclude Include="..\source\JMotionMov.h" />
+    <ClInclude Include="..\source\JMotionObj.h" />
+    <ClInclude Include="..\source\JMotionPos.h" />
+    <ClInclude Include="..\source\JObject.h" />
+    <ClInclude Include="..\source\JObjectGpu.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JOutputCsv.h" />
+    <ClInclude Include="..\source\JPartDataBi4.h" />
+    <ClInclude Include="..\source\JPartDataHead.h" />
+    <ClInclude Include="..\source\JPartFloatInfoBi4.h" />
+    <ClInclude Include="..\source\JParticlesDef.h" />
+    <ClInclude Include="..\source\JPartMotionDef.h" />
+    <ClInclude Include="..\source\JPartMotRefBi4Save.h" />
+    <ClInclude Include="..\source\JPartOutBi4Save.h" />
+    <ClInclude Include="..\source\JPartsLoad4.h" />
+    <ClInclude Include="..\source\JPeriodicDef.h" />
+    <ClInclude Include="..\source\JRadixSort.h" />
+    <ClInclude Include="..\source\JRangeFilter.h" />
+    <ClInclude Include="..\source\JReadCsv.h" />
+    <ClInclude Include="..\source\JReadDatafile.h" />
+    <ClInclude Include="..\source\JReduSum_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JRelaxZones.h" />
+    <ClInclude Include="..\source\JRelaxZonesGpu.h" />
+    <ClInclude Include="..\source\JRelaxZone_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSaveCsv2.h" />
+    <ClInclude Include="..\source\JDsSaveDt.h" />
+    <ClInclude Include="..\source\JSphCpuSingle_VRes.h" />
+    <ClInclude Include="..\source\JSphCpu_VRes.h" />
+    <ClInclude Include="..\source\JSphGpuSingle_VRes.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_cte.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_flexstruc_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_InOut_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+      </ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+      </ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_mdbc_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+      </ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+      </ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_preloop_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_VRes_iker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphFlexStruc.h" />
+    <ClInclude Include="..\source\JSphInOutDef.h" />
+    <ClInclude Include="..\source\JSphInOutVel.h" />
+    <ClInclude Include="..\source\JSphInOutVelAwas.h" />
+    <ClInclude Include="..\source\JSphInOutZsurf.h" />
+    <ClInclude Include="..\source\JSphShifting.h" />
+    <ClInclude Include="..\source\JSphShiftingAdv.h" />
+    <ClInclude Include="..\source\JSphShifting_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSimpleNeigs.h" />
+    <ClInclude Include="..\source\JCasePartsDef.h" />
+    <ClInclude Include="..\source\JCaseProperties.h" />
+    <ClInclude Include="..\source\JDsAccInput.h" />
+    <ClInclude Include="..\source\JDsAccInput_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JDsFixedDt.h" />
+    <ClInclude Include="..\source\JDsFtForcePoints.h" />
+    <ClInclude Include="..\source\JSphGpuSimple_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpuSingle.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JSphGpu_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JDsInitialize.h" />
+    <ClInclude Include="..\source\JSphInOut.h" />
+    <ClInclude Include="..\source\JSphInOutGridData.h" />
+    <ClInclude Include="..\source\JSphInOutPoints.h" />
+    <ClInclude Include="..\source\JSphInOutZone.h" />
+    <ClInclude Include="..\source\JSphMk.h" />
+    <ClInclude Include="..\source\JDsMotion.h" />
+    <ClInclude Include="..\source\JDsPartsInit.h" />
+    <ClInclude Include="..\source\JDsViscoInput.h" />
+    <ClInclude Include="..\source\JDsPartsOut.h" />
+    <ClInclude Include="..\source\JSphCpuSingle.h" />
+    <ClInclude Include="..\source\JSphVRes.h" />
+    <ClInclude Include="..\source\JSphVResDef.h" />
+    <ClInclude Include="..\source\JSphVResDriver.h" />
+    <ClInclude Include="..\source\JSphVResZone.h" />
+    <ClInclude Include="..\source\JSpVtkData.h" />
+    <ClInclude Include="..\source\JSpVtkShape.h" />
+    <ClInclude Include="..\source\JTimeControl.h" />
+    <ClInclude Include="..\source\JDsOutputTime.h" />
+    <ClInclude Include="..\source\JTimer.h" />
+    <ClInclude Include="..\source\JTimerCuda.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JViscosityDef.h" />
+    <ClInclude Include="..\source\JVResDataLimits.h" />
+    <ClInclude Include="..\source\JWaveGen.h" />
+    <ClInclude Include="..\source\JWaveOrder2_ker.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClInclude>
+    <ClInclude Include="..\source\JWaveSpectrumGpu.h" />
+    <ClInclude Include="..\source\JXml.h" />
+    <ClInclude Include="..\source\JXmlDef.h" />
+    <ClInclude Include="..\source\OmpDefs.h" />
+    <ClInclude Include="..\source\randomc.h" />
+    <ClInclude Include="..\source\RunExceptionDef.h" />
+    <ClInclude Include="..\source\RunExceptionGpuDef.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPiston1D.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPiston2D.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPistonData.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPistonDataXYZ.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JMLPistonDataZsurf.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZone.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneDrift.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneExternal.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JRelaxZoneUniform.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveAwasZsurf.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveDef.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveDiscretise.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveFile.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddle.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleFoc.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleReg.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddles.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleSol.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWavePaddleSpe.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveRegular.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveSpectrum.h" />
+    <ClInclude Include="..\source\Source_JWaveGen\JWaveSpeFocused.h" />
+    <ClInclude Include="..\source\tinystr.h" />
+    <ClInclude Include="..\source\tinyxml.h" />
+    <ClInclude Include="..\source\TypesDef.h" />
+    <CustomBuildStep Include="..\source\_CudaSphApi.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+    </CustomBuildStep>
+    <CustomBuildStep Include="..\source\_radixsort.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+    </CustomBuildStep>
+    <ClInclude Include="..\source\JSphCfgRun.h" />
+    <ClInclude Include="..\source\JCaseParts.h" />
+    <ClInclude Include="..\source\JCaseCtes.h" />
+    <ClInclude Include="..\source\JCaseEParms.h" />
+    <ClInclude Include="..\source\JSph.h" />
+    <ClInclude Include="..\source\JSphCpu.h" />
+    <CustomBuildStep Include="..\source\JSphGpu.h">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </CustomBuildStep>
+    <ClInclude Include="..\source\JTimerClock.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\source\Functions.cpp" />
+    <ClCompile Include="..\source\FunctionsCuda.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\FunGeo3d.cpp" />
+    <ClCompile Include="..\source\FunSphKernelsCfg.cpp" />
+    <ClCompile Include="..\source\JAppBuildInfo.cpp" />
+    <ClCompile Include="..\source\JAppInfo.cpp" />
+    <ClCompile Include="..\source\JArraysCpu.cpp" />
+    <ClCompile Include="..\source\JBeamPoints.cpp" />
+    <ClCompile Include="..\source\JBinaryData.cpp" />
+    <ClCompile Include="..\source\JBoxDef.cpp" />
+    <ClCompile Include="..\source\JCaseVRes.cpp" />
+    <ClCompile Include="..\source\JCellDivCpu.cpp" />
+    <ClCompile Include="..\source\JCellDivCpuSingle.cpp" />
+    <ClCompile Include="..\source\JCellDivGpu.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JCellDivGpuSingle.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JCfgRunBase.cpp" />
+    <ClCompile Include="..\source\JChronoGeoObj.cpp" />
+    <ClCompile Include="..\source\JChronoObjects.cpp" />
+    <ClCompile Include="..\source\JChronoObjectsFea.cpp" />
+    <ClCompile Include="..\source\JComputeMotionRef.cpp" />
+    <ClCompile Include="..\source\JDebugSphCpu.cpp" />
+    <ClCompile Include="..\source\JDsDamping.cpp" />
+    <ClCompile Include="..\source\JArraysGpu.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JDataArrays.cpp" />
+    <ClCompile Include="..\source\JDebugSphGpu.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JDsDcell.cpp" />
+    <ClCompile Include="..\source\JDsGpuInfo.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JDsMixBound.cpp" />
+    <ClCompile Include="..\source\JDsOutputParts.cpp" />
+    <ClCompile Include="..\source\JDsPartFloatSave.cpp" />
+    <ClCompile Include="..\source\JDsPartMotionSave.cpp" />
+    <ClCompile Include="..\source\JDsphConfig.cpp" />
+    <ClCompile Include="..\source\JDsPips.cpp" />
+    <ClCompile Include="..\source\JDsRestartLoad.cpp" />
+    <ClCompile Include="..\source\JDsRestartSave.cpp" />
+    <ClCompile Include="..\source\JDsTimers.cpp" />
+    <ClCompile Include="..\source\JDsVresData.cpp" />
+    <ClCompile Include="..\source\JException.cpp" />
+    <ClCompile Include="..\source\JDsGaugeItem.cpp" />
+    <ClCompile Include="..\source\JDsGaugeSystem.cpp" />
+    <ClCompile Include="..\source\JLinearValue.cpp" />
+    <ClCompile Include="..\source\JLog2.cpp" />
+    <ClCompile Include="..\source\JMeshData.cpp" />
+    <ClCompile Include="..\source\JMeshTDatas.cpp" />
+    <ClCompile Include="..\source\JMeshTDatasDsVel.cpp" />
+    <ClCompile Include="..\source\JMeshTDatasLoad.cpp" />
+    <ClCompile Include="..\source\JMeshTDatasSave.cpp" />
+    <ClCompile Include="..\source\JMeshTDatasXml.cpp" />
+    <ClCompile Include="..\source\JMLPistonsGpu.cpp" />
+    <ClCompile Include="..\source\JDsMooredFloatings.cpp" />
+    <ClCompile Include="..\source\JMotion.cpp" />
+    <ClCompile Include="..\source\JMotionData.cpp" />
+    <ClCompile Include="..\source\JMotionList.cpp" />
+    <ClCompile Include="..\source\JMotionMov.cpp" />
+    <ClCompile Include="..\source\JMotionObj.cpp" />
+    <ClCompile Include="..\source\JMotionPos.cpp" />
+    <ClCompile Include="..\source\JObject.cpp" />
+    <ClCompile Include="..\source\JObjectGpu.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JOutputCsv.cpp" />
+    <ClCompile Include="..\source\JPartDataBi4.cpp" />
+    <ClCompile Include="..\source\JPartDataHead.cpp" />
+    <ClCompile Include="..\source\JPartFloatInfoBi4.cpp" />
+    <ClCompile Include="..\source\JPartMotRefBi4Save.cpp" />
+    <ClCompile Include="..\source\JPartOutBi4Save.cpp" />
+    <ClCompile Include="..\source\JPartsLoad4.cpp" />
+    <ClCompile Include="..\source\JRadixSort.cpp" />
+    <ClCompile Include="..\source\JRangeFilter.cpp" />
+    <ClCompile Include="..\source\JReadCsv.cpp" />
+    <ClCompile Include="..\source\JReadDatafile.cpp" />
+    <ClCompile Include="..\source\JRelaxZonesGpu.cpp" />
+    <ClCompile Include="..\source\JSaveCsv2.cpp" />
+    <ClCompile Include="..\source\JDsSaveDt.cpp" />
+    <ClCompile Include="..\source\JSphCpuSingle_VRes.cpp" />
+    <ClCompile Include="..\source\JSphCpu_flexstruc.cpp" />
+    <ClCompile Include="..\source\JSphCpu_mdbc.cpp" />
+    <ClCompile Include="..\source\JSphCpu_preloop.cpp" />
+    <ClCompile Include="..\source\JSphCpu_VRes.cpp" />
+    <ClCompile Include="..\source\JSphGpuSingle_VRes.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JSphFlexStruc.cpp" />
+    <ClCompile Include="..\source\JSphInOutVel.cpp" />
+    <ClCompile Include="..\source\JSphInOutVelAwas.cpp" />
+    <ClCompile Include="..\source\JSphInOutZsurf.cpp" />
+    <ClCompile Include="..\source\JSphShifting.cpp" />
+    <ClCompile Include="..\source\JSimpleNeigs.cpp" />
+    <ClCompile Include="..\source\JCaseProperties.cpp" />
+    <ClCompile Include="..\source\JDsAccInput.cpp" />
+    <ClCompile Include="..\source\JSphCpuSingle_InOut.cpp" />
+    <ClCompile Include="..\source\JSphCpu_InOut.cpp" />
+    <ClCompile Include="..\source\JDsFixedDt.cpp" />
+    <ClCompile Include="..\source\JDsFtForcePoints.cpp" />
+    <ClCompile Include="..\source\JSphGpuSingle.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JSphGpuSingle_InOut.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JDsInitialize.cpp" />
+    <ClCompile Include="..\source\JSphInOut.cpp" />
+    <ClCompile Include="..\source\JSphInOutGridData.cpp" />
+    <ClCompile Include="..\source\JSphInOutPoints.cpp" />
+    <ClCompile Include="..\source\JSphInOutZone.cpp" />
+    <ClCompile Include="..\source\JSphMk.cpp" />
+    <ClCompile Include="..\source\JDsMotion.cpp" />
+    <ClCompile Include="..\source\JDsPartsInit.cpp" />
+    <ClCompile Include="..\source\JDsViscoInput.cpp" />
+    <ClCompile Include="..\source\JDsPartsOut.cpp" />
+    <ClCompile Include="..\source\JSphCpuSingle.cpp" />
+    <ClCompile Include="..\source\JSphShiftingAdv.cpp" />
+    <ClCompile Include="..\source\JSphVRes.cpp" />
+    <ClCompile Include="..\source\JSphVResZone.cpp" />
+    <ClCompile Include="..\source\JSpVtkData.cpp" />
+    <ClCompile Include="..\source\JSpVtkShape.cpp" />
+    <ClCompile Include="..\source\JTimeControl.cpp" />
+    <ClCompile Include="..\source\JDsOutputTime.cpp" />
+    <ClCompile Include="..\source\JSphCfgRun.cpp" />
+    <ClCompile Include="..\source\JCaseParts.cpp" />
+    <ClCompile Include="..\source\JCaseCtes.cpp" />
+    <ClCompile Include="..\source\JCaseEParms.cpp" />
+    <ClCompile Include="..\source\JSph.cpp" />
+    <ClCompile Include="..\source\JSphCpu.cpp" />
+    <ClCompile Include="..\source\JSphGpu.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='ReleaseCPU|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='DebugCPU|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="..\source\JVResDataLimits.cpp" />
+    <ClCompile Include="..\source\JWaveSpectrumGpu.cpp" />
+    <ClCompile Include="..\source\JXml.cpp" />
+    <ClCompile Include="..\source\main.cpp" />
+    <ClCompile Include="..\source\randomc.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPiston1D.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPiston2D.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistonData.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistonDataXYZ.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistonDataZsurf.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JMLPistons.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZone.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneDrift.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneExternal.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneGridVel.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneMeshdata.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZones.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JRelaxZoneUniform.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveAwasZsurf.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveDiscretise.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveFile.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveGen.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddle.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleFoc.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleReg.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddles.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleSol.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWavePaddleSpe.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveRegular.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveSpectrum.cpp" />
+    <ClCompile Include="..\source\Source_JWaveGen\JWaveSpeFocused.cpp" />
+    <ClCompile Include="..\source\tinystr.cpp" />
+    <ClCompile Include="..\source\tinyxml.cpp" />
+    <ClCompile Include="..\source\tinyxmlerror.cpp" />
+    <ClCompile Include="..\source\tinyxmlparser.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

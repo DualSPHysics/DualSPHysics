@@ -1,6 +1,6 @@
 
 
- <GENCASE>  Copyright (c) 2025 by Dr Jose M. Dominguez
+ <GENCASE>  Copyright (c) 2026 by Dr Jose M. Dominguez
  All rights reserved.
 
  GenCase is a free tool for DualSPHysics simulations.
@@ -31,8 +31,8 @@
  THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-GenCase v5.4.354.01 (07-04-2025)
-=================================
+GenCase v6.0.10 (06-12-2026)
+=============================
 LoadDsphConfig> .../bin/windows/DsphConfig.xml
 Execution parameters information:
 
@@ -50,6 +50,7 @@ Execution parameters information:
     -evars:<str>     Defines new values for variables in XML file
                      E.g.: -evars:Dp=0.56:SizeX=2.3
     -dp:<float>      Defines the distance between particles
+    -vres:<0/1>      Disables or forces the use of VRes
 
     -threads:<int>   Indicates the number of threads for parallel execution,
                      it takes the number of cores of the device by default
@@ -65,7 +66,9 @@ Execution parameters information:
        (Preselected formats: bi,vtkcells,vtkfreept)
     -save3vtk:<0/1>   Creates 3 extra equal VTK files (default=0)
 
-    -debug:<int>         Debug level (-1:Off, 0:Explicit, n:Debug level)
+    -cpfiles:<0/1>    Enable copying input files to the output folder (def=1).
+
+    -debug:<int>      Debug level (-1:Off, 0:Explicit, n:Debug level)
 
     -createdirs:<0/1> Creates full path for output files
                       (value by default is read from DsphConfig.xml or 1)

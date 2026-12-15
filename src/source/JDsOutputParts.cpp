@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -50,7 +50,7 @@ void JDsOutputPartsOp_Init::GetConfig(std::vector<std::string>& lines)const{
 /// Compute filter for particles.
 //==============================================================================
 void JDsOutputPartsOp_Init::ComputeFilterCpu(unsigned np,const unsigned* idp
-  ,const tdouble3* pos,const typecode* code,byte* sel)const
+  ,const tdouble3* pos,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const int n=int(np);
@@ -67,7 +67,7 @@ void JDsOutputPartsOp_Init::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Init::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   cusph::ComputeOutputPartsInit(resmask,SelAll,np,0,sel);
@@ -89,7 +89,7 @@ void JDsOutputPartsOp_GroupFin::GetConfig(std::vector<std::string>& lines)const{
 /// Compute filter for particles.
 //==============================================================================
 void JDsOutputPartsOp_GroupFin::ComputeFilterCpu(unsigned np,const unsigned* idp
-  ,const tdouble3* pos,const typecode* code,byte* sel)const
+  ,const tdouble3* pos,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const byte resprev=(1<<BitResultPrev);
@@ -114,7 +114,7 @@ void JDsOutputPartsOp_GroupFin::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_GroupFin::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const byte resprev=(1<<BitResultPrev);
@@ -303,7 +303,7 @@ void JDsOutputPartsOp_Pos::SaveVtkConfig(double size,JSpVtkShape* ss)const{
 /// Compute filter for particles.
 //==============================================================================
 void JDsOutputPartsOp_Pos::ComputeFilterCpu(unsigned np,const unsigned* idp
-  ,const tdouble3* pos,const typecode* code,byte* sel)const
+  ,const tdouble3* pos,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const int n=int(np);
@@ -331,7 +331,7 @@ void JDsOutputPartsOp_Pos::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Pos::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const double3 pmin=Double3(PosMin);
@@ -377,7 +377,7 @@ void JDsOutputPartsOp_Plane::UpdateFtPos(const tdouble3& ftcenter){
 void JDsOutputPartsOp_Plane::GetConfig(std::vector<std::string>& lines)const{
   const string mode=(CombineAnd? (Inverse? "Del": "Confirm"): "Add");
   lines.push_back(fun::PrintStr("  Filter_%s (mode: %s, lv: %d): ",GetNameType(Type).c_str(),mode.c_str(),BitResult));
-  lines.push_back(fun::PrintStr("    Point: (%g,%g,%g)  Vector: (%g,%g,%g)  Dist: %g"
+  lines.push_back(fun::PrintStr("    Point: (%g,%g,%g)  Vector: (%g,%g,%g)  Dist: %g [m]"
     ,Point.x,Point.y,Point.z,Vector.x,Vector.y,Vector.z,Distance));
   if(FtFollowId!=UINT_MAX)lines.push_back(fun::PrintStr("    Following floating mkbound: %d",FtFollowMkb));
 }
@@ -400,7 +400,7 @@ void JDsOutputPartsOp_Plane::SaveVtkConfig(double size,JSpVtkShape* ss)const{
 /// Compute filter for particles.
 //==============================================================================
 void JDsOutputPartsOp_Plane::ComputeFilterCpu(unsigned np,const unsigned* idp
-  ,const tdouble3* pos,const typecode* code,byte* sel)const
+  ,const tdouble3* pos,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const bool cmband=CombineAnd;
@@ -431,7 +431,7 @@ void JDsOutputPartsOp_Plane::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Plane::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte* sel)const
+  ,const double* posz,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const double4 plane=Double4(Plane);
@@ -474,7 +474,7 @@ void JDsOutputPartsOp_Sphere::UpdateFtPos(const tdouble3& ftcenter){
 void JDsOutputPartsOp_Sphere::GetConfig(std::vector<std::string>& lines)const{
   const string mode=(CombineAnd? (Inverse? "Del": "Confirm"): "Add");
   lines.push_back(fun::PrintStr("  Filter_%s (mode: %s, lv: %d): ",GetNameType(Type).c_str(),mode.c_str(),BitResult));
-  lines.push_back(fun::PrintStr("    Centre: (%g,%g,%g)  Radius: %g",Centre.x,Centre.y,Centre.z,Radius));
+  lines.push_back(fun::PrintStr("    Centre: (%g,%g,%g)  Radius: %g [m]",Centre.x,Centre.y,Centre.z,Radius));
   if(FtFollowId!=UINT_MAX)lines.push_back(fun::PrintStr("    Following floating mkbound: %d",FtFollowMkb));
 }
 //==============================================================================
@@ -487,7 +487,7 @@ void JDsOutputPartsOp_Sphere::SaveVtkConfig(double size,JSpVtkShape* ss)const{
 /// Compute filter for particles.
 //==============================================================================
 void JDsOutputPartsOp_Sphere::ComputeFilterCpu(unsigned np,const unsigned* idp
-  ,const tdouble3* pos,const typecode* code,byte* sel)const
+  ,const tdouble3* pos,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const float radius2=float(Radius*Radius);
@@ -517,7 +517,7 @@ void JDsOutputPartsOp_Sphere::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Sphere::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const double3 pcen=Double3(Centre);
@@ -569,8 +569,9 @@ void JDsOutputPartsOp_Cylinder::UpdateFtPos(const tdouble3& ftcenter){
 //==============================================================================
 void JDsOutputPartsOp_Cylinder::GetConfig(std::vector<std::string>& lines)const{
   const string mode=(CombineAnd? (Inverse? "Del": "Confirm"): "Add");
-  lines.push_back(fun::PrintStr("  Filter_%s (mode: %s, lv: %d): ",GetNameType(Type).c_str(),mode.c_str(),BitResult));
-  lines.push_back(fun::PrintStr("    Point1: (%g,%g,%g)  Point2: (%g,%g,%g)  Radius: %g"
+  lines.push_back(fun::PrintStr("  Filter_%s (mode: %s, lv: %d): "
+    ,GetNameType(Type).c_str(),mode.c_str(),BitResult));
+  lines.push_back(fun::PrintStr("    Point1: (%g,%g,%g)  Point2: (%g,%g,%g)  Radius: %g [m]"
     ,Point1.x,Point1.y,Point1.z,Point2.x,Point2.y,Point2.z,Radius));
 }
 //==============================================================================
@@ -583,7 +584,7 @@ void JDsOutputPartsOp_Cylinder::SaveVtkConfig(double size,JSpVtkShape* ss)const{
 /// Compute filter for particles.
 //==============================================================================
 void JDsOutputPartsOp_Cylinder::ComputeFilterCpu(unsigned np,const unsigned* idp
-  ,const tdouble3* pos,const typecode* code,byte* sel)const
+  ,const tdouble3* pos,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const bool isvertical=(Point1.x==Point2.x && Point1.y==Point2.y);
   const byte resmask=(1<<BitResult);
@@ -624,7 +625,7 @@ void JDsOutputPartsOp_Cylinder::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Cylinder::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const double3 pcen1=Double3(Point1);
@@ -671,13 +672,13 @@ void JDsOutputPartsOp_Type::ReadXmlExtra(const JXml* sxml,const TiXmlElement* el
 //==============================================================================
 void JDsOutputPartsOp_Type::GetConfig(std::vector<std::string>& lines)const{
   string txtypes;
-  if(Types&7)txtypes=txtypes+(txtypes.empty()? "": ",")+"bound";
+  if((Types&7)==7)txtypes=txtypes+(txtypes.empty()? "": "+")+"Bound";
   else{
-    if(Types&1)txtypes=txtypes+(txtypes.empty()? "": ",")+"fixed";
-    if(Types&2)txtypes=txtypes+(txtypes.empty()? "": ",")+"moving";
-    if(Types&4)txtypes=txtypes+(txtypes.empty()? "": ",")+"floating";
+    if(Types&1)txtypes=txtypes+(txtypes.empty()? "": "+")+"Fixed";
+    if(Types&2)txtypes=txtypes+(txtypes.empty()? "": "+")+"Moving";
+    if(Types&4)txtypes=txtypes+(txtypes.empty()? "": "+")+"Floating";
   }
-  if(Types&8)txtypes=txtypes+(txtypes.empty()? "": ",")+"fluid";
+  if(Types&8)txtypes=txtypes+(txtypes.empty()? "": "+")+"Fluid";
   const string mode=(CombineAnd? (Inverse? "Del": "Confirm"): "Add");
   lines.push_back(fun::PrintStr("  Filter_%s (mode: %s, lv: %d): ",GetNameType(Type).c_str(),mode.c_str(),BitResult));
   lines.push_back(fun::PrintStr("    Types: %s",txtypes.c_str()));
@@ -686,7 +687,7 @@ void JDsOutputPartsOp_Type::GetConfig(std::vector<std::string>& lines)const{
 /// Compute filter for particles.
 //==============================================================================
 void JDsOutputPartsOp_Type::ComputeFilterCpu(unsigned np,const unsigned* idp
-  ,const tdouble3* pos,const typecode* code,byte* sel)const
+  ,const tdouble3* pos,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const int n=int(np);
@@ -715,7 +716,7 @@ void JDsOutputPartsOp_Type::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Type::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   cusph::ComputeOutputPartsType(resmask,CombineAnd,Inverse,Types,np,0,code,sel);
@@ -785,10 +786,6 @@ void JDsOutputPartsOp_Mk::ReadXmlExtra(const JXml* sxml,const TiXmlElement* ele)
   if(MkInfo->Mkblock(cbk1)->Type!=MkInfo->Mkblock(cbk2)->Type)Run_ExceptioonFile("The values of the mk range include different types of particles.",sxml->ErrGetFileRow(ele));
   MkCode1=MkInfo->Mkblock(cbk1)->Code;
   MkCode2=MkInfo->Mkblock(cbk2)->Code;
-  printf("--->  mk1[%s]:%d  mk2[%s]:%d\n",txmk1.c_str(),Mk1,txmk2.c_str(),Mk2);
-  printf("--->  cbk1:%d  cbk2:%d  mksize:%d\n",cbk1,cbk2,MkInfo->Size());
-  printf("--->  code1:%d  code2:%d\n",MkCode1,MkCode2);
-  //Run_Exceptioon("aaaa");
 }
 //==============================================================================
 /// Returns strings with configuration.
@@ -802,7 +799,7 @@ void JDsOutputPartsOp_Mk::GetConfig(std::vector<std::string>& lines)const{
 /// Compute filter for particles.
 //==============================================================================
 void JDsOutputPartsOp_Mk::ComputeFilterCpu(unsigned np,const unsigned* idp
-  ,const tdouble3* pos,const typecode* code,byte* sel)const
+  ,const tdouble3* pos,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   const int n=int(np);
@@ -828,12 +825,13 @@ void JDsOutputPartsOp_Mk::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputPartsOp_Mk::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,const byte* bfilter,byte* sel)const
 {
   const byte resmask=(1<<BitResult);
   cusph::ComputeOutputPartsMk(resmask,CombineAnd,Inverse,MkCode1,MkCode2,np,0,code,sel);
 }
 #endif
+
 
 
 //##############################################################################
@@ -842,7 +840,10 @@ void JDsOutputPartsOp_Mk::ComputeFilterGpu(unsigned np,const double2* posxy
 //==============================================================================
 /// Constructor.
 //==============================================================================
-JDsOutputParts::JDsOutputParts(bool cpu,double vtksize):Cpu(cpu),VtkSize(vtksize){
+JDsOutputParts::JDsOutputParts(bool cpu,bool sim2d,double dp,float kernelsize
+  ,double vtksize):Cpu(cpu),Simulate2D(sim2d),Dp(dp),KernelSize(kernelsize)
+  ,VtkSize(vtksize)
+{
   ClassName="JDsOutputParts";
   Reset();
 }
@@ -869,7 +870,8 @@ void JDsOutputParts::ReadXml(const JXml* sxml,const TiXmlElement* ele,byte level
   const string presel=fun::StrUpper(sxml->GetAttributeStr(ele,"preselection",false));
   if(presel!="ALL" && presel!="NONE")sxml->ErrReadAtrib(ele,"preselection",false,"");
   byte result=level;
-  JDsOutputPartsOp_Init* opeini=new JDsOutputPartsOp_Init(Count(),presel=="ALL",result,sxml,ele);
+  JDsOutputPartsOp_Init* opeini=
+    new JDsOutputPartsOp_Init(this,Count(),presel=="ALL",result,sxml,ele);
   List.push_back(opeini);
   const TiXmlElement* ele2=ele->FirstChildElement(); 
   while(ele2){
@@ -897,16 +899,16 @@ void JDsOutputParts::ReadXml(const JXml* sxml,const TiXmlElement* ele,byte level
         ftcen=ftobjs[ftid].center;
       }
       //-Loads filters.
-           if(cmd=="filterpos"     )List.push_back(new JDsOutputPartsOp_Pos     (Count(),inverse,cmband,result,ftid,ftmkb,ftcen,sxml,ele2));
-      else if(cmd=="filterplane"   )List.push_back(new JDsOutputPartsOp_Plane   (Count(),inverse,cmband,result,ftid,ftmkb,ftcen,sxml,ele2));
-      else if(cmd=="filtersphere"  )List.push_back(new JDsOutputPartsOp_Sphere  (Count(),inverse,cmband,result,ftid,ftmkb,ftcen,sxml,ele2));
-      else if(cmd=="filtercylinder")List.push_back(new JDsOutputPartsOp_Cylinder(Count(),inverse,cmband,result,ftid,ftmkb,ftcen,sxml,ele2));
-      else if(cmd=="filtertype"    )List.push_back(new JDsOutputPartsOp_Type    (Count(),inverse,cmband,result,sxml,ele2));
-      else if(cmd=="filtermk"      )List.push_back(new JDsOutputPartsOp_Mk      (Count(),inverse,cmband,result,sxml,ele2,mkinfo));
+           if(cmd=="filterpos"     )List.push_back(new JDsOutputPartsOp_Pos     (this,Count(),inverse,cmband,result,ftid,ftmkb,ftcen,sxml,ele2));
+      else if(cmd=="filterplane"   )List.push_back(new JDsOutputPartsOp_Plane   (this,Count(),inverse,cmband,result,ftid,ftmkb,ftcen,sxml,ele2));
+      else if(cmd=="filtersphere"  )List.push_back(new JDsOutputPartsOp_Sphere  (this,Count(),inverse,cmband,result,ftid,ftmkb,ftcen,sxml,ele2));
+      else if(cmd=="filtercylinder")List.push_back(new JDsOutputPartsOp_Cylinder(this,Count(),inverse,cmband,result,ftid,ftmkb,ftcen,sxml,ele2));
+      else if(cmd=="filtertype"    )List.push_back(new JDsOutputPartsOp_Type    (this,Count(),inverse,cmband,result,sxml,ele2));
+      else if(cmd=="filtermk"      )List.push_back(new JDsOutputPartsOp_Mk      (this,Count(),inverse,cmband,result,sxml,ele2,mkinfo));
       else if(cmd=="filtergroup"   ){
         if(level+1>7)Run_ExceptioonFile("No more than 7 nesting levels are allowed.",sxml->ErrGetFileRow(ele2));
         ReadXml(sxml,ele2,level+1,mkinfo,ftcount,ftobjs);
-        JDsOutputPartsOp_GroupFin* gfin=new JDsOutputPartsOp_GroupFin(Count(),presel=="ALL",inverse,cmband,level+1,result,sxml,ele);
+        JDsOutputPartsOp_GroupFin* gfin=new JDsOutputPartsOp_GroupFin(this,Count(),presel=="ALL",inverse,cmband,level+1,result,sxml,ele);
         List.push_back(gfin);
       }
       else sxml->ErrReadElement(ele,cmd,false);
@@ -946,7 +948,6 @@ void JDsOutputParts::GetConfig(std::string txhead,std::string txfoot
 bool JDsOutputParts::CheckFilters(int cpart)const{
   return(Nparts<=0 || (cpart%Nparts)!=0);
 }
-
 //==============================================================================
 /// Update position of filters according to floating data.
 //==============================================================================
@@ -969,9 +970,6 @@ void JDsOutputParts::SaveVtkConfig(double size)const{
     string filevtk=AppInfo.GetDirOut()+"CfgOutputParts_Scheme.vtk";
     ss.SaveVtk(filevtk,(Count()>1? "num": ""));
     AppInfo.LogPtr()->AddFileInfo(filevtk,"Saves VTK file with OutputParts filters configurations.");
-    ss.SaveVtk(AppInfo.GetDirOut()+"CfgOutputParts_Scheme_dg01.vtk",(Count()>1? "num": ""));
-    ss.SaveVtk(AppInfo.GetDirOut()+"CfgOutputParts_Scheme_dg02.vtk",(Count()>1? "num": ""));
-    ss.SaveVtk(AppInfo.GetDirOut()+"CfgOutputParts_Scheme_dg03.vtk",(Count()>1? "num": ""));
   }
 }
 
@@ -979,10 +977,11 @@ void JDsOutputParts::SaveVtkConfig(double size)const{
 /// Compute filters for particles.
 //==============================================================================
 void JDsOutputParts::ComputeFilterCpu(unsigned np,const unsigned* idp
-  ,const tdouble3* pos,const typecode* code,byte* sel)const
+  ,const tdouble3* pos,const typecode* code,const byte* bfilter,byte* sel)const
 {
   memset(sel,0,sizeof(byte)*np);
-  for(unsigned cf=0;cf<Count();cf++)List[cf]->ComputeFilterCpu(np,idp,pos,code,sel);
+  for(unsigned cf=0;cf<Count();cf++)
+    List[cf]->ComputeFilterCpu(np,idp,pos,code,bfilter,sel);
 }
 
 #ifdef _WITHGPU
@@ -990,10 +989,11 @@ void JDsOutputParts::ComputeFilterCpu(unsigned np,const unsigned* idp
 /// Compute filters for particles on GPU.
 //==============================================================================
 void JDsOutputParts::ComputeFilterGpu(unsigned np,const double2* posxy
-  ,const double*posz,const typecode* code,byte*sel)const
+  ,const double* posz,const typecode* code,const byte* bfilter,byte* sel)const
 {
   cudaMemset(sel,0,sizeof(byte)*np);
-  for(unsigned cf=0;cf<Count();cf++)List[cf]->ComputeFilterGpu(np,posxy,posz,code,sel);
+  for(unsigned cf=0;cf<Count();cf++)
+    List[cf]->ComputeFilterGpu(np,posxy,posz,code,bfilter,sel);
 }
 #endif
 

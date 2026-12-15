@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -83,9 +83,9 @@ class JPartMotRefBi4Save : protected JObject
   void ResizeDat(unsigned size);
 
   static std::string GetNamePart(unsigned cpart);
-  JBinaryData* MakeBdPartSingle(int cpart,double timestep,unsigned step
+  JBinaryData* MakeMotBdPartSingle(int cpart,double timestep,unsigned step
     ,unsigned npos,const tdouble3* posref);
-  JBinaryData* MakeBdPartArray(int cpart);
+  JBinaryData* MakeMotBdPartArray(int cpart);
   void SaveBdPart();
 
  public:
@@ -99,6 +99,8 @@ class JPartMotRefBi4Save : protected JObject
   void Config(bool mainfile,double timeout,word mkboundfirst
     ,unsigned mvcount,unsigned ftcount,const StMkMotionData* mkmotiondata);
   void SaveInitial();
+  void SaveInitialRestart(unsigned partbegin,const std::string& partbegindir
+    ,double partbegintimestep);
 
   void SavePart(int cpart,double timestep,unsigned step,unsigned npos,const tdouble3* posref);
 

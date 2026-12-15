@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -73,7 +73,7 @@ class TiXmlElement;
 class JLinearValue : protected JObject
 {
 protected:
-  static const unsigned SIZEMAX=20000000;
+  static const unsigned SIZEMAX=2000000000; ///<Maximum file size (2GB).
   static const unsigned SIZEINITIAL=500;
 
   std::string File;

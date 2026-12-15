@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -365,11 +365,14 @@ void JBinaryDataArray::ConfigExternalMemory(size_t size,void* pointer){
 /// Configura acceso a datos en fichero.
 /// Set file data access.
 //==============================================================================
-void JBinaryDataArray::ConfigFileData(size_t filepos,size_t datacount
-  ,size_t datasize)
+void JBinaryDataArray::ConfigFileData(const std::string& file,size_t filepos
+  ,size_t datacount,size_t datasize)
 {
   FreeMemory();
-  FileDataPox=filepos; FileDataCount=datacount; FileDataSize=datasize;
+  FileDataName=file;
+  FileDataPos=filepos;
+  FileDataCount=datacount;
+  FileDataSize=datasize;
 }
 
 //==============================================================================
@@ -377,23 +380,26 @@ void JBinaryDataArray::ConfigFileData(size_t filepos,size_t datacount
 /// Delete data file data access.
 //==============================================================================
 void JBinaryDataArray::ClearFileData(){
-  FileDataPox=SIZE_MAX; FileDataCount=FileDataSize=0;
+  FileDataName="";
+  FileDataPos=SIZE_MAX;
+  FileDataCount=FileDataSize=0;
 }
 
 //==============================================================================
 /// Carga contenido de fichero abierto con OpenFileStructure().
-/// Load open file content with OpenFileStructure (). 
+/// Load open file content with OpenFileStructure(). 
 //==============================================================================
 void JBinaryDataArray::ReadFileData(bool resize){
   //printf("ReadFileData Parent_name:[%s] p:%p\n",Parent->GetName().c_str(),Parent);
   //printf("ReadFileData Parent2_name:[%s] p:%p\n",(Parent->GetParent()? Parent->GetParent()->GetName().c_str(): "none"),Parent->GetParent());
   //printf("ReadFileData root_name:[%s] p:%p\n",Parent->GetItemRoot()->GetName().c_str(),Parent->GetItemRoot());
   ifstream* pf=Parent->GetItemRoot()->GetFileStructure();
-  if(!pf || !pf->is_open())Run_Exceptioon("The file with data is not available.");
+  const string file=Parent->GetItemRoot()->GetFileStructureName();
+  if(!pf || !pf->is_open())Run_ExceptioonFile("The file with data is not available.",file);
   //printf("ReadFileData[%s]> fpos:%llu count:%llu size:%llu\n",Name.c_str(),FileDataPos,FileDataCount,FileDataSize);
-  if(FileDataPox==SIZE_MAX)Run_Exceptioon("The access information to data file is not available.");
-  pf->seekg(FileDataPox,ios::beg);
-  ReadData(FileDataCount,FileDataSize,pf,resize);
+  if(FileDataPos==SIZE_MAX)Run_ExceptioonFile("The access information to data file is not available.",file);
+  pf->seekg(FileDataPos,ios::beg);
+  ReadData(FileDataCount,FileDataSize,file,pf,resize);
 }
 
 //==============================================================================
@@ -402,8 +408,8 @@ void JBinaryDataArray::ReadFileData(bool resize){
 /// Add elements to the array of a file. 
 /// If ExternalPointer will not allow to resize the allocated memory.
 //==============================================================================
-void JBinaryDataArray::ReadData(size_t count,size_t size,std::ifstream* pf
-  ,bool resize)
+void JBinaryDataArray::ReadData(size_t count,size_t size,const std::string& file
+  ,std::ifstream* pf,bool resize)
 {
   if(count){
     //-Reserva memoria si fuese necesario.
@@ -421,7 +427,8 @@ void JBinaryDataArray::ReadData(size_t count,size_t size,std::ifstream* pf
       const size_t sdat=stype*count;
       const size_t cdat=stype*Count;
       pf->read(((char*)Pointer)+cdat,sdat);
-      if(!(*pf))Run_Exceptioon(fun::PrintStr("File reading failure (only %llu of %llu were read).",pf->gcount(),sdat));
+      if(!(*pf))Run_ExceptioonFile(fun::PrintStr(
+        "File reading failure (only %llu of %llu were read).",pf->gcount(),sdat),file);
       Count+=count;
     }
   }
@@ -522,7 +529,8 @@ const void* JBinaryDataArray::GetDataPointer()const{
 /// the number of elements.
 //==============================================================================
 size_t JBinaryDataArray::GetDataCopy(size_t size,void* pointer)const{
-  if(!DataInPointer() && !DataInFile())Run_Exceptioon("There are not available data in Pointer or FileData.");
+  if(!DataInPointer() && !DataInFile())
+    Run_Exceptioon("There are not available data in Pointer or FileData.");
   const size_t stype=JBinaryDataDef::SizeOfType(GetType());
   if(!stype)Run_Exceptioon("Type of array is invalid for this function.");
   size_t count=0;
@@ -534,12 +542,15 @@ size_t JBinaryDataArray::GetDataCopy(size_t size,void* pointer)const{
     count=FileDataCount;
     if(size>=count){
       ifstream* pf=Parent->GetItemRoot()->GetFileStructure();
-      if(!pf || !pf->is_open())Run_Exceptioon("The file with data is not available.");
-      pf->seekg(FileDataPox,ios::beg);
+      const string file=Parent->GetItemRoot()->GetFileStructureName();
+      if(!pf || !pf->is_open())
+        Run_ExceptioonFile("The file with data is not available.",file);
+      pf->seekg(FileDataPos,ios::beg);
       count=FileDataCount;
       const size_t sdata=stype*count;
       pf->read((char*)pointer,sdata);
-      if(!(*pf))Run_Exceptioon(fun::PrintStr("File reading failure (only %llu of %llu were read).",pf->gcount(),sdata));
+      if(!(*pf))Run_ExceptioonFile(fun::PrintStr(
+        "File reading failure (only %llu of %llu were read).",pf->gcount(),sdata),file);
     }
   }
   if(size<count)Run_Exceptioon("Size of array is not enough to store all data.");
@@ -555,7 +566,10 @@ size_t JBinaryDataArray::GetDataCopy(size_t size,void* pointer)const{
 //==============================================================================
 JBinaryData::JBinaryData(std::string name):Name(name){ 
   ClassName="JBinaryData";
+  FileReading="";
+  FileWriting="";
   Parent=NULL;
+  FileStructureName="";
   FileStructure=NULL;
   ValuesData=NULL;
   ValuesCacheReset();
@@ -570,7 +584,10 @@ JBinaryData::JBinaryData(std::string name):Name(name){
 //==============================================================================
 JBinaryData::JBinaryData(const JBinaryData& src){
   ClassName="JBinaryData";
+  FileReading="";
+  FileWriting="";
   Parent=NULL;
+  FileStructureName="";
   FileStructure=NULL;
   ValuesData=NULL;
   ValuesCacheReset();
@@ -660,8 +677,10 @@ size_t JBinaryData::ChecksGetValue(const std::string& name,bool optional
 {
   const size_t idx=GetValueIndex64(name);
   //if(idx<0&&GetArrayIndex(name)>=0)Run_Exceptioon(string("The value ")+name+" is an array.");
-  if(!optional && idx==SIZE_MAX)Run_Exceptioon(string("Value ")+name+" not found.");
-  if(idx!=SIZE_MAX && Values[idx].type!=type)Run_Exceptioon(string("Type of value ")+name+" invalid.");
+  if(!optional && idx==SIZE_MAX)
+    Run_Exceptioon(string("Value ")+name+" not found.");
+  if(idx!=SIZE_MAX && Values[idx].type!=type)
+    Run_Exceptioon(string("Type of value ")+name+" invalid.");
   return(idx);
 }
 
@@ -737,7 +756,7 @@ void JBinaryData::OutData(size_t& count,size_t size,const byte* ptr,byte* dat
   ,size_t sdat)const
 {
   const size_t count2=count+sdat;
-  if(count2>size)Run_Exceptioon("Overflow in reading data.");
+  if(count2>size)Run_ExceptioonFile("Overflow in reading data.",FileReading);
   memcpy(dat,ptr+count,sdat);
   count=count2;
 }
@@ -751,7 +770,7 @@ std::string JBinaryData::OutStr(size_t& count,size_t size,const byte* ptr)const{
   string tex;
   tex.resize(len);
   const size_t count2=count+len;
-  if(count2>size)Run_Exceptioon("Overflow in reading data.");
+  if(count2>size)Run_ExceptioonFile("Overflow in reading data.",FileReading);
   memcpy((char*)tex.c_str(),ptr+count,len);
   count=count2;
   return(tex);
@@ -972,7 +991,8 @@ void JBinaryData::InItem(bool si64,size_t& count,size_t size,byte* ptr
 JBinaryDataArray* JBinaryData::OutArrayBase(bool si64,size_t& count,size_t size
   ,const byte* ptr,size_t& countdata,size_t& sizedata)
 {
-  if(OutStr(count,size,ptr)!=CodeArrayDef)Run_Exceptioon("Validation code is invalid.");
+  if(OutStr(count,size,ptr)!=CodeArrayDef)
+    Run_ExceptioonFile("Validation code is invalid.",FileReading);
   string name=OutStr(count,size,ptr);
   bool hide=OutBool(count,size,ptr);
   JBinaryDataDef::TpData type=(JBinaryDataDef::TpData)OutInt(count,size,ptr);
@@ -985,7 +1005,7 @@ JBinaryDataArray* JBinaryData::OutArrayBase(bool si64,size_t& count,size_t size
     sizedata =OutUint(count,size,ptr);
   }
   if(type!=JBinaryDataDef::DatText && sizedata!=JBinaryDataDef::SizeOfType(type)*countdata)
-    Run_Exceptioon("Size of data is invalid.");
+    Run_ExceptioonFile("Size of data is invalid.",FileReading);
   //-Crea array.
   JBinaryDataArray* ar=CreateArray(name,type);
   ar->SetHide(hide);
@@ -1007,7 +1027,7 @@ void JBinaryData::OutArrayData(size_t& count,size_t size,const byte* ptr
     //-Comprueba que los datos del array estan disponibles.
     //-Checks that the data array is available.
     size_t count2=count+sizedata;
-    if(count2>size)Run_Exceptioon("Overflow in reading data.");
+    if(count2>size)Run_ExceptioonFile("Overflow in reading data.",FileReading);
     //-Extrae datos para el array.
     //-Extracts the data for the array.
     ar->AddData(countdata,ptr+count,true);
@@ -1066,7 +1086,8 @@ void JBinaryData::OutItem(bool si64,size_t& count,size_t size,const byte* ptr
   //-Extrae values del item.
   //-Extract values of the item.
   if(sizevalues){
-    if(OutStr(count,size,ptr)!=CodeValuesDef)Run_Exceptioon("Validation code is invalid.");
+    if(OutStr(count,size,ptr)!=CodeValuesDef)
+      Run_ExceptioonFile("Validation code is invalid.",FileReading);
     const size_t num=OutUint(count,size,ptr);
     for(size_t c=0;c<num;c++)item->OutValue(count,size,ptr);
   }
@@ -1104,11 +1125,13 @@ void JBinaryData::SaveValues(size_t& count,size_t size,byte* ptr)const{
 /// Graba contenido de array en fichero.
 /// Saves the contents of array into the file.
 //==============================================================================
-void JBinaryData::WriteArrayData(std::fstream* pf,const JBinaryDataArray* ar)const{
+void JBinaryData::WriteArrayData(const std::string& file,std::fstream* pf
+  ,const JBinaryDataArray* ar)const
+{
   const JBinaryDataDef::TpData type=ar->GetType();
   const size_t num=ar->GetCount();
   const void* pointer=ar->GetPointer();
-  if(num && !pointer)Run_Exceptioon("Pointer of array with data is invalid.");
+  if(num && !pointer)Run_ExceptioonFile("Pointer of array with data is invalid.",file);
   //-Array de strings. Stings Array
   if(type==JBinaryDataDef::DatText){
     const string* list=(string*)pointer;
@@ -1118,6 +1141,7 @@ void JBinaryData::WriteArrayData(std::fstream* pf,const JBinaryDataArray* ar)con
     size_t cbuf=0;
     for(size_t c=0;c<num;c++)InStr(cbuf,sbuf,buf,list[c]);//-Copia en buffer. Copy buffer.
     pf->write((char*)buf,cbuf);
+    if(pf->fail())Run_ExceptioonFile("File writing failure.",file);
     delete[] buf;
   }
   else{//-Array de tipos basicos. Array of basic types.
@@ -1128,7 +1152,7 @@ void JBinaryData::WriteArrayData(std::fstream* pf,const JBinaryDataArray* ar)con
       const size_t swrite=(sdata>MaxSizeSi32? MaxSizeSi32: sdata);
       //printf("Bd> WriteArrayData  sdata:%llu  swrite:%llu  sdone:%llu\n",sdata,swrite,sdone);
       pf->write((char*)pointer+sdone,swrite);
-      if(pf->fail())Run_Exceptioon("File writing failure.");
+      if(pf->fail())Run_ExceptioonFile("File writing failure.",file);
       sdone=sdone+swrite;
       sdata=sdata-swrite;
     }
@@ -1139,29 +1163,29 @@ void JBinaryData::WriteArrayData(std::fstream* pf,const JBinaryDataArray* ar)con
 /// Graba Array en fichero.
 /// Saves the Array in the file. 
 //==============================================================================
-void JBinaryData::WriteArray(bool si64,std::fstream* pf,size_t sbuf,byte* buf
-  ,const JBinaryDataArray* ar)const
+void JBinaryData::WriteArray(bool si64,const std::string& file,std::fstream* pf
+  ,size_t sbuf,byte* buf,const JBinaryDataArray* ar)const
 {
   //-Calcula size de la definicion del array.
   size_t sizearraydef=0;
   InArrayBase(si64,sizearraydef,0,NULL,ar);
   //-Graba propiedades de array. Saves properties of array.
   size_t cbuf=0;
-  if(sizearraydef>=UINT_MAX)Run_Exceptioon("Size of array definition is too big.");
+  if(sizearraydef>=UINT_MAX)Run_ExceptioonFile("Size of array definition is too big.",file);
   InUint(cbuf,sbuf,buf,unsigned(sizearraydef));
   InArrayBase(si64,cbuf,sbuf,buf,ar);
   pf->write((char*)buf,cbuf);
-  if(pf->fail())Run_Exceptioon("File writing failure.");
+  if(pf->fail())Run_ExceptioonFile("File writing failure.",file);
   //-Graba contenido del array. Saves contents of array.
-  WriteArrayData(pf,ar);
+  WriteArrayData(file,pf,ar);
 }
 
 //==============================================================================
 /// Graba Item en fichero.
 /// Saves items to file.
 //==============================================================================
-void JBinaryData::WriteItem(bool si64,std::fstream* pf,size_t sbuf,byte* buf
-  ,bool all)const
+void JBinaryData::WriteItem(bool si64,const std::string& file,std::fstream* pf
+  ,size_t sbuf,byte* buf,bool all)const
 {
   //-Calcula size de la definicion del item.
   //-Calculates the size of the item's definition.
@@ -1171,38 +1195,39 @@ void JBinaryData::WriteItem(bool si64,std::fstream* pf,size_t sbuf,byte* buf
   //-Saves item properties in the file.
   {
     size_t cbuf=0;
-    if(sizeitemdef>=UINT_MAX)Run_Exceptioon("Size of item definition is too big.");
+    if(sizeitemdef>=UINT_MAX)
+      Run_ExceptioonFile("Size of item definition is too big.",file);
     InUint(cbuf,sbuf,buf,unsigned(sizeitemdef));
     InItemBase(cbuf,sbuf,buf,all);
     pf->write((char*)buf,cbuf);
-    if(pf->fail())Run_Exceptioon("File writing failure.");
+    if(pf->fail())Run_ExceptioonFile("File writing failure.",file);
   }
   //-Graba values. 
   //-Save values
   if(all || !GetHideValues()){
     pf->write((char*)ValuesData,ValuesSize);
-    if(pf->fail())Run_Exceptioon("File writing failure.");
+    if(pf->fail())Run_ExceptioonFile("File writing failure.",file);
   }
   //-Graba arrays.
   //-Save arrays.
   for(size_t c=0;c<Arrays.size();c++)
     if(all || !Arrays[c]->GetHide())
-      WriteArray(si64,pf,sbuf,buf,Arrays[c]);
+      WriteArray(si64,file,pf,sbuf,buf,Arrays[c]);
   //-Graba items.
   //-Save items.
   for(size_t c=0;c<Items.size();c++)
     if(all || !Items[c]->GetHide())
-      Items[c]->WriteItem(si64,pf,sbuf,buf,all);
+      Items[c]->WriteItem(si64,file,pf,sbuf,buf,all);
 }
-
 
 //==============================================================================
 /// Devuelve unsigned leido de fichero.
 /// Returns the unsigned value read from the file.
 //==============================================================================
-unsigned JBinaryData::ReadUint(std::ifstream* pf)const{
+unsigned JBinaryData::ReadUint(const std::string& file,std::ifstream* pf)const{
   unsigned v=0;
   pf->read((char*)&v,sizeof(unsigned));
+  if(!(*pf))Run_ExceptioonFile("File reading failure.",file);
   return(v);
 }
 
@@ -1210,13 +1235,13 @@ unsigned JBinaryData::ReadUint(std::ifstream* pf)const{
 /// Carga datos de array de fichero.
 /// Loads data to array from the file.
 //==============================================================================
-void JBinaryData::ReadArrayData(std::ifstream* pf,JBinaryDataArray* ar
-  ,size_t countdata,size_t sizedata,bool loadarraysdata)
+void JBinaryData::ReadArrayData(const std::string& file,std::ifstream* pf
+  ,JBinaryDataArray* ar,size_t countdata,size_t sizedata,bool loadarraysdata)
 {
   //const JBinaryDataDef::TpData type=ar->GetType();
-  if(loadarraysdata)ar->ReadData(countdata,sizedata,pf,true);
+  if(loadarraysdata)ar->ReadData(countdata,sizedata,file,pf,true);
   else{
-    ar->ConfigFileData((size_t)pf->tellg(),countdata,sizedata);  
+    ar->ConfigFileData(file,(size_t)pf->tellg(),countdata,sizedata);  
     pf->seekg(sizedata,ios::cur);
   }
 }
@@ -1225,34 +1250,39 @@ void JBinaryData::ReadArrayData(std::ifstream* pf,JBinaryDataArray* ar
 /// Carga array de fichero.
 /// Loads array from the file.
 //==============================================================================
-void JBinaryData::ReadArray(bool si64,std::ifstream* pf,size_t sbuf,byte* buf
-  ,bool loadarraysdata)
+void JBinaryData::ReadArray(bool si64,const std::string& file,std::ifstream* pf
+  ,size_t sbuf,byte* buf,bool loadarraysdata)
 {
   //-Carga propiedades del array. 
   //-Load array properties.
-  const size_t sizearraydef=ReadUint(pf);
-  if(sizearraydef>sbuf)Run_Exceptioon("Current buffer size is not enough.");
+  const size_t sizearraydef=ReadUint(file,pf);
+  if(sizearraydef>sbuf)Run_ExceptioonFile(
+    "Current buffer size is not enough. The file may be corrupted due to a write failure during its generation."
+    ,file);
   pf->read((char*)buf,sizearraydef);
+  if(!(*pf))Run_ExceptioonFile("File reading failure.",file);
   size_t countdata,sizedata;
   size_t cbuf=0;
   JBinaryDataArray* ar=OutArrayBase(si64,cbuf,sizearraydef,buf,countdata,sizedata);
   //-Extrae contenido del array.
   //-Extract contents of the array.
-  ReadArrayData(pf,ar,countdata,sizedata,loadarraysdata);
+  ReadArrayData(file,pf,ar,countdata,sizedata,loadarraysdata);
 }
 
 //==============================================================================
 /// Carga Item de fichero.
 /// Loads item from the file.
 //==============================================================================
-void JBinaryData::ReadItem(bool si64,std::ifstream* pf,size_t sbuf,byte* buf
-  ,bool create,bool loadarraysdata)
+void JBinaryData::ReadItem(bool si64,const std::string& file,std::ifstream* pf
+  ,size_t sbuf,byte* buf,bool create,bool loadarraysdata)
 {
   //-Carga propiedades del item.
   //-Load item properties.
-  const size_t sizeitemdef=ReadUint(pf);
+  const size_t sizeitemdef=ReadUint(file,pf);
   pf->read((char*)buf,sizeitemdef);
-  if(!(*pf))Run_Exceptioon(fun::PrintStr("File reading failure (only %llu of %llu were read).",pf->gcount(),sizeitemdef));
+  if(!(*pf))Run_ExceptioonFile(fun::PrintStr(
+    "File reading failure (only %llu of %llu were read)."
+    ,pf->gcount(),sizeitemdef),file);
   size_t narrays,nitems,sizevalues;
   size_t cbuf=0;
   JBinaryData* item=OutItemBase(cbuf,sizeitemdef,buf,create,narrays,nitems,sizevalues);
@@ -1263,17 +1293,18 @@ void JBinaryData::ReadItem(bool si64,std::ifstream* pf,size_t sbuf,byte* buf
     if(!buf2)buf2=new byte[sizevalues];
     pf->read((char*)buf2,sizevalues);
     size_t cbuf2=0;
-    if(OutStr(cbuf2,sizevalues,buf2)!=CodeValuesDef)Run_Exceptioon("Validation code is invalid.");
+    if(OutStr(cbuf2,sizevalues,buf2)!=CodeValuesDef)
+      Run_ExceptioonFile("Validation code is invalid.",file);
     const size_t num=OutUint(cbuf2,sizevalues,buf2);
     for(size_t c=0;c<num;c++)item->OutValue(cbuf2,sizevalues,buf2);
     if(buf!=buf2)delete[] buf2;
   }
   //-Carga arrays del item.
   // Load arrays from the item
-  for(size_t c=0;c<narrays;c++)item->ReadArray(si64,pf,sbuf,buf,loadarraysdata);
+  for(size_t c=0;c<narrays;c++)item->ReadArray(si64,file,pf,sbuf,buf,loadarraysdata);
   //-Carga items del item.
   //-Loads items from the item.
-  for(size_t c=0;c<nitems;c++)item->ReadItem(si64,pf,sbuf,buf,true,loadarraysdata);
+  for(size_t c=0;c<nitems;c++)item->ReadItem(si64,file,pf,sbuf,buf,true,loadarraysdata);
 }
 
 //==============================================================================
@@ -1304,7 +1335,7 @@ JBinaryData::StHeadFmtBin JBinaryData::MakeFileHead(bool si64
 /// Returns file size and its header.
 /// If the file does not contain a header returns 0.
 //==============================================================================
-size_t JBinaryData::GetFileHead(std::ifstream* pf
+size_t JBinaryData::GetFileHead(const std::string& file,std::ifstream* pf
   ,JBinaryData::StHeadFmtBin& head)const
 {
   //-Obtiene size del fichero.
@@ -1316,10 +1347,44 @@ size_t JBinaryData::GetFileHead(std::ifstream* pf
   //-Reads basic header.
   if(fsize>=sizeof(StHeadFmtBin)){
     pf->read((char*)&head,sizeof(StHeadFmtBin));
-    if(!(*pf))Run_Exceptioon(fun::PrintStr("File reading failure (only %llu of %llu were read).",pf->gcount(),sizeof(StHeadFmtBin)));
+    if(!(*pf))Run_ExceptioonFile(
+      fun::PrintStr("File reading failure (only %llu of %llu were read)."
+        ,pf->gcount(),sizeof(StHeadFmtBin)),file);
   }
   else memset(&head,0,sizeof(StHeadFmtBin));
   return(fsize);
+}
+
+//==============================================================================
+/// Devuelve tamanho de fichero y su cabecera.
+/// Si el fichero no contiene una cabecera devuelve 0.
+/// Returns file size and its header.
+/// If the file does not contain a header returns 0.
+//==============================================================================
+size_t JBinaryData::LoadFileHead(const std::string& file,std::string& titu
+  ,bool& bigendian,bool& si64)const
+{
+  titu="";
+  bigendian=false;
+  si64=false;
+  size_t fsize64=0;
+  ifstream pf;
+  pf.open(file.c_str(),ios::binary|ios::in);
+  if(pf){
+    StHeadFmtBin head;
+    fsize64=GetFileHead(file,&pf,head);
+    pf.close();
+    if(pf.fail())Run_ExceptioonFile("Failed to close read-only file.",file);
+    //-Set return data.
+    head.titu[59]=0;
+    for(unsigned c=0;c<59;c++)if(head.titu[c]=='\n')head.titu[c]=' ';
+    titu=fun::StrTrimEnd(head.titu);
+    const byte fbyteorder=(head.si64? head.byteorder-10: head.byteorder);
+    bigendian=(fbyteorder>0);
+    si64=(head.si64>0);
+  }
+  else Run_ExceptioonFile("Cannot open the file.",file);
+  return(fsize64);
 }
 
 //==============================================================================
@@ -1367,14 +1432,15 @@ size_t JBinaryData::CheckFileHead(const std::string& file,std::ifstream* pf
   JBinaryData::StHeadFmtBin head;
   //-Obtiene size y cabecera del fichero.
   //-Get size and file header.
-  const size_t fsize64=GetFileHead(pf,head);
+  const size_t fsize64=GetFileHead(file,pf,head);
   //-Comprueba validez de cabecera.
   //-Check for valid header.
   CheckHead(file,head,filecode);
   file_si64=(head.si64!=0);
   //printf("**==> fsize:%u != %llu\n",fsize,fsize_ull);
   const unsigned fsize32=unsigned(fsize64);
-  if(!file_si64 && fsize64!=size_t(fsize32))Run_ExceptioonFile("The size of file is not supported as it is higher than 4GB.",file);
+  if(!file_si64 && fsize64!=size_t(fsize32))Run_ExceptioonFile(
+    "The size of file is not supported as it is higher than 4GB.",file);
   return(fsize64);
 }
 
@@ -1389,6 +1455,7 @@ size_t JBinaryData::CheckFileHead(const std::string& file,std::ifstream* pf
 size_t JBinaryData::CheckFileListHead(const std::string& file,std::fstream* pf
   ,const std::string& filecode,bool& file_si64)const
 {
+  file_si64=false;
   //-Obtiene size del fichero.
   //-Gets file size.
   pf->seekg(0,ios::end);
@@ -1410,8 +1477,9 @@ size_t JBinaryData::CheckFileListHead(const std::string& file,std::fstream* pf
 /// Graba contenido en fichero XML.
 /// Saves contents to XML file.
 //==============================================================================
-void JBinaryData::WriteFileXmlArray(const std::string& tabs,std::ofstream* pf
-  ,bool svarrays,const JBinaryDataArray* ar)const
+void JBinaryData::WriteFileXmlArray(const std::string& tabs
+  ,const std::string& file,std::ofstream* pf,bool svarrays
+  ,const JBinaryDataArray* ar)const
 {
   const JBinaryDataDef::TpData type=ar->GetType();
   const size_t size=ar->GetSize();
@@ -1452,7 +1520,7 @@ void JBinaryData::WriteFileXmlArray(const std::string& tabs,std::ofstream* pf
         case JBinaryDataDef::DatUint3:    v.vuint3=  ((const tuint3*)   data)[c];   break;   
         case JBinaryDataDef::DatFloat3:   v.vfloat3= ((const tfloat3*)  data)[c];   break;   
         case JBinaryDataDef::DatDouble3:  v.vdouble3=((const tdouble3*) data)[c];   break;   
-        default: Run_Exceptioon("Type of value invalid.");
+        default: Run_ExceptioonFile("Type of value invalid.",file);
       }
       (*pf) << tabs << "\t" << ValueToXml(v) << endl;
     }
@@ -1464,15 +1532,15 @@ void JBinaryData::WriteFileXmlArray(const std::string& tabs,std::ofstream* pf
 /// Graba contenido en fichero XML.
 /// Saves contents to XML file.
 //==============================================================================
-void JBinaryData::WriteFileXml(const std::string& tabs,std::ofstream* pf
-  ,bool svarrays)const
+void JBinaryData::WriteFileXml(const std::string& tabs,const std::string& file
+  ,std::ofstream* pf,bool svarrays)const
 {
   (*pf) << tabs << "<item name=\"" << GetName() 
         << "\" hide=\"" << (GetHide()? '1': '0') 
         << "\" hidevalues=\"" << (GetHideValues()? '1': '0') << "\">" << endl;
   for(size_t c=0;c<Values.size();c++)(*pf) << tabs << "\t" << ValueToXml(Values[c]) << endl;
-  for(size_t c=0;c<Arrays.size();c++)WriteFileXmlArray(tabs+"\t",pf,svarrays,Arrays[c]);
-  for(size_t c=0;c<Items.size();c++)Items[c]->WriteFileXml(tabs+"\t",pf,svarrays);
+  for(size_t c=0;c<Arrays.size();c++)WriteFileXmlArray(tabs+"\t",file,pf,svarrays,Arrays[c]);
+  for(size_t c=0;c<Items.size();c++)Items[c]->WriteFileXml(tabs+"\t",file,pf,svarrays);
   (*pf) << tabs << "</item>" << endl;
 }
 
@@ -1623,16 +1691,20 @@ void JBinaryData::LoadData(bool si64,size_t size,const byte* ptr){
 /// With bool "all" true  the hidden items are also included.
 /// Returns true when 64-bit size was used.
 //==============================================================================
-bool JBinaryData::SaveFileData(std::fstream* pf,bool head
-  ,const std::string& filecode,bool memory,bool all)const
+bool JBinaryData::SaveFileData(const std::string& file,std::fstream* pf
+  ,bool head,const std::string& filecode,bool memory,bool all,bool fsi64)const
 {
-  const size_t sbuf32=GetSizeDataConst(false,all);
-  const bool si64=(JBinaryDataDef::ForceSi64 || (sbuf32>=MaxSizeSi32));
-  //printf("Bd> sbuf32:%llu (overmax:%llu)  %s\n",sbuf32,(sbuf32>=MaxSizeSi32? sbuf32-MaxSizeSi32: 0),(si64? "si64=True": "si64=false"));
+  bool use_si64=(JBinaryDataDef::ForceSi64 || fsi64); 
+  if(!use_si64){
+    const size_t sbuf32=GetSizeDataConst(false,all);
+    use_si64=(sbuf32>=MaxSizeSi32);
+    //printf("Bd> sbuf32:%llu (overmax:%llu)  %s\n",sbuf32,(sbuf32>=MaxSizeSi32? sbuf32-MaxSizeSi32: 0),(si64? "si64=True": "si64=false"));
+  }
+  const bool si64=use_si64;
   if(head){//-Graba cabecera basica.
     StHeadFmtBin head=MakeFileHead(si64,filecode); 
     pf->write((char*)&head,sizeof(StHeadFmtBin));
-    if(pf->fail())Run_Exceptioon("File writing failure.");
+    if(pf->fail())Run_ExceptioonFile("File writing failure.",file);
   }
   //-Graba datos. Save data.
   if(memory){//-Graba datos desde memoria. Write data from memory.
@@ -1644,7 +1716,7 @@ bool JBinaryData::SaveFileData(std::fstream* pf,bool head
       const size_t swrite=(sdata>MaxSizeSi32? MaxSizeSi32: sdata);
       //printf("Bd> WriteInMemory  sdata:%llu  sv:%llu  done:%llu\n",sdata,swrite,sdone);
       pf->write((char*)buf+sdone,swrite);
-      if(pf->fail())Run_Exceptioon("File writing failure.");
+      if(pf->fail())Run_ExceptioonFile("File writing failure.",file);
       sdone=sdone+swrite;
       sdata=sdata-swrite;
     }
@@ -1653,7 +1725,7 @@ bool JBinaryData::SaveFileData(std::fstream* pf,bool head
   else{//-Graba datos directamente. Save data directly.
     const size_t sbuf=1024;
     byte buf[sbuf];
-    WriteItem(si64,pf,sbuf,buf,all);
+    WriteItem(si64,file,pf,sbuf,buf,all);
   }
   return(si64);
 }
@@ -1668,16 +1740,21 @@ bool JBinaryData::SaveFileData(std::fstream* pf,bool head
 /// It is faster if there are large arrays.
 /// With bool "all" true  the hidden items are also included.
 //==============================================================================
-void JBinaryData::SaveFile(const std::string& file,bool memory,bool all){
+void JBinaryData::SaveFile(const std::string& file,bool memory,bool all
+  ,bool fsi64)
+{
   ValuesCachePrepare(true);
   fstream pf;
   pf.open(file.c_str(),ios::binary|ios::out);
   if(pf){
-    SaveFileData(&pf,true,Name,memory,all);
+    FileWriting=file;
+    SaveFileData(file,&pf,true,Name,memory,all,fsi64);
     if(pf.fail())Run_ExceptioonFile("File writing failure.",file);
-    pf.close();
+    pf.flush(); if(pf.fail())Run_ExceptioonFile("File flushing failure.",file);
+    pf.close(); if(pf.fail())Run_ExceptioonFile("File closing failure.",file);
   }
   else Run_ExceptioonFile("Cannot open the file.",file);
+  FileWriting="";
 }
 
 //==============================================================================
@@ -1695,10 +1772,11 @@ void JBinaryData::LoadFile(const std::string& file,const std::string& filecode
   ifstream pf;
   pf.open(file.c_str(),ios::binary|ios::in);
   if(pf){
+    FileReading=file;
     bool file_si64=false;
     const size_t fsize=CheckFileHead(file,&pf,filecode,file_si64);
     //-Carga datos.
-    if(memory){//-Carga datos desde memoria. Write data from memory.
+    if(memory){//-Carga datos desde memoria. Loads data from memory.
       const size_t sbuf=fsize-sizeof(StHeadFmtBin);
       //printf("LoadFile> sbuf:%u\n",sbuf);
       try{
@@ -1712,12 +1790,13 @@ void JBinaryData::LoadFile(const std::string& file,const std::string& filecode
         Run_ExceptioonFile("Cannot allocate the requested memory.",file);
       }
     }
-    else{//-Carga datos directamente. Save data directly.
+    else{//-Carga datos directamente. Loads data directly.
       const size_t sbuf=1024;
       byte buf[sbuf];
-      ReadItem(file_si64,&pf,sbuf,buf,false,true);
+      ReadItem(file_si64,file,&pf,sbuf,buf,false,true);
     }
     pf.close();
+    if(pf.fail())Run_ExceptioonFile("Failed to close read-only file.",file);
   }
   else Run_ExceptioonFile("Cannot open the file.",file);
 }
@@ -1741,20 +1820,23 @@ void JBinaryData::SaveFileListApp(const std::string& file
   if(fun::FileExists(file))pf.open(file.c_str(),ios::binary|ios::out|ios::in|ios::app);
   else pf.open(file.c_str(),ios::binary|ios::out);
   if(pf){
+    FileWriting=file;
     bool file_si64=false;
     const size_t fsize=CheckFileListHead(file,&pf,filecode,file_si64);
     pf.seekp(0,pf.end);
     //-Graba datos de parent. Save parent data.
     if(!fsize){
-      file_si64=Parent->SaveFileData(&pf,true,filecode,memory,all);
+      file_si64=Parent->SaveFileData(file,&pf,true,filecode,memory,all,file_si64);
     }
     //-Graba datos de item. Save item data.
-    const bool item_si64=SaveFileData(&pf,false,filecode,memory,all);
+    const bool item_si64=SaveFileData(file,&pf,false,filecode,memory,all,file_si64);
     if(file_si64!=item_si64)Run_ExceptioonFile("64-bit size mode of appended item does not match header.",file);
     if(pf.fail())Run_ExceptioonFile("File writing failure.",file);
-    pf.close();
+    pf.flush(); if(pf.fail())Run_ExceptioonFile("File flushing failure.",file);
+    pf.close(); if(pf.fail())Run_ExceptioonFile("File closing failure.",file);
   }
   else Run_ExceptioonFile("Cannot open the file.",file);
+  FileWriting="";
 }
 
 //==============================================================================
@@ -1772,6 +1854,7 @@ void JBinaryData::LoadFileListApp(const std::string& file
   ifstream pf;
   pf.open(file.c_str(),ios::binary|ios::in);
   if(pf){
+    FileReading=file;
     SetName(filecode);
     bool file_si64=false;
     const size_t fsize=CheckFileHead(file,&pf,filecode,file_si64);
@@ -1801,7 +1884,7 @@ void JBinaryData::LoadFileListApp(const std::string& file
       else{//-Carga datos directamente. Load data directly.
         const size_t sbuf=1024;
         byte buf[sbuf];
-        ReadItem(file_si64,&pf,sbuf,buf,true,true);
+        ReadItem(file_si64,file,&pf,sbuf,buf,true,true);
         //-Renombra ultimo item leido. Renames last read item.
         size_t lastitem=GetItemsCount()-1;
         JBinaryData* ite=GetItem(lastitem);
@@ -1810,6 +1893,7 @@ void JBinaryData::LoadFileListApp(const std::string& file
       pfile=(size_t)pf.tellg();
     }
     pf.close();
+    if(pf.fail())Run_ExceptioonFile("Failed to close read-only file.",file);
   }
   else Run_ExceptioonFile("Cannot open the file.",file);
 }
@@ -1825,14 +1909,16 @@ void JBinaryData::OpenFileStructure(const std::string& file
 {
   if(Parent)Run_Exceptioon("Item is not root.");
   Clear(); //-Limpia contenido de objeto. Clean object content.
+  FileStructureName=file;
   FileStructure=new ifstream;
   FileStructure->open(file.c_str(),ios::binary|ios::in);
   if(*FileStructure){
+    FileReading=file;
     bool file_si64=false;
     const size_t fsize=CheckFileHead(file,FileStructure,filecode,file_si64);
     const size_t sbuf=1024;
     byte buf[sbuf];
-    ReadItem(file_si64,FileStructure,sbuf,buf,false,false);
+    ReadItem(file_si64,file,FileStructure,sbuf,buf,false,false);
   }
   else{
     CloseFileStructure();
@@ -1847,6 +1933,8 @@ void JBinaryData::OpenFileStructure(const std::string& file
 void JBinaryData::CloseFileStructure(){
   if(FileStructure && FileStructure->is_open())FileStructure->close();
   delete FileStructure; FileStructure=NULL;
+  FileStructureName="";
+  FileReading="";
 }
 
 //==============================================================================
@@ -1856,6 +1944,15 @@ void JBinaryData::CloseFileStructure(){
 std::ifstream* JBinaryData::GetFileStructure()const{
   if(Parent)Run_Exceptioon("Item is not root.");
   return(FileStructure);
+}
+
+//==============================================================================
+/// Devuelve nombre del fichero abierto con OpenFileStructure().
+/// Returns name of open file with OpenFileStructure().
+//==============================================================================
+std::string JBinaryData::GetFileStructureName()const{
+  if(Parent)Run_Exceptioon("Item is not root.");
+  return(FileStructureName);
 }
 
 //==============================================================================
@@ -1879,10 +1976,11 @@ void JBinaryData::SaveFileXml(std::string file,bool svarrays
     if(si64_required)pf << "\" datasize64=\"" << (datasize);
     else             pf << "\" datasize32=\"" << (datasize);
     pf << "\">" << endl;
-    WriteFileXml("\t",&pf,svarrays);
+    WriteFileXml("\t",file,&pf,svarrays);
     pf << "</data>" << endl;
-    if(pf.fail())Run_ExceptioonFile("Failed writing to file.",file);
-    pf.close();
+    if(pf.fail())Run_ExceptioonFile("File writing failure.",file);
+    pf.flush(); if(pf.fail())Run_ExceptioonFile("File flushing failure.",file);
+    pf.close(); if(pf.fail())Run_ExceptioonFile("File closing failure.",file);
   }
   else Run_ExceptioonFile("File could not be opened.",file);
 }
@@ -1937,9 +2035,11 @@ JBinaryData* JBinaryData::GetItem(size_t index){
 /// Creates and returns item with the name. It generates exception if it already exists.
 //==============================================================================
 JBinaryData* JBinaryData::CreateItem(const std::string& name){
-  if(GetItem(name)!=NULL)Run_Exceptioon("There is already an item with the name given.");
+  if(GetItem(name)!=NULL)
+    Run_Exceptioon("There is already an item with the name given.");
   JBinaryData* item=new JBinaryData(name);
   item->Parent=this;
+  item->FileReading=FileReading;
   Items.push_back(item);
   return(item);
 }
@@ -1990,7 +2090,7 @@ size_t JBinaryData::GetArrayIndex64(const std::string& name)const{
 /// Devuelve array con el nombre indicado o NULL si no existe.
 /// Returns array with the specified name or NULL if does not exist.
 //==============================================================================
-JBinaryDataArray* JBinaryData::GetArray(const std::string& name){
+JBinaryDataArray* JBinaryData::GetArray(const std::string& name)const{
   JBinaryDataArray* ret=NULL;
   for(size_t c=0;c<Arrays.size() && !ret;c++)if(Arrays[c]->GetName()==name)ret=Arrays[c];
   return(ret);
@@ -2000,7 +2100,7 @@ JBinaryDataArray* JBinaryData::GetArray(const std::string& name){
 /// Devuelve array segun el indice indicado o NULL si no existe.
 /// Returns array according to the specified index or NULL if not present.
 //==============================================================================
-JBinaryDataArray* JBinaryData::GetArray(size_t index){
+JBinaryDataArray* JBinaryData::GetArray(size_t index)const{
   return(index>=GetArraysCount()? NULL: Arrays[index]);
 }
 
@@ -2009,7 +2109,7 @@ JBinaryDataArray* JBinaryData::GetArray(size_t index){
 /// Checks and returns the requested array.
 //==============================================================================
 JBinaryDataArray* JBinaryData::GetArrayType(const std::string& name
-  ,JBinaryDataDef::TpData type,std::string filerror)
+  ,JBinaryDataDef::TpData type,std::string filerror)const
 {
   JBinaryDataArray* ar=GetArray(name);
   if(!ar)Run_ExceptioonFile(string("The array ")+name+" is missing.",filerror);
@@ -2022,7 +2122,7 @@ JBinaryDataArray* JBinaryData::GetArrayType(const std::string& name
 /// Checks and returns the requested array.
 //==============================================================================
 JBinaryDataArray* JBinaryData::GetArrayTpSize(const std::string& name
-  ,JBinaryDataDef::TpData type,size_t count,std::string filerror)
+  ,JBinaryDataDef::TpData type,size_t count,std::string filerror)const
 {
   JBinaryDataArray* ar=GetArray(name);
   if(!ar)Run_ExceptioonFile(string("The array ")+name+" is missing.",filerror);
@@ -2053,6 +2153,18 @@ JBinaryDataArray* JBinaryData::CreateArray(const std::string& name
   JBinaryDataArray* ar=CreateArray(name,type);
   ar->SetData(count,data,externalpointer);
   return(ar);
+}
+
+//==============================================================================
+/// Crea array y devuelve puntero a datos del array.
+/// Creates array and returns pointer to data array.
+//==============================================================================
+byte* JBinaryData::CreateArrayByte(const std::string& name,size_t count
+  ,bool clear)
+{
+  JBinaryDataArray* ar=CreateArray(name,JBinaryDataDef::DatUchar);
+  ar->AllocMemoryCount(count,clear);
+  return((byte*)ar->GetPointer());
 }
 
 //==============================================================================
@@ -2286,6 +2398,56 @@ void JBinaryData::CopyArrayData(const std::string& name,size_t size
   ,tdouble3* ptr)
 {
   CheckCopyArrayData(name,size,JBinaryDataDef::DatDouble3)->GetDataCopy(size,ptr);
+}
+
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const byte* JBinaryData::GetArrayDataPtrByte(const std::string& name)const{
+  return((const byte*)GetArrayType(name,JBinaryDataDef::DatUchar)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const word* JBinaryData::GetArrayDataPtrUshort(const std::string& name)const{
+  return((const word*)GetArrayType(name,JBinaryDataDef::DatUshort)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const unsigned* JBinaryData::GetArrayDataPtrUint(const std::string& name)const{
+  return((const unsigned*)GetArrayType(name,JBinaryDataDef::DatUint)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const float* JBinaryData::GetArrayDataPtrFloat(const std::string& name)const{
+  return((const float*)GetArrayType(name,JBinaryDataDef::DatFloat)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const double* JBinaryData::GetArrayDataPtrDouble(const std::string& name)const{
+  return((const double*)GetArrayType(name,JBinaryDataDef::DatDouble)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const tfloat3* JBinaryData::GetArrayDataPtrFloat3(const std::string& name)const{
+  return((const tfloat3*)GetArrayType(name,JBinaryDataDef::DatFloat3)->GetDataPointer());
+}
+//==============================================================================
+/// Devuelve a puntero a datos. Lanza excepcion si los dato no estan cargados.
+/// Returns pointer to data. Throws exception if data is not loaded.
+//==============================================================================
+const tdouble3* JBinaryData::GetArrayDataPtrDouble3(const std::string& name)const{
+  return((const tdouble3*)GetArrayType(name,JBinaryDataDef::DatDouble3)->GetDataPointer());
 }
 
 //==============================================================================

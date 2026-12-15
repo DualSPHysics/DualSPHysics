@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -91,7 +91,8 @@ private:
     ,std::vector<tdouble3>& points,const std::string& ref)const;
   void LoadLinePoints(unsigned count,const tdouble3& point1,const tdouble3& point2,std::vector<tdouble3>& points,const std::string& ref)const;
   void LoadPoints(JXml* sxml,TiXmlElement* lis,std::vector<tdouble3>& points)const;
-  JGaugeItem::StDefault ReadXmlCommon(const JXml* sxml,TiXmlElement* ele)const;
+  JGaugeItem::StDefault ReadXmlCommon(const JXml* sxml,TiXmlElement* ele
+    ,const std::string& checknames)const;
   void ReadXml(const JXml* sxml,TiXmlElement* ele,const JSphMk* mkinfo);
 
 public:
@@ -127,7 +128,6 @@ public:
   tdouble3 GetDomPosMin()const{ return(DomPosMin); }
   tdouble3 GetDomPosMax()const{ return(DomPosMax); }
   float GetMassFluid()const{ return(CSP.massfluid); }
-  //float GetMassBound()const{ return(MassBound); }
   float GetKernelH()const{ return(CSP.kernelh); }
   float GetScell()const{ return(Scell); }
 

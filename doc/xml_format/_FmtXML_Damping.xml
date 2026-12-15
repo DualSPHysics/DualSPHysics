@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics v5.0.213 (15-10-2021) *** -->
+<!-- *** DualSPHysics v6.0 *** -->
 <!-- *** class: JDamping *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
 <!-- *** Example for Damping *** -->
 <special>
-	<damping>
+	<damping svcfgpart="false">
 		<!-- Damping definition accoding to a plane -->
 		<dampingzone>
 			<limitmin x="4" y="0" z="0" comment="Location where minimum reduction is applied" />
 			<limitmax x="4.5" y="0" z="0" comment="Location where maximum reduction is applied" />
-			<overlimit value="1" comment="The scope of maximum reduction over limitmax (default=0)" />
+			<overlimit value="0.1" comment="The scope of maximum reduction over limitmax [m]" />
 			<redumax value="10" comment="Maximum reduction in location limitmax (default=10)" />
 			<factorxyz x="1" y="1" z="1" comment="Application factor in components (default x=1,y=1,z=1)" />
 			<domain zmin="-1.2" zmax="0" comment="Box domain to apply damping (default=all domain)">
@@ -31,7 +31,7 @@
 				<pointini x="0" y="0" z="0" />
 				<pointend x="8" y="4" z="2" />
 			</limitmax>
-			<overlimit value="1" comment="The scope of maximum reduction over limitmax (default=0)" />
+			<overlimit value="0.1" comment="The scope of maximum reduction over limitmax [m]" />
 			<redumax value="10" comment="Maximum reduction in location limitmax (default=10)" />
 			<factorxyz x="1" y="1" z="1" comment="Application factor in components (default x=1,y=1,z=1)" />
 		</dampingbox>
@@ -41,7 +41,7 @@
 			<point2 x="0" y="0" z="2" comment="Point for axis definition" />
 			<limitmin radius="5" comment="Limit where minimum reduction is applied" />
 			<limitmax radius="8" comment="Limit where maximum reduction is applied" />
-			<overlimit value="1" comment="The scope of maximum reduction over limitmax (default=0)" />
+			<overlimit value="0.1" comment="The scope of maximum reduction over limitmax [m]" />
 			<redumax value="10" comment="Maximum reduction in location limitmax (default=10)" />
 			<factorxyz x="1" y="1" z="1" comment="Application factor in components (default x=1,y=1,z=1)" />
 		</dampingcylinder>

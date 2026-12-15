@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025, Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/).
+ <DUALSPHYSICS>  Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.joes.2025.12.001).
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -30,12 +30,35 @@ bool MoorDynPlus_LinesInit(const std::string filexml,const std::string nodexml
                       ,const std::string dirout,const unsigned numFt
                       ,const unsigned ftmkbound[],const tdouble3 vellin[]
                       ,const tdouble3 velang[],const tfloat3 gravity
-                      ,const double tmax,const double dtout) {
+                      ,const double tmax,const double dtout,const bool usesphfluidvel
+                      ,const tdouble3 ftcenter[],const tfloat3 ftangles[]) {
   // double pos[6]={center.x,center.y,center.z,angles.x,angles.y,angles.z};
   // double vel[6]={vellin.x,vellin.y,vellin.z,velang.x,velang.y,velang.z};
   double pos[6]={ 0,0,0,0,0,0 };
   double vel[6]={ 0,0,0,0,0,0 };
-  return (moordynplus.LinesInit(pos,vel,filexml,nodexml,dirout.c_str(),gravity,tmax,dtout,ftmkbound,numFt) != 0);
+  return (moordynplus.LinesInit(pos,vel,filexml,nodexml,dirout.c_str(),gravity,tmax
+                                ,dtout,usesphfluidvel,ftmkbound,numFt,ftcenter
+                                ,ftangles) != 0);
+}
+
+//==============================================================================
+/// Initializes MoorDynPlus from restart data (returns true in case of error).
+//==============================================================================
+bool MoorDynPlus_LinesInitRestart(const std::string filexml
+                      ,const std::string nodexml,const std::string dirout
+                      ,const unsigned numFt,const unsigned ftmkbound[]
+                      ,const tfloat3 gravity,const double tmax
+                      ,const double dtout,JBinaryData* data) {
+  return (moordynplus.LinesInitRestart(filexml,nodexml,dirout.c_str(),gravity
+                                       ,tmax,dtout,ftmkbound,numFt,data)!=0);
+}
+
+//==============================================================================
+/// Saves MoorDynPlus state for restart (returns true in case of error).
+//==============================================================================
+bool MoorDynPlus_SaveRestartState(JBinaryData* data) {
+  moordynplus.SaveRestartState(data);
+  return false;
 }
 
 //==============================================================================
@@ -48,8 +71,18 @@ bool MoorDynPlus_LinesClose() {
 //==============================================================================
 /// Force calculation of moorings by MoorDynPlus (returns true in case of error).
 //==============================================================================
-bool MoorDynPlus_FairleadsCalc(const unsigned numFts,double*** fairpos,double*** fairvel,double*** fairforce,double t,double dt) {
+bool MoorDynPlus_FairleadsCalc(const unsigned numFts,double*** fairpos
+  ,double*** fairvel,double*** fairforce,double t,double dt) {
   return (moordynplus.FairleadsCalc(numFts,fairpos,fairvel,fairforce,&t,&dt)!=0);
+}
+
+//==============================================================================
+/// Initializes fairlead positions without advancing MoorDynPlus
+/// (returns true in case of error).
+//==============================================================================
+bool MoorDynPlus_FairleadsInit(const unsigned numFts,double*** fairpos
+  ,double*** fairvel) {
+  return (moordynplus.FairleadsInit(numFts,fairpos,fairvel)!=0);
 }
 
 //==============================================================================
@@ -88,6 +121,20 @@ unsigned MoorDynPlus_SegsCount(const unsigned ftid,const unsigned line) {
 }
 
 //==============================================================================
+/// Returns number of segments.
+//==============================================================================
+unsigned MoorDynPlus_SegsCount() {
+  return (static_cast<unsigned>(moordynplus.GetSegsCount()));
+}
+
+//==============================================================================
+/// Returns true when the segment is broken. (line=0... seg=0...)
+//==============================================================================
+bool MoorDynPlus_IsSegmentBroken(const unsigned line,const unsigned seg) {
+  return moordynplus.IsSegmentBroken(line,seg);
+}
+
+//==============================================================================
 /// Returns position of node. (line=0... node=0...)
 //==============================================================================
 tdouble3 MoorDynPlus_GetNodePos(const unsigned line,const unsigned node) {
@@ -95,10 +142,101 @@ tdouble3 MoorDynPlus_GetNodePos(const unsigned line,const unsigned node) {
 }
 
 //==============================================================================
+/// Returns velocity of node. (line=0... node=0...)
+//==============================================================================
+tdouble3 MoorDynPlus_GetNodeVel(const unsigned line,const unsigned node){
+  return (moordynplus.GetNodeVel(line,node));
+}
+
+//==============================================================================
+/// Returns force of node. (line=0... node=0...)
+//==============================================================================
+tdouble3 MoorDynPlus_GetNodeForce(const unsigned line,const unsigned node){
+  return (moordynplus.GetNodeForce(line,node));
+}
+
+//==============================================================================
+/// Returns bending force of node. (line=0... node=0...)
+//==============================================================================
+tdouble3 MoorDynPlus_GetNodeBendingForce(const unsigned line,const unsigned node){
+  return (moordynplus.GetNodeBendingForce(line,node));
+}
+
+//==============================================================================
+/// Returns tension of node. (line=0... node=0...)
+//==============================================================================
+double MoorDynPlus_GetNodeTen(const unsigned line,const unsigned node){
+  return (moordynplus.GetNodeTen(line,node));
+}
+
+//==============================================================================
+/// Returns strain of node. (line=0... node=0...)
+//==============================================================================
+double MoorDynPlus_GetNodeStrain(const unsigned line,const unsigned node){
+  return (moordynplus.GetNodeStrain(line,node));
+}
+
+//==============================================================================
 /// Returns position of node. (line=0... node=0...)
 //==============================================================================
 tdouble3 MoorDynPlus_GetNodePosLink(const unsigned ftid,const unsigned line) {
   return (moordynplus.GetNodePosLink(ftid,line));
+}
+
+//==============================================================================
+/// Returns fluid velocity of node. (line=0... node=0...)
+//==============================================================================
+tdouble3 MoorDynPlus_GetNodeFluidVel(const unsigned line,const unsigned node){
+  return (moordynplus.GetNodeFluidVel(line,node));
+}
+
+//==============================================================================
+/// Returns position of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodePos(const unsigned line) {
+  return (moordynplus.GetNodePos(line));
+}
+
+//==============================================================================
+/// Returns velocity of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodeVel(const unsigned line) {
+  return (moordynplus.GetNodeVel(line));
+}
+
+//==============================================================================
+/// Returns force of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodeForce(const unsigned line) {
+  return (moordynplus.GetNodeForce(line));
+}
+
+//==============================================================================
+/// Returns bending forces of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodeBendingForce(const unsigned line) {
+  return (moordynplus.GetNodeBendingForce(line));
+}
+
+//==============================================================================
+/// Returns fluid velocities of nodes. (line=0... )
+//==============================================================================
+std::vector<tdouble3> MoorDynPlus_GetNodeFluidVel(const unsigned line) {
+  return (moordynplus.GetNodeFluidVel(line));
+}
+
+//==============================================================================
+/// Sets velocity from fluid. (line=0... node=0...)
+//==============================================================================
+void MoorDynPlus_SetFluidVel(const unsigned line,const unsigned node,tdouble3 vel){
+  moordynplus.SetFluidVel(line,node,vel);
+}
+
+//==============================================================================
+/// Sets velocity from fluid. (line=0... )
+//==============================================================================
+void MoorDynPlus_SetFluidVel(const unsigned line,std::vector<tdouble3> vvel){
+  moordynplus.SetFluidVel(line,vvel);
 }
 
 //==============================================================================

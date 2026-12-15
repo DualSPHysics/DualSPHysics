@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -62,6 +62,9 @@ JDsPartFloatSave::~JDsPartFloatSave(){
 //==============================================================================
 void JDsPartFloatSave::Reset(){
   FptCount=0;
+  PartBegin=0;
+  PartBeginDir="";
+  PartBeginTimeStep=0;
   delete FtData;   FtData=NULL;
   delete FtFile1;  FtFile1=NULL;
   delete FtFile2;  FtFile2=NULL;
@@ -91,6 +94,17 @@ void JDsPartFloatSave::ConfigFtData(unsigned ftcount
     FtFile2->Config(false,TimeOut2,FtData);
   }
   FtData->ResizeData(1);
+}
+
+//==============================================================================
+/// Configures restart mode.
+//==============================================================================
+void JDsPartFloatSave::ConfigRestart(unsigned partbegin
+  ,const std::string& partbegindir,double partbegintimestep)
+{
+  PartBegin=partbegin;
+  PartBeginDir=partbegindir;
+  PartBeginTimeStep=partbegintimestep;
 }
 
 //==============================================================================
@@ -138,8 +152,14 @@ void JDsPartFloatSave::ReconfigForcePoints(const JDsFtForcePoints* forcepoints){
 /// Initial files recording with info from Data.
 //==============================================================================
 void JDsPartFloatSave::SaveInitial(){
-  if(FtFile1)FtFile1->SaveInitial();
-  if(FtFile2)FtFile2->SaveInitial();
+  if(PartBegin){
+    if(FtFile1)FtFile1->SaveInitialRestart(PartBegin,PartBeginDir,PartBeginTimeStep);
+    if(FtFile2)FtFile2->SaveInitialRestart(PartBegin,PartBeginDir,PartBeginTimeStep);
+  }
+  else{
+    if(FtFile1)FtFile1->SaveInitial();
+    if(FtFile2)FtFile2->SaveInitial();
+  }
 }
 
 //==============================================================================
@@ -167,10 +187,12 @@ void JDsPartFloatSave::SetFtData(int cpart,double timestep,unsigned nstep
      ,v.extforcelin,v.extforceang,v.fluforcelin,v.fluforceang,v.preacelin,v.preaceang);
   }
   //-Stores data from force points.
-  const unsigned fptcount=(forcepoints? forcepoints->GetPtCount(): 0);
-  if(FptCount!=fptcount)Run_Exceptioon("Number of force points does not match.");
-  if(FptCount)FtData->SetForcePoints0(FptCount,forcepoints->GetPtMkBound()
-    ,forcepoints->GetPtPos(),forcepoints->GetPtForce());
+  if(!PartBegin){
+    const unsigned fptcount=(forcepoints? forcepoints->GetPtCount(): 0);
+    if(FptCount!=fptcount)Run_Exceptioon("Number of force points does not match.");
+    if(FptCount)FtData->SetForcePoints0(FptCount,forcepoints->GetPtMkBound()
+      ,forcepoints->GetPtPos(),forcepoints->GetPtForce());
+  }
   //-Stores time data.
   FtData->SetTimeData0(cpart,timestep,nstep);
 }

@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -75,6 +75,9 @@ JDsPartMotionSave::~JDsPartMotionSave(){
 /// Initialisation of variables.
 //==============================================================================
 void JDsPartMotionSave::Reset(){
+  PartBegin=0;
+  PartBeginDir="";
+  PartBeginTimeStep=0;
   MkMovingCount=MkFloatCount=0;
   IdpBegin=0;
   IdpCount=0;
@@ -116,13 +119,14 @@ void JDsPartMotionSave::ConfigAddMk(bool floating,word mktype,unsigned begin
 //==============================================================================
 /// Configures reference position data of mk blocks.
 //==============================================================================
-void JDsPartMotionSave::ConfigMotionRefs(unsigned np,const tdouble3* pos
-  ,const unsigned* idp)
-{
+void JDsPartMotionSave::ConfigMotionRefs(unsigned np,const tdouble3* pos){
   //-Checks configuration.
-  if(MkMovingCount+MkFloatCount!=MkCount || !MkCount)Run_Exceptioon("Number of defined mk blocks is invalid.");
-  if(MkMotionData[0].begin!=CaseNfixed)Run_Exceptioon("Begin of first MK block is invalid.");
-  if(MkFloatCount && MkMotionData[MkMovingCount].begin!=CaseNfixed+CaseNmoving)Run_Exceptioon("Begin of first floating block is invalid.");
+  if(MkMovingCount+MkFloatCount!=MkCount || !MkCount)
+    Run_Exceptioon("Number of defined mk blocks is invalid.");
+  if(MkMotionData[0].begin!=CaseNfixed)
+    Run_Exceptioon("Begin of first MK block is invalid.");
+  if(MkFloatCount && MkMotionData[MkMovingCount].begin!=CaseNfixed+CaseNmoving)
+    Run_Exceptioon("Begin of first floating block is invalid.");
   {
     unsigned nmv=0,nft=0;
     for(unsigned cmk=0;cmk<MkCount;cmk++){
@@ -137,7 +141,7 @@ void JDsPartMotionSave::ConfigMotionRefs(unsigned np,const tdouble3* pos
   //-Find reference points to compute motion.
   JComputeMotionRef computemotref;
   computemotref.AddMkBlocks(MkBoundFirst,MkCount,MkMotionData);
-  computemotref.ComputeRefPoints(IdpBegin,0,IdpCount,np,idp,pos,NULL,NULL);
+  computemotref.ComputeRefPointsSorted(IdpBegin,0,IdpCount,np,pos);
   computemotref.GetMotionRef(MkCount,MkMotionData);
   computemotref.Reset();
   //-Allocates auxiliary memory.
@@ -168,11 +172,28 @@ void JDsPartMotionSave::ConfigMotionRefs(unsigned np,const tdouble3* pos
 }
 
 //==============================================================================
+/// Configures restart mode.
+//==============================================================================
+void JDsPartMotionSave::ConfigRestart(unsigned partbegin
+  ,const std::string& partbegindir,double partbegintimestep)
+{
+  PartBegin=partbegin;
+  PartBeginDir=partbegindir;
+  PartBeginTimeStep=partbegintimestep;
+}
+
+//==============================================================================
 /// Initial files recording with info from Data.
 //==============================================================================
 void JDsPartMotionSave::SaveInitial(){
-  if(MotData1)MotData1->SaveInitial();
-  if(MotData2)MotData2->SaveInitial();
+  if(PartBegin){
+    if(MotData1)MotData1->SaveInitialRestart(PartBegin,PartBeginDir,PartBeginTimeStep);
+    if(MotData2)MotData2->SaveInitialRestart(PartBegin,PartBeginDir,PartBeginTimeStep);
+  }
+  else{
+    if(MotData1)MotData1->SaveInitial();
+    if(MotData2)MotData2->SaveInitial();
+  }
 }
 
 //==============================================================================
@@ -196,12 +217,16 @@ void JDsPartMotionSave::LoadPosRefCpu(double timestep,unsigned step,unsigned np
   if(LastStep!=step || LastTimestep!=timestep){
     if(!pos || !ridpmot)Run_Exceptioon("No data pointer valid.");
     for(unsigned cp=0;cp<PsCount;cp++){
-      const unsigned iref=IdpRef[cp]-CaseNfixed;
-      //Log->Printf("  IdpRef[%u]:%u  iref:%u  IdpCount:%u",cp,IdpRef[cp],iref,IdpCount);
-      if(iref>=IdpCount)Run_Exceptioon("Error: IdpRef value is invalid.");
-      const unsigned p=ridpmot[iref];
-      if(p>=np)Run_Exceptioon("Error: Index of particle is invalid.");
-      PosRef[cp]=pos[p];
+      const unsigned iref0=IdpRef[cp]; //-When object.nid<3 IdpRef[cp]=UINT_MAX.
+      if(iref0<UINT_MAX){
+        const unsigned iref=iref0-CaseNfixed;
+        //Log->Printf("  IdpRef[%u]:%u  iref:%u  IdpCount:%u",cp,IdpRef[cp],iref,IdpCount);
+        if(iref>=IdpCount)Run_Exceptioon("Error: IdpRef value is invalid.");
+        const unsigned p=ridpmot[iref];
+        if(p>=np)Run_Exceptioon("Error: Index of particle is invalid.");
+        PosRef[cp]=pos[p];
+      }
+      else Log->Printf("  IdpRef[%u]:%u",cp,IdpRef[cp]);
     }
     LastStep=step;
     LastTimestep=timestep;

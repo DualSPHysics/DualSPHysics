@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -382,9 +382,12 @@ void JDsAccInput::RunCpu(double timestep,tfloat3 gravity,unsigned n,unsigned pin
             acc.z+=(v.velang.x*innery)-(v.velang.y*innerx);
 
             //-Coriolis acceleration 2w x (v_i - v) (term3)
-            acc.x+=((2.0*v.velang.y)*vel.z)-((2.0*v.velang.z)*(vel.y-v.vellin.y));
-            acc.y+=((2.0*v.velang.z)*vel.x)-((2.0*v.velang.x)*(vel.z-v.vellin.z));
-            acc.z+=((2.0*v.velang.x)*vel.y)-((2.0*v.velang.y)*(vel.x-v.vellin.x));
+            const double w2x=2.0*v.velang.x;
+            const double w2y=2.0*v.velang.y;
+            const double w2z=2.0*v.velang.z;
+            acc.x+=(w2y*vel.z)-(w2z*(vel.y-v.vellin.y));
+            acc.y+=(w2z*vel.x)-(w2x*(vel.z-v.vellin.z));
+            acc.z+=(w2x*vel.y)-(w2y*(vel.x-v.vellin.x));
           }
           //-Stores the new acceleration value.
           ace[p]=ToTFloat3(acc);

@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -22,6 +22,9 @@
 //:# Clase para grabar malla de datos.
 //:# - Implementacion. (09-08-2020)
 //:# - Permite grabar ficheros mbi4 en formato multidata. (24-10-2021)
+//:# - Graba ficheros mbi4 con fsi64=true para grandes ficheros. (11-02-2026)
+//:# - Metodo SaveCsvPress() para grabar presion a partir de densidad. (25-03-2026)
+//:# - Permite incluir array de presion en ficheros VTK. (25-03-2026)
 //:#############################################################################
 
 /// \file JMeshTDatasSave.h \brief Declares the class \ref JMeshTDatasSave.
@@ -36,6 +39,7 @@
 #include <string>
 #include <vector>
 #include <fstream>
+#include <cfloat>
 
 namespace jcsv{
   class JSaveCsv2;
@@ -98,8 +102,17 @@ class JMeshTDatasSave : protected JObject
   static void SaveCsvHead(const StMeshPts& m,std::string name,std::string tunits
     ,TpTypeData type,bool data12,jcsv::JSaveCsv2& scsv);
   static void SaveCsv(const JMeshData* mdat,unsigned cdata,jcsv::JSaveCsv2& scsv,bool svhead);
+  static void SaveCsvPress(const JMeshData* mdat,unsigned cdata
+    ,jcsv::JSaveCsv2& scsv,bool svhead,float rho0,float gamma,float cteb);
   
-  static void SaveVtk(std::string file,int fnum,const JMeshData* mdat,bool svdata12);
+  static void SaveVtkPress(std::string file,int fnum,const JMeshData* mdat
+    ,bool svdata12,bool svrho,bool svpress,float kcdummy,float rho0,float gamma
+    ,float cteb);
+  static void SaveVtkBasic(std::string file,int fnum,const JMeshData* mdat
+    ,bool svdata12)
+  {
+    SaveVtkPress(file,fnum,mdat,svdata12,true,false,FLT_MAX,0,0,0);
+  }
 
   static void SaveVtkScheme(std::string file,StMeshPts m);
 

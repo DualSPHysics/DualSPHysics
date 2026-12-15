@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<case>
+    <casedef>
+        <constantsdef>
+            <gravity x="0" y="0" z="-9.81" comment="Gravitational acceleration" units_comment="m/s^2" />
+            <rhop0 value="999" comment="Reference density of the fluid" units_comment="kg/m^3" />
+            <rhopgradient value="2" comment="Initial density gradient 1:Rhop0, 2:Water column, 3:Max. water height (default=2)" />
+            <hswl value="0" auto="true" comment="Maximum still water level to calculate speedofsound using coefsound" units_comment="metres (m)" />
+            <gamma value="7" comment="Polytropic constant for water used in the state equation" />
+            <speedsystem value="0" auto="true" comment="Maximum system speed (by default the dam-break propagation is used)" />
+            <coefsound value="20" comment="Coefficient to multiply speedsystem" />
+            <speedsound value="0" auto="true" comment="Speed of sound to use in the simulation (by default speedofsound=coefsound*speedsystem)" />
+            <coefh value="1.3" comment="Coefficient to calculate the smoothing length (h=coefh*sqrt(3*dp^2) in 3D)" />
+            <cflnumber value="0.2" comment="Coefficient to multiply dt" />
+        </constantsdef>
+        <mkconfig boundcount="241" fluidcount="9">
+            <mkorientfluid mk="0" orient="Xyz" />
+        </mkconfig>
+        <geometry>
+            <predefinition>
+				<!-- general inputs -->
+                <newvarcte waterHeight="0.55" _rem="Water level" />
+                <newvarcte waterLength="1.228" _rem="Water column length (test case definition)" />
+                <newvarcte timeMax="7.40" />
+                <newvarcte timeOut="0.01" />
+				<!-- tank size -->
+                <newvarcte domainDown="0" />
+                <newvarcte domainUp="1.228+1.248+0.744" />
+                <newvarcte domainBeach="domainUp" />
+                <newvarcte domainWidthY="1.00" />
+                <newvarcte domainHeight="1.00" />
+				<!-- obstacle definition -->
+                <newvarcte BoxPosX="1.228+1.248" _rem="Centre of the box in x" />
+                <newvarcte BoxPosY="0" _rem="Centre of the box in y" />
+                <newvarcte BoxPosZ="0" _rem="Base of the box" />
+                <newvarcte BoxLength="0.161" />
+                <newvarcte BoxWidth="0.403" />
+                <newvarcte BoxHeight="0.161" />
+				<!-- particle size -->
+                <newvarcte Dp="BoxLength/20" />
+                <newvarcte Dpm="Dp/2" />
+                <!-- Nominal dimensions of tank and box -->
+                <newvarcte DefTankpx="domainDown" DefTankpy="-domainWidthY/2" DefTankpz="0" />
+                <newvarcte DefTanksx="abs(domainDown)+domainBeach" DefTanksy="domainWidthY" DefTanksz="domainHeight" />
+                <newvarcte DefBoxpx="BoxPosX-BoxLength/2" DefBoxpy="BoxPosY-BoxWidth/2" DefBoxpz="BoxPosZ" />
+                <newvarcte DefBoxsx="BoxLength" DefBoxsy="BoxWidth" DefBoxsz="BoxHeight" />
+                <!-- Domain limits -->
+                <newvarcte PminX="DefTankpx-Dpm-10*Dp" PminY="DefTankpy-Dpm-10*Dp" PminZ="DefTankpz-Dpm-10*Dp" />
+                <newvarcte PmaxX="DefTankpx+DefTanksx+10*Dp" PmaxY="DefTankpy+DefTanksy+10*Dp" PmaxZ="DefTankpz+DefTanksz" />
+                <!-- Grid node at nearest to Dp/2 from the real surface -->
+                <newvarcte PosMin_x="PminX" PosMin_y="PminY" PosMin_z="PminZ" />
+                <newvarcte Tankpx1="roundposx(DefTankpx-Dpm)" Tankpx2="roundposx(DefTankpx+DefTanksx+Dpm)" />
+                <newvarcte Tankpy1="roundposy(DefTankpy-Dpm)" Tankpy2="roundposy(DefTankpy+DefTanksy+Dpm)" />
+                <newvarcte Tankpz1="roundposz(DefTankpz-Dpm)" Tankpz2="roundposz(DefTankpz+DefTanksz+Dpm)" />
+				 <!-- offsets -->
+                <newvarcte Boxpx1="DefBoxpx+Dpm" Boxpx2="roundpos(DefBoxpx+DefBoxsx-Dpm,Boxpx1,Dp)" />
+                <newvarcte Boxpy1="DefBoxpy+Dpm" Boxpy2="roundpos(DefBoxpy+DefBoxsy-Dpm,Boxpy1,Dp)" />
+                <newvarcte Boxpz2="DefBoxpz+DefBoxsz-Dpm" />
+            </predefinition>
+            <definition dp="#Dp">
+                <pointref x="#PminX" y="#PminY" z="#PminZ" comment="Origin of the particle grid: same as pointmin" />
+                <pointmin x="#PminX" y="#PminY" z="#PminZ" />
+                <pointmax x="#PmaxX" y="#PmaxY" z="#PmaxZ" />
+            </definition>
+            <commands>
+                <list name="GeometryForNormals">
+                    <setactive drawpoints="0" drawshapes="1" />
+                    <setshapemode>actual | bound</setshapemode>
+                    <!-- Tank (lateral walls) -->
+                    <setmkbound mk="0" />
+                    <setnormalinvert invert="true" />
+                    <drawbox>
+                        <boxfill>all^top^bottom</boxfill>
+                        <point x="#Tankpx1" y="#Tankpy1" z="#Tankpz1+Dpm" />
+                        <endpoint x="#Tankpx2" y="#Tankpy2" z="#Tankpz2" />
+                        <layers vdp="-0.5" />
+                    </drawbox>
+                    <!-- Tank (bottom with hole) -->
+                    <setmkbound mk="0" />
+                    <setnormalinvert invert="false" />
+                    <drawrect>
+                        <point x="#Tankpx1" y="#Tankpy1" z="#Tankpz1+Dpm" />
+                        <endpoint x="#Tankpx2" y="#Tankpy2" z="#Tankpz1+Dpm" />
+                        <layers vdp="-0.5" />
+                        <hole>
+                            <point x="#Boxpx1" y="#Boxpy1" z="#Tankpz1+Dpm" />
+                            <endpoint x="#Boxpx2" y="#Boxpy2" z="#Tankpz1+Dpm" />
+                        </hole>
+                    </drawrect>
+                    <!-- obstacle -->
+                    <setmkbound mk="50" />
+                    <setnormalinvert invert="false" />
+                    <drawbox>
+                        <boxfill>all^bottom</boxfill>
+                        <point x="#Boxpx1" y="#Boxpy1" z="#Tankpz1+Dpm" />
+                        <endpoint x="#Boxpx2" y="#Boxpy2" z="#Boxpz2" />
+                        <layers vdp="0.5" />
+                    </drawbox>
+                    <!-- saves geometry -->
+                    <shapeout file="hdp" />
+                    <resetdraw />
+                </list>
+                <mainlist>
+                    <!-- Real geometry (used for normals) -->
+                    <runlist name="GeometryForNormals" />
+                    <!-- Particle generation -->
+                    <setactive drawpoints="1" drawshapes="1" />
+                    <setshapemode>actual | bound</setshapemode>
+                    <setdrawmode mode="full" />
+                    <!-- Tank mk=0 -->
+                    <setmkbound mk="0" />
+                    <drawbox>
+                        <boxfill>all^top</boxfill>
+                        <point x="#Tankpx1" y="#Tankpy1" z="#Tankpz1" />
+                        <endpoint x="#Tankpx2" y="#Tankpy2" z="#Tankpz2" />
+                        <layers vdp="0*,1,2,3,4,5" />
+                    </drawbox>
+                    <shapeout file="tank" reset="true" />
+                    <!-- obstacle -->
+                    <setmkbound mk="50" />
+                    <setfrdrawmode auto="true" />
+                    <drawbox>
+                        <boxfill>all^bottom</boxfill>
+                        <point x="#Boxpx1" y="#Boxpy1" z="#Tankpz1+Dp" />
+                        <endpoint x="#Boxpx2" y="#Boxpy2" z="#Boxpz2" />
+                        <layers vdp="0*,-1,-2,-3,-4,-5" />
+                    </drawbox>
+                    <setfrdrawmode auto="false" />
+                    <shapeout file="obstacle" />
+                    <!-- Fluid -->
+                    <setmkfluid mk="0" />
+                    <fillbox x="#Tankpx1+5*Dp" y="0" z="#Tankpz1+2*Dp">
+                        <modefill>void</modefill>
+                        <point x="#DefTankpx-Dpm" y="#Tankpy1-10*Dp" z="#-Dpm" />
+                        <size x="#waterLength" y="#DefTanksy+20*Dp" z="#waterHeight+Dp" />
+                    </fillbox>
+                </mainlist>
+            </commands>
+        </geometry>
+        <normals>
+            <norgeometry comment="Define initial configuration of normals before applying other configurations">
+                <geometryfile file="[CaseName]_hdp_Actual.vtk" comment="File with boundary geometry (VTK format)" />
+                <distanceh v="2" comment="Maximum orthogonal distance (H*value) to compute normals data (default=2)" />
+            </norgeometry>			
+        </normals>
+    </casedef>
+    <execution>
+        <parameters comment="List of main parameters for DualSPHysics v6.0.26 or higher.">
+            <parameter key="SavePosDouble" value="Y" comment="Saves particle position using double precision: Y/N (default=N)" />
+            <parameter key="SaveExtraParts" value="0" comment="Part interval or list for saving extra data for restart option (default=0)" />
+            <parameter key="Boundary" value="mDBC" comment="Boundary method: DBC, mDBC, MIX:MixBC (default=DBC)" />
+            <parameter key="SlipMode" value="V0" comment="Slip mode for mDBC: NS:No-slip, FS:Free slip, V0:TanVel=0, M22:mDBC 2022 (default=NS)" />
+            <parameter key="NoPenetration" value="Y" comment="Activate No-Penetration option for mDBC: Y/N (default=N)" />
+            <parameter key="StepAlgorithm" value="SYM" comment="Step Algorithm: SYM:Symplectic, VER:Verlet (default=SYM)" />
+            <parameter key="VerletSteps" value="40" comment="Verlet only: Number of steps to apply Euler timestepping (default=40)" />
+            <parameter key="Kernel" value="WC2" comment="Interaction Kernel: WC2:WendlandC2, WC6:WendlandC6 (default=WC2)" />
+            <parameter key="ViscoTreatment" value="ART" comment="Viscosity formulation: LAM:Laminar, ART:Artificial (default=LAM)" />
+            <parameter key="Visco" value="#1e-6*10/(H*SpeedSound)" comment="Viscosity value. Typically 0.01 for Artificial and 1e-6 m^2/s (water kinematic viscosity) for Laminar" />
+            <parameter key="ViscoBoundFactor" value="1" comment="Multiply viscosity value with boundary (default=1)" />
+            <parameter key="Turbulence" value="NO" comment="Turbulence model: NO:None, SPS:Sub-particle scale (default=NO)" />
+            <parameter key="DensityDT" value="FO" comment="Density Diffusion Term: NO:None, FO:Fourtakas (default=NO)" />
+            <parameter key="DensityDTvalue" value="0.10" comment="DDT value (default=0.1)" />
+            <parameter key="DivCleanKp" value="0" comment="Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0)" />
+            <parameter key="Shifting" value="SK" comment="Shifting approach NO:None, SK:Skillen approach, ADV:Advanced shifting (default=NO)" />
+            <parameter key="ShiftSkMode" value="NOBC" comment="Shifting mode: NOBC:Not applied near boundary, NOFX:Not applied near fixed boundary, FULL (default=FULL)" />
+            <parameter key="ShiftSkCoef" value="-2" comment="Shifting coefficient (default=-2)" />
+            <parameter key="ShiftSkTFS" value="2.75" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
+            <parameter key="ShiftAdvCoef" value="0" comment="Coefficient for Advanced shifting computation (default=-0.01)" />
+            <parameter key="ShiftAdvALE" value="N" comment="ALE formulation for Advanced shifting Y/N (default=N)" />
+            <parameter key="ShiftAdvNCPress" value="N" comment="Non conservative pressure formulation for Advanced shifting Y/N (default=N)" />
+            <parameter key="RigidAlgorithm" value="FREE" comment="Rigid Algorithm: FREE:collision-free, SPH, DEM, CHR:Chrono collision (default=SPH)" />
+            <parameter key="FtPause" value="0.0" comment="Time to freeze the floatings at simulation start (warmup) (default=0)" units_comment="seconds" />
+            <parameter key="FtIgnoreRadius" value="N" comment="Ignores floating body radius with periodic conditions: Y/N (default=N)" />
+            <parameter key="CoefDtMin" value="0.001" comment="Coefficient to calculate minimum time step dtmin=coefdtmin*h/speedsound (default=0.05)" />
+            <parameter key="DtIni" value="0" comment="Initial time step. Use 0 to default use (default=h/speedsound)" units_comment="seconds" />
+            <parameter key="DtMin" value="0" comment="Minimum time step. Use 0 to default use (default=coefdtmin*h/speedsound)" units_comment="seconds" />
+            <parameter key="DtFixed" value="0" comment="Fixed Dt value. Use 0 to disable (default=disabled)" units_comment="seconds" />
+            <parameter key="DtFixedFile" value="NONE" comment="Dt values are loaded from file. Use NONE to disable (default=disabled)" units_comment="milliseconds (ms)" />
+            <parameter key="DtAllParticles" value="N" comment="Velocity of all the particles is used to calculate DT. Y:All, N:Only fluid/floating (default=N)" />
+            <parameter key="TimeMax" value="#timeMax" comment="Time of simulation" units_comment="seconds" />
+            <parameter key="TimeOut" value="#timeOut" comment="Time out data" units_comment="seconds" />
+            <parameter key="TimeOutExtra" value="0.05" />
+            <parameter key="RhopOutMin" value="700" comment="Minimum density valid (default=700)" units_comment="kg/m^3" />
+            <parameter key="RhopOutMax" value="1300" comment="Maximum density valid (default=1300)" units_comment="kg/m^3" />
+            <parameter key="WrnPartsOut" value="Y" comment="Active warning according to number of out particles: Y/N (default=Y)" />
+            <parameter key="MinFluidStop" value="0" comment="Minimum proportion of initial fluid particles to continue the simulation 0:Never stops, 0.1:Stops when fluid drops to 10%. (default=0)" />
+            <simulationdomain comment="Defines domain of simulation (default=Uses minimum and maximum position of the generated particles)">
+                <posmin x="default" y="default" z="default" comment="e.g.: x=0.5, y=default-1, z=default-10%" />
+                <posmax x="default" y="default" z="default" />
+            </simulationdomain>
+        </parameters>
+    </execution>
+</case>

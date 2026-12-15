@@ -1,7 +1,7 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by I. Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -28,23 +28,28 @@ You should have received a copy of the GNU General Public License along with
 MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 ===================================================================================*/
 
-///<\file IConnection.h \brief Defines the class \ref IConnection.
+///<\file IConnection.h \brief Defines the classes \ref IConnection \ref IAnchor \ref IFairlead and \ref IConnect.
 
 #ifndef _Connection_
 #define _Connection_
 
 #include "Misc.h"
-#include "JXml.h"
-#include "JObject.h"
 #include "TypesMoorDynPlus.h"
+
+//-Tools from DualSPHysics
+#include "JObject.h"
 #include "JLog2.h"
+#include "JXml.h"
 
 class IEnvironment;
 class ILine;
 
+//********************************************************************************
+/// Class IConnection
+//********************************************************************************
 class IConnection : protected JObject
 {
-private:
+protected:
   JLog2* Log;
 
   const TpConnection Type; ///<Defining whether fixed 0,vessel 1,or Connect 2   
@@ -59,6 +64,7 @@ private:
   std::vector<unsigned> Top;  ///<Which end of line are we attached to? 1=top/Fairlead,0=bottom/anchor
   unsigned Idn;          ///<Identifier
   unsigned AttachCount;  ///<Number of attached lines
+  bool ZAuto;         ///<Indicates if Z coordinate should be set automatically to bottom elevation
   
   tdouble3 Pos;      ///<Initial positions user-defined
   tdouble3 ForceIni; ///<Initial forces user-defined
@@ -86,27 +92,41 @@ private:
   double TimeStep; ///<Simulation time
   double T0;       ///<Simulation time current integration was started at (used for BC function)
   
-  void ReadXml(JXml* sxml,TiXmlElement* lis,const int id); 
+  virtual void ReadXml(JXml* sxml,TiXmlElement* lis,const int id); 
   void Reset(); 
   void CalculateMassVol();
+  virtual void PrepareMassVol(){}
+
+  IConnection(JLog2* log,TpConnection tpc);
 
 public:
-  IConnection(JLog2* log,TpConnection tpc);
   virtual ~IConnection();
 
-  void Setup();
+  virtual void Setup(IEnvironment* env_in);
   void GetConnectState(tdouble3& r_out,tdouble3& rd_out){r_out=R; rd_out=Rd;} ///<Function to return connection position and velocity to ILine object
   tdouble3 GetFnet()const{return Fnet;} ///<Function to return net force on fairlead (just to allow public reading of Fnet)
-  void InitializeFairlead(const tdouble3 pX,const tmatrix3d& transMat);
-  void InitializeConnect(double* X);
-  void GetNetForceAndMass();
-  void DoRHS(const double* X,double* Xd,const double time);
-  void InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn,const double time);
-  void UpdateFairlead(const double time);
-  void LoadXml(JXml* sxml,const std::string& place,TiXmlElement*  elec,const int id);
+  tdouble3 GetVelocity()const{return Rd;} ///<Returns node velocity.
+  tdouble3 GetVesselPosition()const{return R_ves;} ///<Returns prescribed vessel-node position.
+  tdouble3 GetVesselVelocity()const{return Rd_ves;} ///<Returns prescribed vessel-node velocity.
+  tdouble3 GetRhs()const{return RHS;} ///<Returns RHS vector.
+  double GetT0()const{return T0;} ///<Returns BC start time.
+  double GetTime()const{return TimeStep;} ///<Returns current time.
+  virtual void InitFairlead(const tdouble3 pX,const tmatrix3d& transMat);
+  virtual void InitConnect(double* X);
+  virtual void GetNetForceAndMass();
+  virtual void DoRHS(const double* X,double* Xd,double time);
+  virtual void InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn,double time);
+  virtual void UpdateFairlead(double time);
+  void LoadXml(JXml* sxml,const std::string& place,TiXmlElement* elec,int id);
+  static std::string GetXmlFormatConnect();
+  static std::string GetXmlFormatLineConnections();
   void AddLineToConnect(ILine* line);
   tdouble3 GetPositions()const {return R;}  ///<Return a TDouble3 with th positions of connection
   void SetPositions(const tdouble3& pos) {  R=pos;} ///<Stores the new positions [X Y Z]
+  void SetVelocity(const tdouble3& vel) { Rd=vel; } ///<Stores the new velocity.
+  void SetState(const tdouble3& pos,const tdouble3& vel,double time) { R=pos; Rd=vel; TimeStep=time; }
+  void SetVesselState(const tdouble3& pos,const tdouble3& vel,double t0){ R_ves=pos; Rd_ves=vel; T0=t0; } ///<Stores prescribed fairlead state.
+  void SetRestartState(bool disabled,const tdouble3& pos,const tdouble3& vel,const tdouble3& fnet,const tdouble3& rhs,const tdouble3& rves,const tdouble3& rdves,double t0,double timestep);
   void ResetTension(){Fnet=TDouble3(0);}    ///<Restores the tension for the IConnection when it is disabled; 
   
   unsigned     GetId()const       { return Idn;    } ///<Returns the number of IConnection
@@ -117,25 +137,64 @@ public:
   double       GetY()const        { return Pos.y;  } ///<Returns the initial position in Y
   double       GetZ()const        { return Pos.z;  } ///<Returns the initial position in Z
   bool         GetDisabled()const {return Disabled;} ///<Returns true if the line is broken,else returns false
+  bool         GetZAuto()const    {return ZAuto;   } ///<Returns true if Z is automatically set from bathymetry
   std::string  GetTypeStr()const; 
 
   void SetId      (const unsigned idn)    { Idn=idn;     } ///<Stores the number id
   void SetNode    (const unsigned node)   { Node=node;   } ///<Stores the node position
   void SetRef     (unsigned ref)          { Ref=ref;     } ///<Stores the reference of connect
-  void SetEnv     (IEnvironment* env_in)   { Env=env_in;  } ///<Stores a pointer to IEnvironment settings
   void SetDisabled(const bool b)          { Disabled=b;  } ///<Stores the new value for Disabled variable
 
-  bool IsVessel() const{return (Type==TpConnection::vessel) ;}
-  bool IsFixed()  const{return (Type==TpConnection::fixed)  ;}
-  bool IsConnect()const{return (Type==TpConnection::connect);}
+  virtual bool IsVessel() const{return false;}
+  virtual bool IsFixed()  const{return false;}
+  virtual bool IsConnect()const{return false;}
 
   bool operator==(IConnection* conn)const{ return ((conn->GetId()==Idn)&&(conn->GetType()==Type)); } ///<Compare two connections and return true when the Number and Type are matching
 
   void VisuProperties()const;
 
-#ifdef USEGL
-  void drawGL(void);
-#endif
+};
+
+//********************************************************************************
+/// Class IAnchor
+//********************************************************************************
+class IAnchor : public IConnection
+{
+protected:
+  void ReadXml(JXml* sxml,TiXmlElement* lis,const int id)override;
+public:
+  IAnchor(JLog2* log);
+  bool IsFixed()const override{return true;}
+};
+
+//********************************************************************************
+/// Class IFairlead
+//********************************************************************************
+class IFairlead : public IConnection
+{
+protected:
+  void ReadXml(JXml* sxml,TiXmlElement* lis,const int id)override;
+public:
+  IFairlead(JLog2* log);
+  bool IsVessel()const override{return true;}
+  void InitFairlead(const tdouble3 pX,const tmatrix3d& transMat)override;
+  void InitiateStep(const tdouble3 rFairIn,const tdouble3 rdFairIn,double time)override;
+  void UpdateFairlead(double time)override;
+};
+
+//********************************************************************************
+/// Class IConnect
+//********************************************************************************
+class IConnect : public IConnection
+{
+protected:
+  void ReadXml(JXml* sxml,TiXmlElement* lis,const int id)override;
+  void PrepareMassVol()override;
+public:
+  IConnect(JLog2* log);
+  bool IsConnect()const override{return true;}
+  void InitConnect(double* X)override;
+  void DoRHS(const double* X,double* Xd,double time)override;
 };
 
 #endif

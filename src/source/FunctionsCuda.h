@@ -1,6 +1,6 @@
 ﻿//HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -77,9 +77,9 @@ typedef struct StrGpuInfo{
   int pcibus;          ///<PCI Bus ID.
   int pcidevice;       ///<PCI location ID.
   bool rdma;           ///<Device supports P2P and RDMA.
-  static const int sizep2pto=8; ///<Maximum number of GPUs with peer access to/from.
-  int countp2pto;               ///<Number of GPUs with peer access to/from.
-  int p2pto[sizep2pto];         ///<GPU list with peer access to/from.
+  static const int sizep2pto=10; ///<Maximum number of GPUs with peer access to/from.
+  int countp2pto;                ///<Number of GPUs with peer access to/from.
+  int p2pto[sizep2pto];          ///<GPU list with peer access to/from.
 
   StrGpuInfo(){ 
     id=-1;
@@ -123,10 +123,8 @@ size_t Malloc(float4**  ,unsigned count);
 size_t Malloc(double**  ,unsigned count);
 size_t Malloc(double2** ,unsigned count);
 size_t Malloc(double3** ,unsigned count);
-//<vs_vrres_ini>
 size_t Malloc(bool**    ,unsigned count);               
 size_t Malloc(tmatrix4f** ,unsigned count);
-//<vs_vrres_end>
 //:cudaFree(GpuMem);
 
 //-Functions to allocate pinned CPU memory.

@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -1041,8 +1041,8 @@ void JMeshTDatas::SaveVtks(std::string file)const{
     //-Saves VTK files.
     JTimeControl tc(5,60);
     for(unsigned c=0;c<sdatas;c++){
-      JMeshTDatasSave::SaveVtk(file,int(c),Datas[c],false);
-      if(!file12.empty())JMeshTDatasSave::SaveVtk(file12,int(c),Datas[c],true);
+      JMeshTDatasSave::SaveVtkBasic(file,int(c),Datas[c],false);
+      if(!file12.empty())JMeshTDatasSave::SaveVtkBasic(file12,int(c),Datas[c],true);
       if(PrintTime && tc.CheckTime())printf("  %s\n",tc.GetInfoFinish(double(c)/double(sdatas+1)).c_str());
     }
   }

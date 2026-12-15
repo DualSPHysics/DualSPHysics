@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -50,14 +50,13 @@ class JLog2;
 //##############################################################################
 
 //##############################################################################
-//# JDsSaveDt
+//# JDsSaveDtVar
 //##############################################################################
-/// \brief Manages the information of dt.
+/// \brief Manages the information of one dt variable.
 
-class JDsSaveDt : protected JObject
+class JDsSaveDtVar : protected JObject
 {
 public:
-
 /// Structure with dt information.
   typedef struct {
     double tini;
@@ -66,6 +65,74 @@ public:
     double vmin;
     double vmax;
   }StValue;
+
+public:
+  static const unsigned SizeValues=100; ///<Maximum number of intervals to be buffered.
+
+private:
+  StValue* Values;
+
+  StValue ValueNull;
+  unsigned Count;    ///<Number of stored intervals.
+  StValue LastValue;
+
+public:
+  JDsSaveDtVar();
+  ~JDsSaveDtVar();
+  void Reset();
+  void AddValueData(const double& timestep,const double& v);
+  void AddLastValue();
+  void ResetCount(){ Count=0; }
+
+  const StValue& GetLastValue()const{ return(LastValue); }
+  unsigned GetCount()const{ return(Count); }
+  const StValue* GetValues()const{ return(Values); }
+};
+
+//##############################################################################
+//# JDsSaveDt
+//##############################################################################
+/// \brief Manages the information of dt.
+
+class JDsSaveDt : protected JObject
+{
+public:
+
+/// Structure with variables.
+  typedef struct StrVars{
+    double dt_ace;
+    double acemax;
+    double dt_vel;
+    double velmax;
+    double viscdtmax;
+    double dt_dclean;
+    double dt_flexst;
+    StrVars(){ Clear(); }
+    void Clear(){
+      dt_ace=-1;
+      acemax=-1;
+      dt_vel=-1;
+      velmax=-1;
+      viscdtmax=-1;
+      dt_dclean=-1;
+      dt_flexst=-1;
+    }
+    void SetDtAce(const double& dt_ace,const double& acemax){
+      this->dt_ace=dt_ace;
+      this->acemax=acemax;
+    }
+    void SetDtVel(const double& dt_vel,const double& velmax,const double& viscdtmax){
+      this->dt_vel=dt_vel;
+      this->velmax=velmax;
+      this->viscdtmax=viscdtmax;
+    }
+    void SetDtDivclean(const double& dt_dclean){
+      this->dt_dclean=dt_dclean;
+    }
+    void SetDtFlexStruc(const double& dt_flexst){
+      this->dt_flexst=dt_flexst;
+    }
+  }StVars;
 
 private:
   JLog2* Log;
@@ -76,49 +143,40 @@ private:
   double TimeInterval; ///<Time lapse every time dt information is saved. | Cada cuanto se guarda info del dt.
   bool FullInfo;       ///<Saves AceMax, ViscDtMax and VelMax.
   bool AllDt;
+
+  //-Values to save.
+  JDsSaveDtVar* DtFinal;
+  JDsSaveDtVar* Dt_Ace;
+  JDsSaveDtVar* Dt_Vel;
+  JDsSaveDtVar* AceMax;
+  JDsSaveDtVar* VelMax;
+  JDsSaveDtVar* ViscDtMax;
+  JDsSaveDtVar* Dt_Dclean;
+  JDsSaveDtVar* Dt_Flexst;
+  std::vector<JDsSaveDtVar*> Values;
+
   unsigned SizeValuesSave;
-
-  StValue ValueNull;
-
-  unsigned Count;                       ///<Number of stored intervals. | Numero de intervalos almacenados.
-  static const unsigned SizeValues=100; ///<Maximum number of intervals to be buffered. | Numero maximo de intervalos a almacenar en buffer.
-  StValue DtFinal[SizeValues];          ///<Resultant minimum Dt [SizeValues]. | Dt minimo resultante [SizeValues].
-  StValue Dt1[SizeValues];              ///<Dt1 [SizeValues].
-  StValue Dt2[SizeValues];              ///<Dt2 [SizeValues].
-  StValue Dt3[SizeValues];              ///<Dt3 [SizeValues].               //<vs_flexstruc>
-  StValue AceMax[SizeValues];           ///<AceMax [SizeValues].
-  StValue ViscDtMax[SizeValues];        ///<ViscDtMax [SizeValues].
-  StValue FlexStrucDtMax[SizeValues];   ///<FlexStrucDtMax [SizeValues].    //<vs_flexstruc>
-  StValue VelMax[SizeValues];           ///<VelMax [SizeValues].
-
-  unsigned GetSizeValues()const{ return(SizeValues); }
+  unsigned LastInterval;
 
   static const unsigned SizeAllDts=1000;
   tdouble2 AllDts[SizeAllDts];           
   unsigned CountAllDts;
 
-  unsigned LastInterval;
-  StValue LastDtf,LastDt1,LastDt2;
-  StValue LastDt3;            //<vs_flexstruc>
-  StValue LastAceMax,LastViscDtMax,LastVelMax;
-  StValue LastFlexStrucDtMax; //<vs_flexstruc>
-
+private:
   void ReadXml(const JXml* sxml,TiXmlElement* ele);
   void LoadXml(const JXml* sxml,const std::string &place);
   void SaveFileValues();
   void SaveFileValuesEnd();
   void SaveFileAllDts();
-  void AddValueData(double timestep,double dt,StValue &value);
   void AddLastValues();
 
 public:
   JDsSaveDt();
   ~JDsSaveDt();
   void Reset();
-  void Config(const JXml* sxml,const std::string &place,double timemax,double timeout);
+  void Config(const JXml* sxml,const std::string& place,double timemax,double timeout);
   void VisuConfig(std::string txhead,std::string txfoot);
-  void AddValues(double timestep,double dtfinal,double dt1,double dt2,double dt3,double acemax
-    ,double viscdtmax,double flexstrucdtmax,double velmax);
+  void AddValues(double timestep,double dtfinal,const StVars& vars);
   bool GetFullInfo()const{ return(FullInfo); }
   void SaveData();
 };

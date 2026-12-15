@@ -1,7 +1,8 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYN>     Copyright (c) 2014-2018 by Matt Hall
+<MOORDYNPLUS> Copyright (c) 2018-2026 by I. Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -34,15 +35,17 @@ MoorDynPlus. If not, see <http://www.gnu.org/licenses/>.
 #ifndef _QSlines_
 #define _QSlines_
 
+//-Tools from DualSPHysics
+#include "JObject.h"
+#include "JLog2.h"
+
+//-Standard library
 #include <vector>
 #include <cmath>
 #include <stdio.h>
 #include <stdlib.h>
 #include <iostream>
 #include <algorithm>
-
-#include "JObject.h"
-#include "JLog2.h"
 
 using namespace std;
 

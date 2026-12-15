@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -121,6 +121,9 @@ class JMeshTDatasDsVel : public JMeshTDatas
     ,const double* poszg,const typecode* codeg
     ,const unsigned* idpg,float4* velrhopg,float velcorr);
 
+  void InterpolateRzVelGpu(double t,byte zoneid,unsigned np,unsigned pini
+    ,const byte* rzid,const float* rzfactor,const double2* posxyg
+    ,const double* poszg,float4* velrhopg);
 #endif
 
   StRnVelData RnGetVelPtr(double time0,double time1);

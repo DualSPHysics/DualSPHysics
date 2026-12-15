@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- *** DualSPHysics v6.0 *** -->
+<!-- *** class: JDsMixBound *** -->
+<!------------------------------------------------------------------------------->
+<!------------------------------------------------------------------------------->
+<!-- *** Example for mixed boundary conditions *** -->
+<special>
+	<mixboundary>
+		<!-- *** boundtype: DBC,                                           *** -->
+		<!-- ***            MDBC-NS  (mDBC No-slip),                       *** --> 
+		<!-- ***            MDBC-FS  (mDBC Free slip),                     *** -->
+		<!-- ***            MDBC-V0  (mDBC TanVel=0),                      *** -->
+		<!-- ***            MDBC-M22 (mDBC 2022)                           *** -->
+		<!-- *** nopenetration: Y/N Activate No-Penetration option for     *** -->
+		<!-- ***            MDBC-NS, MDBC-FS or MDBC-V0.                   *** -->
+		<!-- *** mkbound:   mkbound value or list of values (2,5,7-8).     *** -->
+		<default boundtype="MDBC-V0" nopenetration="N" />
+		<bcmk mkbound="0-1" boundtype="MDBC-NS" nopenetration="Y" />
+		<bcmk mkbound="2,3" boundtype="MDBC-FS" nopenetration="Y" />
+	</mixboundary>
+</special>
+<parameters>
+	<!-- *** Boundary value="MIX" is required to apply mixed boundary conditions   *** -->
+	<parameter key="Boundary" value="MIX" comment="Boundary method: DBC, mDBC, MIX:MixBC (default=DBC)" />
+	<parameter key="SlipMode" value="NS" comment="Slip mode for mDBC: NS:No-slip, FS:Free slip, V0:TanVel=0, M22:mDBC 2022 (default=NS)" />
+	<parameter key="NoPenetration" value="Y" comment="Activate No-Penetration option for mDBC: Y/N (default=N)" />
+</parameters>
+<!------------------------------------------------------------------------------------>
+<!------------------------------------------------------------------------------------>
+<!-- *** Attribute "active" in elements <mixboundary> and <bcmk> to enable *** --> 
+<!-- *** (using active="true" or active="1") or disable (using active="false"   *** -->
+<!-- *** or active="0"). It is an optional attribute and true by default.       *** -->
+<mixboundary active="true">
+	<bcmk active="true"/>
+</mixboundary>
+

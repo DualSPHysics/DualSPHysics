@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -55,6 +55,11 @@
 //:#   comprueba lecturas y escrituras principales. (21-06-2023) 
 //:# - Nuevos metodos CreateArrayTYPE() para facilitar un uso eficiente. (23-07-2023)
 //:# - Nuevos metodos GetArrayType() y GetArrayTpSize() para obtener arrays comprobados. (28-07-2023)
+//:# - Nuevos metodos GetArrayDataPtrXXX(). (08-05-2025)
+//:# - Parametro fsi64 en SaveFile() para ficheros App de grandes dimensiones. (11-02-2026)
+//:# - Comprobacion de fallos tras cerrar ficheros. (16-05-2026)
+//:# - Stores the name of the data file loaded for debugging. (16-05-2026)
+//:# - Improves I/O error checking and the information provided. (17-05-2026)
 //:#############################################################################
 
 /// \file JBinaryData.h \brief Declares the class \ref JBinaryData.
@@ -68,6 +73,7 @@
 #include <vector>
 #include <fstream>
 #include <climits>
+#include <cstdint>
 
 class JBinaryData;
 
@@ -116,9 +122,11 @@ class JBinaryDataArray : protected JObject
   size_t Size;          ///<Numero de elementos para los que hay memoria reservada. Number of elements for which there is reserved memory.
   void* Pointer;
   bool ExternalPointer; ///<Indica que el puntero es externo y no debe liberarse. Indicates that the pointer is external, and should not be released.
-  size_t FileDataPox;   ///<Valor mayor o igual a cero indica la posicion de lectura en el fichero abierto en el ItemHead. Value greater than or equal to zero indicates the position of reading in the file opened in the ItemHead.
-  size_t FileDataCount; ///<Numero de elemetos del array en fichero. Number of elements in the array in a file.
-  size_t FileDataSize;  ///<Size de datos del array en fichero. Size of array data in file.
+
+  std::string FileDataName; ///<Data file name.
+  size_t FileDataPos;       ///<Valor mayor o igual a cero indica la posicion de lectura en el fichero abierto en el ItemHead. Value greater than or equal to zero indicates the position of reading in the file opened in the ItemHead.
+  size_t FileDataCount;     ///<Numero de elemetos del array en fichero. Number of elements in the array in a file.
+  size_t FileDataSize;      ///<Size de datos del array en fichero. Size of array data in file.
 
   void FreePointer(void* ptr)const;
   void* AllocPointer(size_t size)const;
@@ -149,14 +157,14 @@ class JBinaryDataArray : protected JObject
 
   bool PointerIsExternal()const{ return(ExternalPointer); };
   bool DataInPointer()const{ return(Pointer && Count); }
-  bool DataInFile()const{ return(FileDataPox!=SIZE_MAX); }
+  bool DataInFile()const{ return(FileDataPos!=SIZE_MAX); }
 
   void FreeMemory();
   void AllocMemory(size_t size,bool savedata=false);
   void AllocMemoryCount(size_t count,bool clear);
   void ConfigExternalMemory(size_t size,void* pointer);
 
-  void ReadData(size_t count,size_t size,std::ifstream* pf,bool resize);
+  void ReadData(size_t count,size_t size,const std::string& file,std::ifstream* pf,bool resize);
   void AddData(size_t count,const void* data,bool resize);
   void SetData(size_t count,const void* data,bool externalpointer);
 
@@ -166,7 +174,7 @@ class JBinaryDataArray : protected JObject
   void AddText(const std::string& str,bool resize);
   void AddTexts(size_t count,const std::string* strs,bool resize);
 
-  void ConfigFileData(size_t filepos,size_t datacount,size_t datasize);
+  void ConfigFileData(const std::string& file,size_t filepos,size_t datacount,size_t datasize);
   void ClearFileData();
   size_t GetFileDataCount()const{ return(FileDataCount); }
   size_t GetFileDataSize()const{ return(FileDataSize); }
@@ -228,11 +236,15 @@ class JBinaryData : protected JObject
   std::string FmtFloat;  ///<Formato para valores float, por defecto "%.7E". Format for float, by default " %.7E". 
   std::string FmtDouble; ///<Formato para valores double, por defecto "%.15E" Format for double, by default " %.15E".
 
+  std::string FileReading; ///<Stores the name of the data file loaded (for debugging).
+  std::string FileWriting; ///<Stores the name of the output file (for debugging).
+
   JBinaryData* Parent;
   std::vector<JBinaryData*> Items;
   std::vector<JBinaryDataArray*> Arrays;
   std::vector<StValue> Values;
 
+  std::string FileStructureName;
   std::ifstream* FileStructure;
 
   //-Variables para cache de values. Variables to cache values.
@@ -302,25 +314,25 @@ class JBinaryData : protected JObject
   void SaveValues(size_t& count,size_t size,byte* ptr)const;
   void ValuesCachePrepare(bool down);
 
-  void WriteArrayData(std::fstream* pf,const JBinaryDataArray* ar)const;
-  void WriteArray(bool si64,std::fstream* pf,size_t sbuf,byte* buf,const JBinaryDataArray* ar)const;
-  void WriteItem(bool si64,std::fstream* pf,size_t sbuf,byte* buf,bool all)const;
+  void WriteArrayData(const std::string& file,std::fstream* pf,const JBinaryDataArray* ar)const;
+  void WriteArray(bool si64,const std::string& file,std::fstream* pf,size_t sbuf,byte* buf,const JBinaryDataArray* ar)const;
+  void WriteItem(bool si64,const std::string& file,std::fstream* pf,size_t sbuf,byte* buf,bool all)const;
 
-  unsigned ReadUint(std::ifstream* pf)const;
-  void ReadArrayData(std::ifstream* pf,JBinaryDataArray* ar,size_t countdata,size_t sizedata,bool loadarraysdata);
-  void ReadArray(bool si64,std::ifstream* pf,size_t sbuf,byte* buf,bool loadarraysdata);
-  void ReadItem(bool si64,std::ifstream* pf,size_t sbuf,byte* buf,bool create,bool loadarraysdata);
+  unsigned ReadUint(const std::string& file,std::ifstream* pf)const;
+  void ReadArrayData(const std::string& file,std::ifstream* pf,JBinaryDataArray* ar,size_t countdata,size_t sizedata,bool loadarraysdata);
+  void ReadArray(bool si64,const std::string& file,std::ifstream* pf,size_t sbuf,byte* buf,bool loadarraysdata);
+  void ReadItem(bool si64,const std::string& file,std::ifstream* pf,size_t sbuf,byte* buf,bool create,bool loadarraysdata);
 
   JBinaryData::StHeadFmtBin MakeFileHead(bool si64,const std::string& filecode)const;
-  size_t GetFileHead(std::ifstream* pf,JBinaryData::StHeadFmtBin& head)const;
+  size_t GetFileHead(const std::string& file,std::ifstream* pf,JBinaryData::StHeadFmtBin& head)const;
   void CheckHead(const std::string& file,const StHeadFmtBin& head,const std::string& filecode)const;
   size_t CheckFileHead(const std::string& file,std::ifstream* pf,const std::string& filecode,bool& file_si64)const;
   size_t CheckFileListHead(const std::string& file,std::fstream* pf,const std::string& filecode,bool& file_si64)const;
-  bool SaveFileData(std::fstream* pf,bool head,const std::string& filecode,bool memory,bool all)const;
+  bool SaveFileData(const std::string& file,std::fstream* pf,bool head,const std::string& filecode,bool memory,bool all,bool fsi64)const;
 
-  void WriteFileXmlArray(const std::string& tabs,std::ofstream* pf,bool svarrays,const JBinaryDataArray* ar)const;
+  void WriteFileXmlArray(const std::string& tabs,const std::string& file,std::ofstream* pf,bool svarrays,const JBinaryDataArray* ar)const;
 
-  void WriteFileXml(const std::string& tabs,std::ofstream* pf,bool svarrays)const;
+  void WriteFileXml(const std::string& tabs,const std::string& file,std::ofstream* pf,bool svarrays)const;
 
  public:
   JBinaryData(std::string name="JBinary_Data");
@@ -352,15 +364,19 @@ class JBinaryData : protected JObject
   size_t SaveData(bool si64,size_t size,byte* ptr,bool all);
   void LoadData(bool si64,size_t size,const byte* ptr);
 
-  void SaveFile(const std::string& file,bool memory=false,bool all=true);
+  void SaveFile(const std::string& file,bool memory=false,bool all=true,bool fsi64=false);
   void LoadFile(const std::string& file,const std::string& filecode="",bool memory=false);
 
   void SaveFileListApp(const std::string& file,const std::string& filecode,bool memory=false,bool all=true);
   void LoadFileListApp(const std::string& file,const std::string& filecode,bool memory=false);
+
+  size_t LoadFileHead(const std::string& file,std::string& titu,bool& bigendian
+    ,bool& si64)const;
   
   void OpenFileStructure(const std::string& file,const std::string& filecode="");
   void CloseFileStructure();
   std::ifstream* GetFileStructure()const;
+  std::string GetFileStructureName()const;
 
   void SaveFileXml(std::string file,bool svarrays=false,const std::string& head=" fmt=\"JBinaryData\"")const;
 
@@ -380,13 +396,14 @@ class JBinaryData : protected JObject
   size_t GetArraysCount()const{ return(Arrays.size()); }
   size_t GetVisibleArraysCount()const;
   size_t GetArrayIndex64(const std::string& name)const;
-  JBinaryDataArray* GetArray(const std::string& name);
-  JBinaryDataArray* GetArray(size_t index);
-  JBinaryDataArray* GetArrayType(const std::string& name,JBinaryDataDef::TpData type,std::string filerror="");
-  JBinaryDataArray* GetArrayTpSize(const std::string& name,JBinaryDataDef::TpData type,size_t count,std::string filerror="");
+  JBinaryDataArray* GetArray(const std::string& name)const;
+  JBinaryDataArray* GetArray(size_t index)const;
+  JBinaryDataArray* GetArrayType(const std::string& name,JBinaryDataDef::TpData type,std::string filerror="")const;
+  JBinaryDataArray* GetArrayTpSize(const std::string& name,JBinaryDataDef::TpData type,size_t count,std::string filerror="")const;
   JBinaryDataArray* CreateArray(const std::string& name,JBinaryDataDef::TpData type);
   JBinaryDataArray* CreateArray(const std::string& name,JBinaryDataDef::TpData type,size_t count,const void* data,bool externalpointer);
 
+  byte*     CreateArrayByte   (const std::string& name,size_t count,bool clear);
   word*     CreateArrayUshort (const std::string& name,size_t count,bool clear);
   unsigned* CreateArrayUint   (const std::string& name,size_t count,bool clear);
   float*    CreateArrayFloat  (const std::string& name,size_t count,bool clear);
@@ -411,6 +428,14 @@ class JBinaryData : protected JObject
   void CopyArrayData(const std::string& name,size_t size,tuint3*   ptr);
   void CopyArrayData(const std::string& name,size_t size,tfloat3*  ptr);
   void CopyArrayData(const std::string& name,size_t size,tdouble3* ptr);
+
+  const byte*     GetArrayDataPtrByte   (const std::string& name)const;
+  const word*     GetArrayDataPtrUshort (const std::string& name)const;
+  const unsigned* GetArrayDataPtrUint   (const std::string& name)const;
+  const float*    GetArrayDataPtrFloat  (const std::string& name)const;
+  const double*   GetArrayDataPtrDouble (const std::string& name)const;
+  const tfloat3*  GetArrayDataPtrFloat3 (const std::string& name)const;
+  const tdouble3* GetArrayDataPtrDouble3(const std::string& name)const;
 
   //-Gestion de values. Management of values.
   size_t GetValuesCount()const{ return(Values.size()); }

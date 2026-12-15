@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -71,19 +71,13 @@ private:
 //==============================================================================   
 template<typename T, typename TP>
 void JSphVResDriver<T, TP>::InitProc(std::string appname, JSphCfgRun* cfg, JLog2* log) {
-    const std::string casename=cfg->CaseName;
-    const std::string begindir=cfg->PartBeginDir;
-
-    for(unsigned i=0;i<VResCount;i++){
-      const std::string vrname =fun::PrintStr("_vres%02u", i);
-      cfg->CaseName=casename+vrname;
-      if (!begindir.empty()) cfg->PartBeginDir=begindir+vrname;
-      cfg->DirDataOut = std::string("data") + vrname;
-      VResObj[i].Init(appname, cfg, log, VResCount, i);
-    }
-    cfg->CaseName     =casename;
-    cfg->PartBeginDir =begindir;
-    cfg->DirDataOut   ="data";
+  const std::string casename=cfg->CaseName;
+  for(unsigned i=0;i<VResCount;i++){
+    const std::string vrname=fun::PrintStr("_vres%02u", i);
+    cfg->CaseName=casename+vrname;
+    VResObj[i].Init(appname, cfg, log, VResCount, i);
+  }
+  cfg->CaseName=casename;
 }
 
 //==============================================================================

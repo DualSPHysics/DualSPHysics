@@ -5,17 +5,18 @@ USE_DEBUG=NO
 USE_FAST_MATH=YES
 USE_NATIVE_CPU_OPTIMIZATIONS=NO
 USE_DSPH=YES
+BUILD_EXECUTABLE=NO
 
-EXECNAME=TestMoorDynPlus_linux64
+EXECNAME_BASE=MoorDynPlus_linux64
+EXECNAME=$(EXECNAME_BASE)
+ifeq ($(USE_DEBUG), YES)
+  EXECNAME=$(EXECNAME_BASE)_debug
+endif
 LIBNAME=libdsphmoordynplus_64.a
 
+EXECS_DIRECTORY=../../../bin/linux
 LIBS_DIRECTORIES=-L./
-
-ifeq ($(GCC), 7)
-  LIBS=../../lib/linux_gcc7/$(LIBNAME)
-else
-  LIBS=../../lib/linux_gcc/$(LIBNAME)
-endif
+LIBS=../../lib/linux_gcc/$(LIBNAME)
 
 ifeq ($(USE_DEBUG), YES)
   CCFLAGS=-c -O0 -g -Wall -static -static-libgcc -std=c++0x -DLINUX
@@ -34,43 +35,46 @@ CCLINKFLAGS=
 ifeq ($(USE_DSPH), NO)
   CCFLAGS:=$(CCFLAGS) -DDISABLE_DSPH
 endif
+ifeq ($(BUILD_EXECUTABLE), YES)
+  CCFLAGS:=$(CCFLAGS) -DBUILD_EXEC
+endif
 
 DIRTOOLS=../
-CCFLAGS+=-I$(DIRTOOLS)
+CCFLAGS+= -I$(DIRTOOLS)
 
 #=============== Files to compile ===============
-
-OBJTOOLS=$(DIRTOOLS)Functions.o $(DIRTOOLS)FunGeo3d.o $(DIRTOOLS)JDataArrays.o $(DIRTOOLS)JException.o $(DIRTOOLS)JLog2.o $(DIRTOOLS)JObject.o $(DIRTOOLS)JSaveCsv2.o $(DIRTOOLS)JRangeFilter.o
-OBJXML=$(DIRTOOLS)JXml.o $(DIRTOOLS)tinystr.o $(DIRTOOLS)tinyxml.o $(DIRTOOLS)tinyxmlerror.o $(DIRTOOLS)tinyxmlparser.o
-OBJSMOORDYNPLUS=MoorDynPlus.o IBody.o IConnection.o ILine.o Misc.o kiss_fft.o IEnvironment.o DSphMoorDynPlus.o IOutput.o IQSlines.o FunMoorDynPlus.o
-OBJECTS=$(OBJSMOORDYNPLUS) $(OBJTOOLS) $(OBJXML)
-ifeq ($(USE_DSPH), NO)
-	OBJECTS+= $(DIRTOOLS)JSpVtkShape.o
-endif
+OBJSMOORDYNPLUS=MoorDynPlus.o IBody.o IConnection.o ILine.o IWaves.o Misc.o kiss_fft.o IEnvironment.o DSphMoorDynPlus.o IOutput.o IQSlines.o FunMoorDynPlus.o IBathymetryContact.o IFloorGeo.o JBathymetryPos.o JTrianglesMesh.o
+DSPH_TOOLS=$(DIRTOOLS)Functions.cpp $(DIRTOOLS)FunGeo3d.cpp $(DIRTOOLS)JBinaryData.cpp $(DIRTOOLS)JDataArrays.cpp $(DIRTOOLS)JException.cpp $(DIRTOOLS)JLinearValue.cpp $(DIRTOOLS)JLog2.cpp $(DIRTOOLS)JObject.cpp $(DIRTOOLS)JReadDatafile.cpp $(DIRTOOLS)JSaveCsv2.cpp $(DIRTOOLS)JRangeFilter.cpp $(DIRTOOLS)JSpVtkData.cpp $(DIRTOOLS)JSpVtkShape.cpp $(DIRTOOLS)JXml.cpp $(DIRTOOLS)tinystr.cpp $(DIRTOOLS)tinyxml.cpp $(DIRTOOLS)tinyxmlerror.cpp $(DIRTOOLS)tinyxmlparser.cpp
+OBJTOOLS=$(addprefix Tools_,$(notdir $(DSPH_TOOLS:.cpp=.o)))
+OBJECTS=$(OBJSMOORDYNPLUS) $(OBJTOOLS)
 
 #=============== CPU Code Compilation ===============
 COMPILE=$(LIBS)
+ifeq ($(BUILD_EXECUTABLE), YES)
+  COMPILE+=$(EXECS_DIRECTORY)/$(EXECNAME)
+endif
 
 all:$(COMPILE)
-	rm -rf *.o Tools/*.o
+	rm -rf *.o Tools_*.o
 ifeq ($(USE_DEBUG), NO)
 	@echo "  --- Compiled MoorDynPlus Release mode ---"	
 else
 	@echo "  --- Compiled MoorDynPlus Debug mode ---"
-	mv $(EXECS_DIRECTORY)/$(EXECNAME) $(EXECS_DIRECTORY)/$(EXECNAME)_debug
 endif
 
 $(LIBS): $(OBJECTS)
+	mkdir -p $(dir $@)
 	ar -rv $@ $(OBJECTS) > /dev/null 2>&1
 
-$(EXECS_DIRECTORY)/$(EXECNAME): $(OBJECTS)
-	$(CC) $(OBJECTS) $(CCLINKFLAGS) -o $@ $(MLIBS)
+$(EXECS_DIRECTORY)/$(EXECNAME): main.o $(LIBS)
+	mkdir -p $(dir $@)
+	$(CC) main.o $(CCLINKFLAGS) -o $@ $(LIBS)
 
-$(DIRTOOLS)%.o: $(DIRTOOLS)%.cpp
+Tools_%.o: $(DIRTOOLS)%.cpp
 	$(CC) $(CCFLAGS) -c $< -o $@
 
 .cpp.o: 
 	$(CC) $(CCFLAGS) -I./ $< 
 
 clean:
-	rm -rf *.o $(DIRTOOLS)*.o $(EXECS_DIRECTORY)/$(EXECNAME) $(EXECS_DIRECTORY)/$(EXECNAME)_debug $(LIBS)
+	rm -rf *.o Tools_*.o $(EXECS_DIRECTORY)/$(EXECNAME_BASE) $(EXECS_DIRECTORY)/$(EXECNAME_BASE)_debug $(LIBS)

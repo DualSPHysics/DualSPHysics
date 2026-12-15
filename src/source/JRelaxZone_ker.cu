@@ -1,26 +1,19 @@
-//HEAD_DSTOOLS
-/* 
- <DualSPHysics codes>  Copyright (c) 2025 by Dr. Jose M. Dominguez
- All rights reserved.
+//HEAD_DSPH
+/*
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
- DualSPHysics is an international collaboration between:
- - EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
- - School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
+ EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
+ School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
 
- Redistribution and use in source and binary forms, with or without modification, are permitted provided that 
- the following conditions are met:
- * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
- * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer
-   in the documentation and/or other materials provided with the distribution.
- * Neither the name of the DualSPHysics nor the names of its contributors may be used to endorse or promote products derived 
-   from this software without specific prior written permission.
+ This file is part of DualSPHysics. 
+
+ DualSPHysics is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General Public License 
+ as published by the Free Software Foundation; either version 2.1 of the License, or (at your option) any later version.
  
- THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, 
- BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT 
- SHALL THE COPYRIGHT OWNER BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES 
- (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
- HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) 
- ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ DualSPHysics is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public License for more details. 
+
+ You should have received a copy of the GNU Lesser General Public License along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>. 
 */
 
 #include "JRelaxZone_ker.h"
@@ -103,6 +96,422 @@ void SetFluidVelUniform(unsigned n,unsigned pini
   }
 }
 
+
+//##############################################################################
+//# Kernels for JRelaxZone meshdata.
+//##############################################################################
+//------------------------------------------------------------------------------
+/// Sets velocity of fluid to generate waves.
+//------------------------------------------------------------------------------
+__global__ void KerFindFluidVelMesh(unsigned n,unsigned pini
+  ,float4 cenpla,float4 dompla1,float4 dompla2,float4 dompla3
+  ,float domsize1,float domsize2,float domsize3
+  ,bool useborderdmp,float3 borderdmp,float widthhalf
+  ,float coeff,double falpha,double fbeta,double fsub,double fdiv
+  ,unsigned fluidbeginidp
+  ,const double2* posxy,const double* posz,const unsigned* idp
+  ,byte id1,byte* rzid,float* rzfactor)
+{
+  unsigned p=blockIdx.x*blockDim.x + threadIdx.x;
+  if(p<n){
+    const unsigned p1=p+pini;
+    if(idp==NULL || idp[p1]>=fluidbeginidp){//-Ignore floating particles.
+      const double2 pxy=posxy[p1];
+      const double3 ps=make_double3(pxy.x,pxy.y,posz[p1]);
+      const float pd1=float(cumath::PointPlane(dompla1,ps));
+      const float pd2=float(cumath::PointPlane(dompla2,ps));
+      const float pd3=float(cumath::PointPlane(dompla3,ps));
+      if(pd1>0 && pd1<domsize1 && pd2>0 && pd2<domsize2 && pd3>0 && pd3<domsize3){
+        float fdmp=1;
+        if(useborderdmp){
+          const float fr1=(borderdmp.x? (((domsize1-pd1)<borderdmp.x? (domsize1-pd1): pd1)/borderdmp.x): 1);
+          const float fr2=(borderdmp.y? (((domsize2-pd2)<borderdmp.y? (domsize2-pd2): pd2)/borderdmp.y): 1);
+          const float fr3=(borderdmp.z? (((domsize3-pd3)<borderdmp.z? (domsize3-pd3): pd3)/borderdmp.z): 1);
+          fdmp=min(fr1,min(fr2,fr3));
+          fdmp*=fdmp;
+        }
+        const double pdis=cumath::PointPlane(cenpla,ps); //cumath::DistPlaneSign(cenpla,ps);
+        const double vdis=pdis/widthhalf;
+        const double f1=(( tanh((vdis+falpha)*fbeta) - tanh((vdis-falpha)*fbeta) ) - fsub) / fdiv;
+        const float f=float(f1*coeff);
+        rzid[p1]=id1;
+        rzfactor[p1]=(fdmp>=1? f: f*fdmp);
+      }
+    }
+  }
+}
+//==============================================================================
+/// Sets velocity of fluid to generate waves.
+//==============================================================================
+void FindFluidVelMesh(unsigned n,unsigned pini,const tfloat4& cenpla
+  ,const tfloat4& dompla1,const tfloat4& dompla2,const tfloat4& dompla3
+  ,float domsize1,float domsize2,float domsize3
+  ,bool useborderdmp,tfloat3 borderdmp,float widthhalf
+  ,float coeff,double falpha,double fbeta,double fsub,double fdiv
+  ,unsigned fluidbeginidp
+  ,const double2* posxy,const double* posz,const unsigned* idp
+  ,byte id1,byte* rzid,float* rzfactor)
+{
+  if(n){
+    const dim3 sgrid=GetSimpleGridSize(n,WAVEBSIZE);
+    KerFindFluidVelMesh<<<sgrid,WAVEBSIZE>>> (n,pini,Float4(cenpla)
+      ,Float4(dompla1),Float4(dompla2),Float4(dompla3),domsize1,domsize2,domsize3
+      ,useborderdmp,Float3(borderdmp),widthhalf,coeff,falpha,fbeta,fsub,fdiv
+      ,fluidbeginidp,posxy,posz,idp,id1,rzid,rzfactor);
+  }
+}
+
+
+//------------------------------------------------------------------------------
+/// Interpolate data between positions using a 0-D mesh data.
+//------------------------------------------------------------------------------
+__global__ void KerRzMeshIntpVelFr0_f1(byte izone,float3 vdir,const float* data1
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,float4* velrhop)
+{
+  const unsigned cp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of value.
+  if(cp<np){
+    const unsigned p=cp+pini;
+    if(rzid[p]==izone){
+      const float f=rzfactor[p],ff=(1.f-f);
+      const float fv1=f*data1[0];
+      const float4 v=velrhop[p];
+      velrhop[p]=make_float4(fv1*vdir.x+ff*v.x, fv1*vdir.y+ff*v.y, fv1*vdir.z+ff*v.z, v.w);
+    }
+  }
+}
+//------------------------------------------------------------------------------
+/// Interpolate data between positions using a 0-D mesh data.
+//------------------------------------------------------------------------------
+__global__ void KerRzMeshIntpVelFr0_f3(byte izone,const float3* data3
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,float4* velrhop)
+{
+  const unsigned cp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of value.
+  if(cp<np){
+    const unsigned p=cp+pini;
+    if(rzid[p]==izone){
+      const float f=rzfactor[p],ff=(1.f-f);
+      const float3 v3=data3[0];
+      const float4 v=velrhop[p];
+      velrhop[p]=make_float4(f*v3.x+ff*v.x, f*v3.y+ff*v.y, f*v3.z+ff*v.z, v.w);
+    }
+  }
+}
+//==============================================================================
+/// Interpolate data between positions using a 0-D mesh data.
+//==============================================================================
+void RzMeshIntpVelFr0(byte izone,tfloat3 vdir
+  ,const float* data1,const float3* data3
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,float4* velrhop)
+{
+  if(np){
+    dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
+    if(data1)KerRzMeshIntpVelFr0_f1 <<<sgrid,SPHBSIZE>>> (izone,Float3(vdir),data1,np,pini,rzid,rzfactor,velrhop);
+    else     KerRzMeshIntpVelFr0_f3 <<<sgrid,SPHBSIZE>>> (izone,             data3,np,pini,rzid,rzfactor,velrhop);
+  }
+}
+
+
+//------------------------------------------------------------------------------
+/// Computes cell and factor position according to given data.
+//------------------------------------------------------------------------------
+__device__ float KerInOutIntpPosCellDist(const double3& ps,const double4& pla
+  ,unsigned cmax,uint2& cell)
+{
+  double d=(ps.x*pla.x + ps.y*pla.y + ps.z*pla.z + pla.w);
+  d=max(d,0.);
+  const unsigned c=unsigned(d);
+  cell.x=min(c,cmax);
+  cell.y=min(c+1,cmax);
+  return(c<cmax? float(d-c): 0);
+}
+//------------------------------------------------------------------------------
+/// Interpolate data between positions using a 1-D mesh data.
+//------------------------------------------------------------------------------
+__global__ void KerRzMeshIntpVelFr1_f1(byte izone,float3 vdir
+  ,const float* data,double4 pla1,unsigned cmax1
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz,float4* velrhop)
+{
+  const unsigned cp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of value.
+  if(cp<np){
+    const unsigned p=cp+pini;
+    if(rzid[p]==izone){
+      double2 pxy=posxy[p];
+      const double3 ps=make_double3(pxy.x,pxy.y,posz[p]);
+      uint2 cell;
+      const float fdis=KerInOutIntpPosCellDist(ps,pla1,cmax1,cell);
+      const float v0=data[cell.x];
+      const float v1=data[cell.y];
+      const float vv=((v1-v0)*fdis+v0);
+      const float f=rzfactor[p],ff=(1.f-f);
+      const float fv1=f*vv;
+      const float4 v=velrhop[p];
+      velrhop[p]=make_float4(fv1*vdir.x+ff*v.x, fv1*vdir.y+ff*v.y, fv1*vdir.z+ff*v.z, v.w);
+    }
+  }
+}
+//------------------------------------------------------------------------------
+/// Interpolate data between positions using a 1-D mesh data.
+//------------------------------------------------------------------------------
+__global__ void KerRzMeshIntpVelFr1_f3(byte izone
+  ,const float3* data,double4 pla1,unsigned cmax1
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz,float4* velrhop)
+{
+  const unsigned cp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of value.
+  if(cp<np){
+    const unsigned p=cp+pini;
+    if(rzid[p]==izone){
+      double2 pxy=posxy[p];
+      const double3 ps=make_double3(pxy.x,pxy.y,posz[p]);
+      uint2 cell;
+      const float fdis=KerInOutIntpPosCellDist(ps,pla1,cmax1,cell);
+      const float3 v0=data[cell.x];
+      const float3 v1=data[cell.y];
+      const float vvx=((v1.x-v0.x)*fdis+v0.x);
+      const float vvy=((v1.y-v0.y)*fdis+v0.y);
+      const float vvz=((v1.z-v0.z)*fdis+v0.z);
+      const float f=rzfactor[p],ff=(1.f-f);
+      const float4 v=velrhop[p];
+      velrhop[p]=make_float4(f*vvx+ff*v.x, f*vvy+ff*v.y, f*vvz+ff*v.z, v.w);
+    }
+  }
+}
+//==============================================================================
+/// Interpolate data between positions using a 1-D mesh data.
+//==============================================================================
+void RzMeshIntpVelFr1(byte izone,tfloat3 vdir
+  ,const float* data1,const float3* data3
+  ,tplane3d pla1,unsigned cmax1
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz,float4* velrhop)
+{
+  if(np){
+    dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
+    if(data1)KerRzMeshIntpVelFr1_f1 <<<sgrid,SPHBSIZE>>> (izone,Float3(vdir),data1,Double4(pla1),cmax1,np,pini,rzid,rzfactor,posxy,posz,velrhop);
+    else     KerRzMeshIntpVelFr1_f3 <<<sgrid,SPHBSIZE>>> (izone,             data3,Double4(pla1),cmax1,np,pini,rzid,rzfactor,posxy,posz,velrhop);
+  }
+}
+
+
+//------------------------------------------------------------------------------
+/// Interpolate data between positions using a 2-D mesh data.
+//------------------------------------------------------------------------------
+__global__ void KerRzMeshIntpVelFr2_f1(byte izone,float3 vdir
+  ,const float* data,double4 pla1,unsigned cmax1,double4 pla2,unsigned cmax2
+  ,unsigned frnum1
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz
+  ,float4* velrhop)
+{
+  const unsigned cp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of value.
+  if(cp<np){
+    const unsigned p=cp+pini;
+    if(rzid[p]==izone){
+      const double2 pxy=posxy[p];
+      const double3 ps=make_double3(pxy.x,pxy.y,posz[p]);
+      uint2 cell1,cell2;
+      const float fdis1=KerInOutIntpPosCellDist(ps,pla1,cmax1,cell1);
+      const float fdis2=KerInOutIntpPosCellDist(ps,pla2,cmax2,cell2);
+      const float v000=data[cell1.x + frnum1*cell2.x];
+      const float v010=data[cell1.y + frnum1*cell2.x];
+      const float v001=data[cell1.x + frnum1*cell2.y];
+      const float v011=data[cell1.y + frnum1*cell2.y];
+      const float v0x0=(v010-v000)*fdis1+v000;
+      const float v0x1=(v011-v001)*fdis1+v001;
+      const float vv=((v0x1-v0x0)*fdis2+v0x0);
+      const float f=rzfactor[p],ff=(1.f-f);
+      const float fv1=f*vv;
+      const float4 v=velrhop[p];
+      velrhop[p]=make_float4(fv1*vdir.x+ff*v.x, fv1*vdir.y+ff*v.y, fv1*vdir.z+ff*v.z, v.w);
+    }
+  }
+}
+//------------------------------------------------------------------------------
+/// Interpolate data between positions using a 2-D mesh data.
+//------------------------------------------------------------------------------
+__global__ void KerRzMeshIntpVelFr2_f3(byte izone
+  ,const float3* data,double4 pla1,unsigned cmax1,double4 pla2,unsigned cmax2
+  ,unsigned frnum1
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz
+  ,float4* velrhop)
+{
+  const unsigned cp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of value.
+  if(cp<np){
+    const unsigned p=cp+pini;
+    if(rzid[p]==izone){
+      const double2 pxy=posxy[p];
+      const double3 ps=make_double3(pxy.x,pxy.y,posz[p]);
+      uint2 cell1,cell2;
+      const float fdis1=KerInOutIntpPosCellDist(ps,pla1,cmax1,cell1);
+      const float fdis2=KerInOutIntpPosCellDist(ps,pla2,cmax2,cell2);
+      const float3 v000=data[cell1.x + frnum1*cell2.x];
+      const float3 v010=data[cell1.y + frnum1*cell2.x];
+      const float3 v001=data[cell1.x + frnum1*cell2.y];
+      const float3 v011=data[cell1.y + frnum1*cell2.y];
+      const float v0x0_x=(v010.x-v000.x)*fdis1+v000.x;
+      const float v0x0_y=(v010.y-v000.y)*fdis1+v000.y;
+      const float v0x0_z=(v010.z-v000.z)*fdis1+v000.z;
+      const float v0x1_x=(v011.x-v001.x)*fdis1+v001.x;
+      const float v0x1_y=(v011.y-v001.y)*fdis1+v001.y;
+      const float v0x1_z=(v011.z-v001.z)*fdis1+v001.z;
+      const float vvx=((v0x1_x-v0x0_x)*fdis2+v0x0_x);
+      const float vvy=((v0x1_y-v0x0_y)*fdis2+v0x0_y);
+      const float vvz=((v0x1_z-v0x0_z)*fdis2+v0x0_z);
+      const float f=rzfactor[p],ff=(1.f-f);
+      const float4 v=velrhop[p];
+      velrhop[p]=make_float4(f*vvx+ff*v.x, f*vvy+ff*v.y, f*vvz+ff*v.z, v.w);
+    }
+  }
+}
+//==============================================================================
+/// Interpolate data between positions using a 2-D mesh data.
+//==============================================================================
+void RzMeshIntpVelFr2(byte izone,tfloat3 vdir
+  ,const float* data1,const float3* data3,unsigned frnum1
+  ,tplane3d pla1,unsigned cmax1,tplane3d pla2,unsigned cmax2
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz,float4* velrhop)
+{
+  if(np){
+    dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
+    if(data1)KerRzMeshIntpVelFr2_f1 <<<sgrid,SPHBSIZE>>> (izone,Float3(vdir),data1,Double4(pla1),cmax1,Double4(pla2),cmax2,frnum1,np,pini,rzid,rzfactor,posxy,posz,velrhop);
+    else     KerRzMeshIntpVelFr2_f3 <<<sgrid,SPHBSIZE>>> (izone,             data3,Double4(pla1),cmax1,Double4(pla2),cmax2,frnum1,np,pini,rzid,rzfactor,posxy,posz,velrhop);
+  }
+}
+
+
+//------------------------------------------------------------------------------
+/// Interpolate data between positions using a 3-D mesh data.
+//------------------------------------------------------------------------------
+__global__ void KerRzMeshIntpVelFr3_f1(byte izone,float3 vdir
+  ,const float* tdat,double4 pla1,unsigned cmax1,double4 pla2,unsigned cmax2
+  ,double4 pla3,unsigned cmax3,unsigned npt1,unsigned npt12
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz
+  ,float4* velrhop)
+{
+  const unsigned cp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of value.
+  if(cp<np){
+    const unsigned p=cp+pini;
+    if(rzid[p]==izone){
+      const double2 pxy=posxy[p];
+      const double3 ps=make_double3(pxy.x,pxy.y,posz[p]);
+      uint2 cell1,cell2,cell3;
+      const float fdis1=KerInOutIntpPosCellDist(ps,pla1,cmax1,cell1);
+      const float fdis2=KerInOutIntpPosCellDist(ps,pla2,cmax2,cell2);
+      const float fdis3=KerInOutIntpPosCellDist(ps,pla3,cmax3,cell3);
+      float resx,resy;
+      {
+        const unsigned mod3=npt12*cell3.x;
+        const float v000=tdat[cell1.x + npt1*cell2.x + mod3];
+        const float v100=tdat[cell1.y + npt1*cell2.x + mod3];
+        const float v010=tdat[cell1.x + npt1*cell2.y + mod3];
+        const float v110=tdat[cell1.y + npt1*cell2.y + mod3];
+        const float vx00=(v100-v000)*fdis1+v000;
+        const float vx10=(v110-v010)*fdis1+v010;
+        resx=(vx10-vx00)*fdis2+vx00;
+      }
+      {
+        const unsigned mod3=npt12*cell3.y;
+        const float v000=tdat[cell1.x + npt1*cell2.x + mod3];
+        const float v100=tdat[cell1.y + npt1*cell2.x + mod3];
+        const float v010=tdat[cell1.x + npt1*cell2.y + mod3];
+        const float v110=tdat[cell1.y + npt1*cell2.y + mod3];
+        const float vx00=(v100-v000)*fdis1+v000;
+        const float vx10=(v110-v010)*fdis1+v010;
+        resy=(vx10-vx00)*fdis2+vx00;
+      }
+      const float vv=((resy-resx)*fdis3+resx);
+      const float f=rzfactor[p],ff=(1.f-f);
+      const float fv1=f*vv;
+      const float4 v=velrhop[p];
+      velrhop[p]=make_float4(fv1*vdir.x+ff*v.x, fv1*vdir.y+ff*v.y, fv1*vdir.z+ff*v.z, v.w);
+    }
+  }
+}
+//------------------------------------------------------------------------------
+/// Interpolate data between positions using a 3-D mesh data.
+//------------------------------------------------------------------------------
+__global__ void KerRzMeshIntpVelFr3_f3(byte izone
+  ,const float3* tdat,double4 pla1,unsigned cmax1,double4 pla2,unsigned cmax2
+  ,double4 pla3,unsigned cmax3,unsigned npt1,unsigned npt12
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz
+  ,float4* velrhop)
+{
+  const unsigned cp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of value.
+  if(cp<np){
+    const unsigned p=cp+pini;
+    if(rzid[p]==izone){
+      const double2 pxy=posxy[p];
+      const double3 ps=make_double3(pxy.x,pxy.y,posz[p]);
+      uint2 cell1,cell2,cell3;
+      const float fdis1=KerInOutIntpPosCellDist(ps,pla1,cmax1,cell1);
+      const float fdis2=KerInOutIntpPosCellDist(ps,pla2,cmax2,cell2);
+      const float fdis3=KerInOutIntpPosCellDist(ps,pla3,cmax3,cell3);
+      float res0_x,res0_y,res0_z;
+      {
+        const unsigned mod3=npt12*cell3.x;
+        const float3 v000=tdat[cell1.x + npt1*cell2.x + mod3];
+        const float3 v100=tdat[cell1.y + npt1*cell2.x + mod3];
+        const float3 v010=tdat[cell1.x + npt1*cell2.y + mod3];
+        const float3 v110=tdat[cell1.y + npt1*cell2.y + mod3];
+        const float vx00_x=(v100.x-v000.x)*fdis1+v000.x;
+        const float vx00_y=(v100.y-v000.y)*fdis1+v000.y;
+        const float vx00_z=(v100.z-v000.z)*fdis1+v000.z;
+        const float vx10_x=(v110.x-v010.x)*fdis1+v010.x;
+        const float vx10_y=(v110.y-v010.y)*fdis1+v010.y;
+        const float vx10_z=(v110.z-v010.z)*fdis1+v010.z;
+        res0_x=(vx10_x-vx00_x)*fdis2+vx00_x;
+        res0_y=(vx10_y-vx00_y)*fdis2+vx00_y;
+        res0_z=(vx10_z-vx00_z)*fdis2+vx00_z;
+      }
+      float res1_x,res1_y,res1_z;
+      {
+        const unsigned mod3=npt12*cell3.y;
+        const float3 v000=tdat[cell1.x + npt1*cell2.x + mod3];
+        const float3 v100=tdat[cell1.y + npt1*cell2.x + mod3];
+        const float3 v010=tdat[cell1.x + npt1*cell2.y + mod3];
+        const float3 v110=tdat[cell1.y + npt1*cell2.y + mod3];
+        const float vx00_x=(v100.x-v000.x)*fdis1+v000.x;
+        const float vx00_y=(v100.y-v000.y)*fdis1+v000.y;
+        const float vx00_z=(v100.z-v000.z)*fdis1+v000.z;
+        const float vx10_x=(v110.x-v010.x)*fdis1+v010.x;
+        const float vx10_y=(v110.y-v010.y)*fdis1+v010.y;
+        const float vx10_z=(v110.z-v010.z)*fdis1+v010.z;
+        res1_x=(vx10_x-vx00_x)*fdis2+vx00_x;
+        res1_y=(vx10_y-vx00_y)*fdis2+vx00_y;
+        res1_z=(vx10_z-vx00_z)*fdis2+vx00_z;
+      }
+      const float vvx=((res1_x-res0_x)*fdis3+res0_x);
+      const float vvy=((res1_y-res0_y)*fdis3+res0_y);
+      const float vvz=((res1_z-res0_z)*fdis3+res0_z);
+      const float f=rzfactor[p],ff=(1.f-f);
+      const float4 v=velrhop[p];
+      velrhop[p]=make_float4(f*vvx+ff*v.x, f*vvy+ff*v.y, f*vvz+ff*v.z, v.w);
+    }
+  }
+}
+//==============================================================================
+/// Interpolate data between positions using a 3-D mesh data.
+//==============================================================================
+void RzMeshIntpVelFr3(byte izone,tfloat3 vdir
+  ,const float* data1,const float3* data3,unsigned npt1,unsigned npt12
+  ,tplane3d pla1,unsigned cmax1,tplane3d pla2,unsigned cmax2,tplane3d pla3,unsigned cmax3
+  ,unsigned np,unsigned pini,const byte* rzid,const float* rzfactor
+  ,const double2* posxy,const double* posz,float4* velrhop)
+{
+  if(np){
+    dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
+    if(data1)KerRzMeshIntpVelFr3_f1 <<<sgrid,SPHBSIZE>>> (izone,Float3(vdir),data1,Double4(pla1),cmax1,Double4(pla2),cmax2,Double4(pla3),cmax3,npt1,npt12,np,pini,rzid,rzfactor,posxy,posz,velrhop);
+    else     KerRzMeshIntpVelFr3_f3 <<<sgrid,SPHBSIZE>>> (izone,             data3,Double4(pla1),cmax1,Double4(pla2),cmax2,Double4(pla3),cmax3,npt1,npt12,np,pini,rzid,rzfactor,posxy,posz,velrhop);
+  }
+}
 
 
 //##############################################################################

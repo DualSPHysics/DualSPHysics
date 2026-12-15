@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -61,7 +61,7 @@ protected:
   std::string DirOut;
 
   //-Variables to define the domain.
-  unsigned DomCellCode;  ///<Key for codifying cell of position. | Clave para la codificacion de la celda de posicion.
+  TpCellCode DomCellCode; ///<Key for codifying cell of position. | Clave para la codificacion de la celda de posicion.
   tuint3 DomCelIni;
   tuint3 DomCelFin;
   tdouble3 DomPosMin;
@@ -165,7 +165,8 @@ public:
   ~JCellDivGpu();
   void FreeMemoryGpu(){ FreeMemoryAll(); }
 
-  void DefineDomain(unsigned cellcode,tuint3 domcelini,tuint3 domcelfin,tdouble3 domposmin,tdouble3 domposmax);
+  void DefineDomain(TpCellCode cellcode,tuint3 domcelini,tuint3 domcelfin
+    ,tdouble3 domposmin,tdouble3 domposmax);
 
   void SortBasicArrays(const unsigned* idp,const typecode* code,const unsigned* dcell
     ,const double2* posxy,const double* posz,const float4* velrhop,unsigned* idp2
@@ -177,7 +178,8 @@ public:
   void SortDataArrays(const tsymatrix3f* a,tsymatrix3f* a2);
   void SortDataArrays(const float3* a,float3* a2);
   void SortDataArrays(const float* a,float* a2);
-  void SortDataArrays(const unsigned* a,const float4* b,unsigned* a2,float4* b2);
+  void SortDataArrays(const byte* a,byte* a2);
+  void SortDataArrays(const unsigned* a,const float4* b,unsigned* a2,float4* b2); //<vs_advshift>
   void SortArrayPeriParent(unsigned* aux,const unsigned* a,unsigned* a2);
 
   float* GetAuxMem(unsigned size);

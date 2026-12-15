@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -16,7 +16,7 @@
  You should have received a copy of the GNU Lesser General Public License along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>. 
 */
 
-/// \file JSphCpu.cpp \brief Implements the class \ref JSphCpu.
+/// \file JSphCpu_mdbc.cpp \brief Implements mDBC in the class \ref JSphCpu.
 
 #include "JSphCpu.h"
 #include "JCellSearch_inline.h"
@@ -35,14 +35,15 @@ using namespace std;
 //==============================================================================
 template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbcCorrectionT2
   (unsigned n,StDivDataCpu divdata,const tdouble3* pos,const typecode* code
-  ,const unsigned* idp,const tfloat3* boundnor,tfloat4* velrho)
+  ,const unsigned* idp,const byte* boundmodx,const tfloat3* boundnor
+    ,tfloat4* velrho)
 {
   const float determlimit=1e-3f;
   const int nn=int(n);
   #ifdef OMP_USE
     #pragma omp parallel for schedule (guided)
   #endif
-  for(int p1=0;p1<nn;p1++)if(boundnor[p1]!=TFloat3(0)){
+  for(int p1=0;p1<nn;p1++)if(boundmodx? boundmodx[p1]==BCM_MDBC1: boundnor[p1]!=TFloat3(0)){
     float rhofinal=FLT_MAX;
 
     //-Calculates ghost node position.
@@ -151,12 +152,13 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbcCorrectionT2
 //==============================================================================
  template<TpKernel tker> void JSphCpu::Interaction_MdbcCorrectionT
   (const StDivDataCpu &divdata,const tdouble3* pos,const typecode* code
-  ,const unsigned* idp,const tfloat3* boundnor,tfloat4* velrho)
+  ,const unsigned* idp,const byte* boundmodx,const tfloat3* boundnor
+    ,tfloat4* velrho)
 {
   //-Interaction GhostBoundaryNodes-Fluid.
   const unsigned n=(UseNormalsFt? Np: NpbOk);
-  if(Simulate2D)InteractionMdbcCorrectionT2 <tker,true >(n,divdata,pos,code,idp,boundnor,velrho);
-  else          InteractionMdbcCorrectionT2 <tker,false>(n,divdata,pos,code,idp,boundnor,velrho);
+  if(Simulate2D)InteractionMdbcCorrectionT2 <tker,true >(n,divdata,pos,code,idp,boundmodx,boundnor,velrho);
+  else          InteractionMdbcCorrectionT2 <tker,false>(n,divdata,pos,code,idp,boundmodx,boundnor,velrho);
 }
 
 //==============================================================================
@@ -165,12 +167,55 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbcCorrectionT2
 //==============================================================================
 void JSphCpu::Interaction_MdbcCorrection(const StDivDataCpu &divdata
   ,const tdouble3* pos,const typecode* code,const unsigned* idp
-  ,const tfloat3* boundnor,tfloat4* velrho)
+  ,const byte* boundmodx,const tfloat3* boundnor,tfloat4* velrho)
 {
   switch(TKernel){
-    case KERNEL_Cubic:       Interaction_MdbcCorrectionT <KERNEL_Cubic     > (divdata,pos,code,idp,boundnor,velrho);  break;
-    case KERNEL_Wendland:    Interaction_MdbcCorrectionT <KERNEL_Wendland  > (divdata,pos,code,idp,boundnor,velrho);  break;
+    case KERNEL_Wendland:    Interaction_MdbcCorrectionT <KERNEL_Wendland  > (divdata,pos,code,idp,boundmodx,boundnor,velrho);  break;
+    case KERNEL_WendlandC6:  Interaction_MdbcCorrectionT <KERNEL_WendlandC6> (divdata,pos,code,idp,boundmodx,boundnor,velrho);  break;
     default: Run_Exceptioon("Kernel unknown.");
+  }
+}
+
+//==============================================================================
+/// Initialise BC configuration for each particle for MixBC.
+/// Inicializa la configuracion de BC para cada particula para MixBC.
+//==============================================================================
+void JSphCpu::SetBoundModeMix(const byte* mixbmodedata,unsigned nb
+  ,const typecode* code,const tfloat3* boundnor,byte* boundmodx)
+{
+  for(unsigned p=0;p<nb;p++){
+    const typecode cod=code[p];
+    if(CODE_IsNotFluid(cod)){
+      const byte bmode=mixbmodedata[CODE_GetTypeAndValue(cod)];
+      if(bmode>=BCM_MDBC1 && boundnor[p]!=TFloat3(0))boundmodx[p]=bmode;
+    }
+  }
+}
+
+//==============================================================================
+/// Initialise BC configuration for each particle for DBC or mDBC.
+/// Inicializa la configuracion de BC para cada particula para DBC o mDBC.
+//==============================================================================
+void JSphCpu::SetBoundModeOne(TpBSlipType slipmode,bool bcnopen,unsigned nb
+  ,const typecode* code,const tfloat3* boundnor,byte* boundmodx)
+{
+  //-Set bmode starting from slipmode.
+  byte bmode=BCM_DBC;
+  switch(slipmode){
+    case BSLIP_DBCVel0:  bmode=BCM_DBC;       break;    
+    case BSLIP_OldVel0:  bmode=BCM_MDBC1;     break;    
+    case BSLIP_TanVel0:  bmode=BCM_MDBC2_T0;  break;    
+    case BSLIP_NoSlip:   bmode=BCM_MDBC2_NS;  break;    
+    case BSLIP_FreeSlip: bmode=BCM_MDBC2_FR;  break;    
+    default: Run_Exceptioon("Boundary method is not valid.");
+  }
+  if(bcnopen)bmode=(bmode|BCM_MASK_MDBC2_NOPEN);
+  //-Apply bmode to boundary particles.
+  if(bmode>=BCM_MDBC1)for(unsigned p=0;p<nb;p++){
+    const typecode cod=code[p];
+    if(CODE_IsNotFluid(cod)){
+      if(boundnor[p]!=TFloat3(0))boundmodx[p]=bmode;
+    }
   }
 }
 
@@ -242,24 +287,27 @@ tfloat3 JSphCpu::Mdbc2TangenVel(const tfloat3& boundnor,const tfloat3& velfinal)
 
 //==============================================================================
 /// Perform interaction between ghost nodes of boundaries and fluid.
+/// Use: boundnor[], motionvel[] (for no-slip and free-slip) and motionace[].
+/// Compute: boundmode[], tangenvel[] (for no-slip and free-slip).
 //==============================================================================
 template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
   (unsigned n,const StDivDataCpu &divdata,const tdouble3* pos,const typecode* code
   ,const unsigned* idp,const tfloat3* boundnor,const tfloat3* motionvel
-  ,const tfloat3* motionace,tfloat4* velrho,byte* boundmode,tfloat3* tangenvel)
+  ,const tfloat3* motionace,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel)
 {
   const int nn=int(n);
   #ifdef OMP_USE
     #pragma omp parallel for schedule (guided)
   #endif
   for(int p1=0;p1<nn;p1++){
-    const tfloat3 bnormalp1=boundnor[p1];
-    if(bnormalp1!=TFloat3(0)){
+    const byte bmodxp1=boundmodx[p1];
+    if(bmodxp1>=BCM_MDBC2_T0){
+      const tfloat3 bnormalp1=boundnor[p1];
       float rhofinal=FLT_MAX;
       tfloat3 velrhofinal=TFloat3(0);
       float sumwab=0;
-      float submerged=0;                    //-Not for Vel0.
-      const tfloat3 motacep1=motionace[p1]; //-Not for Vel0.
+      float submerged=0;
+      const tfloat3 motacep1=motionace[p1];
 
       //-Calculates ghost node position.
       tdouble3 gposp1=pos[p1]+ToTDouble3(bnormalp1);
@@ -334,7 +382,6 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
       //-Store the results.
       //--------------------
       if(submerged>0.f){
-        boundmode[p1]=BMODE_MDBC2;
         const tfloat3 dpos=(boundnor[p1]*(-1.f)); //-Boundary particle position - ghost node position.
         if(sim2d){//-2D simulation.
           if(sumwab<0.1f){ //-If kernel sum is small use shepherd density and vel0.
@@ -397,37 +444,28 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
         }
 
         //-Store the results.
-        if(SlipMode==SLIP_NoSlip){//-No-Slip: vel = 2*motion - ghost
+        if(BCM_IsMDBC2_T0(bmodxp1)){//-TanVel0
+          velrho[p1].w=rhofinal;
+        }
+        if(BCM_IsMDBC2_NS(bmodxp1)){//-No-Slip: vel = 2*motion - ghost
           const tfloat3 v=motionvel[p1];
           const tfloat3 v2=TFloat3(v.x+v.x - velrhofinal.x,
                                    v.y+v.y - velrhofinal.y,
                                    v.z+v.z - velrhofinal.z); 
-          #ifndef MDBC2_KEEPVEL
-            velrho[p1]=TFloat4(v2.x,v2.y,v2.z,rhofinal);
-          #else
-            velrho[p1].w=rhofinal;
-          #endif
+          velrho[p1].w=rhofinal;
           tangenvel[p1]=Mdbc2TangenVel(bnormalp1,v2);
         }
-        else if(SlipMode==SLIP_FreeSlip){//-Free slip: vel = ghost vel
-            // copy velocity from ghost node
-            const tfloat3 v2 = TFloat3(velrhofinal.x, velrhofinal.y, velrhofinal.z);
-            #ifndef MDBC2_KEEPVEL
-                velrho[p1] = TFloat4(v2.x, v2.y, v2.z, rhofinal);
-            #else
-                velrho[p1].w = rhofinal;
-            #endif
-            tangenvel[p1] = Mdbc2TangenVel(bnormalp1, v2);
+        if(BCM_IsMDBC2_FR(bmodxp1)){//-Free slip: vel = ghost vel
+          //-Copy velocity from ghost node.
+          const tfloat3 v2=TFloat3(velrhofinal.x,velrhofinal.y,velrhofinal.z);
+          velrho[p1].w=rhofinal;
+          tangenvel[p1]=Mdbc2TangenVel(bnormalp1,v2);
         }
       }
       else{//-If unsubmerged switch off boundary particle.
-        boundmode[p1]=BMODE_MDBC2OFF;
+        boundmodx[p1]=(bmodxp1|BCM_MASK_MDBC2_OFF);
         const tfloat3 v=motionvel[p1];
-        #ifndef MDBC2_KEEPVEL
-          velrho[p1]=TFloat4(v.x,v.y,v.z,RhopZero);
-        #else
-          velrho[p1].w=RhopZero;
-        #endif
+        velrho[p1].w=RhopZero;
         tangenvel[p1]=Mdbc2TangenVel(bnormalp1,v);
       }
     }
@@ -441,26 +479,27 @@ template<TpKernel tker,bool sim2d> void JSphCpu::InteractionMdbc2CorrectionT2
  template<TpKernel tker> void JSphCpu::Interaction_Mdbc2CorrectionT
   (const StDivDataCpu &divdata,const tdouble3* pos,const typecode* code
   ,const unsigned* idp,const tfloat3* boundnor,const tfloat3* motionvel
-  ,const tfloat3* motionace,tfloat4* velrho,byte* boundmode,tfloat3* tangenvel)
+  ,const tfloat3* motionace,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel)
 {
   //-Interaction GhostBoundaryNodes-Fluid.
   const unsigned n=(UseNormalsFt? Np: Npb);
-  if(Simulate2D)InteractionMdbc2CorrectionT2 <tker,true >(n,divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmode,tangenvel);
-  else          InteractionMdbc2CorrectionT2 <tker,false>(n,divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmode,tangenvel);
+  if(Simulate2D)InteractionMdbc2CorrectionT2 <tker,true >(n,divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmodx,tangenvel);
+  else          InteractionMdbc2CorrectionT2 <tker,false>(n,divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmodx,tangenvel);
 }
 
 //==============================================================================
 /// Calculates extrapolated data on boundary particles from fluid domain for mDBC.
-/// Calcula datos extrapolados en el contorno para mDBC.
+/// Use: boundnor[], motionvel[] (for no-slip and free-slip) and motionace[].
+/// Compute: boundmode[], tangenvel[] (for no-slip and free-slip).
 //==============================================================================
 void JSphCpu::Interaction_Mdbc2Correction(const StDivDataCpu &divdata
   ,const tdouble3* pos,const typecode* code,const unsigned* idp
   ,const tfloat3* boundnor,const tfloat3* motionvel,const tfloat3* motionace
-  ,tfloat4* velrho,byte* boundmode,tfloat3* tangenvel)
+  ,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel)
 {
   switch(TKernel){
-    case KERNEL_Cubic:       Interaction_Mdbc2CorrectionT <KERNEL_Cubic     > (divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmode,tangenvel);  break;
-    case KERNEL_Wendland:    Interaction_Mdbc2CorrectionT <KERNEL_Wendland  > (divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmode,tangenvel);  break;
+    case KERNEL_Wendland:    Interaction_Mdbc2CorrectionT <KERNEL_Wendland  > (divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmodx,tangenvel);  break;
+    case KERNEL_WendlandC6:  Interaction_Mdbc2CorrectionT <KERNEL_WendlandC6> (divdata,pos,code,idp,boundnor,motionvel,motionace,velrho,boundmodx,tangenvel);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
 }

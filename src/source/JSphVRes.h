@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -247,7 +247,7 @@ public:
     ,const tfloat3* boundnor,int *inoutpart,unsigned nzone);
   void CheckNormals(TpBoundary tboundary,unsigned np,unsigned pini
     ,const tdouble3* pos,const unsigned *idp,typecode *code
-    ,const tfloat3* boundnor,unsigned vresid);
+    ,const tfloat3* boundnor,const byte* mixbmodedata,unsigned vresid);
   unsigned ComputeStepCpu(unsigned bufferpartcount,int *bufferpart
 		,typecode *code,const tdouble3 *pos,unsigned nzone);
   void CreateNewPart(const unsigned idnext,unsigned *dcell,typecode *code

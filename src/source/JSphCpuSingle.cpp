@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -24,6 +24,7 @@
 #include "JPartsLoad4.h"
 #include "Functions.h"
 #include "FunctionsMath.h"
+#include "FunSphEos.h" //<vs_staggerfsi>
 #include "JXml.h"
 #include "JDsMotion.h"
 #include "JDsViscoInput.h"
@@ -31,6 +32,7 @@
 #include "JMLPistons.h"
 #include "JRelaxZones.h"
 #include "JChronoObjects.h"
+#include "JChronoObjectsFea.h" //<vs_chronofea>
 #include "JDsMooredFloatings.h"
 #include "JDsFtForcePoints.h"
 #include "JDsOutputTime.h"
@@ -46,8 +48,10 @@
 #include "JSphShifting.h"
 #include "JSphShiftingAdv.h" //<vs_advshift>
 #include "JDsPips.h"
-#include "JDsExtraData.h"
+#include "JDsRestartSave.h"
 #include "JDsOutputParts.h" //<vs_outpaarts>
+#include "JSpVtkData.h"
+#include "JSaveCsv2.h"
 
 #include <climits>
 
@@ -58,6 +62,9 @@ using namespace std;
 JSphCpuSingle::JSphCpuSingle():JSphCpu(false){
   ClassName="JSphCpuSingle";
   CellDivSingle=NULL;
+#ifndef DISABLE_STAGGERFSI //<vs_staggerfsi_ini>
+  FsPosPre_c=NULL; FsVelrhoPre_c=NULL; FsPreSize_c=0; //-Compact CPU pre-step buffers for FlexStruc sub-stepping.
+#endif //<vs_staggerfsi_end>
 }
 
 //==============================================================================
@@ -66,6 +73,12 @@ JSphCpuSingle::JSphCpuSingle():JSphCpu(false){
 JSphCpuSingle::~JSphCpuSingle(){
   DestructorActive=true;
   delete CellDivSingle; CellDivSingle=NULL;
+#ifndef DISABLE_STAGGERFSI //<vs_staggerfsi_ini>
+  //-Frees compact CPU pre-step buffers for FlexStruc sub-stepping.
+  delete[] FsPosPre_c; FsPosPre_c=NULL;
+  delete[] FsVelrhoPre_c; FsVelrhoPre_c=NULL;
+  FsPreSize_c=0;
+#endif //<vs_staggerfsi_end>
 }
 
 //==============================================================================
@@ -76,6 +89,9 @@ llong JSphCpuSingle::GetAllocMemoryCpu()const{
   llong s=JSphCpu::GetAllocMemoryCpu();
   //-Allocated in other objects.
   if(CellDivSingle)s+=CellDivSingle->GetAllocMemory();
+#ifndef DISABLE_STAGGERFSI //<vs_staggerfsi_ini>
+  s+=llong(FsPreSize_c)*(sizeof(tdouble3)+sizeof(tfloat4)); //-Compact CPU FlexStruc pre-step buffers.
+#endif //<vs_staggerfsi_end>
   return(s);
 }
 
@@ -137,27 +153,15 @@ void JSphCpuSingle::ConfigDomain(){
     else Log->PrintWarning(fun::PrintStr("No normal data for mDBC in the input file (%s)."
       ,PartsLoaded->GetFileLoaded().c_str()));
   }
-
-  //-Computes radius of floating bodies.
-  if(CaseNfloat && PeriActive!=0 && !PartBegin)
-    CalcFloatingRadius(Np,Pos_c->cptr(),Idp_c->cptr());
-
-  //-Configures Multi-Layer Pistons according to particles.
-  if(MLPistons)MLPistons->PreparePiston(Dp,Np,Idp_c->cptr(),Pos_c->cptr());
-
-  //-Load particle code. | Carga code de particulas.
+  //-Free memory of PartsLoaded.
+  delete PartsLoaded; PartsLoaded=NULL;
+  //-Computes code of particles.
   LoadCodeParticles(Np,Idp_c->cptr(),Code_c->ptr());
 
-  //-Creates PartsInit object with initial particle data for automatic configurations.
-  CreatePartsInit(Np,Pos_c->cptr(),Code_c->cptr());
-
   //-Runs initialization operations from XML.
-  RunInitialize(Np,Npb,Pos_c->cptr(),Idp_c->cptr(),Code_c->cptr()
+  if(!PartBegin)RunInitialize(Np,Npb,Pos_c->cptr(),Idp_c->cptr(),Code_c->cptr()
     ,Velrho_c->ptr(),AC_PTR(BoundNor_c));
   if(UseNormals)ConfigBoundNormals(Np,Npb,Pos_c->cptr(),Idp_c->cptr(),BoundNor_c->ptr());
-
-  //-Computes MK domain for boundary and fluid particles.
-  MkInfo->ComputeMkDomains(Np,Pos_c->cptr(),Code_c->cptr());
 
   //-Sets local domain of the simulation within Map_Cells and computes DomCellCode.
   //-Establece dominio de simulacion local dentro de Map_Cells y calcula DomCellCode.
@@ -165,6 +169,13 @@ void JSphCpuSingle::ConfigDomain(){
   //-Computes initial cell of the particles and checks if there are unexpected excluded particles.
   //-Calcula celda inicial de particulas y comprueba si hay excluidas inesperadas.
   LoadDcellParticles(Np,Code_c->cptr(),Pos_c->cptr(),Dcell_c->ptr());
+  //<vs_chronofea_ini>
+  //-Configuration of particles of ChronoFEA objects (needed before than RunCellDivide()). 
+  //-Configuracion de las particulas de los objetos ChronoFEA (necesario antes que RunCellDivide()).
+  //-Store the particles of each ChronoFEA object.
+  if(ChronoObjectsFea)ChronoObjectsFea->ConfigDomain(Np,Idp_c->cptr()
+    ,Code_c->cptr(),Pos_c->cptr(),UseNormals?BoundNor_c->cptr():NULL);
+  //<vs_chronofea_end>
 
   //-Creates object for Celldiv on the CPU and selects a valid cellmode.
   //-Crea objeto para divide en CPU y selecciona un cellmode valido.
@@ -173,7 +184,7 @@ void JSphCpuSingle::ConfigDomain(){
   CellDivSingle->DefineDomain(DomCellCode,DomCelIni,DomCelFin,DomPosMin,DomPosMax);
   ConfigCellDiv((JCellDivCpu*)CellDivSingle);
 
-  ConfigSaveData(0,1,"",Np,Pos_c->cptr(),Idp_c->cptr());
+  ConfigSaveData(0,1,"",Np,Pos_c->cptr(),Idp_c->cptr(),AC_CPTR(BoundNor_c));
 
   //-Reorders particles according to cells.
   BoundChanged=true;
@@ -344,6 +355,34 @@ void JSphCpuSingle::PeriodicDuplicateSymplectic(unsigned np,unsigned pini
   }
 }
 
+//<vs_divclean_ini>
+//==============================================================================
+/// Create periodic particles starting from a list of the particles to duplicate.
+/// Assume that all the particles are valid.
+/// This kernel works for single-cpu & multi-cpu because it uses domposmin.
+///
+/// Crea particulas periodicas a partir de una lista con las particulas a duplicar.
+/// Se presupone que todas las particulas son validas.
+/// Este kernel vale para single-cpu y multi-cpu porque usa domposmin. 
+//==============================================================================
+void JSphCpuSingle::PeriodicDuplicatePsiClean(unsigned np,unsigned pini
+  ,tuint3 cellmax,tdouble3 perinc,const unsigned* listp
+  ,float* psiclean,float* psicleanpre)const
+{
+  const int n=int(np);
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTELIGHT)
+  #endif
+  for(int p=0;p<n;p++){
+    const unsigned pnew=unsigned(p)+pini;
+    const unsigned rp=listp[p];
+    const unsigned pcopy=(rp&0x7FFFFFFF);
+    psiclean[pnew]=psiclean[pcopy];
+    if(psicleanpre)psicleanpre[pnew]=psicleanpre[pcopy];
+  }
+}
+//<vs_divclean_end>
+
 //==============================================================================
 /// Create periodic particles starting from a list of the particles to duplicate.
 /// Assume that all the particles are valid.
@@ -375,7 +414,7 @@ void JSphCpuSingle::PeriodicDuplicateNormals(unsigned np,unsigned pini
 /// Saves particle index to access to the parent of periodic particles.
 //==============================================================================
 void JSphCpuSingle::PeriodicSaveParent(unsigned np,unsigned pini
-  ,const unsigned* listp,unsigned* periparent)const
+  ,const unsigned* listp,unsigned* periidx)const
 {
   const int n=int(np);
   #ifdef OMP_USE
@@ -385,7 +424,7 @@ void JSphCpuSingle::PeriodicSaveParent(unsigned np,unsigned pini
     const unsigned pnew=unsigned(p)+pini;
     const unsigned rp=listp[p];
     const unsigned pcopy=(rp&0x7FFFFFFF);
-    periparent[pnew]=pcopy;
+    periidx[pnew]=pcopy;
   }
 }
 
@@ -415,7 +454,7 @@ void JSphCpuSingle::PeriodicIgnore(unsigned np,typecode* code)const{
 //==============================================================================
 void JSphCpuSingle::RunPeriodic(){
   Timersc->TmStart(TMC_SuPeriodic);
-  if(PeriParent_c)PeriParent_c->Memset(255,Np);
+  if(PeriIdx_c)PeriIdx_c->Memset(255,Np);
   //-Stores the current number of periodic particles.
   //-Guarda numero de periodicas actuales.
   NpfPerM1=NpfPer;
@@ -482,14 +521,14 @@ void JSphCpuSingle::RunPeriodic(){
               PeriodicDuplicateSymplectic(count,Np,DomCells,perinc,listp.cptr()
                 ,Idp_c->ptr(),Code_c->ptr(),Dcell_c->ptr(),Pos_c->ptr(),Velrho_c->ptr()
                 ,AC_PTR(SpsTauRho2_c),PosPre_c->ptr(),VelrhoPre_c->ptr());
+              if(DivCleaning)PeriodicDuplicatePsiClean(count,Np,DomCells,perinc,listp.cptr() //<vs_divclean>
+                ,PsiClean_c->ptr(),PsiCleanPre_c->ptr());                                    //<vs_divclean>
             }
             if(UseNormals){
               PeriodicDuplicateNormals(count,Np,DomCells,perinc,listp.cptr()
                 ,BoundNor_c->ptr(),AC_PTR(MotionVel_c),AC_PTR(MotionAce_c)); //<vs_m2dbc>
             }
-            if(PeriParent_c){
-              PeriodicSaveParent(count,Np,listp.cptr(),PeriParent_c->ptr());
-            }
+            if(PeriIdx_c)PeriodicSaveParent(count,Np,listp.cptr(),PeriIdx_c->ptr());
             //-Update the total number of particles.
             Np+=count;
             //-Update number of new periodic particles.
@@ -526,6 +565,9 @@ void JSphCpuSingle::RunCellDivide(bool updateperiodic){
   CellDivSingle->SortArray(Dcell_c->ptr());
   CellDivSingle->SortArray(Pos_c->ptr());
   CellDivSingle->SortArray(Velrho_c->ptr());
+  if(PeriIdx_c){
+    CellDivSingle->SortArrayPeriParent(PeriIdx_c->ptr());
+  }
   if(TStep==STEP_Verlet){
     CellDivSingle->SortArray(VelrhoM1_c->ptr());
   }
@@ -543,22 +585,17 @@ void JSphCpuSingle::RunCellDivide(bool updateperiodic){
     if(MotionVel_c || MotionAce_c){ //<vs_m2dbc_ini>
       CellDivSingle->SortArray(MotionVel_c->ptr());
       CellDivSingle->SortArray(MotionAce_c->ptr());
-    } //<vs_m2dbc_end>
+    }//<vs_m2dbc_end>
   }
   if(ShiftingAdv){ //<vs_advshift_ini>
     CellDivSingle->SortArray(FSType_c->ptr());
     CellDivSingle->SortArray(ShiftVel_c->ptr());
-  } //<vs_advshift_end>
-  if(PeriParent_c){
-    CellDivSingle->SortArrayPeriParent(PeriParent_c->ptr());
-  }
+  }//<vs_advshift_end>
   if(FlexStruc&&FlexStrucRidpc)CellDivSingle->UpdateIndices(CaseNflexstruc,FlexStrucRidpc); //<vs_flexstruc>
-
-  #ifdef AVAILABLE_DIVCLEAN
-    if(DivCleaning){
-      CellDivSingle->SortArray(PsiClean_c->ptr());
-    }
-  #endif
+  if(DivCleaning){ //<vs_divclean_ini>
+    CellDivSingle->SortArray(PsiClean_c->ptr());
+    if(PsiCleanPre_c->Active())CellDivSingle->SortArray(PsiCleanPre_c->ptr());
+  }//<vs_divclean_end>
 
   //-Collect divide data. | Recupera datos del divide.
   Np=CellDivSingle->GetNpFinal();
@@ -600,7 +637,7 @@ void JSphCpuSingle::AbortBoundOut(){
   actypecode cod("cod",Arrays_Cpu,true);
   unsigned nfilter=0;
   GetParticlesData(nboundout,Np,false,idp.ptr(),pos.ptr()
-    ,vel.ptr(),rho.ptr(),cod.ptr(),NULL,nfilter);
+    ,vel.ptr(),rho.ptr(),cod.ptr(),NULL,NULL,nfilter);
   //-Shows excluded particles information and aborts execution.
   JSph::AbortBoundOut(Log,nboundout,idp.cptr(),pos.cptr(),vel.cptr()
     ,rho.cptr(),cod.cptr());
@@ -620,7 +657,7 @@ void JSphCpuSingle::SaveFluidOut(){
   actypecode cod("cod",Arrays_Cpu,true);
   unsigned nfilter=0;
   GetParticlesData(npfout,Np,false,idp.ptr(),pos.ptr()
-    ,vel.ptr(),rho.ptr(),cod.ptr(),NULL,nfilter);
+    ,vel.ptr(),rho.ptr(),cod.ptr(),NULL,NULL,nfilter);
   //-Stores new excluded particles until recordering next PART.
   AddParticlesOut(npfout,idp.cptr(),pos.cptr(),vel.cptr()
     ,rho.cptr(),cod.cptr());
@@ -642,20 +679,20 @@ void JSphCpuSingle::PreLoopProcedure(TpInterStep interstep){
     ComputeShiftingVel(Simulate2D,ShiftingAdv->GetShiftCoef()
       ,ShiftingAdv->GetAleActive(),SymplecticDtPre,FSType_c->ptr()
       ,FSNormal_c->ptr(),FSMinDist_c->ptr(),ShiftVel_c->ptr());
-    //-Updates pre-loop variables in periodic particles.
-    if(PeriParent_c){
-      const unsigned* periparent=PeriParent_c->ptr();
-      unsigned* fstype  =FSType_c->ptr();
-      tfloat4*  shiftvel=ShiftVel_c->ptr();
-      for(unsigned p=Npb;p<Np;p++)if(periparent[p]!=UINT_MAX){
-        fstype[p]  =fstype[periparent[p]];
-        shiftvel[p]=shiftvel[periparent[p]];
-      }
-    }
     //-Saves VTK for debug.
     if(0)DgSaveVtkParticlesCpu("Compute_FreeSurface_",Part,0,Np,Pos_c->cptr()
       ,Code_c->cptr(),FSType_c->cptr(),ShiftVel_c->cptr(),FSNormal_c->cptr());
     Timersc->TmStop(TMC_SuShifting);
+  }
+  //-Updates pre-loop variables in periodic particles.
+  if(ShiftingAdv && PeriIdx_c){
+    const unsigned* periidx=PeriIdx_c->cptr();
+    unsigned* fstype=FSType_c->ptr();
+    tfloat4* shiftvel=ShiftVel_c->ptr();
+    for(unsigned p=0;p<Np;p++)if(periidx[p]!=UINT_MAX){
+      fstype[p]=fstype[periidx[p]];
+      shiftvel[p]=shiftvel[periidx[p]];
+    }
   }
 }
 
@@ -690,15 +727,15 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
   const stinterparmsc parms=StInterparmsc(Np,Npb,NpbOk
     ,DivData,Dcell_c->cptr()
     ,Pos_c->cptr(),Velrho_c->cptr(),Idp_c->cptr(),Code_c->cptr(),Press_c->cptr()
-    ,AC_CPTR(BoundMode_c),AC_CPTR(TangenVel_c),AC_CPTR(MotionVel_c) //<vs_m2dbc>
-    ,AC_CPTR(BoundNor_c),AC_PTR(NoPenShift_c) //<vs_m2dbcNP>
+    ,AC_CPTR(BoundModx_c),AC_CPTR(TangenVel_c)  //<vs_m2dbc>
+    ,AC_CPTR(MotionVel_c),AC_CPTR(BoundNor_c)   //<vs_m2dbcNP>
     ,dengradcorr
     ,Ar_c->ptr(),Ace_c->ptr(),AC_PTR(Delta_c)
+    ,AC_PTR(NoPenShift_c)                       //<vs_m2dbcNP>
     ,ShiftingMode,AC_PTR(ShiftPosfs_c)
     ,AC_PTR(SpsTauRho2_c),AC_PTR(Sps2Strain_c)
-    ,AC_PTR(FSType_c),AC_PTR(ShiftVel_c) //<vs_advshift>
-    ,AC_CPTR(PsiClean_c),AC_PTR(PsiCleanRhs_c)    //<vs_divclean>
-    ,DivCleanKp,DivCleaning                       //<vs_divclean>
+    ,AC_PTR(FSType_c),AC_PTR(ShiftVel_c)        //<vs_advshift>
+    ,AC_CPTR(PsiClean_c),AC_PTR(PsiCleanRhs_c)  //<vs_divclean>
   );
   StInterResultc res;
   res.viscdt=0;
@@ -708,7 +745,7 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
   //-Interaction flexible structure-flexible structure.
   if(FlexStruc){
     Timersc->TmStart(TMC_SuFlexStruc);
-    JSphCpu::Interaction_ForcesFlexStruc(FlexStrucDtMax);
+    Interaction_ForcesFlexStruc(FlexStrucDtMax);
     Timersc->TmStop(TMC_SuFlexStruc);
   }
   //<vs_flexstruc_end>
@@ -736,12 +773,10 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
 
   //-Calculates maximum value of ViscDt.
   ViscDtMax=res.viscdt;
-
-  #ifdef AVAILABLE_DIVCLEAN
-  CsPsiCleanMax=res.cspsiclean;
-  #endif
   //-Calculates maximum value of Ace (periodic particles are ignored).
   AceMax=ComputeAceMax();
+  //-Calculates maximum value of Divergence cleaning correction. //<vs_divclean>
+  if(DivCleaning)CsPsiCleanMax=PsiComputeMax();                  //<vs_divclean>
 
   InterNum++;
   Timersc->TmStop(TMC_CfForces);
@@ -752,28 +787,35 @@ void JSphCpuSingle::Interaction_Forces(TpInterStep interstep){
 /// Calcula datos extrapolados en el contorno para mDBC.
 //==============================================================================
 void JSphCpuSingle::MdbcBoundCorrection(TpInterStep interstep){
-  const bool runmdbc=(TBoundary==BC_MDBC 
-    && (MdbcCorrector || interstep!=INTERSTEP_SymCorrector));
-  if(runmdbc){
+  if(SlipModes>=BSLIP_OldVel0){
     Timersc->TmStart(TMC_CfPreMDBC);
-    if(SlipMode==SLIP_Vel0){
-      Interaction_MdbcCorrection(DivData,Pos_c->cptr(),Code_c->cptr()
-        ,Idp_c->cptr(),BoundNor_c->cptr(),Velrho_c->ptr());
+    //-Initialise BoundModx_c according to Mk.
+    if(BoundModx_c){
+      const unsigned nb=(WithFloating? Np: Npb);
+      BoundModx_c->Reserve();    //-BoundModx_c is freed in PosInteraction_Forces().
+      BoundModx_c->Memset(0,nb); //-BoundModx_c[]=0=BCM_DBC
+      if(TBoundary==BC_MIX)SetBoundModeMix(MixBModeData,nb,Code_c->cptr()
+        ,BoundNor_c->cptr(),BoundModx_c->ptr());
+      else SetBoundModeOne(TpBSlipType(SlipModes),Mdbc2NoPen,nb,Code_c->cptr()
+        ,BoundNor_c->cptr(),BoundModx_c->ptr());
     }
-    else{ //if(SlipMode==SLIP_NoSlip){ //<vs_m2dbc_ini>
-      const unsigned nmode=(UseNormalsFt? Np: Npb);
-      BoundMode_c->Reserve();       //-BoundMode_c is freed in PosInteraction_Forces().
-      BoundMode_c->Memset(0,nmode); //-BoundMode_c[]=0=BMODE_DBC
-      TangenVel_c->Reserve();       //-TangenVel_c is freed in PosInteraction_Forces().
+    //-Applies old mDBC.
+    if(SlipModes&BSLIP_OldVel0 && interstep!=INTERSTEP_SymCorrector){
+      Interaction_MdbcCorrection(DivData,Pos_c->cptr(),Code_c->cptr()
+        ,Idp_c->cptr(),AC_CPTR(BoundModx_c),BoundNor_c->cptr(),Velrho_c->ptr());
+    }
+    //-Applies mDBC2.
+    if(SlipModes>=BSLIP_TanVel0){ //<vs_m2dbc_ini>
+      const unsigned nb=(UseNormalsFt? Np: Npb);
+      TangenVel_c->Reserve();    //-TangenVel_c is freed in PosInteraction_Forces().
+      TangenVel_c->Memset(0,nb); //-TangenVel_c[]=0
       Interaction_Mdbc2Correction(DivData,Pos_c->cptr(),Code_c->cptr()
         ,Idp_c->cptr(),BoundNor_c->cptr(),MotionVel_c->cptr(),MotionAce_c->cptr()
-        ,Velrho_c->ptr(),BoundMode_c->ptr(),TangenVel_c->ptr());
+        ,Velrho_c->ptr(),BoundModx_c->ptr(),TangenVel_c->ptr());
     } //<vs_m2dbc_end>
-   // else Run_Exceptioon("Error: SlipMode is invalid.");
     Timersc->TmStop(TMC_CfPreMDBC);
   }
 }
-
 
 //==============================================================================
 /// Returns maximum value of ace (modulus), periodic and inout particles must be ignored.
@@ -782,8 +824,9 @@ void JSphCpuSingle::MdbcBoundCorrection(TpInterStep interstep){
 double JSphCpuSingle::ComputeAceMax()const{
   const bool check=(PeriActive!=0 || InOut!=NULL);
   const unsigned pini=(CaseNflexstruc? 0: Npb);
-  if(check)return(ComputeAceMaxOmp<true >(Np-pini,Ace_c->cptr()+pini,Code_c->cptr()+pini));
-  else     return(ComputeAceMaxOmp<false>(Np-pini,Ace_c->cptr()+pini,Code_c->cptr()+pini));
+  const unsigned n=Np-pini;
+  if(check)return(ComputeAceMaxOmp<true >(n,Ace_c->cptr()+pini,Code_c->cptr()+pini));
+  else     return(ComputeAceMaxOmp<false>(n,Ace_c->cptr()+pini,Code_c->cptr()+pini));
 }
 
 //==============================================================================
@@ -842,6 +885,81 @@ template<bool checkcode> double JSphCpuSingle::ComputeAceMaxOmp(unsigned np
   return(acemax);
 }
 
+//<vs_divclean_ini>
+//==============================================================================
+/// Returns maximum psiclean value computed from press/rho of normal fluid particles.
+/// Devuelve el valor maximo de psiclean calculado con press/rho de fluido normal.
+//==============================================================================
+float JSphCpuSingle::PsiComputeMax()const{
+  const bool check=(PeriActive!=0 || WithFloating);
+  const unsigned pini=Npb;
+  const unsigned n=Np-pini;
+  const typecode* code=(check? Code_c->cptr()+pini: NULL);
+  const float maxcspsiclean=PsiComputeMaxOmp(n,code,Velrho_c->cptr()+pini
+    ,Press_c->cptr()+pini);
+  return(maxcspsiclean);
+}
+
+//==============================================================================
+/// Returns maximum value of press/rho using OpenMP (only normal fluid particles).
+/// Devuelve el valor maximo press/rho usando OpenMP (solo particulas de fluido normales).
+//==============================================================================
+float JSphCpuSingle::PsiComputeMaxOmp(unsigned nf,const typecode* code
+  ,const tfloat4* velrho,const float* press)const
+{
+  float maxcspsiclean=0;
+  #ifdef OMP_USE
+    if(nf>OMP_LIMIT_COMPUTELIGHT){
+      const int n=int(nf);
+      if(n<0)Run_Exceptioon("Number of values is too big.");
+      float vmax=0;
+      #pragma omp parallel 
+      {
+        float vmaxth=0;
+        #pragma omp for nowait
+        for(int p=0;p<n;++p){
+          const typecode rcod=(code? code[p]: 0);
+          if(!code || (CODE_IsNormal(rcod) && CODE_IsFluid(rcod))){
+            const float cs1=DivCleanKp*sqrt(fabs(press[p]/velrho[p].w));
+            if(vmaxth<cs1)vmaxth=cs1;
+          }
+        }
+        #pragma omp critical 
+        {
+          if(vmax<vmaxth)vmax=vmaxth;
+        }
+      }
+      //-Saves result.
+      maxcspsiclean=vmax;
+    }
+    else if(nf)maxcspsiclean=PsiComputeMaxSeq(nf,code,velrho,press);
+  #else
+    if(nf)maxcspsiclean=PsiComputeMaxSeq(nf,code,velrho,press);
+  #endif
+  return(maxcspsiclean);
+}
+
+//==============================================================================
+/// Returns maximum value of press/rho (only normal fluid particles).
+/// Devuelve el valor maximo press/rho (solo particulas de fluido normales).
+//==============================================================================
+float JSphCpuSingle::PsiComputeMaxSeq(unsigned nf,const typecode* code
+  ,const tfloat4* velrho,const float* press)const
+{
+  float maxcspsiclean=0;
+  const int n=int(nf);
+  if(n<0)Run_Exceptioon("Number of values is too big.");
+  for(int p=0;p<n;++p){
+    const typecode rcod=(code? code[p]: 0);
+    if(!code || (CODE_IsNormal(rcod) && CODE_IsFluid(rcod))){
+      const float cs1=DivCleanKp*sqrt(fabs(press[p]/velrho[p].w));
+      maxcspsiclean=max(maxcspsiclean,cs1);
+    }
+  }
+  return(maxcspsiclean);
+}
+//<vs_divclean_end>
+
 //<vs_ddramp_ini>
 //==============================================================================
 /// Applies initial DDT ramp.
@@ -872,18 +990,20 @@ void JSphCpuSingle::RunInitialDDTRamp(){
 //==============================================================================
 double JSphCpuSingle::ComputeStep_Ver(){
   InterStep=INTERSTEP_Verlet;
-  MdbcBoundCorrection(InterStep);        //-mDBC correction
-  PreInteraction_Forces(InterStep);      //-Allocating temporary arrays.
-  Interaction_Forces(InterStep);         //-Interaction.
-  const double dt=DtVariable(true);      //-Calculate new dt.
-  if(CaseNmoving)CalcMotion(dt);         //-Calculate motion for moving bodies.
-  DemDtForce=dt;                         //-For DEM interaction.
-  if(Shifting)RunShifting(dt);           //-Shifting.
-  ComputeVerlet(dt);                     //-Update particles using Verlet.
-  if(CaseNfloat)RunFloating(dt,false);   //-Control of floating bodies.
-  PosInteraction_Forces();               //-Free memory used for interaction.
-  if(Damping)RunDamping(dt);             //-Applies Damping.
-  if(RelaxZones)RunRelaxZone(dt);        //-Generate waves using RZ.
+  MdbcBoundCorrection(InterStep);         //-mDBC correction
+  PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
+  Interaction_Forces(InterStep);          //-Interaction.
+  const double dt=DtVariable(true);       //-Calculate new dt.
+  SvPartNext=(TimeStep+dt>=TimePartNext); //-Check next PART to save.
+  if(CaseNmoving)CalcMotion(dt);          //-Calculate motion for moving bodies.
+  DemDtForce=dt;                          //-For DEM interaction.
+  if(Shifting)RunShifting(dt);            //-Shifting.
+  ComputeVerlet(dt);                      //-Update particles using Verlet.
+  if(CaseNfloat)RunFloating(dt,false);    //-Control of floating bodies.
+  if(ChronoObjectsFea)RunMotionFea(dt);   //-Updates particles of FEA elements //<vs_chronofea>
+  PosInteraction_Forces();                //-Free memory used for interaction.
+  if(Damping)RunDamping(dt);              //-Applies Damping.
+  if(RelaxZones)RunRelaxZone(dt);         //-Generate waves using RZ.
   return(dt);
 }
 
@@ -896,11 +1016,12 @@ double JSphCpuSingle::ComputeStep_Ver(){
 //==============================================================================
 double JSphCpuSingle::ComputeStep_Sym(){
   const double dt=SymplecticDtPre;
+  SvPartNext=(TimeStep+dt>=TimePartNext); //-Check next PART to save.
   if(CaseNmoving)CalcMotion(dt);          //-Calculate motion for moving bodies.
   //-Predictor
   //-----------
   InterStep=INTERSTEP_SymPredictor;
-  DemDtForce=dt*0.5f;
+  DemDtForce=dt*0.5f;                     //-For DEM interaction.
   MdbcBoundCorrection(InterStep);         //-mDBC correction
   PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
   PreLoopProcedure(InterStep);            //-Pre-calculation for advanced shifting and other formulations. //<vs_advshift>
@@ -915,7 +1036,7 @@ double JSphCpuSingle::ComputeStep_Sym(){
   InterStep=INTERSTEP_SymCorrector;
   DemDtForce=dt;                          //-For DEM interaction.
   RunCellDivide(true);                    //-Rearrange particles in cells.
-  if(FlexStruc)UpdateFlexStrucGeometry(); //-Update the geometric information for each flexible structure particle.
+  if(FlexStruc)UpdateFlexStrucGeometry(); //-Update the geometric information for each flexible structure particle. //<vs_flexstruc>
   MdbcBoundCorrection(InterStep);         //-mDBC correction.
   PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
   PreLoopProcedure(InterStep);            //-Pre-calculation for advanced shifting and other formulations. //<vs_advshift>
@@ -924,6 +1045,7 @@ double JSphCpuSingle::ComputeStep_Sym(){
   if(Shifting)RunShifting(dt);            //-Standard shifting.
   ComputeSymplecticCorr(dt);              //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
   if(CaseNfloat)RunFloating(dt,false);    //-Control of floating bodies.
+  if(ChronoObjectsFea)RunMotionFea(dt);   //-Updates particles of FEA elements //<vs_chronofea>
   PosInteraction_Forces();                //-Free memory used for interaction.
   if(Damping)RunDamping(dt);              //-Applies Damping.
   if(RelaxZones)RunRelaxZone(dt);         //-Generate waves using RZ.
@@ -946,13 +1068,18 @@ void JSphCpuSingle::RunFloating(double dt,bool predictor){
     FtPartsSumAce(Pos_c->cptr(),Ace_c->cptr(),RidpMot,Fto_AceLinAng);
     //-Compute new linear and angular acceleration, velocity and center to update floatings.
     FtComputeAceVel(dt,predictor,saveftvalues,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
+    //-Checks NaN values for floating body update from SPH.
+    FtCheckValues(dt,predictor,false,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
   }
 
   //-Run floatings with Chrono library (change computed center, linear and angular velocity).
-  if(!ftpaused && ChronoObjects){
+  if(!ftpaused && !predictor && ChronoObjects){
     Timersc->TmStop(TMC_SuFloating);
     Timersc->TmStart(TMC_SuChrono);
+    if(ChronoObjectsFea)ComputeForcesFea(dt);//-Compute forces on FEA elements //<vs_chronofea>
     FtComputeChrono(dt,predictor,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
+    //-Checks NaN values for floating body update from Chrono.
+    FtCheckValues(dt,predictor,true,Fto_AceLinAng,Fto_VelLinAng,Fto_Center);
     Timersc->TmStop(TMC_SuChrono);
     Timersc->TmStart(TMC_SuFloating);
   }
@@ -978,7 +1105,9 @@ void JSphCpuSingle::RunFloating(double dt,bool predictor){
   if(!predictor && ForcePoints){
     Timersc->TmStart(TMC_SuMoorings);
     ForcePoints->UpdatePoints(TimeStep,dt,ftpaused,FtObjs);
-    if(Moorings)Moorings->ComputeForces(Nstep,TimeStep,dt,ForcePoints);
+    if(ChronoObjectsFea)ChronoObjectsFea->SyncMooringForcePoints(ForcePoints); //<vs_chronofea>
+    if(Moorings)Moorings->ComputeForcesCpu(Nstep,TimeStep,dt,Pos_c->cptr()
+      ,Code_c->cptr(),Velrho_c->cptr(),CSP,DivData,ForcePoints);
     ForcePoints->ComputeForcesSum();
     Timersc->TmStop(TMC_SuMoorings);
   }
@@ -1030,7 +1159,7 @@ void JSphCpuSingle::FtPartsSumAce(const tdouble3* posc,const tfloat3* acec
       const unsigned p=ridpmot[fp];
       const tfloat3 acep=acec[p];
       acelin=acelin+acep;
-      const tfloat3 dist=(PeriActive? FtPeriodicDist(posc[p],fcenter,fradius): ToTFloat3(posc[p]-fcenter)); 
+      const tfloat3 dist=(PeriActive? FtPeriodicDist(posc[p],fcenter,fradius): ToTFloat3(posc[p]-fcenter));
       aceang.x+= acep.z*dist.y - acep.y*dist.z;
       aceang.y+= acep.x*dist.z - acep.z*dist.x;
       aceang.z+= acep.y*dist.x - acep.x*dist.y;
@@ -1047,6 +1176,7 @@ void JSphCpuSingle::FtPartsUpdate(double dt,bool updatenormals
   ,tdouble3* posc,tfloat4* velrhoc,unsigned* dcellc,typecode* codec
   ,tfloat3* boundnorc,tfloat3* motionvelc,tfloat3* motionacec)const
 {
+  const bool mdbc2x=(SlipModes>=BSLIP_TanVel0); 
   const int ftcount=int(FtCount);
   #ifdef OMP_USE
     #pragma omp parallel for schedule (guided)
@@ -1069,6 +1199,7 @@ void JSphCpuSingle::FtPartsUpdate(double dt,bool updatenormals
       mat.Rotate(dang);
       mat.Move(fobj.center*-1);
     }
+    if(!fobj.usefea) //<vs_chronofea>
     //-Updates floating particles.
     for(unsigned fp=fpini;fp<fpfin;fp++){
       const int p=ridpmot[fp];
@@ -1086,7 +1217,7 @@ void JSphCpuSingle::FtPartsUpdate(double dt,bool updatenormals
         vr.z=fvel.z+(fomega.x*dist.y - fomega.y*dist.x);
         velrhoc[p]=vr;
         //-Updates motionvel and motionace for mDBC no-slip.
-        if(TMdbc2>=MDBC2_Std){ //<vs_m2dbc_ini>
+        if(mdbc2x){ //<vs_m2dbc_ini>
           const tfloat3 mvel0=motionvelc[p];
           motionacec[p]=TFloat3(float((double(vr.x)-mvel0.x)/dt),
                                 float((double(vr.y)-mvel0.y)/dt),
@@ -1193,7 +1324,7 @@ void JSphCpuSingle::Run(std::string appname,const JSphCfgRun* cfg,JLog2* log){
     if(CaseNmoving)RunMotion(stepdt);
     if(InOut)InOutComputeStep(stepdt);
     else RunCellDivide(true);
-    if(FlexStruc)UpdateFlexStrucGeometry();
+    if(FlexStruc)UpdateFlexStrucGeometry(); //<vs_flexstruc>
     TimeStep+=stepdt;
     LastDt=stepdt;
     Nstep++;
@@ -1218,6 +1349,7 @@ void JSphCpuSingle::Run(std::string appname,const JSphCfgRun* cfg,JLog2* log){
       PartNstep=Nstep;
       TimeStepM1=TimeStep;
       TimePartNext=(SvAllSteps? TimeStep: OutputTime->GetNextTime(TimeStep));
+      SvPartNext=false;
       TimerPart.Start();
     }
     UpdateMaxValues();
@@ -1241,6 +1373,10 @@ void JSphCpuSingle::Run(std::string appname,const JSphCfgRun* cfg,JLog2* log){
 //==============================================================================
 void JSphCpuSingle::SaveData(){
   const bool save=(SvData!=SDAT_None && SvData!=SDAT_Info);
+  const bool svextra=(SvRestartData && SvRestartData->CheckSave(Part));
+  const bool svextranor=(svextra && SvRestartData->GetVarNorSize());
+  const bool usefilter=(save && !svextra && OutputParts && OutputParts->CheckFilters(Part));
+
   const unsigned npnormal=Np-NpbPer-NpfPer; //-Subtracts the periodic particles if they exist. | Resta las periodicas si las hubiera.
   unsigned npsave=npnormal;
   Timersc->TmStart(TMC_SuSavePart);
@@ -1249,25 +1385,25 @@ void JSphCpuSingle::SaveData(){
   acdouble3 svpos("svpos",Arrays_Cpu,save);
   acfloat3  svvel("svvel",Arrays_Cpu,save);
   acfloat   svrho("svrho",Arrays_Cpu,save);
+  acfloat3  svnor("svnor",Arrays_Cpu,svextranor);
   if(save){
-    //-Prepare filter for output particles data. //<vs_outpaarts>
-    acbyte filter("filter",Arrays_Cpu,false);
-    //<vs_outpaarts_ini>
-    const bool svextra=(SvExtraDataBi4 && SvExtraDataBi4->CheckSave(Part));
-    if(OutputParts && OutputParts->CheckFilters(Part) && !svextra){
-      filter.Reserve();
+    //-Prepare filter for output particles data.
+    acbyte filter("filter",Arrays_Cpu,usefilter);
+    if(usefilter){
+      const byte* bfilter=NULL;
       OutputParts->UpdateFtPos(FtCount,FtObjs);
       OutputParts->ComputeFilterCpu(Np,Idp_c->cptr(),Pos_c->cptr()
-        ,Code_c->cptr(),filter.ptr());
-    }//<vs_outpaarts_end>
+        ,Code_c->cptr(),bfilter,filter.ptr());
+    }
     //-Obtain output particles data.
     unsigned npfilterdel=0;
     const unsigned npsel=GetParticlesData(Np,0,PeriActive!=0
       ,svidp.ptr(),svpos.ptr(),svvel.ptr(),svrho.ptr(),NULL
-      ,filter.cptr(),npfilterdel);
+      ,svnor.ptr(),filter.cptr(),npfilterdel);
     if(npsel+npfilterdel!=npnormal)Run_Exceptioon("The number of particles is invalid.");
     npsave=npsel;
   }
+
   //-Saves main motion reference data from particles (moving and floating bodies).
   if(PartMotionSave){
     PartMotionSave->SaveDataMainCpu(Part,TimeStep,Nstep,Np,Pos_c->cptr()
@@ -1294,31 +1430,20 @@ void JSphCpuSingle::SaveData(){
   //-Stores particle data. | Graba datos de particulas.
   JDataArrays arrays;
   AddBasicArrays(arrays,npsave,svpos.cptr(),svidp.cptr(),svvel.cptr(),svrho.cptr());
+  //<vs_chronofea_ini>
+  if(ChronoObjectsFea){
+    double* stress=arrays.CreateArrayPtrDouble("BeamStress",npsave);//-Creates new array for pressure initialized to zero.
+    memset(stress,0,sizeof(double)*npsave);
+    ChronoObjectsFea->GetStress(npsave,svidp.ptr(),svpos.ptr(),stress);
+  }
+  //<vs_chronofea_end>
   JSph::SaveData(npsave,arrays,1,&vdom,infoplus);
   //-Save VTK file with current boundary normals (for debug).
   if(UseNormals && SvNormals)SaveVtkNormals(DirVtkOut+"Normals.vtk",Part
     ,npsave,Npb,Pos_c->cptr(),Idp_c->cptr(),BoundNor_c->cptr(),1.f);
-  //-Save extra data.
-  if(SvExtraDataBi4)SaveExtraData();
+  //-Save extra data for restart.
+  if(svextra)SaveRestartData(npsave,svidp.cptr(),svnor.cptr());
   Timersc->TmStop(TMC_SuSavePart);
-}
-
-//==============================================================================
-/// Displays and stores final summary of the execution.
-/// Muestra y graba resumen final de ejecucion.
-//==============================================================================
-void JSphCpuSingle::SaveExtraData(){
-  const bool svextra=(BoundNor_c!=NULL);
-  if(svextra && SvExtraDataBi4->CheckSave(Part)){
-    SvExtraDataBi4->InitPartData(Part,TimeStep,Nstep);
-    //-Saves normals of mDBC.
-    if(BoundNor_c){
-      SvExtraDataBi4->AddNormals(UseNormalsFt,Np,Npb,Idp_c->cptr()
-        ,(PeriActive? Code_c->cptr(): NULL),BoundNor_c->cptr());
-    }
-    //-Saves file.
-    SvExtraDataBi4->SavePartData();
-  }
 }
 
 //==============================================================================
@@ -1364,7 +1489,20 @@ void JSphCpuSingle::FlexStrucInit(){
     FlexStrucDatac[c].poissratio=FlexStruc->GetBody(c)->GetPoissRatio();
     FlexStrucDatac[c].hgfactor=FlexStruc->GetBody(c)->GetHgFactor();
     FlexStrucDatac[c].cmat=FlexStruc->GetBody(c)->GetConstitMatrix();
+    FlexStrucDatac[c].rsterm=FlexStruc->GetBody(c)->UseRiemannStabilization();//<vs_rstrm>
+    if(FlexStruc->GetBody(c)->UseStaggerDtFSI())StaggerDtFsi=true; //<vs_staggerfsi>
   }
+  if(StaggerDtFsi && (!CaseNfluid || FlexStrucCs0<Cs0)){ //<vs_staggerfsi_ini>
+    Log->PrintfWarning("Staggered dt FSI disabled automatically (%s: FlexStrucCs0=%.2f m/s, Cs0=%.2f m/s); using synchronous stepping.",
+      (!CaseNfluid? "no fluid particles": "FlexStrucCs0 < Cs0"),FlexStrucCs0,Cs0);
+    StaggerDtFsi=false;
+  }
+  else if(CaseNfluid && StaggerDtFsi && FlexStrucCs0>Cs0 && FlexStrucCs0<1.5*Cs0){
+    Log->PrintfWarning("Staggered dt FSI retained as selected, but is not recommended for 1 < FlexStrucCs0/Cs0 < 1.5 (FlexStrucCs0=%.2f m/s, Cs0=%.2f m/s).",FlexStrucCs0,Cs0);
+  }
+  else if(CaseNfluid && !StaggerDtFsi && FlexStrucCs0>5*Cs0){
+    Log->PrintfWarning("Staggered dt FSI is recommended for FlexStrucCs0/Cs0 > 5 (FlexStrucCs0=%.2f m/s, Cs0=%.2f m/s).",FlexStrucCs0,Cs0);
+  } //<vs_staggerfsi_end>
   //-Configure code for flexible structures.
   FlexStruc->ConfigCode(Npb,Code_c->ptr());
   JSphCpu::SetFlexStrucClampCodes(Npb,Pos_c->cptr(),FlexStrucDatac,Code_c->ptr());
@@ -1404,7 +1542,7 @@ void JSphCpuSingle::FlexStrucInit(){
 
 //==============================================================================
 /// Updates the geometric information for each flexible structure particle.
-/// Actualiza la información geométrica de cada partícula de estructura flexible.
+/// Actualiza la informacion geometrica de cada particula de estructura flexible.
 //==============================================================================
 void JSphCpuSingle::UpdateFlexStrucGeometry(){
   Timersc->TmStart(TMC_SuFlexStruc);
@@ -1412,3 +1550,525 @@ void JSphCpuSingle::UpdateFlexStrucGeometry(){
   Timersc->TmStop(TMC_SuFlexStruc);
 }
 //<vs_flexstruc_end>
+
+//<vs_chronofea_ini>
+//==============================================================================
+/// Applies the forces over the FEA nodes.
+/// Aplica las fuerzas sobre los nodos FEA.
+//==============================================================================
+void JSphCpuSingle::ComputeForcesFea(double dt){
+  Timersc->TmStart(TMC_SuFea);
+  if(ChronoObjectsFea)ChronoObjectsFea->ComputeForcesCpu(Ace_c->cptr(),RidpMot
+    ,ForcePoints,TimeStep+dt);
+  Timersc->TmStop(TMC_SuFea);
+}
+
+//==============================================================================
+/// Applies the displacement to particles of FEA bodies.
+/// Aplica el desplazamiento a las particulas de los cuerpos FEA.
+//==============================================================================
+void JSphCpuSingle::RunMotionFea(double dt){
+  //-Collects index of moving and floating particles.
+  if(CaseNmoving || CaseNfloat){
+    const unsigned np=(CaseNmoving? Npb: 0) + (CaseNfloat? Np-Npb: 0);
+    const unsigned pini=(CaseNmoving? 0: Npb);
+    CalcRidp(PeriActive!=0,np,pini,CaseNfixed,CaseNbound
+      ,Code_c->cptr(),Idp_c->cptr(),RidpMot);
+  }
+  Timersc->TmStart(TMC_SuFea);
+  if(ChronoObjectsFea)ChronoObjectsFea->RunMotionCpu(dt,GetJSphCpu(),RidpMot
+    ,Idp_c->cptr(),Pos_c->ptr(),Dcell_c->ptr(),Velrho_c->ptr(),Code_c->ptr()
+    ,UseNormals?BoundNor_c->ptr():NULL,Nstep,TimeStep);
+  Timersc->TmStop(TMC_SuFea);
+}
+//<vs_chronofea_end>
+
+//<vs_staggerfsi_ini>
+#ifndef DISABLE_STAGGERFSI
+//==============================================================================
+/// Interaction for structure particle force computation.
+/// Interaccion para el calculo de fuerzas de particulas de estructura.
+//==============================================================================
+void JSphCpuSingle::Interaction_Forces_Structure(TpInterStep interstep){
+  tfloat3* dengradcorr=NULL;
+
+  Timersc->TmStart(TMC_CfForces);
+
+  //<vs_flexstruc_ini>
+  //-Interaction flexible structure-flexible structure.
+  if(FlexStruc){
+    Timersc->TmStart(TMC_SuFlexStruc);
+    Interaction_ForcesFlexStruc(FlexStrucDtMax);
+    Timersc->TmStop(TMC_SuFlexStruc);
+  }
+  //<vs_flexstruc_end>
+
+  //-For 2-D simulations zero the 2nd component.
+  if(Simulate2D){
+    tfloat3* acec=Ace_c->ptr();
+    const int ini=int(Npb),fin=int(Np),npf=int(Np-Npb);
+    #ifdef OMP_USE
+      #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTELIGHT)
+    #endif
+    for(int p=ini;p<fin;p++)acec[p].y=0;
+  }
+
+  //-Calculates maximum value of Ace (periodic particles are ignored).
+  AceMax=ComputeAceMax();
+
+  InterNum++;
+  Timersc->TmStop(TMC_CfForces);
+}
+
+//<vs_staggerfsi_ini>
+//==============================================================================
+/// Ensures compact CPU pre-step buffers for ONLY CaseNflexstruc particles.
+//==============================================================================
+void JSphCpuSingle::EnsureFsPreBuffers(unsigned npfs){
+  if(npfs>FsPreSize_c){
+    delete[] FsPosPre_c;    FsPosPre_c=NULL;
+    delete[] FsVelrhoPre_c; FsVelrhoPre_c=NULL;
+    FsPosPre_c=new tdouble3[npfs];
+    FsVelrhoPre_c=new tfloat4[npfs];
+    FsPreSize_c=npfs;
+  }
+}
+
+//==============================================================================
+/// Compactly saves pre-step pos/velrho for ONLY CaseNflexstruc particles.
+//==============================================================================
+void JSphCpuSingle::SaveFlexStrucPre(){
+  const int nflex=int(CaseNflexstruc);
+  const tdouble3* posc=Pos_c->cptr();
+  const tfloat4* velrhoc=Velrho_c->cptr();
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
+  #endif
+  for(int pt=0;pt<nflex;pt++){
+    const unsigned p=FlexStrucRidpc[pt]; //-Global particle index.
+    FsPosPre_c[pt]=posc[p];
+    FsVelrhoPre_c[pt]=velrhoc[p];
+  }
+}
+
+//==============================================================================
+/// Fast structure-only interaction inside CPU staggered substep loop.
+/// Zeroes ONLY CaseNflexstruc Ace_c entries and optionally refreshes their Press_c (for mDBC).
+//==============================================================================
+void JSphCpuSingle::Interaction_Forces_Structure_Fast(TpInterStep interstep,bool compute_dt,bool update_fs_press){
+  Timersc->TmStart(TMC_CfForces);
+  if(FlexStruc && CaseNflexstruc){
+    Timersc->TmStart(TMC_SuFlexStruc);
+    const int nflex=int(CaseNflexstruc);
+    tfloat3* acec=Ace_c->ptr();
+    //-Zeroes Ace_c (and refreshes Press_c after mDBC density update) only for FlexStruc particles.
+    if(update_fs_press){
+      float* pressc=Press_c->ptr();
+      const tfloat4* velrhoc=Velrho_c->cptr();
+      #ifdef OMP_USE
+        #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTELIGHT)
+      #endif
+      for(int pt=0;pt<nflex;pt++){
+        const unsigned p=FlexStrucRidpc[pt];
+        acec[p]=TFloat3(0);
+        pressc[p]=fsph::ComputePress(velrhoc[p].w,CSP);
+      }
+    }
+    else{
+      #ifdef OMP_USE
+        #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTELIGHT)
+      #endif
+      for(int pt=0;pt<nflex;pt++){
+        acec[FlexStrucRidpc[pt]]=TFloat3(0);
+      }
+    }
+    //-Updates FlexStrucDtMax only on the final substep (needed for next fluid step).
+    if(compute_dt){
+      FlexStrucDtMax=0;
+      Interaction_ForcesFlexStruc(FlexStrucDtMax);
+    }
+    else{
+      float dtfs_tmp=0;
+      Interaction_ForcesFlexStruc(dtfs_tmp);
+    }
+    Timersc->TmStop(TMC_SuFlexStruc);
+  }
+  InterNum++;
+  Timersc->TmStop(TMC_CfForces);
+}
+
+//==============================================================================
+/// Fast in-place Semi-Implicit Euler update for ONLY CaseNflexstruc particles (Verlet).
+/// Updates velrhoc[p1].xyz in-place while preserving velrhoc[p1].w (avoids SwapPtrPart).
+//==============================================================================
+void JSphCpuSingle::ComputeStepFlexStrucSemiImplicitEulerFast(double dt){
+  const tdouble3 gravity=ToTDouble3(Gravity);
+  const int nflex=int(CaseNflexstruc);
+  const tfloat3* acec=Ace_c->cptr();
+  tfloat4* velrhoc=Velrho_c->ptr();
+  tdouble3* posc=Pos_c->ptr();
+  unsigned* dcellc=Dcell_c->ptr();
+  typecode* codec=Code_c->ptr();
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
+  #endif
+  for(int pt=0;pt<nflex;pt++){
+    const unsigned p1=FlexStrucRidpc[pt];
+    const typecode rcode=codec[p1];
+    if(CODE_IsFlexStrucFlex(rcode)){
+      const tfloat4 rvelrhop=velrhoc[p1];
+      const tfloat3 race=acec[p1];
+      //-Computes total acceleration (zeroing Y in 2D).
+      const double ax=double(race.x)+gravity.x;
+      const double ay=(Simulate2D? 0.0: double(race.y)+gravity.y);
+      const double az=double(race.z)+gravity.z;
+      //-Semi-implicit Euler: updates velocity first, then advances position with new velocity.
+      const tfloat4 rvelrhopnew=TFloat4(
+          float(double(rvelrhop.x) + ax*dt),
+          (Simulate2D? 0.f: float(double(rvelrhop.y) + ay*dt)),
+          float(double(rvelrhop.z) + az*dt),
+          rvelrhop.w);
+      const double dx=double(rvelrhopnew.x)*dt;
+      const double dy=(Simulate2D? 0.0: double(rvelrhopnew.y)*dt);
+      const double dz=double(rvelrhopnew.z)*dt;
+      velrhoc[p1]=rvelrhopnew;
+      //-Updates position, Dcell, and out-of-domain Code.
+      const bool outrhop=CODE_IsOutRho(rcode);
+      if(outrhop || CODE_IsNormal(rcode))UpdatePos(posc[p1],dx,dy,dz,outrhop,p1,posc,dcellc,codec);
+    }
+  }
+}
+
+//==============================================================================
+/// Fast Symplectic-Predictor update for ONLY CaseNflexstruc particles using compact pre buffers.
+//==============================================================================
+void JSphCpuSingle::ComputeStepFlexStrucSymplecticPreFast(double dtm){
+  const tdouble3 gravity=ToTDouble3(Gravity);
+  const int nflex=int(CaseNflexstruc);
+  const tfloat3* acec=Ace_c->cptr();
+  tfloat4* velrhoc=Velrho_c->ptr();
+  tdouble3* posc=Pos_c->ptr();
+  unsigned* dcellc=Dcell_c->ptr();
+  typecode* codec=Code_c->ptr();
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
+  #endif
+  for(int pt=0;pt<nflex;pt++){
+    const unsigned p1=FlexStrucRidpc[pt];
+    const typecode rcode=codec[p1];
+    if(CODE_IsFlexStrucFlex(rcode)){
+      const tfloat4 rvelrhoppre=FsVelrhoPre_c[pt];
+      const tfloat3 race=acec[p1];
+      //-Computes total acceleration (zeroing Y in 2D).
+      const double ax=double(race.x)+gravity.x;
+      const double ay=(Simulate2D? 0.0: double(race.y)+gravity.y);
+      const double az=double(race.z)+gravity.z;
+      //-Computes half-step predictor displacement.
+      const double dx=double(rvelrhoppre.x)*dtm;
+      const double dy=(Simulate2D? 0.0: double(rvelrhoppre.y)*dtm);
+      const double dz=double(rvelrhoppre.z)*dtm;
+      //-Updates velocity while preserving velrhoc[p1].w.
+      velrhoc[p1]=TFloat4(
+          float(double(rvelrhoppre.x) + ax*dtm),
+          (Simulate2D? 0.f: float(double(rvelrhoppre.y) + ay*dtm)),
+          float(double(rvelrhoppre.z) + az*dtm),
+          velrhoc[p1].w);
+      //-Updates position, Dcell, and out-of-domain Code from saved pre-step position.
+      const bool outrhop=CODE_IsOutRho(rcode);
+      if(outrhop || CODE_IsNormal(rcode))UpdatePos(FsPosPre_c[pt],dx,dy,dz,outrhop,p1,posc,dcellc,codec);
+    }
+  }
+}
+
+//==============================================================================
+/// Fast Symplectic-Corrector update for ONLY CaseNflexstruc particles using compact pre buffers.
+//==============================================================================
+void JSphCpuSingle::ComputeStepFlexStrucSymplecticCorFast(double dtm,double dt){
+  const tdouble3 gravity=ToTDouble3(Gravity);
+  const int nflex=int(CaseNflexstruc);
+  const tfloat3* acec=Ace_c->cptr();
+  tfloat4* velrhoc=Velrho_c->ptr();
+  tdouble3* posc=Pos_c->ptr();
+  unsigned* dcellc=Dcell_c->ptr();
+  typecode* codec=Code_c->ptr();
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(nflex>OMP_LIMIT_COMPUTESTEP)
+  #endif
+  for(int pt=0;pt<nflex;pt++){
+    const unsigned p1=FlexStrucRidpc[pt];
+    const typecode rcode=codec[p1];
+    if(CODE_IsFlexStrucFlex(rcode)){
+      const tfloat4 rvelrhoppre=FsVelrhoPre_c[pt];
+      const tfloat3 race=acec[p1];
+      //-Computes total acceleration (zeroing Y in 2D).
+      const double ax=double(race.x)+gravity.x;
+      const double ay=(Simulate2D? 0.0: double(race.y)+gravity.y);
+      const double az=double(race.z)+gravity.z;
+      //-Computes full-step corrector velocity while preserving velrhoc[p1].w.
+      const float vxnew=float(double(rvelrhoppre.x) + ax*dt);
+      const float vynew=(Simulate2D? 0.f: float(double(rvelrhoppre.y) + ay*dt));
+      const float vznew=float(double(rvelrhoppre.z) + az*dt);
+      velrhoc[p1]=TFloat4(vxnew,vynew,vznew,velrhoc[p1].w);
+      //-Computes trapezoidal displacement over dt using dtm = 0.5*dt.
+      const double dx=(double(rvelrhoppre.x)+double(vxnew))*dtm;
+      const double dy=(Simulate2D? 0.0: (double(rvelrhoppre.y)+double(vynew))*dtm);
+      const double dz=(double(rvelrhoppre.z)+double(vznew))*dtm;
+      //-Updates position, Dcell, and out-of-domain Code from saved pre-step position.
+      const bool outrhop=CODE_IsOutRho(rcode);
+      if(outrhop || CODE_IsNormal(rcode))UpdatePos(FsPosPre_c[pt],dx,dy,dz,outrhop,p1,posc,dcellc,codec);
+    }
+  }
+}
+//<vs_staggerfsi_end>
+
+//==============================================================================
+/// Interaction for fluid particle force computation.
+/// Interaccion para el calculo de fuerzas de particulas de fluido.
+//==============================================================================
+void JSphCpuSingle::Interaction_Forces_Fluid(TpInterStep interstep){
+  tfloat3* dengradcorr=NULL;
+  Timersc->TmStart(TMC_CfForces);
+  //-Interaction of Fluid-Fluid/Bound & Bound-Fluid (forces and DEM).
+  const stinterparmsc parms=StInterparmsc(Np,Npb,NpbOk
+    ,DivData,Dcell_c->cptr()
+    ,Pos_c->cptr(),Velrho_c->cptr(),Idp_c->cptr(),Code_c->cptr(),Press_c->cptr()
+    ,AC_CPTR(BoundModx_c),AC_CPTR(TangenVel_c)  //<vs_m2dbc>
+    ,AC_CPTR(MotionVel_c),AC_CPTR(BoundNor_c)   //<vs_m2dbcNP>
+    ,dengradcorr
+    ,Ar_c->ptr(),Ace_c->ptr(),AC_PTR(Delta_c)
+    ,AC_PTR(NoPenShift_c)                       //<vs_m2dbcNP>
+    ,ShiftingMode,AC_PTR(ShiftPosfs_c)
+    ,AC_PTR(SpsTauRho2_c),AC_PTR(Sps2Strain_c)
+    ,AC_PTR(FSType_c),AC_PTR(ShiftVel_c)        //<vs_advshift>
+    ,AC_CPTR(PsiClean_c),AC_PTR(PsiCleanRhs_c)  //<vs_divclean>
+  );
+  StInterResultc res;
+  res.viscdt=0;
+  JSphCpu::Interaction_Forces_ct(parms,res);
+
+  //<vs_flexstruc_ini>
+  //-Interaction flexible structure-flexible structure. (Keep this part to compute AceMax of structure)
+  if(FlexStruc){
+    Timersc->TmStart(TMC_SuFlexStruc);
+    Interaction_ForcesFlexStruc(FlexStrucDtMax);
+    Timersc->TmStop(TMC_SuFlexStruc);
+  }
+  //<vs_flexstruc_end>
+
+  //-For 2-D simulations zero the 2nd component.
+  if(Simulate2D){
+    tfloat3* acec=Ace_c->ptr();
+    const int ini=int(Npb),fin=int(Np),npf=int(Np-Npb);
+    #ifdef OMP_USE
+      #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTELIGHT)
+    #endif
+    for(int p=ini;p<fin;p++)acec[p].y=0;
+  }
+
+  //-Add Delta-SPH correction to Ar_c[].
+  if(AC_CPTR(Delta_c)){
+    const float* deltac=Delta_c->cptr();
+    float* arc=Ar_c->ptr();
+    const int ini=int(Npb),fin=int(Np),npf=int(Np-Npb);
+    #ifdef OMP_USE
+      #pragma omp parallel for schedule (static) if(npf>OMP_LIMIT_COMPUTELIGHT)
+    #endif
+    for(int p=ini;p<fin;p++)if(deltac[p]!=FLT_MAX)arc[p]+=deltac[p];
+  }
+
+  //-Calculates maximum value of ViscDt.
+  ViscDtMax=res.viscdt;
+
+  //-Calculates maximum value of Ace (periodic particles are ignored).
+  AceMax=ComputeAceMax();
+  //-Calculates maximum value of Divergence cleaning correction. //<vs_divclean>
+  if(DivCleaning)CsPsiCleanMax=PsiComputeMax();                  //<vs_divclean>
+
+  InterNum++;
+  Timersc->TmStop(TMC_CfForces);
+}
+
+//==============================================================================
+/// Perform interactions and updates of particles according to forces 
+/// calculated in the interaction using Verlet.
+///
+/// Realiza interaccion y actualizacion de particulas segun las fuerzas 
+/// calculadas en la interaccion usando Verlet.
+//==============================================================================
+double JSphCpuSingle::ComputeStep_Ver_Stag(){
+  //-Fluid part
+  //----------------------
+  InterStep=INTERSTEP_Verlet;
+  MdbcBoundCorrection(InterStep);        //-mDBC correction
+  PreInteraction_Forces(InterStep);      //-Allocating temporary arrays.
+  Interaction_Forces_Fluid(InterStep);   //-Interaction (fluid only).
+  const double dt=DtVariable(true);      //-Calculate new dt.
+  if(CaseNmoving)CalcMotion(dt);         //-Calculate motion for moving bodies.
+  DemDtForce=dt;                         //-For DEM interaction.
+  if(Shifting)RunShifting(dt);           //-Shifting.
+  ComputeVerlet_Fluid(dt);               //-Update particles using Verlet.
+  //-Syncs updated DBC/mDBC1 boundary density from VelrhoM1_c to Velrho_c before BoundModx_c is freed (matches GPU KerComputeStepVerlet_Stag). //<vs_staggerfsi_ini>
+  {
+    const bool mdbc2x=(SlipModes>=BSLIP_TanVel0);
+    const byte* boundmodx=AC_CPTR(BoundModx_c);
+    tfloat4* velrhoc=Velrho_c->ptr();
+    const tfloat4* velrhom1c=VelrhoM1_c->cptr();
+    const int npb=int(Npb);
+    #ifdef OMP_USE
+      #pragma omp parallel for schedule (static) if(npb>OMP_LIMIT_COMPUTELIGHT)
+    #endif
+    for(int p=0;p<npb;p++){
+      if(!mdbc2x || boundmodx[p]<BCM_MDBC2_T0)velrhoc[p].w=velrhom1c[p].w;
+    }
+  }
+  if(CaseNfloat)RunFloating(dt,false);   //-Control of floating bodies.
+  if(ChronoObjectsFea)RunMotionFea(dt);  //-Updates particles of FEA elements //<vs_chronofea>
+  PosInteraction_Forces();               //-Free memory used for interaction.
+  if(Damping)RunDamping(dt);             //-Applies Damping.
+  if(RelaxZones)RunRelaxZone(dt);        //-Generate waves using RZ.
+
+  //-Calculate the number of sub-iterations and remaining time
+  const double dt_flex=CFLnumber*(FlexStrucDtMax?double(KernelH)/FlexStrucDtMax:dt);
+  const int nloop=int(std::floor(dt/dt_flex));
+  const double dt_last=dt-nloop*dt_flex;
+
+  //-Structure part
+  //----------------------
+  if(CaseNflexstruc && (nloop>0 || dt_last>FLT_MIN)){
+    RunCellDivide(true);        //-Single cell-divide for updated fluid positions before structure sub-stepping.
+    UpdateFlexStrucGeometry();  //-Initial deformation gradient & normal update for flexible structure.
+    Ace_c->Reserve();           //-Hoisted outside substep loop (avoids repeated array alloc/free).
+    Press_c->Reserve();
+    const bool has_last=(dt_last>FLT_MIN);
+    const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
+    const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
+    if(use_mdbc)MdbcBoundCorrection(INTERSTEP_Verlet); //-Hoist mDBC correction once per outer fluid step.
+    //-Precomputes Press_c[0..Np) once (frozen fluid + mDBC-updated boundary density).
+    {
+      float* pressc=Press_c->ptr();
+      const tfloat4* velrhoc=Velrho_c->cptr();
+      const int n=int(Np);
+      #ifdef OMP_USE
+        #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTELIGHT)
+      #endif
+      for(int p=0;p<n;p++)pressc[p]=fsph::ComputePress(velrhoc[p].w,CSP);
+    }
+    for(int i=0;i<total_subs;i++){
+      const double dt_sub=(i<nloop? dt_flex: dt_last);
+      const bool is_last_sub=(i==total_subs-1);
+      Interaction_Forces_Structure_Fast(INTERSTEP_Verlet,is_last_sub,false); //-Structure forces (updates FlexStrucDtMax on last substep only).
+      ComputeStepFlexStrucSemiImplicitEulerFast(dt_sub);                     //-In-place Semi-Implicit Euler update for CaseNflexstruc only.
+      if(!is_last_sub)UpdateFlexStrucGeometry();                             //-Refreshes deformation gradient & normals for next substep.
+    }
+    if(BoundModx_c)BoundModx_c->Free(); //-Releases temporary arrays reserved by MdbcBoundCorrection().
+    if(TangenVel_c)TangenVel_c->Free();
+    if(use_mdbc && MotionVel_c && dt>0.0)CopyMotionVelAce(CaseNflexstruc,dt,FlexStrucRidpc,Velrho_c->cptr(),MotionVel_c->ptr(),MotionAce_c->ptr()); //-Syncs FlexStruc MotionVel so RunMotion zeroes stale outer-step MotionAce.
+    Ace_c->Free();
+    Press_c->Free();
+    if(!FlexStrucStepIsValid(Npb,Code_c->cptr())) //-Single post-loop validity check for flexible structure particles.
+      Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");
+    BoundChanged=true;
+  } 
+  return(dt);
+}
+
+//==============================================================================
+/// Perform interactions and updates of particles according to forces 
+/// calculated in the interaction using Symplectic.
+///
+/// Realiza interaccion y actualizacion de particulas segun las fuerzas 
+/// calculadas en la interaccion usando Symplectic.
+//==============================================================================
+double JSphCpuSingle::ComputeStep_Sym_Stag(){
+  //-Calculate the number of sub-iterations and remaining time
+  const double dt_flex = CFLnumber*(FlexStrucDtMax?double(KernelH)/FlexStrucDtMax:SymplecticDtPre);
+  const double dt=SymplecticDtPre;
+  const int nloop=int(std::floor(dt/dt_flex));
+  const double dt_last=dt-nloop*dt_flex;
+  //-Fluid part
+  //----------------------
+  if(CaseNmoving)CalcMotion(dt);          //-Calculate motion for moving bodies.
+  //-Predictor
+  //-----------
+  InterStep=INTERSTEP_SymPredictor;
+  DemDtForce=dt*0.5f;                     //-For DEM interaction.
+  MdbcBoundCorrection(InterStep);         //-mDBC correction
+  PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
+  PreLoopProcedure(InterStep);            //-Pre-calculation for advanced shifting and other formulations. //<vs_advshift>
+  Interaction_Forces_Fluid(InterStep);    //-Interaction.
+  const double dt_p=DtVariable(false);    //-Calculate dt of predictor step.
+  if(Shifting)RunShifting(dt*.5);         //-Standard shifting.
+  ComputeSymplecticPre_Fluid(dt);         //-Apply Symplectic-Predictor to particles (periodic particles become invalid).
+  if(CaseNfloat)RunFloating(dt*.5,true);  //-Control of floating bodies.
+  PosInteraction_Forces();                //-Free memory used for interaction.
+  //-Corrector
+  //-----------
+  InterStep=INTERSTEP_SymCorrector;
+  DemDtForce=dt;                          //-For DEM interaction.
+  RunCellDivide(true);                    //-Rearrange particles in cells.
+  if(FlexStruc)UpdateFlexStrucGeometry(); //-Update the geometric information for each flexible structure particle. //<vs_flexstruc>
+  MdbcBoundCorrection(InterStep);         //-mDBC correction.
+  PreInteraction_Forces(InterStep);       //-Allocating temporary arrays.
+  PreLoopProcedure(InterStep);            //-Pre-calculation for advanced shifting and other formulations. //<vs_advshift>
+  Interaction_Forces_Fluid(InterStep);    //-Interaction.
+  const double dt_c=DtVariable(true);     //-Calculate dt of corrector step.
+  if(Shifting)RunShifting(dt);            //-Standard shifting.
+  ComputeSymplecticCorr_Fluid(dt);        //-Apply Symplectic-Corrector to particles (periodic particles become invalid).
+  if(CaseNfloat)RunFloating(dt,false);    //-Control of floating bodies.
+  if(ChronoObjectsFea)RunMotionFea(dt);   //-Updates particles of FEA elements //<vs_chronofea>
+  PosInteraction_Forces();                //-Free memory used for interaction.
+  if(Damping)RunDamping(dt);              //-Applies Damping.
+  if(RelaxZones)RunRelaxZone(dt);         //-Generate waves using RZ.
+  SymplecticDtPre=min(dt_p,dt_c);         //-Calculate dt for next ComputeStep.
+
+  //-Structure part
+  //----------------------
+  if(CaseNflexstruc && (nloop>0 || dt_last>FLT_MIN)){
+    RunCellDivide(true);                //-Single cell-divide for updated fluid positions before structure sub-stepping.
+    UpdateFlexStrucGeometry();          //-Initial deformation gradient & normal update for flexible structure.
+    EnsureFsPreBuffers(CaseNflexstruc); //-Ensures compact pre-step buffers sized to CaseNflexstruc only.
+    Ace_c->Reserve();                   //-Hoisted outside substep loop (avoids repeated array alloc/free).
+    Press_c->Reserve();
+    const bool has_last=(dt_last>FLT_MIN);
+    const int total_subs=nloop+(has_last? 1: 0); //-Combines nloop full substeps and optional remainder dt_last.
+    const bool use_mdbc=(TBoundary==BC_MDBC || TBoundary==BC_MIX);
+    if(use_mdbc)MdbcBoundCorrection(INTERSTEP_SymPredictor); //-Hoist mDBC correction once per outer fluid step.
+    //-Precomputes Press_c[0..Np) once (frozen fluid + mDBC-updated boundary density).
+    {
+      float* pressc=Press_c->ptr();
+      const tfloat4* velrhoc=Velrho_c->cptr();
+      const int n=int(Np);
+      #ifdef OMP_USE
+        #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTELIGHT)
+      #endif
+      for(int p=0;p<n;p++)pressc[p]=fsph::ComputePress(velrhoc[p].w,CSP);
+    }
+    for(int i=0;i<total_subs;i++){
+      const double dt_sub=(i<nloop? dt_flex: dt_last);
+      const double dtm_sub=dt_sub*0.5;
+      const bool is_last_sub=(i==total_subs-1);
+      SaveFlexStrucPre(); //-Saves pre-step pos/velrho only for flexible structure particles.
+      //-Predictor
+      Interaction_Forces_Structure_Fast(INTERSTEP_SymPredictor,false,false); //-Structure predictor force evaluation.
+      ComputeStepFlexStrucSymplecticPreFast(dtm_sub);                        //-Symplectic-Predictor for CaseNflexstruc particles only.
+      UpdateFlexStrucGeometry();                                             //-Updates deformation gradient & normals at mid-step for corrector.
+      //-Corrector
+      Interaction_Forces_Structure_Fast(INTERSTEP_SymCorrector,is_last_sub,false); //-Structure corrector forces (updates FlexStrucDtMax on last substep only).
+      ComputeStepFlexStrucSymplecticCorFast(dtm_sub,dt_sub);                       //-Symplectic-Corrector for CaseNflexstruc particles only.
+      if(!is_last_sub)UpdateFlexStrucGeometry();                                   //-Updates geometry after corrector for next substep predictor.
+    }
+    if(BoundModx_c)BoundModx_c->Free(); //-Releases temporary arrays reserved by MdbcBoundCorrection().
+    if(TangenVel_c)TangenVel_c->Free();
+    if(use_mdbc && MotionVel_c && dt>0.0)CopyMotionVelAce(CaseNflexstruc,dt,FlexStrucRidpc,Velrho_c->cptr(),MotionVel_c->ptr(),MotionAce_c->ptr()); //-Syncs FlexStruc MotionVel so RunMotion zeroes stale outer-step MotionAce.
+    Ace_c->Free();
+    Press_c->Free();
+    if(!FlexStrucStepIsValid(Npb,Code_c->cptr())) //-Single post-loop validity check for flexible structure particles.
+      Run_Exceptioon("Issue with FlexStruc particle update step (either naturally moved out of the domain or blew up).");
+    BoundChanged=true;
+  } 
+
+  return(dt);
+}
+#endif //DISABLE_STAGGERFSI
+//<vs_staggerfsi_end>
+

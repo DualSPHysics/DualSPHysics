@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -252,6 +252,13 @@ TpInVelMode JSphInOutVel::ReadXml(const JXml* sxml,TiXmlElement* ele
       TiXmlElement* xmes=xele->FirstChildElement("meshdata");
       jmsh::StMeshVelExtCfg cfg;
       jmsh::JMeshTDatasXml::ReadXmlVelExt(sxml,xmes,cfg);
+      //-Checks support in CPU mode.
+      if(Cpu){
+        if(cfg.initialtime!=0)Run_Exceptioon(
+          "The initialtime option in <meshdata> is not yet supported in CPU mode.");
+        if(cfg.looptbeg!=DBL_MAX || cfg.looptmax!=DBL_MAX)Run_Exceptioon(
+          "The timeloop option in <meshdata> is not yet supported in CPU mode.");
+      }
       //-Creates inlet-mesh object.
       InputMeshVel=new jmsh::JMeshTDatasDsVel(AppInfo.GetFullName(),Cpu);
       InputMeshVel->ConfigVel(dirdatafile+cfg.file,cfg.setpos,cfg.initialtime

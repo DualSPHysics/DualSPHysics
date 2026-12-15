@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -125,19 +125,16 @@ unsigned* JComputeMotionRef::ComputeRidp(unsigned np,const unsigned* idp){
 
 //==============================================================================
 // Find reference points to compute motion.
+// It uses posd[] and boundary particles must be sorted by idp.
 //==============================================================================
-void JComputeMotionRef::ComputeRefPoints(unsigned casenfixed,unsigned casenmoving
-  ,unsigned casenfloat,unsigned np,const unsigned* idp,const tdouble3* posd
-  ,const tfloat3* posf,const unsigned* ridp)
+void JComputeMotionRef::ComputeRefPointsSorted(unsigned casenfixed
+  ,unsigned casenmoving,unsigned casenfloat,unsigned np,const tdouble3* posd)
 {
   if(!CountMkBlock())Run_Exceptioon("No MK data defined.");
-  const bool possimple=(posd==NULL);
-  //-Computes ridp when it is NULL.
   CaseNfixed=casenfixed;
   CaseNmoving=casenmoving;
   CaseNfloat=casenfloat;
   CaseNbound=CaseNfixed+CaseNmoving+CaseNfloat;
-  if(ridp==NULL)ridp=ComputeRidp(np,idp);
 
   //-Busca puntos de referencia para calcular movimiento
   //-----------------------------------------------------
@@ -147,9 +144,8 @@ void JComputeMotionRef::ComputeRefPoints(unsigned casenfixed,unsigned casenmovin
     unsigned pfin=pini+Mks[cmk].np;
     //-Computes domain size of the body.
     tdouble3 posmin=TDouble3(DBL_MAX),posmax=TDouble3(-DBL_MAX);
-    for(unsigned p=pini;p<pfin;p++)if(ridp[p]<UINT_MAX){
-      const unsigned rp=ridp[p];
-      const tdouble3 ps=(possimple? ToTDouble3(posf[rp]): posd[rp]);
+    for(unsigned p=pini;p<pfin;p++){
+      const tdouble3 ps=posd[p];
       if(posmin.x>ps.x)posmin.x=ps.x;
       if(posmin.y>ps.y)posmin.y=ps.y;
       if(posmin.z>ps.z)posmin.z=ps.z;
@@ -165,21 +161,20 @@ void JComputeMotionRef::ComputeRefPoints(unsigned casenfixed,unsigned casenmovin
     for(unsigned clim=0;clim<8;clim++){
       tdouble3 pm;
       switch(clim){
-      case 0: pm=TDouble3(posmin.x,posmin.y,posmin.z); break;
-      case 1: pm=TDouble3(posmax.x,posmin.y,posmin.z); break;
-      case 2: pm=TDouble3(posmax.x,posmax.y,posmin.z); break;
-      case 3: pm=TDouble3(posmin.x,posmax.y,posmin.z); break;
-      case 4: pm=TDouble3(posmin.x,posmin.y,posmax.z); break;
-      case 5: pm=TDouble3(posmax.x,posmin.y,posmax.z); break;
-      case 6: pm=TDouble3(posmax.x,posmax.y,posmax.z); break;
-      case 7: pm=TDouble3(posmin.x,posmax.y,posmax.z); break;
+        case 0: pm=TDouble3(posmin.x,posmin.y,posmin.z); break;
+        case 1: pm=TDouble3(posmax.x,posmin.y,posmin.z); break;
+        case 2: pm=TDouble3(posmax.x,posmax.y,posmin.z); break;
+        case 3: pm=TDouble3(posmin.x,posmax.y,posmin.z); break;
+        case 4: pm=TDouble3(posmin.x,posmin.y,posmax.z); break;
+        case 5: pm=TDouble3(posmax.x,posmin.y,posmax.z); break;
+        case 6: pm=TDouble3(posmax.x,posmax.y,posmax.z); break;
+        case 7: pm=TDouble3(posmin.x,posmax.y,posmax.z); break;
       }
       unsigned id=pini;
       tdouble3 pslim;
       double dis=DBL_MAX;
-      for(unsigned p=pini;p<pfin;p++)if(ridp[p]<UINT_MAX){
-        const unsigned rp=ridp[p];
-        const tdouble3 ps=(possimple? ToTDouble3(posf[rp]): posd[rp]);
+      for(unsigned p=pini;p<pfin;p++){
+        const tdouble3 ps=posd[p];
         double dis2=fgeo::PointsDist(ps,pm);
         if(dis>dis2){ dis=dis2; id=p; pslim=ps; }
       }

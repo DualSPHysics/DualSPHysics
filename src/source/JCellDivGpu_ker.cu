@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -486,7 +486,7 @@ template <unsigned int blockSize> __global__ void KerLimitsCell(unsigned n
 /// En results[] cada bloque graba cxmin,cymin,czmin,cxmax,cymax,czmax codificando
 /// los valores como celdas en 2 unsigned y agrupando por bloque.
 //==============================================================================
-void LimitsCell(unsigned np,unsigned pini,unsigned cellcode,const unsigned* dcell
+void LimitsCell(unsigned np,unsigned pini,TpCellCode cellcode,const unsigned* dcell
   ,const typecode* code,unsigned* aux,tuint3& celmin,tuint3& celmax)
 {
   if(!np){//-Execution is canceled when no particles.
@@ -689,7 +689,20 @@ __global__ void KerSortDataParticles(unsigned n,unsigned pini
     a2[p]=a[oldpos];
   }
 }
-
+//------------------------------------------------------------------------------
+/// Reorders particle data according to sortpart[].
+/// Reordena datos de particulas segun sortpart[].
+//------------------------------------------------------------------------------
+__global__ void KerSortDataParticles(unsigned n,unsigned pini
+  ,const unsigned* sortpart,const byte* a,byte* a2)
+{
+  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Particle number.
+  if(p<n){
+    const unsigned oldpos=(p<pini? p: sortpart[p]);
+    a2[p]=a[oldpos];
+  }
+}
+//<vs_advshift_ini>
 //------------------------------------------------------------------------------
 /// Reorders particle data according to sortpart[].
 /// Reordena datos de particulas segun sortpart[].
@@ -704,7 +717,7 @@ __global__ void KerSortDataParticles(unsigned n,unsigned pini
     b2[p]=b[oldpos];
   }
 }
-
+//<vs_advshift_end>
 
 //==============================================================================
 /// Reorders particle data according to sortpart.
@@ -816,13 +829,26 @@ void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart
 /// Reordena datos de particulas segun sortpart.
 //==============================================================================
 void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart
+  ,const byte* a,byte* a2)
+{
+  if(np){
+    dim3 sgrid=GetSimpleGridSize(np,DIVBSIZE);
+    KerSortDataParticles <<<sgrid,DIVBSIZE>>>(np,pini,sortpart,a,a2);
+  }
+}
+//<vs_advshift_ini>
+//==============================================================================
+/// Reorders particle data according to sortpart.
+/// Reordena datos de particulas segun sortpart.
+//==============================================================================
+void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart
   ,const unsigned* a,const float4* b,unsigned* a2,float4* b2)
 {
   if(np){
     dim3 sgrid=GetSimpleGridSize(np,DIVBSIZE);
     KerSortDataParticles <<<sgrid,DIVBSIZE>>>(np,pini,sortpart,a,b,a2,b2);
   }
-}
+}//<vs_advshift_end>
 
 //------------------------------------------------------------------------------
 /// Reorders PeriParent references.
@@ -835,6 +861,7 @@ __global__ void KerReSortData(unsigned n,const unsigned* sortpart
     rsortpart[sortpart[p]]=p;
   }
 }
+
 //------------------------------------------------------------------------------
 /// Reorders PeriParent references.
 //------------------------------------------------------------------------------
@@ -996,7 +1023,7 @@ unsigned ReduUintSum(unsigned nblocks,unsigned* aux){
 //<vs_flexstruc_ini>
 //==============================================================================
 /// Sorts the indices of the flexible structure particles.
-/// Ordena los índices de las partículas de estructura flexible.
+/// Ordena los indices de las particulas de estructura flexible.
 //==============================================================================
 void SortIndices(unsigned* sortpart,unsigned* sortidx,unsigned np,bool stable){
   thrust::device_ptr<unsigned> dev_sortidx(sortidx);
@@ -1006,7 +1033,7 @@ void SortIndices(unsigned* sortpart,unsigned* sortidx,unsigned np,bool stable){
 
 //==============================================================================
 /// Updates the indices of the flexible structure particles.
-/// Actualiza los índices de las partículas de estructura flexible..
+/// Actualiza los indices de las particulas de estructura flexible..
 //==============================================================================
 __global__ void KerUpdateIndices(unsigned n,const unsigned* sortidx,unsigned* idx)
 {
@@ -1016,7 +1043,7 @@ __global__ void KerUpdateIndices(unsigned n,const unsigned* sortidx,unsigned* id
 
 //==============================================================================
 /// Updates the indices of the flexible structure particles.
-/// Actualiza los índices de las partículas de estructura flexible..
+/// Actualiza los indices de las particulas de estructura flexible..
 //==============================================================================
 void UpdateIndices(unsigned n,const unsigned* sortidx,unsigned* idx){
   if(n){

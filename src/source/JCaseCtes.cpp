@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -59,8 +59,6 @@ JCaseCtes::JCaseCtes(){
 void JCaseCtes::Reset(){
   SetData2D(false);
   Data2DDefined=false;
-  SetLatticeBound(true);
-  SetLatticeFluid(true);
   Gravity=TDouble3(0);
   CFLnumber=0; 
   HSwlAuto=true; HSwl=0;
@@ -80,8 +78,6 @@ void JCaseCtes::Reset(){
 //==============================================================================
 void JCaseCtes::LoadDefault(){
   Reset();
-  SetLatticeBound(true);
-  SetLatticeFluid(true);
   SetGravity(TDouble3(0,0,-9.81));
   SetCFLnumber(0.2);
   SetHSwlAuto(true);  SetHSwl(0);
@@ -116,9 +112,6 @@ void JCaseCtes::ReadXmlElementAuto(JXml* sxml,TiXmlElement* node,bool optional
 /// Reads constants for definition of the case of xml node.
 //==============================================================================
 void JCaseCtes::ReadXmlDef(JXml* sxml,TiXmlElement* node){
-  TiXmlElement* lattice=sxml->GetFirstElement(node,"lattice",true);
-  SetLatticeBound(lattice? sxml->GetAttributeInt(lattice,"bound")==1: true);
-  SetLatticeFluid(lattice? sxml->GetAttributeInt(lattice,"fluid")==1: true);
   SetGravity(sxml->ReadElementDouble3(node,"gravity"));
   SetCFLnumber(sxml->ReadElementDouble(node,"cflnumber","value"));
   ReadXmlElementAuto(sxml,node,false,"hswl",HSwl,HSwlAuto);
@@ -175,13 +168,6 @@ void JCaseCtes::WriteXmlElementComment(TiXmlElement* ele,std::string comment
 /// Writes constants for definition of the case of xml node.
 //==============================================================================
 void JCaseCtes::WriteXmlDef(JXml* sxml,TiXmlElement* node,bool svtemplate)const{
-  if(svtemplate || !GetLatticeBound() || !GetLatticeFluid()){
-    TiXmlElement lattice("lattice");
-    JXml::AddAttribute(&lattice,"bound",GetLatticeBound());
-    JXml::AddAttribute(&lattice,"fluid",GetLatticeFluid());
-    WriteXmlElementComment(&lattice,"Type of lattice to create the initial particles (default=1)");
-    node->InsertEndChild(lattice);
-  }
   WriteXmlElementComment(JXml::AddElementDouble3(node,"gravity",GetGravity()),"Gravitational acceleration","m/s^2");
   WriteXmlElementComment(JXml::AddElementAttrib(node,"rhop0","value",GetRhop0()),"Reference density of the fluid","kg/m^3");
   WriteXmlElementComment(JXml::AddElementAttrib(node,"rhopgradient","value",GetRhopGradient()),fun::PrintStr("Initial density gradient 1:Rhop0, 2:Water column, 3:Max. water height (default=%d)",RhopGradientDef));

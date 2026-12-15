@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics (19-03-2020) *** -->
+<!-- *** DualSPHysics v6.0 *** -->
 <!-- *** class: JMLPistons *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -12,20 +12,6 @@
 			<incz value="0" comment="Z offset (def=0)" />
 			<timedataini value="0" comment="Time offset (def=0)" />
 			<smooth value="5" comment="Smooth motion level (def=0)" />
-			<!-- No available for now.
-			<filezsurf value="AwaReg1L_zsurf.csv" comment="File name with Z surface (necessary for AWAS)" />
-			<awas_zsurf>
-				<startawas value="0.5" comment="Time to start AWAS correction (def=ramp*waveperiod)" />
-				<swl value="0" comment="Still water level (free-surface water)" />
-				<_gaugex value="0.05" comment="Position in X from piston to measure free-surface water (def=5*Dp)" />
-				<gaugey value="1" comment="Position in Y to measure free-surface water" />
-				<gaugezmin value="-0.26" comment="Minimum position in Z to measure free-surface water, it must be in water (def=domain limits)" />
-				<gaugezmax value="0.5" comment="Maximum position in Z to measure free-surface water (def=domain limits)" />
-				<gaugedp value="0.25" comment="Resolution to measure free-surface water, it uses Dp*gaugedp (def=0.1)" />
-				<_coefmasslimit value="0.4" comment="Coefficient to calculate mass of free-surface (def=0.5 on 3D and 0.4 on 2D)" />
-				<savedata value="1" comment="Saves CSV with information (def=0)" />
-			</awas_zsurf>
-			-->
 		</piston1d>
 	</mlayerpistons>
 </special>

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -23,6 +23,7 @@
 
 #include "JCfgRunBase.h"
 #include "DualSphDef.h"
+#include <vector>
 
 //##############################################################################
 //# JSphCfgRun
@@ -43,35 +44,47 @@ public:
   int SvPosDouble;  ///<Saves particle position using double precision (default=0)
   std::string SvExtraParts;   ///<Part interval (or list) for saving extra data for restart option (default=empty=disabled)
 
+  std::vector<std::string> Warnings; ///<List of collected warnings.
+
   int OmpThreads;
 
   TpCellMode CellMode;  ///<Cell division mode.
   bool CellDomFixed;    ///<The Cell domain is fixed according maximum domain size (default=false).
-  int TBoundary;        ///<Boundary method: -1:None, 1:DBC (by default), 2:mDBC (SlipMode: 1:DBC vel=0)
-  int SlipMode;         ///<Slip mode for mDBC: -1:None, 1:DBC vel=0, 2:No-slip, 3:Free slip (default=1).
-  bool NoPenetration;   ///<No Penetration for mDBC2.
+  int TBoundary;        ///<Boundary method: -1:None, 1:DBC (by default), 2:mDBC (SlipMode: 1:DBC vel=0), 3:MixBC.
+  int SlipMode;         ///<Slip mode for mDBC 0:None, 1:Old-mDBC DBC vel=0, 2:TanVel=0, 3:No-slip, 4:Free slip (default=1).
+  bool MdbcNoPen;       ///<No Penetration mode for mDBC2.
 
   TpStep TStep;
   int VerletSteps;
   TpKernel TKernel;
-  TpVisco TVisco;         ///<Viscosity type: Artificial,Laminar...
+  TpVisco TVisco;         ///<Viscosity type: only Artificial, Laminar or NONE.
   float Visco;            ///<Viscosity value.
   float ViscoBoundFactor; ///<For boundary interaction use Visco*ViscoBoundFactor.
+  std::string TTrb;       ///<Turbulence model: SPS, NO, empty=undefined.
 
   double TimeMax;         ///<Total time to simulate [s].
   double TimePart;        ///<Time of output data [s].
   double TimePartExtra;   ///<Time for extra output data on motion and floating information (-1:Disabled) [s].
 
   double CFLnumber;       ///<Coefficient to multiply dt.
-  int TDensity;           ///<Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=0)
+  int TDensity;           ///<Density Diffusion Term 0:None, 3:Fourtakas(full) (default=0)
   float DDTValue;         ///<Value used with Density Diffusion Term (default=0.1)
   double DDTValueTRamp;   ///<Total time of initial ramp for DDT value (default=0)  //<vs_ddramp>
   double DDTValueTMax;    ///<Time of maximum DDT value (default=0)                 //<vs_ddramp>
   double DDTValueMax;     ///<Maximum DDT value for initial ramp (default=0)        //<vs_ddramp>
+  float DivCleanKp;       ///<Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0). //<vs_divclean>
+
   int Shifting;           ///<Shifting mode -1:no defined, 0:none, 1:nobound, 2:nofixed, 3:full
-  bool ShiftAdvALE;       ///<Arbitrarian Eulerian-Lagrangian for Advanced shifting. //<vs_advshift>
-  bool ShiftAdvNCP;       ///<Non conservative pressure for Advanced shifting.       //<vs_advshift>
-  bool Sv_Binx,Sv_Info,Sv_Csv,Sv_Vtk;
+  float ShiSkCoef;        ///<Coefficient for Skillen shifting computation (default=-2).
+  float ShiSkTFS;         ///<Threshold to detect free surface (default=0).
+  float ShiAdvCoef;       ///<Coefficient for advanced shifting computation (default=-0.01).         //<vs_advshift>
+  bool  ShiAdvALE;        ///<Arbitrarian Eulerian-Lagrangian for advanced shifting (default=false). //<vs_advshift>
+  bool  ShiAdvNCP;        ///<Non conservative pressure for advanced shifting (default=false).       //<vs_advshift>
+
+  bool Sv_Binx;
+  bool Sv_Info;
+  bool Sv_Csv;
+  bool Sv_Vtk;
   bool SvNormals; ///<Saves normals VTK each PART (default=0).
   bool SvRes;
   bool SvTimers;
@@ -79,11 +92,9 @@ public:
   std::string CaseName;
   std::string RunName;
   std::string DirOut;
-  std::string DirDataOut;
   std::string PartBeginDir;
   unsigned PartBegin,PartBeginFirst;
-  bool RestartChrono;             ///<Allows restart with Chrono active (default=0).
-  float FtPause;
+  float FtPause;                  ///<Time to start floating bodies movement (default=0).
   bool RhopOutModif;              ///<Indicates whether \ref RhopOutMin or RhopOutMax is changed.
   float RhopOutMin,RhopOutMax;    ///<Limits for \ref RhopOut density correction.
 

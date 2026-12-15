@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -275,6 +275,48 @@ void JArraysGpuList::SwapPtr(JArrayGpu* ar1,JArrayGpu* ar2){
   ar2->AssignReserve(ptr1,ptrid1);
   if(ptrid1<Count)PointersAr[ptrid1]=ar2;
 }
+//<vs_staggerfsi_ini>
+//==============================================================================
+/// Swap particle data in a specified range between two arrays.
+//==============================================================================
+void JArraysGpuList::SwapPtrPart(JArrayGpu* ar1, JArrayGpu* ar2, 
+                                  unsigned start, unsigned end) {
+  // Get element size
+  size_t elemSize = ValueSize;
+  
+  // Calculate offset and size for the specified range
+  size_t offsetBytes = start * elemSize;           // Bytes offset to start position
+  size_t rangeSizeBytes = (end - start) * elemSize; // Bytes for the range
+  
+  // Get pointers
+  char* ptr1 = (char*)ar1->Ptr;
+  char* ptr2 = (char*)ar2->Ptr;
+  // Swap only the specified range of particle data
+  if (ptr1 && ptr2 && rangeSizeBytes > 0) {
+      // Allocate temporary buffer on GPU
+      void* temp = NULL;
+      cudaMalloc(&temp, rangeSizeBytes);
+
+      // Check for allocation error
+      if (temp == NULL) {
+          Run_Exceptioon("Failed to allocate temporary GPU memory for swap.");
+      }
+
+      // Three-way copy to perform swap using cudaMemcpy
+      cudaMemcpy(temp, ptr1 + offsetBytes, rangeSizeBytes, cudaMemcpyDeviceToDevice);           // temp = ar1[start:end]
+      cudaMemcpy(ptr1 + offsetBytes, ptr2 + offsetBytes, rangeSizeBytes, cudaMemcpyDeviceToDevice); // ar1[start:end] = ar2[start:end]
+      cudaMemcpy(ptr2 + offsetBytes, temp, rangeSizeBytes, cudaMemcpyDeviceToDevice);           // ar2[start:end] = temp
+
+      // Free temporary buffer
+      cudaFree(temp);
+
+      // Optional: Check for CUDA errors
+      cudaError_t err = cudaGetLastError();
+      if (err != cudaSuccess) {
+          Run_Exceptioon("CUDA error during SwapPtrPart.");
+      }
+  }
+}//<vs_staggerfsi_end>
 
 //==============================================================================
 /// Saves current GPU data on CPU memory buffers and free GPU memory.
@@ -533,6 +575,22 @@ void JArrayGpu::PSwapPtr(JArrayGpu* ar){
     ArraysList->SwapPtr(this,ar);
   }
 }
+//<vs_staggerfsi_ini>
+//==============================================================================
+/// Swap Ptr data for a range of particles (from start to end)
+//==============================================================================
+void JArrayGpu::PSwapPtrPart(JArrayGpu* ar,unsigned start,unsigned end){
+  if(this!=ar){
+    if(ar==NULL)Run_Exceptioon("Invalid array for swap.");
+    if(ArraysList!=ar->ArraysList)
+      Run_Exceptioon(fun::PrintStr("Swap between Array_%uB \'%s\' and Array_%uB \'%s\' is invalid because they belong to different array lists."
+        ,ArraysList->ValueSize,Name.c_str(),ar->ArraysList->ValueSize,ar->Name.c_str()));
+    if(DataCpu)DataFree();
+    if(ar->DataCpu)ar->DataFree();
+    ArraysList->SwapPtrPart(this,ar,start,end);
+  }
+}
+//<vs_staggerfsi_end>
 //==============================================================================
 /// Run cudaMemset with Ptr using offset.
 //==============================================================================

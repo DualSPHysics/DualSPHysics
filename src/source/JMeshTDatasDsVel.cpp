@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -103,6 +103,13 @@ void JMeshTDatasDsVel::ConfigVel(std::string file,tdouble3 setpos
   InitialTime=initialtime;
   LoopTbeginRq=looptbegin;
   LoopTmaxRq=looptmax;
+  //-Checks support in CPU mode.
+  if(Cpu){
+    if(InitialTime!=0)Run_Exceptioon(
+      "The initialtime option in <meshdata> is not yet supported in CPU mode.");
+    if(LoopTbeginRq!=DBL_MAX || LoopTmaxRq!=DBL_MAX)Run_Exceptioon(
+      "The timeloop option in <meshdata> is not yet supported in CPU mode.");
+  }
   SetPos=setpos;
   IntpConfigFreePos();
 #ifdef _WITHGPU
@@ -496,6 +503,47 @@ void JMeshTDatasDsVel::InterpolateInOutVelGpu(double t,unsigned izone
         ,np,plistg,codeg,posxyg,poszg,velrhopg);
     }break;
     default: Run_Exceptioon("Interpolation mode is invalid.");
+  }
+}
+#endif
+
+#ifdef _WITHGPU
+//==============================================================================
+/// Interpolate velocity in time and position of selected partiles in a list.
+//==============================================================================
+void JMeshTDatasDsVel::InterpolateRzVelGpu(double t,byte zoneid,unsigned np
+  ,unsigned pini,const byte* rzid,const float* rzfactor,const double2* posxyg
+  ,const double* poszg,float4* velrhopg)
+{
+  t+=InitialTime;
+  //printf("t:%f  InitialTime:%f\n",t,InitialTime);
+  if(InConfigured!=IntpVar || (FrType!=TypeFloat && FrType!=TypeFloat3))Run_Exceptioon("Free interplation configuration is missing or data type does not match.");
+  const bool flt1=(FrType==TypeFloat);
+  //-Select previous and following times with data.
+  if(FrTimeStep!=t)IntpComputeTimeGpu(t);
+  //-Interpolate in positions.
+  const byte iz=zoneid;
+  const float*  data1=(flt1? Vel1DataTg: NULL);
+  const float3* data3=(flt1? NULL: Vel3DataTg);
+  switch(FrMode){
+    case 0:{
+      curelaxzone::RzMeshIntpVelFr0(iz,VelDir,data1,data3
+        ,np,pini,rzid,rzfactor,velrhopg);
+    }break;
+    case 1:{
+      curelaxzone::RzMeshIntpVelFr1(iz,VelDir,data1,data3
+        ,FrPla1,FrCmax1,np,pini,rzid,rzfactor,posxyg,poszg,velrhopg);
+    }break;
+    case 2:{
+      curelaxzone::RzMeshIntpVelFr2(iz,VelDir,data1,data3,FrNum1
+        ,FrPla1,FrCmax1,FrPla2,FrCmax2,np,pini,rzid,rzfactor,posxyg,poszg,velrhopg);
+    }break;
+    case 3:{
+      curelaxzone::RzMeshIntpVelFr3(iz,VelDir,data1,data3,Npt1,Npt12
+        ,FrPla1,FrCmax1,FrPla2,FrCmax2,FrPla3,FrCmax3
+        ,np,pini,rzid,rzfactor,posxyg,poszg,velrhopg);
+    }break;
+    default: Run_Exceptioon("RZ interpolation mode is invalid.");
   }
 }
 #endif

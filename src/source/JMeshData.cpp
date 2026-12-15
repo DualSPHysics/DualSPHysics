@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -97,10 +97,14 @@ void JMeshData::AddVarList(std::string varlist){
   for(unsigned c=0;c<n;c++){
     const string name=names[c];
     const string namelow=fun::StrLower(names[c]);
-    if(Arrays->ExistsName(name) || Arrays->ExistsName(namelow))Run_Exceptioon(fun::PrintStr("The array \'%s\' already exists.",name.c_str()));
+    if(Arrays->ExistsName(name) || Arrays->ExistsName(namelow))
+      Run_Exceptioon(fun::PrintStr("The array \'%s\' already exists.",name.c_str()));
+    //-Creates requested arrays.
          if(namelow=="vel"   )Arrays->CreateArrayFloat3(name,Npt,cleardata);
     else if(namelow=="veldir")Arrays->CreateArrayFloat (name,Npt,cleardata);
-    else if(namelow=="rhop"  )Arrays->CreateArrayFloat (name,Npt,cleardata);
+    else if(namelow=="rhop" || namelow=="press"){
+      if(!Arrays->ExistsName("Rhop"))Arrays->CreateArrayFloat("Rhop",Npt,cleardata);
+    } 
     else if(namelow=="zsurf" ){
       Arrays->GetArray(Arrays->CreateArrayFloat(name,Npt12,cleardata)).tag=TAGDATA12;
     }  

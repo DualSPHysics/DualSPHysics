@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -50,8 +50,8 @@ float GetKernelFactor(TpKernel tkernel){
 std::string GetKernelName(TpKernel tkernel){
   string tx;
   switch(tkernel){
-    case KERNEL_Cubic:      tx=GetKernelCubic_Name();       break;
     case KERNEL_Wendland:   tx=GetKernelWendland_Name();    break;
+    case KERNEL_WendlandC6: tx=GetKernelWendlandC6_Name();  break;
     default: Run_ExceptioonFun("Kernel unknown.");
   }
   return(tx);
@@ -63,25 +63,19 @@ std::string GetKernelName(TpKernel tkernel){
 void GetKernelConfig(const StCteSph& CSP,std::vector<std::string>& lines){
   lines.push_back(fun::VarStr("Kernel",GetKernelName(CSP.tkernel)));
   switch(CSP.tkernel){
-    case KERNEL_Cubic:{
-      const StKCubicCte& kc=CSP.kcubic;
-      lines.push_back(fun::VarStr("  Cubic.a1" ,kc.a1));
-      lines.push_back(fun::VarStr("  Cubic.aa" ,kc.aa));
-      lines.push_back(fun::VarStr("  Cubic.a24",kc.a24));
-      lines.push_back(fun::VarStr("  Cubic.c1" ,kc.c1));
-      lines.push_back(fun::VarStr("  Cubic.c2" ,kc.c2));
-      lines.push_back(fun::VarStr("  Cubic.d1" ,kc.d1));
-      lines.push_back(fun::VarStr("  Cubic.od_wdeltap",kc.od_wdeltap));
-    }break;
     case KERNEL_Wendland:{
       const StKWendlandCte& kc=CSP.kwend;
       lines.push_back(fun::VarStr("  Wendland.awen" ,kc.awen));
       lines.push_back(fun::VarStr("  Wendland.bwenh",kc.bwenh));
     }break;
+    case KERNEL_WendlandC6:{
+      const StKWendlandC6Cte& kc=CSP.kwendc6;
+      lines.push_back(fun::VarStr("  WendlandC6.awen" ,kc.awen));
+      lines.push_back(fun::VarStr("  WendlandC6.bwenh",kc.bwenh));
+    }break;
     default: Run_ExceptioonFun("Kernel unknown.");
   }
 }
-
 
 
 }

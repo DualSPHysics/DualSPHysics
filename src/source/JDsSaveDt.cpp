@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -31,6 +31,67 @@
 
 using namespace std;
 
+
+//##############################################################################
+//# JDsSaveDtVar
+//##############################################################################
+//==============================================================================
+/// Constructor.
+//==============================================================================
+JDsSaveDtVar::JDsSaveDtVar(){
+  ClassName="JDsSaveDtVar";
+  Values=new StValue[SizeValues];
+  Reset();
+}
+
+//==============================================================================
+/// Destructor.
+//==============================================================================
+JDsSaveDtVar::~JDsSaveDtVar(){
+  DestructorActive=true;
+  Reset();
+  delete[] Values; Values=NULL;
+}
+
+//==============================================================================
+/// Initialisation of variables.
+//==============================================================================
+void JDsSaveDtVar::Reset(){
+  memset(&ValueNull,0,sizeof(StValue));
+  Count=0;
+  LastValue=ValueNull;
+}
+
+//==============================================================================
+/// Saves indicated info for dt. If it matches with timestep.
+/// Guarda info del dt inicado. Si coincide timestep lo sobre.
+//==============================================================================
+void JDsSaveDtVar::AddValueData(const double& timestep,const double& v){
+  if(!LastValue.num){
+    LastValue.tini=timestep;
+    LastValue.vmean=LastValue.vmin=LastValue.vmax=v;
+    LastValue.num=1;
+  }
+  else{
+    if(LastValue.vmin>v)LastValue.vmin=v;
+    if(LastValue.vmax<v)LastValue.vmax=v;
+    LastValue.vmean=(LastValue.vmean*LastValue.num+v)/(LastValue.num+1);
+    LastValue.num++;
+  }
+}
+
+//==============================================================================
+/// Saves buffer info.
+/// Guarda info en buffer.
+//==============================================================================
+void JDsSaveDtVar::AddLastValue(){
+  Values[Count]=LastValue;
+  LastValue=ValueNull;
+  Count++;
+}
+
+
+
 //##############################################################################
 //# JDsSaveDt
 //##############################################################################
@@ -39,6 +100,15 @@ using namespace std;
 //==============================================================================
 JDsSaveDt::JDsSaveDt():Log(AppInfo.LogPtr()){
   ClassName="JDsSaveDt";
+  //-Values to save.
+  DtFinal=NULL;
+  Dt_Ace=NULL;
+  Dt_Vel=NULL;
+  AceMax=NULL;
+  VelMax=NULL;
+  ViscDtMax=NULL;
+  Dt_Dclean=NULL;
+  Dt_Flexst=NULL;
   Reset();
 }
 
@@ -55,14 +125,21 @@ JDsSaveDt::~JDsSaveDt(){
 //==============================================================================
 void JDsSaveDt::Reset(){
   TimeStart=TimeFinish=TimeInterval=0;
-  FullInfo=AllDt=false;
-  Count=0;
+  FullInfo=false;
+  AllDt=false;
+
+  delete DtFinal;   DtFinal=NULL;
+  delete Dt_Ace;    Dt_Ace=NULL;
+  delete Dt_Vel;    Dt_Vel=NULL;
+  delete AceMax;    AceMax=NULL;
+  delete VelMax;    VelMax=NULL;
+  delete ViscDtMax; ViscDtMax=NULL;
+  delete Dt_Dclean; Dt_Dclean=NULL;
+  delete Dt_Flexst; Dt_Flexst=NULL;
+  Values.clear();
+
+  SizeValuesSave=0;
   LastInterval=0;
-  memset(&ValueNull,0,sizeof(StValue));
-  LastDtf=LastDt1=LastDt2=ValueNull;
-  LastDt3=ValueNull;                              //<vs_flexstruc>
-  LastAceMax=LastViscDtMax=LastVelMax=ValueNull;
-  LastFlexStrucDtMax=ValueNull;                   //<vs_flexstruc>
   CountAllDts=0;
 }
 
@@ -76,9 +153,8 @@ void JDsSaveDt::Config(const JXml* sxml,const std::string& place,double timemax
   LoadXml(sxml,place);
   if(TimeFinish<=0)TimeFinish=DBL_MAX;
   if(TimeInterval<0)TimeInterval=timeout;
-  SizeValuesSave=max(1u,min(GetSizeValues(),unsigned(timeout/TimeInterval)));
+  SizeValuesSave=max(1u,min(JDsSaveDtVar::SizeValues,unsigned(timeout/TimeInterval)));
 }
-
 
 //==============================================================================
 /// Loads initial conditions of XML object.
@@ -126,37 +202,43 @@ void JDsSaveDt::SaveFileValues(){
   if(firstsv){
     scsv.SetHead();
     scsv << "Time [s];Values";
-    scsv << "Dtf_mean [s];Dtf_min [s];Dtf_max [s]";
-    scsv << "Dt1_mean [s];Dt1_min [s];Dt1_max [s]";
-    scsv << "Dt2_mean [s];Dt2_min [s];Dt2_max [s]";
-    scsv << "Dt3_mean [s];Dt3_min [s];Dt3_max [s]";                         //<vs_flexstruc>
+    scsv << "Dt_mean [s];Dt_min [s];Dt_max [s]";
+    scsv << "DtAce_mean [s];DtAce_min [s];DtAce_max [s]";
+    scsv << "DtVel_mean [s];DtVel_min [s];DtVel_max [s]";
+    if(Dt_Dclean)scsv << "DtDclean_mean [s];DtDclean_min [s];DtDclean_max [s]";
+    if(Dt_Flexst)scsv << "DtFlexst_mean [s];DtFlexst_min [s];DtFlexst_max [s]";
     if(FullInfo){
       scsv << "AceMax_mean [m/s^2];AceMax_min [m/s^2];AceMax_max [m/s^2]";
-      scsv << "ViscDtMax_mean;ViscDtMax_min;ViscDtMax_max";
-      scsv << "FlexStrucDtMax_mean;FlexStrucDtMax_min;FlexStrucDtMax_max";  //<vs_flexstruc>
       scsv << "VelMax_mean [m/s];VelMax_min [m/s];VelMax_max [m/s]";
+      scsv << "ViscDtMax_mean;ViscDtMax_min;ViscDtMax_max";
     }
     scsv << jcsv::Endl();
   }
   //-Saves data.
   scsv.SetData();
   scsv << jcsv::Fmt(jcsv::TpDouble1,"%20.12E");
-  for(unsigned c=0;c<Count;c++){
-    StValue v;
-    v=DtFinal[c];    scsv << v.tini << v.num << v.vmean << v.vmin << v.vmax;
-    v=Dt1[c];        scsv << v.vmean << v.vmin << v.vmax;
-    v=Dt2[c];        scsv << v.vmean << v.vmin << v.vmax;
-    v=Dt3[c];        scsv << v.vmean << v.vmin << v.vmax;         //<vs_flexstruc>
+  const unsigned count=(DtFinal? DtFinal->GetCount(): 0);
+  for(unsigned c=0;c<count;c++){
+    JDsSaveDtVar::StValue v;
+    v=DtFinal->GetValues()[c];  scsv << v.tini << v.num << v.vmean << v.vmin << v.vmax;
+    v=Dt_Ace ->GetValues()[c];  scsv << v.vmean << v.vmin << v.vmax;
+    v=Dt_Vel ->GetValues()[c];  scsv << v.vmean << v.vmin << v.vmax;
+    if(Dt_Dclean){
+      v=Dt_Dclean->GetValues()[c];  scsv << v.vmean << v.vmin << v.vmax;
+    }
+    if(Dt_Flexst){
+      v=Dt_Flexst->GetValues()[c];  scsv << v.vmean << v.vmin << v.vmax;
+    }
     if(FullInfo){
-      v=AceMax[c];     scsv << v.vmean << v.vmin << v.vmax;
-      v=ViscDtMax[c];  scsv << v.vmean << v.vmin << v.vmax;
-      v=VelMax[c];     scsv << v.vmean << v.vmin << v.vmax;
-      v=FlexStrucDtMax[c];  scsv << v.vmean << v.vmin << v.vmax;  //<vs_flexstruc>
+      v=AceMax   ->GetValues()[c];  scsv << v.vmean << v.vmin << v.vmax;
+      v=VelMax   ->GetValues()[c];  scsv << v.vmean << v.vmin << v.vmax;
+      v=ViscDtMax->GetValues()[c];  scsv << v.vmean << v.vmin << v.vmax;
     }
     scsv << jcsv::Endl();
   }
   scsv.SaveData();
-  Count=0;
+  const unsigned nv=unsigned(Values.size());
+  for(unsigned c=0;c<nv;c++)Values[c]->ResetCount();
 }
 
 //==============================================================================
@@ -164,8 +246,8 @@ void JDsSaveDt::SaveFileValues(){
 /// Graba valores de buffer.
 //==============================================================================
 void JDsSaveDt::SaveFileValuesEnd(){
-  if(LastDtf.num)AddLastValues();
-  if(Count)SaveFileValues();
+  if(DtFinal && DtFinal->GetLastValue().num)AddLastValues();
+  if(DtFinal && DtFinal->GetCount())SaveFileValues();
 }
 
 //==============================================================================
@@ -182,7 +264,7 @@ void JDsSaveDt::SaveFileAllDts(){
   //-Saves head.
   if(firstsv){
     scsv.SetHead();
-    scsv << "Time [s];Dtf [s]" << jcsv::Endl();
+    scsv << "Time [s];Dt [s]" << jcsv::Endl();
   }
   //-Saves data.
   scsv.SetData();
@@ -192,79 +274,60 @@ void JDsSaveDt::SaveFileAllDts(){
 }
 
 //==============================================================================
-/// Saves indicated info for dt. If it matches with timestep.
-/// Guarda info del dt inicado. Si coincide timestep lo sobre.
-//==============================================================================
-void JDsSaveDt::AddValueData(double timestep,double dt,StValue& value){
-  if(!value.num){
-    value.tini=timestep;
-    value.vmean=value.vmin=value.vmax=dt;
-    value.num=1;
-  }
-  else{
-    if(value.vmin>dt)value.vmin=dt;
-    if(value.vmax<dt)value.vmax=dt;
-    value.vmean=(value.vmean*value.num+dt)/(value.num+1);
-    value.num++;
-  }
-}
-
-//==============================================================================
 /// Saves buffer info.
 /// Guarda info en buffer.
 //==============================================================================
 void JDsSaveDt::AddLastValues(){
-  if(Count>=GetSizeValues())SaveFileValues();
-  DtFinal[Count]=LastDtf;
-  Dt1[Count]=LastDt1;
-  Dt2[Count]=LastDt2;
-  Dt3[Count]=LastDt3; //<vs_flexstruc>
-  LastDtf=LastDt1=LastDt2=ValueNull;
-  LastDt3=ValueNull;  //<vs_flexstruc>
-  if(FullInfo){
-    AceMax[Count]=LastAceMax;
-    ViscDtMax[Count]=LastViscDtMax;
-    FlexStrucDtMax[Count]=LastFlexStrucDtMax; //<vs_flexstruc>
-    VelMax[Count]=LastVelMax;
-    LastAceMax=LastViscDtMax=LastVelMax=ValueNull;
-    LastFlexStrucDtMax=ValueNull; //<vs_flexstruc>
-  }
-  Count++;
+  if(DtFinal->GetCount()>=JDsSaveDtVar::SizeValues)SaveFileValues();
+  const unsigned nv=unsigned(Values.size());
+  for(unsigned c=0;c<nv;c++)Values[c]->AddLastValue();
 }
 
 //==============================================================================
 /// Saves indicated info for dt. If it matches with timestep.
 /// Guarda info del dt inicado. Si coincide timestep lo sobre
 //==============================================================================
-void JDsSaveDt::AddValues(double timestep,double dtfinal,double dt1,double dt2
-  ,double dt3,double acemax,double viscdtmax,double flexstrucdtmax,double velmax)
+void JDsSaveDt::AddValues(double timestep,double dtfinal,const StVars& vars)
 {
   if(TimeStart<=timestep && timestep<=TimeFinish){
+    //-Creates objects for values (only first time).
+    if(Values.empty()){
+      Values.push_back(DtFinal=new JDsSaveDtVar());
+      Values.push_back(Dt_Ace =new JDsSaveDtVar());
+      Values.push_back(Dt_Vel =new JDsSaveDtVar());
+      if(FullInfo){
+        Values.push_back(AceMax=new JDsSaveDtVar());
+        Values.push_back(VelMax=new JDsSaveDtVar());
+        Values.push_back(ViscDtMax=new JDsSaveDtVar());
+      }
+      if(vars.dt_dclean>=0)Values.push_back(Dt_Dclean=new JDsSaveDtVar()); //<vs_divclean>
+      if(vars.dt_flexst>=0)Values.push_back(Dt_Flexst=new JDsSaveDtVar()); //<vs_flexstrucc>
+    }
+    //-Stores new values.
     const unsigned interval=unsigned((timestep-TimeStart)/TimeInterval);
-    if(LastInterval!=interval && LastDtf.num){
+    if(LastInterval!=interval && DtFinal->GetLastValue().num){
       AddLastValues();
-      if(Count>=SizeValuesSave)SaveFileValues();
+      if(DtFinal->GetCount()>=SizeValuesSave)SaveFileValues();
     }
     LastInterval=interval;
-    AddValueData(timestep,dtfinal,LastDtf);
-    AddValueData(timestep,dt1,LastDt1);
-    AddValueData(timestep,dt2,LastDt2);
-    AddValueData(timestep,dt3,LastDt3); //<vs_flexstruc>
+    DtFinal->AddValueData(timestep,dtfinal);
+    Dt_Ace ->AddValueData(timestep,vars.dt_ace);
+    Dt_Vel ->AddValueData(timestep,vars.dt_vel);
     if(FullInfo){
-      AddValueData(timestep,acemax,LastAceMax);
-      AddValueData(timestep,viscdtmax,LastViscDtMax);
-      AddValueData(timestep,flexstrucdtmax,LastFlexStrucDtMax); //<vs_flexstruc>
-      AddValueData(timestep,velmax,LastVelMax);
+      AceMax   ->AddValueData(timestep,vars.acemax);
+      VelMax   ->AddValueData(timestep,vars.velmax);
+      ViscDtMax->AddValueData(timestep,vars.viscdtmax);
     }
+    if(Dt_Dclean)Dt_Dclean->AddValueData(timestep,vars.dt_dclean); //<vs_divclean>
+    if(Dt_Flexst)Dt_Flexst->AddValueData(timestep,vars.dt_flexst); //<vs_flexstrucc>
     //-Management of AllDt.
-    //-Gestion de AllDt.
     if(AllDt){
       if(CountAllDts>=SizeAllDts)SaveFileAllDts();
       AllDts[CountAllDts]=TDouble2(timestep,dtfinal);
       CountAllDts++;
     }
   }
-  else if(timestep>TimeFinish && Count)SaveFileValuesEnd();
+  else if(timestep>TimeFinish && DtFinal && DtFinal->GetCount())SaveFileValuesEnd();
 }
 
 //==============================================================================

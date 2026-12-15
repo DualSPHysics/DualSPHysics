@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -109,7 +109,9 @@ std::string JDebugSphCpu::PrepareVars(const std::string& vlist){
 //==============================================================================
 std::string JDebugSphCpu::CheckVars(std::string vlist){
   string allvars= ",all,idp,seq,cell,code,vel,rho,ace,ar";
-  allvars=allvars+",boundnor,motionvel,motionace,spstaurho2,sps2strain,";
+  allvars=allvars+",boundnor,motionvel,motionace";
+  allvars=allvars+",boundmodx,tangenvel,";
+  allvars=allvars+",spstaurho2,sps2strain,";
   vlist=fun::StrLower(vlist);
   while(!vlist.empty()){
     string var=fun::StrSplit(",",vlist);
@@ -206,6 +208,18 @@ void JDebugSphCpu::LoadParticlesData(const JSphCpuSingle* cp,unsigned pini
     const tfloat3* ptr=AC_CPTRV(cp->MotionAce_c,pini);
     if(ptr)arrays->AddArray("MotionAce",n,JDataArrays::NewArrayCpyFloat3(n,ptr),true);
     else if(!all)Run_ExceptioonFileSta("The variable MotionAcec is NULL.",file);
+  }
+  //-Loads boundmodx.
+  if(all || FindVar("boundmodx",vars)){
+    const byte* ptr=AC_CPTR(cp->BoundModx_c);
+    if(ptr)arrays->AddArray("BoundModx",n,JDataArrays::NewArrayCpyByte(n,ptr),true);
+    else if(!all)Run_ExceptioonFileSta("The variable BoundModx_c is NULL.",file);
+  }
+  //-Loads tangenvel.
+  if(all || FindVar("tangenvel",vars)){
+    const tfloat3* ptr=AC_CPTR(cp->TangenVel_c);
+    if(ptr)arrays->AddArray("TangenVel",n,JDataArrays::NewArrayCpyFloat3(n,ptr),true);
+    else if(!all)Run_ExceptioonFileSta("The variable TangenVel_c is NULL.",file);
   }
   //-Loads ace.
   if(all || FindVar("ace",vars)){

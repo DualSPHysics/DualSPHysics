@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<case app="GenCase v5.4.354.01 (07-04-2025)" date="08-04-2025 01:58:27">
-    <casedef requiredversion="v5.4.354.01">
+<case app="GenCase v6.0.10 (05-12-2026)" date="05-12-2026 03:06:15">
+    <casedef requiredversion="v6.0.10">
         <constantsdef>
-            <lattice bound="2" fluid="1" comment="Type of lattice to create the initial particles (default=1)" />
             <gravity x="0" y="0" z="-9.81" comment="Gravitational acceleration" units_comment="m/s^2" />
             <rhop0 value="1000" comment="Reference density of the fluid" units_comment="kg/m^3" />
             <rhopgradient value="2" comment="Initial density gradient 1:Rhop0, 2:Water column, 3:Max. water height (default=2)" />
@@ -191,6 +190,32 @@
                         <point x="0" y="3" z="0" />
                         <point x="3" y="0" z="0" />
                     </drawtriangle>
+                    <drawrect>
+                        <point x="0" y="0" z="5" />
+                        <size x="10" y="8" z="0" />
+                    </drawrect>
+                    <drawrect>
+                        <point x="0" y="0" z="0" />
+                        <endpoint x="3" y="1" z="0" />
+                        <layers vdp="0,1,2" />
+                    </drawrect>
+                    <drawrect>
+                        <point x="0" y="0" z="5" />
+                        <size x="10" y="8" z="0" />
+                        <layers vdp="-0.5" />
+                        <hole>
+                            <point x="2" y="2" z="5" />
+                            <size x="3" y="3" z="0" />
+                        </hole>
+                        <hole>
+                            <point x="4" y="3" z="5" />
+                            <endpoint x="7" y="6" z="5" />
+                        </hole>
+                        <hole>
+                            <point x="-1" y="6" z="5" />
+                            <size x="3" y="3" z="0" />
+                        </hole>
+                    </drawrect>
                     <drawquadri>
                         <point x="0" y="0" z="4" />
                         <point x="0" y="4" z="0" />
@@ -504,6 +529,15 @@
                     <drawbathymetry>
                         <grid file="DataGrid.vtk" comment="File with grid positions using format XYZ or VTK" />
                     </drawbathymetry>
+                    <setfrposfit2d posfitdp="0.1" />
+                    <setfrdpoverlap overlapdp="0.25" />
+                    <setfrchkgridoverlap check="true" />
+                    <frdrawpartsvtk file="File.vtk" />
+                    <frdrawpartsvtk file="File.vtk">
+                        <drawmove x="0.5" y="0" z="0" />
+                        <drawrotate angx="10" angy="15" angz="30" />
+                        <drawscale x="1" y="1" z="0.8" />
+                    </frdrawpartsvtk>
                     <setfrdrawmode auto="true" />
                     <drawpoint x="0.1" y="0.12" z="0.123" />
                     <drawline>
@@ -570,6 +604,9 @@
                     <redraw />
                     <redraw mkfluid="0" />
                     <redraw mkbound="5" />
+                    <redraw mkfluid="0">
+                        <filterfluid maxratio="0.5" file="Part_0028.bi4" />
+                    </redraw>
                     <redrawbox>
                         <point x="0.1" y="1" z="1.1" />
                         <size x="3" y="4" z="2" />
@@ -639,6 +676,7 @@
                     <setvar v1="wavelength(gravity,depth,period)" />
                     <setvar v1="roundpos(pos,posmin,dp)" />
                     <setvar v1="roundposx(pos)" v2="roundposy(pos)" v3="roundposz(pos)" />
+                    <setvar x2="mulmatx(x,y,z)" y2="mulmaty(x,y,z)" z2="mulmatz(x,y,z)" />
                     <newvarstrcte Text1="Hello" Text2="bye" _rem="Text values" _print="true" />
                     <newvarstr Text3="[Text1][Text2]_[Dp*100]" _rem="Merging text and numeric values" _print="0" />
                     <newvarstr Text4="[Value[c+1]] == [Value32] when c=31" _rem="Dynamic name values" _print="0" />
@@ -696,6 +734,10 @@
                 <direction x="1" y="1" z="0" comment="Direction to apply velocity magnitude or used to calculate starting from 3-component velocity data." />
                 <meshdata file="MeshData_Vel.mbi4" magnitude="false" reverse="true" setz="0.001" comment="Velocity data (magnitude or 3 components) mesh-data file (CSV or binary)." units_comment="m/s" />
             </velmesh>
+            <velpart mkfluid="0">
+                <minratio v="0.5" comment="Minimum fluid ratio (volume) to apply interpolated values" />
+                <partfile v="Part_0028.bi4" comment="PART file with input particle data" />
+            </velpart>
             <densityuniform mkfluid="0" rhop="1000.5" comment="Density value" units_comment="kg/m^3" />
             <densityuniform mkfluid="1" rhop="1001.05" comment="Density value" units_comment="kg/m^3">
                 <onlypos>
@@ -721,6 +763,11 @@
             <densitymesh mkfluid="0">
                 <meshdata file="MeshData_Rhop.csv" setx="0.01" sety="0.02" setz="0.003" initialtime="0.5" comment="Density data from mesh-data file (CSV or binary)." units_comment="kg/m^3" />
             </densitymesh>
+            <densitypart mkfluid="0">
+                <minratio v="0.5" comment="Minimum fluid ratio (volume) to apply interpolated values" />
+                <partfile v="Part_0028.bi4" comment="PART file with input particle data" />
+                <fitpress v="true" comment="Fits the pressure instead of density" />
+            </densitypart>
             <move mkbound="0" x="0.1" y="0.4" z="0.2" />
             <move mkfluid="0" x="0.2" y="0" z="0" />
             <moverandom mkfluid="10" randomseed="2810" dpxyz="0.01" />
@@ -1092,58 +1139,53 @@
         </normals>
     </casedef>
     <execution>
-        <parameters comment="List of main parameters for DualSPHysics v5.4.354 or higher.">
-            <parameter key="SavePosDouble" value="0" comment="Saves particle position using double precision (default=0)" />
-            <parameter key="Boundary" value="1" comment="Boundary method 1:DBC, 2:mDBC (default=1)" />
-            <parameter key="SlipMode" value="1" comment="Slip mode for mDBC 1:DBC vel=0, 2:No-slip, 3:Free slip (default=1)" />
-            <parameter key="NoPenetration" value="1" comment="Prevents fluid penetration into boundary (only with SlipMode 2 and 3) (default=1)" />
-            <parameter key="StepAlgorithm" value="2" comment="Step Algorithm 1:Verlet, 2:Symplectic (default=1)" />
+        <parameters comment="List of main parameters for DualSPHysics v6.0.30 or higher.">
+            <parameter key="SavePosDouble" value="N" comment="Saves particle position using double precision: Y/N (default=N)" />
+            <parameter key="SaveExtraParts" value="0-100:10" comment="Part interval or list for saving extra data for restart option (default=0)" />
+            <parameter key="Boundary" value="DBC" comment="Boundary method: DBC, mDBC, MIX:MixBC (default=DBC)" />
+            <parameter key="SlipMode" value="NS" comment="Slip mode for mDBC: NS:No-slip, FS:Free slip, V0:TanVel=0, M22:mDBC 2022 (default=NS)" />
+            <parameter key="NoPenetration" value="Y" comment="Activate No-Penetration option for mDBC: Y/N (default=N)" />
+            <parameter key="StepAlgorithm" value="SYM" comment="Step Algorithm: SYM:Symplectic, VER:Verlet (default=SYM)" />
             <parameter key="VerletSteps" value="40" comment="Verlet only: Number of steps to apply Euler timestepping (default=40)" />
-            <parameter key="Kernel" value="2" comment="Interaction Kernel 1:Cubic Spline, 2:Wendland (default=2)" />
-            <parameter key="ViscoTreatment" value="1" comment="Viscosity formulation 1:Artificial, 2:Laminar+SPS, 3:Laminar (default=1)" />
-            <parameter key="Visco" value="0.01" comment="Viscosity value. Typically 0.01 for Artificial and 1e-6 m^2/s (water kinematic viscosity) for Laminar" />
+            <parameter key="Kernel" value="WC2" comment="Interaction Kernel: WC2:WendlandC2, WC6:WendlandC6 (default=WC2)" />
+            <parameter key="ViscoTreatment" value="LAM" comment="Viscosity formulation: LAM:Laminar, ART:Artificial (default=LAM)" />
+            <parameter key="Visco" value="1e-6" comment="Viscosity value. Typically 0.01 for Artificial and 1e-6 m^2/s (water kinematic viscosity) for Laminar" />
             <parameter key="ViscoBoundFactor" value="1" comment="Multiply viscosity value with boundary (default=1)" />
-            <parameter key="DensityDT" value="0" comment="Density Diffusion Term 0:None, 1:Molteni, 2:Fourtakas, 3:Fourtakas(full) (default=0)" />
+            <parameter key="Turbulence" value="NO" comment="Turbulence model: NO:None, SPS:Sub-particle scale (default=NO)" />
+            <parameter key="DensityDT" value="NO" comment="Density Diffusion Term: NO:None, FO:Fourtakas (default=NO)" />
             <parameter key="DensityDTvalue" value="0.1" comment="DDT value (default=0.1)" />
-            <parameter key="Shifting" value="0" comment="Shifting mode 0:None, 1:Ignore bound, 2:Ignore fixed, 3:Full, 4:Full advanced (default=0)" />
-            <parameter key="ShiftCoef" value="-2" comment="Coefficient for standard shifting computation (default=-2)" />
-            <parameter key="ShiftTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
-            <parameter key="ShiftAdvCoef" value="-0.01" comment="Coefficient for advanced shifting computation (default=-0.01)" />
-            <parameter key="ShiftAdvALE" value="0" comment="ALE formulation for advanced shifting (default=0)" />
-            <parameter key="ShiftAdvNCPress" value="0" comment="Non conservative pressure formulation for advanced shifting (default=0)" />
-            <parameter key="RigidAlgorithm" value="1" comment="Rigid Algorithm 0:collision-free, 1:SPH, 2:DEM, 3:Chrono (default=1)" />
+            <parameter key="DivCleanKp" value="0" comment="Kappa parameter for Divergence Cleaning (equal to coefsound) (default=0)" />
+            <parameter key="Shifting" value="NO" comment="Shifting approach NO:None, SK:Skillen approach, ADV:Advanced shifting (default=NO)" />
+            <parameter key="ShiftSkMode" value="FULL" comment="Shifting mode: NOBC:Not applied near boundary, NOFX:Not applied near fixed boundary, FULL:Full shifting (default=FULL)" />
+            <parameter key="ShiftSkCoef" value="-2" comment="Shifting coefficient (default=-2)" />
+            <parameter key="ShiftSkTFS" value="0" comment="Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)" />
+            <parameter key="ShiftAdvCoef" value="-0.01" comment="Coefficient for Advanced shifting computation (default=-0.01)" />
+            <parameter key="ShiftAdvALE" value="N" comment="ALE formulation for Advanced shifting Y/N (default=N)" />
+            <parameter key="ShiftAdvNCPress" value="N" comment="Non conservative pressure formulation for Advanced shifting Y/N (default=N)" />
+            <parameter key="RigidAlgorithm" value="SPH" comment="Rigid Algorithm: FREE:collision-free, SPH, DEM, CHR:Chrono collision (default=SPH)" />
             <parameter key="FtPause" value="0.0" comment="Time to freeze the floatings at simulation start (warmup) (default=0)" units_comment="seconds" />
-            <parameter key="FtIgnoreRadius" value="0" comment="Ignores floating body radius with periodic conditions (default=0)" />
+            <parameter key="FtIgnoreRadius" value="N" comment="Ignores floating body radius with periodic conditions: Y/N (default=N)" />
             <parameter key="CoefDtMin" value="0.05" comment="Coefficient to calculate minimum time step dtmin=coefdtmin*h/speedsound (default=0.05)" />
             <parameter key="DtIni" value="0" comment="Initial time step. Use 0 to default use (default=h/speedsound)" units_comment="seconds" />
             <parameter key="DtMin" value="0" comment="Minimum time step. Use 0 to default use (default=coefdtmin*h/speedsound)" units_comment="seconds" />
             <parameter key="DtFixed" value="0" comment="Fixed Dt value. Use 0 to disable (default=disabled)" units_comment="seconds" />
             <parameter key="DtFixedFile" value="NONE" comment="Dt values are loaded from file. Use NONE to disable (default=disabled)" units_comment="milliseconds (ms)" />
-            <parameter key="DtAllParticles" value="0" comment="Velocity of particles used to calculate DT. 1:All, 0:Only fluid/floating (default=0)" />
+            <parameter key="DtAllParticles" value="N" comment="Velocity of all the particles is used to calculate DT. Y:All, N:Only fluid/floating (default=N)" />
             <parameter key="TimeMax" value="1.5" comment="Time of simulation" units_comment="seconds" />
             <parameter key="TimeOut" value="0.01" comment="Time out data" units_comment="seconds" />
             <parameter key="RhopOutMin" value="700" comment="Minimum density valid (default=700)" units_comment="kg/m^3" />
             <parameter key="RhopOutMax" value="1300" comment="Maximum density valid (default=1300)" units_comment="kg/m^3" />
-            <parameter key="WrnPartsOut" value="1" comment="Active warning according to number of out particles (default=1)" />
+            <parameter key="WrnPartsOut" value="Y" comment="Active warning according to number of out particles: Y/N (default=Y)" />
             <parameter key="MinFluidStop" value="0" comment="Minimum proportion of initial fluid particles to continue the simulation 0:Never stops, 0.1:Stops when fluid drops to 10%. (default=0)" />
-            <parameter key="PartsOutMax" value="1" comment="**DEPRECATED** Proportion of initial fluid particles that can be excluded 0:none, 0.5:half, 1:all (default=1)" />
-            <parameter key="IncZ" value="0.5" comment="**DEPRECATED** Increase of Z+ (default=0)" units_comment="decimal" />
-            <parameter key="DomainFixed" value="0:0:0:1:1:1" comment="**DEPRECATED** The domain is fixed with the specified values (xmin:ymin:zmin:xmax:ymax:zmax)" units_comment="metres (m)" />
-            <parameter key="DomainFixedXmin" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-            <parameter key="DomainFixedXmax" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-            <parameter key="DomainFixedYmin" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-            <parameter key="DomainFixedYmax" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-            <parameter key="DomainFixedZmin" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
-            <parameter key="DomainFixedZmax" value="0" comment="**DEPRECATED** The domain is fixed in the specified limit (default=not applied)" units_comment="metres (m)" />
             <parameter key="XPeriodicIncZ" value="0" active="true" comment="Increase of Z with periodic BC in axis X" units_comment="metres (m)" />
             <parameter key="XPeriodicIncY" value="0" active="false" comment="Increase of Y with periodic BC in axis X" units_comment="metres (m)" />
             <parameter key="YPeriodicIncX" value="0" comment="Increase of X with periodic BC in axis Y" units_comment="metres (m)" />
             <parameter key="YPeriodicIncZ" value="0" comment="Increase of Z with periodic BC in axis Y" units_comment="metres (m)" />
             <parameter key="ZPeriodicIncX" value="0" comment="Increase of X with periodic BC in axis Z" units_comment="metres (m)" />
             <parameter key="ZPeriodicIncY" value="0" comment="Increase of Y with periodic BC in axis Z" units_comment="metres (m)" />
-            <parameter key="XYPeriodic" value="0" comment="Periodic BC in axes X and Y" units_comment="metres (m)" />
-            <parameter key="XZPeriodic" value="0" comment="Periodic BC in axes X and Z" units_comment="metres (m)" />
-            <parameter key="YZPeriodic" value="0" comment="Periodic BC in axes Y and Z" units_comment="metres (m)" />
+            <parameter key="XYPeriodic" value="N" comment="Periodic BC in axes X and Y: Y/N (default=N)" />
+            <parameter key="XZPeriodic" value="N" comment="Periodic BC in axes X and Z: Y/N (default=N)" />
+            <parameter key="YZPeriodic" value="N" comment="Periodic BC in axes Y and Z: Y/N (default=N)" />
             <simulationdomain comment="Defines domain of simulation (default=Uses minimum and maximum position of the generated particles)">
                 <posmin x="0.5" y="default - 2" z="default - 20%" comment="e.g.: x=0.5, y=default-1, z=default-10%" />
                 <posmax x="default" y="default + 1" z="default + 10%" />

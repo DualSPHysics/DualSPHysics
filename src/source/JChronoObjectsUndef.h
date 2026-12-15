@@ -1,5 +1,5 @@
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS> Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cma.2023.115989). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -19,6 +19,8 @@
 
 #ifndef _JChronoObjectsUndef_
 #define _JChronoObjectsUndef_
+
+class JBinaryData;
 
 //##############################################################################
 //# JChronoObjects
@@ -63,7 +65,15 @@ public:
   void RunChrono(unsigned nstep, double timestep, double dt, bool predictor){};
 
   void SavePart(int part){};
+  void SaveRestartState(JBinaryData* data)const{};
+  void LoadRestartState(JBinaryData* data){};
 
+  //<vs_chronofea_ini>
+  DSPHChronoLib* GetChronoLib() const{ return(NULL); };
+  JChronoData*   GetChronoData()const{ return(NULL); };
+  JChBodyFloating* ReadBodyFea(const JXml *sxml,TiXmlElement* ele,unsigned idb,const std::string idname,const word mkbound){ return(NULL); };
+  //JChBodyMoving* ReadBodyFea(const JXml *sxml,TiXmlElement* ele,unsigned idb,const std::string idname,const word mkbound,double mass){ return(NULL); };
+  //<vs_chronofea_end>
 };
 #endif //DISABLE_CHRONO
 #endif

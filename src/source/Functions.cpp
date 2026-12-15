@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -535,9 +535,27 @@ std::string FloatxStr(float v,const char* fmt){
 //==============================================================================
 /// Converts real value to string.
 //==============================================================================
+std::string Float2Str(const tfloat2& v,const char* fmt){
+  char cad[1024];
+  sprintf(cad,fmt,v.x,v.y);
+  return(string(cad));
+}
+
+//==============================================================================
+/// Converts real value to string.
+//==============================================================================
 std::string Float3Str(const tfloat3& v,const char* fmt){
   char cad[1024];
   sprintf(cad,fmt,v.x,v.y,v.z);
+  return(string(cad));
+}
+
+//==============================================================================
+/// Converts 4-real value to string.
+//==============================================================================
+std::string Float4Str(const tfloat4& v,const char* fmt){
+  char cad[1024];
+  sprintf(cad,fmt,v.x,v.y,v.z,v.w);
   return(string(cad));
 }
 
@@ -557,6 +575,15 @@ std::string DoublexStr(double v,const char* fmt){
   char cad[512];
   sprintf(cad,fmt,v);
   return(v==-DBL_MAX? string("MIN"): (v==DBL_MAX? string("MAX"): string(cad)));
+}
+
+//==============================================================================
+/// Converts real value to string.
+//==============================================================================
+std::string Double2Str(const tdouble2 &v,const char* fmt){
+  char cad[2048];
+  sprintf(cad,fmt,v.x,v.y);
+  return(string(cad));
 }
 
 //==============================================================================
@@ -1612,12 +1639,12 @@ llong FileSize(const std::string& name){
 std::string GetCurrentDir(){
   char buff[FILENAME_MAX];
   #ifdef WIN32
-  _getcwd(buff,FILENAME_MAX);
+  char* ret=_getcwd(buff,FILENAME_MAX);
   #else
-  getcwd(buff,FILENAME_MAX);
+  char* ret=getcwd(buff,FILENAME_MAX);
   #endif
   //string current_dir(buff);
-  return(buff);
+  return(ret? buff: "");
 }
 
 //==============================================================================
@@ -2130,13 +2157,13 @@ tdouble3* NewToTDouble3(const tfloat3* data,unsigned ndata){
 /// Returns length of vector.
 //==============================================================================
 float Length(const tfloat3& v){
- return(sqrt(v.x*v.x+v.y*v.y+v.z*v.z));
+  return(sqrt(v.x*v.x+v.y*v.y+v.z*v.z));
 }
 //==============================================================================
 /// Returns length of vector.
 //==============================================================================
 double Length(const tdouble3& v){
- return(sqrt(v.x*v.x+v.y*v.y+v.z*v.z));
+  return(sqrt(v.x*v.x+v.y*v.y+v.z*v.z));
 }
 
 
@@ -2144,32 +2171,50 @@ double Length(const tdouble3& v){
 /// Returns if float value is + or - infinity.
 //==============================================================================
 bool IsInfinity(float v){
- return(std::numeric_limits<float>::has_infinity
-   && (v==std::numeric_limits<float>::infinity() || v==-std::numeric_limits<float>::infinity()));
- //return(v > FLT_MAX || v < -FLT_MAX); //-Otra opcion mas sencilla.
+  return(std::numeric_limits<float>::has_infinity
+    && (v==std::numeric_limits<float>::infinity() || v==-std::numeric_limits<float>::infinity()));
+  //return(v > FLT_MAX || v < -FLT_MAX); //-Otra opcion mas sencilla.
 }
 
 //==============================================================================
 /// Returns if double value is + or - infinity.
 //==============================================================================
 bool IsInfinity(double v){
- return(std::numeric_limits<float>::has_infinity
-   && (v==std::numeric_limits<float>::infinity() || v==-std::numeric_limits<float>::infinity()));
- //return(v > DBL_MAX || v < -DBL_MAX); //-Otra opcion mas sencilla.
+  return(std::numeric_limits<float>::has_infinity
+    && (v==std::numeric_limits<float>::infinity() || v==-std::numeric_limits<float>::infinity()));
+  //return(v > DBL_MAX || v < -DBL_MAX); //-Otra opcion mas sencilla.
 }
 
 //==============================================================================
-/// Returns if float value is + or - infinity.
+/// Returns true when float value is Not a Number (NaN).
 //==============================================================================
 bool IsNAN(float v){
- return(v!=v);
+  return(std::isnan(v));
+  //return(v!=v);  //-Faster but unreliable according to the compiler when using -ffast-math.
 }
 
 //==============================================================================
-/// Returns if double value is + or - infinity.
+/// Returns true when double value is Not a Number (NaN).
 //==============================================================================
 bool IsNAN(double v){
- return(v!=v);
+  return(std::isnan(v));
+  //return(v!=v);  //-Faster but unreliable according to the compiler when using -ffast-math.
+}
+
+//==============================================================================
+/// Returns true when some float value is Not a Number (NaN).
+//==============================================================================
+bool IsNAN(const tfloat3& v){
+  return(std::isnan(v.x) || std::isnan(v.y) || std::isnan(v.z));
+  //return(v.x!=v.x || v.y!=v.y || v.z!=v.z); //-Faster but unreliable using -ffast-math.
+}
+
+//==============================================================================
+/// Returns true when some double value is Not a Number (NaN).
+//==============================================================================
+bool IsNAN(const tdouble3& v){
+  return(std::isnan(v.x) || std::isnan(v.y) || std::isnan(v.z));
+  //return(v.x!=v.x || v.y!=v.y || v.z!=v.z); //-Faster but unreliable using -ffast-math.
 }
 
 //==============================================================================
@@ -2201,6 +2246,13 @@ bool IsGtEqual(double v1,double v2,double tolerance){
 }
 
 //==============================================================================
+/// Returns v1 is greater than v2 or equal to v2 according a tolerance value.
+//==============================================================================
+bool IsGtEqual(tdouble3 v1,tdouble3 v2,double tolerance){
+  return(v1>=v2 || Double3ToAbs(v1-v2)<=tolerance);
+}
+
+//==============================================================================
 /// Returns v1 is less than v2 or equal to v2 according a tolerance value.
 //==============================================================================
 bool IsLtEqual(float v1,float v2,float tolerance){
@@ -2212,6 +2264,20 @@ bool IsLtEqual(float v1,float v2,float tolerance){
 //==============================================================================
 bool IsLtEqual(double v1,double v2,double tolerance){
   return(v1<=v2 || fabs(v1-v2)<=tolerance);
+}
+
+//==============================================================================
+/// Returns v1 is less than v2 or equal to v2 according a tolerance value.
+//==============================================================================
+bool IsLtEqual(tdouble3 v1,tdouble3 v2,double tolerance){
+  return(v1<=v2 || Double3ToAbs(v1-v2)<=tolerance);
+}
+
+//==============================================================================
+/// Returns v1 is less than v2 according a tolerance value.
+//==============================================================================
+bool IsLt(tdouble3 v1,tdouble3 v2,double tolerance){
+  return(v1<v2 || Double3ToAbs(v1-v2)<tolerance);
 }
 
 //==============================================================================
@@ -2245,5 +2311,112 @@ tdouble3 Double3ToAbs(const tdouble3 v){
 	return TDouble3(std::abs(v.x),std::abs(v.y),std::abs(v.z));
 }
 
+namespace dg{
+//==============================================================================
+/// Shows the content of the list in the standard output with a message
+//==============================================================================
+void PrintSimpleList(const unsigned* list,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%d)\n",msg,p,list[p]);
+	printf("\n");
 }
+
+//==============================================================================
+/// Shows the content of the list in the standard output with a message
+//==============================================================================
+void PrintSimpleList(const double* list,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%g)\n",msg,p,list[p]);
+	printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list in the standard output with a message
+//==============================================================================
+void PrintDouble2List(const tdouble2* list,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%s)\n",msg,p,fun::Double2gStr(list[p]).c_str());
+	printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list in the standard output with a message
+//==============================================================================
+void PrintDouble3List(const tdouble3* list,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%s)\n",msg,p,fun::Double3gStr(list[p]).c_str());
+	printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list in the standard output with a message
+//==============================================================================
+void PrintDouble2List(const tfloat2* list,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%s)\n",msg,p,fun::Float2gStr(list[p]).c_str());
+	printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list in the standard output with a message
+//==============================================================================
+void PrintFloat3List(const tfloat3* list,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%s)\n",msg,p,fun::Float3gStr(list[p]).c_str());
+	printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list in the standard output with a message
+//==============================================================================
+void PrintFloat4List(const tfloat4* list,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%s)\n",msg,p,fun::Float4gStr(list[p]).c_str());
+	printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list0 and list1 in the standard output with a message
+//==============================================================================
+void PrintSimpleCmpList(const unsigned* list0,const unsigned* list1,const unsigned size,const char* msg){
+  for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%d) - list1 (%d)\n",msg,p,list0[p],list1[p]);
+  printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list0 and list1 in the standard output with a message
+//==============================================================================
+void PrintSimpleCmpList(const double* list0,const double* list1,const unsigned size,const char* msg){
+  for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%g) - list1 (%g)\n",msg,p,list0[p],list1[p]);
+  printf("\n");
+}
+
+
+//==============================================================================
+/// Shows the content of the list0 and list1 in the standard output with a message
+//==============================================================================
+void PrintDouble3CmpList(const tdouble3* list0,const tdouble3* list1,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%s) - list1 (%s)\n",msg,p,fun::Double3gStr(list0[p]).c_str(),fun::Double3gStr(list1[p]).c_str());
+	printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list0 and list1 in the standard output with a message
+//==============================================================================
+void PrintFloat3CmpList(const tfloat3* list0,const tfloat3* list1,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%s) - list1 (%s)\n",msg,p,fun::Float3gStr(list0[p]).c_str(),fun::Float3gStr(list1[p]).c_str());
+	printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list0 and list1 in the standard output with a message
+//==============================================================================
+void PrintFloat3CmpList(const tfloat3* list0,const tdouble3* list1,const unsigned size,const char* msg){
+  for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%s) - list1 (%s)\n",msg,p,fun::Float3gStr(list0[p]).c_str(),fun::Double3gStr(list1[p]).c_str());
+  printf("\n");
+}
+
+//==============================================================================
+/// Shows the content of the list0 and list1 in the standard output with a message
+//==============================================================================
+void PrintFloat4CmpList(const tfloat4* list0,const tfloat4* list1,const unsigned size,const char* msg){
+	for(unsigned p=0;p<size;p++)printf("%s ---> Index: %d --- list0 (%s) - list1 (%s)\n",msg,p,fun::Float4gStr(list0[p]).c_str(),fun::Float4gStr(list1[p]).c_str());
+	printf("\n");
+}
+}//namespace dg
+}//namespace fun
+
 

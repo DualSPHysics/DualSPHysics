@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -192,6 +192,69 @@ bool JXml::CheckElementActive(const TiXmlElement* lis,const std::string& name)co
 //==============================================================================
 bool JXml::CheckElementActive(const TiXmlElement* ele)const{
   return(ele? GetAttributeBool(ele,"active",true,true): false);
+}
+
+//==============================================================================
+/// Returns true when the element has at least one child element.
+/// \param ele Xml element to check.
+//==============================================================================
+bool JXml::HasChildElements(const TiXmlElement* ele)const{
+  return(ele && ele->FirstChildElement());
+}
+
+//==============================================================================
+/// Reads a value from a child element attribute or from an attribute of the
+/// current element.
+//==============================================================================
+std::string JXml::ReadElementOrAttributeStr(const TiXmlElement* ele,const std::string& name
+  ,const std::string& attrib,bool optional,const std::string& valdef)const
+{
+  if(!ele){
+    if(optional)return(valdef);
+    ErrReadAtrib(ele,name,true);
+  }
+  if(ExistsElement(ele,name))return(ReadElementStr(ele,name,attrib,optional,valdef));
+  return(GetAttributeStr(ele,name,optional,valdef));
+}
+
+//==============================================================================
+/// Reads a double value from a child element attribute or from an attribute of
+/// the current element.
+//==============================================================================
+double JXml::ReadElementOrAttributeDouble(const TiXmlElement* ele,const std::string& name
+  ,const std::string& attrib,bool optional,double valdef)const
+{
+  if(!ele){
+    if(optional)return(valdef);
+    ErrReadAtrib(ele,name,true);
+  }
+  if(ExistsElement(ele,name))return(ReadElementDouble(ele,name,attrib,optional,valdef));
+  return(GetAttributeDouble(ele,name,optional,valdef));
+}
+
+//==============================================================================
+/// Reads a float value from a child element attribute or from an attribute of
+/// the current element.
+//==============================================================================
+float JXml::ReadElementOrAttributeFloat(const TiXmlElement* ele,const std::string& name
+  ,const std::string& attrib,bool optional,float valdef)const
+{
+  return(float(ReadElementOrAttributeDouble(ele,name,attrib,optional,valdef)));
+}
+
+//==============================================================================
+/// Reads an integer value from a child element attribute or from an attribute of
+/// the current element.
+//==============================================================================
+int JXml::ReadElementOrAttributeInt(const TiXmlElement* ele,const std::string& name
+  ,const std::string& attrib,bool optional,int valdef)const
+{
+  if(!ele){
+    if(optional)return(valdef);
+    ErrReadAtrib(ele,name,true);
+  }
+  if(ExistsElement(ele,name))return(ReadElementInt(ele,name,attrib,optional,valdef));
+  return(GetAttributeInt(ele,name,optional,valdef));
 }
 
 //==============================================================================
@@ -497,8 +560,8 @@ bool JXml::GetAttributeBool(const TiXmlElement* ele,const std::string& name
         ret=int(NuxLib->ComputeExprBool(val,std::string("\nFile: ")+ErrGetFileRow(ele)));
       #endif
     }
-    else if(fun::StrLower(val)=="true"  || val=="1")ret=true;
-    else if(fun::StrLower(val)=="false" || val=="0")ret=false;
+    else if(fun::StrLower(val)=="true"  || fun::StrLower(val)=="y" || val=="1")ret=true;
+    else if(fun::StrLower(val)=="false" || fun::StrLower(val)=="n" || val=="0")ret=false;
     else ErrReadAtrib(ele,name,false);
   }
   else if(optional)ret=valdef;

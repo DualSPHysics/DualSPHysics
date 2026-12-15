@@ -1,27 +1,22 @@
 //HEAD_DSTOOLS
 /* 
- <DualSPHysics codes>  Copyright (c) 2025 by Dr Jose M. Dominguez
- All rights reserved.
+ <DUALSPHYSICS>  Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.joes.2025.12.001).
 
- DualSPHysics is an international collaboration between:
- - EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
- - School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
+ EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
+ School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
 
- Redistribution and use in source and binary forms, with or without modification, are permitted provided that 
- the following conditions are met:
- * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
- * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer
-   in the documentation and/or other materials provided with the distribution.
- * Neither the name of the DualSPHysics nor the names of its contributors may be used to endorse or promote products derived 
-   from this software without specific prior written permission.
- 
- THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, 
- BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT 
- SHALL THE COPYRIGHT OWNER BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES 
- (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
- HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) 
- ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ This file is part of DualSPHysics.
+
+ DualSPHysics is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+ DualSPHysics is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+
+ You should have received a copy of the GNU General Public License, along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>.
 */
+
+
 
 /// \file JDsFtForcePoints.cpp \brief Implements the class \ref JDsFtForcePoints.
 
@@ -54,7 +49,8 @@ JDsFtForcePoints::JDsFtForcePoints(bool iscpu,double dp,unsigned ftcount)
   :Log(AppInfo.LogPtr()),Cpu(iscpu),Dp(dp),FtCount(word(ftcount))
 {
   ClassName="JDsFtForcePoints";
-  FtRadius=NULL;  FtMass=NULL;
+  FtRadius=NULL;  FtMass=NULL;  
+  FtUseFea=NULL; //<vs_chronofea>
   FtCountPt=NULL;  FtBeginPt=NULL;
   PtId=NULL;  PtFtid=NULL;  PtMkBound=NULL;  PartDist=NULL;
   PtPos=NULL;  PtVel=NULL;  PtForce=NULL;
@@ -90,12 +86,14 @@ void JDsFtForcePoints::Reset(){
 void JDsFtForcePoints::AllocMemoryFt(word ftcount){
   delete[] FtRadius;   FtRadius=NULL;
   delete[] FtMass;     FtMass=NULL;
+  delete[] FtUseFea;   FtUseFea=NULL; //<vs_chronofea>
   delete[] FtCountPt;  FtCountPt=NULL;
   delete[] FtBeginPt;  FtBeginPt=NULL;
   if(ftcount){
     try{
       FtRadius =new float[ftcount];
       FtMass   =new float[ftcount];
+      FtUseFea =new bool[ftcount]; //<vs_chronofea>
       FtCountPt=new word[ftcount];
       FtBeginPt=new word[ftcount];
     }
@@ -104,6 +102,7 @@ void JDsFtForcePoints::AllocMemoryFt(word ftcount){
     }
     memset(FtRadius ,0,sizeof(float)*ftcount);
     memset(FtMass   ,0,sizeof(float)*ftcount);
+    memset(FtUseFea ,0,sizeof(bool)*ftcount); //<vs_chronofea>
     memset(FtCountPt,0,sizeof(word)*ftcount);
     memset(FtBeginPt,0,sizeof(word)*ftcount);
   }
@@ -177,6 +176,7 @@ llong JDsFtForcePoints::GetAllocMemory()const{
   //Allocated in AllocMemoryFt().
   if(FtRadius) s+=sizeof(float)*FtCount;
   if(FtMass)   s+=sizeof(float)*FtCount;
+  if(FtUseFea) s+=sizeof(bool)*FtCount; //<vs_chronofea>
   if(FtCountPt)s+=sizeof(word)*FtCount;
   if(FtBeginPt)s+=sizeof(word)*FtCount;
   //Allocated in AllocMemorySelFt().
@@ -253,6 +253,7 @@ void JDsFtForcePoints::Config(unsigned ftcount,const StFloatingData* ftdata
   for(word cf=0;cf<FtCount;cf++){
     FtRadius[cf]=ftdata[cf].radius;
     FtMass  [cf]=ftdata[cf].mass;
+    FtUseFea[cf]=ftdata[cf].usefea; //<vs_chronofea>
   }
   const int n=int(PtCount);
   //-Sorts points according ftid and ptid.
@@ -285,8 +286,8 @@ void JDsFtForcePoints::Config(unsigned ftcount,const StFloatingData* ftdata
 //==============================================================================
 /// Checks force points according positions of floating particles.
 //==============================================================================
-void JDsFtForcePoints::CheckPoints(const JSphMk* mkinfo
-  ,unsigned np,const unsigned* idp,const tdouble3* pos)
+void JDsFtForcePoints::CheckPoints(const JSphMk* mkinfo,unsigned np
+  ,const tdouble3* pos)
 {
   for(word c=0;c<PtCount;c++){
     //-Selects floating data.
@@ -299,13 +300,10 @@ void JDsFtForcePoints::CheckPoints(const JSphMk* mkinfo
     const tdouble3 ptpos=PtPos[c];
     tdouble3 partpos=TDouble3(0);
     double partdist=DBL_MAX;
-    for(unsigned p=0;p<np;p++){
-      const unsigned id=idp[p];
-      if(idini<=id && id<idfin){
-        double dis=fgeo::PointsDist(ptpos,pos[p]);
-        //Log->Printf("idp[%u]:%u   dis:%g (%g)",p,idp[p],dis,maxdist);
-        if(dis<partdist){ partdist=dis; partpos=pos[p]; }
-      }
+    for(unsigned p=idini;p<idfin;p++){
+      double dis=fgeo::PointsDist(ptpos,pos[p]);
+      //Log->Printf("idp[%u]:%u   dis:%g (%g)",p,idp[p],dis,maxdist);
+      if(dis<partdist){ partdist=dis; partpos=pos[p]; }
     }
     PartDist[c]=float(partdist);
   }
@@ -358,6 +356,10 @@ void JDsFtForcePoints::UpdatePoints(double timestep,double dt,bool ftpaused
   if(ftpaused)for(word c=0;c<PtCount;c++)PtForce[c]=TFloat3(0);
   else for(word c=0;c<PtCount;c++){
     const word ftid=PtFtid[c];
+    if(FtUseFea && FtUseFea[ftid]){ //<vs_chronofea_ini>
+      PtForce[c]=TFloat3(0);
+      continue;
+    } //<vs_chronofea_end>
     tdouble3 pos=PtPos[c];
     tfloat3 vel=PtVel[c];
     pos.x+=dt*double(vel.x);
@@ -384,6 +386,11 @@ void JDsFtForcePoints::UpdatePoints(double timestep,double dt,bool ftpaused
 void JDsFtForcePoints::ComputeForcesSum(){
   for(word cs=0;cs<SelFtCount;cs++){
     const word cf=SelFtid[cs];
+    if(FtUseFea && FtUseFea[cf]){ //<vs_chronofea_ini>
+      SelFtForceLin[cs]=TFloat3(0);
+      SelFtForceAng[cs]=TFloat3(0);
+      continue;
+    } //<vs_chronofea_end>
     const tdouble3 fcenter=SelFtCenter[cs];
     tdouble3 forcelintot=TDouble3(0);
     tdouble3 forceangtot=TDouble3(0);

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -456,8 +456,8 @@ void JSphCpu::Interaction_InOutExtrap(byte doublemode,unsigned inoutcount
   ,const unsigned* idp,tfloat4* velrhop)
 {
   switch(TKernel){
-    case KERNEL_Cubic:       Interaction_InOutExtrapT<KERNEL_Cubic>     (doublemode,inoutcount,inoutpart,cfgzone,planes,width,dirdata,determlimit,dcell,pos,code,idp,velrhop);  break;
     case KERNEL_Wendland:    Interaction_InOutExtrapT<KERNEL_Wendland>  (doublemode,inoutcount,inoutpart,cfgzone,planes,width,dirdata,determlimit,dcell,pos,code,idp,velrhop);  break;
+    case KERNEL_WendlandC6:  Interaction_InOutExtrapT<KERNEL_WendlandC6>(doublemode,inoutcount,inoutpart,cfgzone,planes,width,dirdata,determlimit,dcell,pos,code,idp,velrhop);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
 }

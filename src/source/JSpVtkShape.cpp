@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -356,6 +356,38 @@ void JSpVtkShape::AddQuadWire(const tdouble3& p1,const tdouble3& p2
   ,const tdouble3& p3,const tdouble3& p4,word v)
 {
   AddQuadWire(ToTFloat3(p1),ToTFloat3(p2),ToTFloat3(p3),ToTFloat3(p4),v);
+}
+
+//==============================================================================
+/// Add 2d quad.
+//==============================================================================
+void JSpVtkShape::AddQuadSize(const tfloat3& p0,const tfloat3& sizexyz,word v)
+{
+  AddQuad(p0,p0+TFloat3(sizexyz.x,0,0),p0+TFloat3(sizexyz.x,0,sizexyz.z)
+    ,p0+TFloat3(0,0,sizexyz.z),v);
+}
+//==============================================================================
+/// Add 2d quad.
+//==============================================================================
+void JSpVtkShape::AddQuadSize(const tdouble3& p0,const tdouble3& sizexyz,word v)
+{
+  AddQuadSize(ToTFloat3(p0),ToTFloat3(sizexyz),v);
+}
+
+//==============================================================================
+/// Add 2d quad.
+//==============================================================================
+void JSpVtkShape::AddQuadSizeWire(const tfloat3& p0,const tfloat3& sizexyz,word v)
+{
+  AddQuadWire(p0,p0+TFloat3(sizexyz.x,0,0),p0+TFloat3(sizexyz.x,0,sizexyz.z)
+    ,p0+TFloat3(0,0,sizexyz.z),v);
+}
+//==============================================================================
+/// Add 2d quad.
+//==============================================================================
+void JSpVtkShape::AddQuadSizeWire(const tdouble3& p0,const tdouble3& sizexyz,word v)
+{
+  AddQuadSizeWire(ToTFloat3(p0),ToTFloat3(sizexyz),v);
 }
 
 //==============================================================================

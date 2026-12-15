@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -41,8 +41,6 @@
 #include "JObject.h"
 #include <string>
 
-//#define DISABLE_WAVEGEN     ///<It allows compile without WaveGen library.
-
 class JXml;
 class JLog2;
 class JWavePaddles;
@@ -64,9 +62,6 @@ typedef struct{
 //##############################################################################
 /// \brief Implements wave generation for regular and irregular waves.
 
-#ifdef DISABLE_WAVEGEN
-#include "JWaveGenUndef.h"
-#else
 class JWaveGen : protected JObject
 {
 public:
@@ -141,7 +136,7 @@ public:
   /// Prepares paddle movement.
   //==============================================================================
   void InitPaddle(unsigned cp,double timemax,double timepart
-    ,const StWvgDimensions& wdims);
+    ,const StWvgDimensions& wdims0,const StWvgDimensions& wdimsbeg);
 
   //==============================================================================
   /// Returns true when paddle uses AWAS.
@@ -211,7 +206,5 @@ public:
   bool WavesSolitary()const{ return(Waves_Solitary); } 
 
 };
-#endif
-
 #endif
 

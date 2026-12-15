@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -22,6 +22,7 @@
 #include "Functions.h"
 #include "JPartDataBi4.h"
 #include "JRadixSort.h"
+#include "JLog2.h"
 #include <climits>
 #include <cfloat>
 
@@ -33,7 +34,7 @@ using namespace std;
 //==============================================================================
 /// Constructor.
 //==============================================================================
-JPartsLoad4::JPartsLoad4(bool useomp):UseOmp(useomp){
+JPartsLoad4::JPartsLoad4(bool useomp,JLog2* log):UseOmp(useomp),Log(log){
   ClassName="JPartsLoad4";
   Idp=NULL;
   Pos=NULL;
@@ -68,6 +69,7 @@ void JPartsLoad4::Reset(){
   MapPosMin=MapPosMax=TDouble3(0);
   PartBegin=0;
   PartBeginTimeStep=0;
+  PartBeginTotalNp=0;
   SymplecticDtPre=0;
   DemDtForce=0;
   AllocMemory(0,0);
@@ -125,36 +127,47 @@ template<typename T> T* JPartsLoad4::SortParticles(const unsigned* vsort
 }
 
 //==============================================================================
-/// Checks order of boundary particles.
-/// Comprubeba orden de particulas de contorno.
+/// Sorts boundary particles according to Idp[].
+/// Ordena las particulas de contorno por Idp[].
 //==============================================================================
-void JPartsLoad4::CheckSortParticles(){
-  const unsigned nbound=unsigned(CaseNfixed+CaseNmoving+CaseNfloat);
-  if(nbound){
-    unsigned lastbound=0;
-    //-Computes position of last boundary particle.
-    for(unsigned p=0;p<Count;p++)if(Idp[p]<nbound && p>lastbound)lastbound=p;
-    if(lastbound+1!=nbound)Run_Exceptioon(
-      "Order of boundary (fixed, moving and floating) particles is invalid.");
+void JPartsLoad4::SortParticlesBound(){
+  const unsigned nbound=unsigned(CaseNp-CaseNfluid);
+  //-Checks current order.
+  bool sorted=true;
+  for(unsigned p=0;p<nbound && sorted;p++)sorted=(Idp[p]==p);
+  if(!sorted){
+    try{
+      //-Allocates and computes sorting index.
+      unsigned* vsort=new unsigned[Count];
+      unsigned cfluid=nbound;
+      for(unsigned p=0;p<Count;p++){
+        const unsigned id=Idp[p];
+        if(id<nbound)vsort[id]=p;
+        else vsort[cfluid++]=p;
+      }
+      if(cfluid!=Count)Run_Exceptioon("Error sorting particles.");
+      //-Sorts data.
+      Idp   =SortParticles<unsigned>(vsort,Count,Idp);
+      Pos   =SortParticles<tdouble3>(vsort,Count,Pos);
+      VelRho=SortParticles<tfloat4> (vsort,Count,VelRho);
+      //-Frees allocation.
+      delete[] vsort; vsort=NULL;
+    }
+    catch(const std::bad_alloc){
+      Run_Exceptioon("Could not allocate the requested memory.");
+    }
   }
 }
 
 //==============================================================================
-/// Sorts values according to Idp[].
-/// Ordena particulas por Idp[].
+/// It loads initial particles of bi4 file and it orders boundary particles by Id.
+/// Carga particulas iniciales de fichero bi4 y las ordena particulas de 
+/// contorno por Id.
 //==============================================================================
-void JPartsLoad4::SortParticles(){
-  //-Checks order. | Comprueba orden.
-  bool sorted=true;
-  for(unsigned p=1;p<Count && sorted;p++)sorted=(Idp[p-1]<Idp[p]);
-  if(!sorted){
-    //-Sorts points according to id. | Ordena puntos segun id.
-    JRadixSort rs(UseOmp);
-    rs.Sort(true,Count,Idp);
-    rs.SortData(Count,Pos,Pos);
-    rs.SortData(Count,VelRho,VelRho);
-    if(BoundNor)Run_Exceptioon("BoundNor is not supported.");
-  }
+void JPartsLoad4::LoadParticlesInit(const std::string& casedir
+  ,const std::string& casename)
+{
+  LoadParticles(casedir,casename,0,"");
 }
 
 //==============================================================================
@@ -163,27 +176,28 @@ void JPartsLoad4::SortParticles(){
 //==============================================================================
 void JPartsLoad4::LoadParticles(const std::string& casedir
   ,const std::string& casename,unsigned partbegin
-  ,const std::string& casedirbegin)
+  ,const std::string& partbegindirdata)
 {
   Reset();
   PartBegin=partbegin;
   JPartDataBi4 pd;
   //-Loads file piece_0 and obtains configuration.
   //-Carga fichero piece_0 y obtiene configuracion.
-  const string dir=fun::GetDirWithSlash(!PartBegin? casedir: casedirbegin);
+  const string dir=fun::GetDirWithSlash(casedir);
+  const string dirbegin=(PartBegin? partbegindirdata: "");
   if(!PartBegin){
-    const string file1=dir+JPartDataBi4::GetFileNameCase(casename,0,1);
-    if(fun::FileExists(file1))pd.LoadFileCase(dir,casename,0,1);
+    const string file=dir+JPartDataBi4::GetFileNameCase(casename,0,1);
+    if(fun::FileExists(file))pd.LoadFileCase(dir,casename,0,1);
     else if(fun::FileExists(dir+JPartDataBi4::GetFileNameCase(casename,0,2)))
       pd.LoadFileCase(dir,casename,0,2);
-    else Run_ExceptioonFile("File of the particles was not found.",file1);
+    else Run_ExceptioonFile("File of the particles was not found.",file);
   }
   else{
-    const string file1=dir+JPartDataBi4::GetFileNamePart(PartBegin,0,1);
-    if(fun::FileExists(file1))pd.LoadFilePart(dir,PartBegin,0,1);
-    else if(fun::FileExists(dir+JPartDataBi4::GetFileNamePart(PartBegin,0,2)))
-      pd.LoadFilePart(dir,PartBegin,0,2);
-    else Run_ExceptioonFile("File of the particles was not found.",file1);
+    const string file=dirbegin+JPartDataBi4::GetFileNamePart(PartBegin,0,1);
+    if(fun::FileExists(file))pd.LoadFilePart(dirbegin,PartBegin,0,1);
+    else if(fun::FileExists(dirbegin+JPartDataBi4::GetFileNamePart(PartBegin,0,2)))
+      pd.LoadFilePart(dirbegin,PartBegin,0,2);
+    else Run_ExceptioonFile("File of the particles was not found.",file);
   }
   //-Obtains configuration. | Obtiene configuracion.
   FileLoaded=pd.GetFileLoaded();
@@ -217,6 +231,8 @@ void JPartsLoad4::LoadParticles(const std::string& casedir
   const ullong casenbound=CaseNfixed+CaseNmoving+CaseNfloat;
   if(casenbound>=ullong(UINT_MAX))Run_Exceptioon("Number of boundary particles is too large.");
   const unsigned boundcount=(pd.ArrayExists("BoundNor")? unsigned(casenbound): 0);
+  if(boundcount && Npiece>1)Run_ExceptioonFile(
+    "Normals data is not supported for chunked BI4 files.",FileLoaded);
   //-Loads data for restarting.
   if(PartBegin){
     SymplecticDtPre=pd.GetPart()->GetvDouble("SymplecticDtPre",true,0);
@@ -227,7 +243,7 @@ void JPartsLoad4::LoadParticles(const std::string& casedir
   for(unsigned piece=1;piece<Npiece;piece++){
     JPartDataBi4 pd2;
     if(!PartBegin)pd2.LoadFileCase(dir,casename,piece,Npiece);
-    else pd2.LoadFilePart(dir,PartBegin,piece,Npiece);
+    else pd2.LoadFilePart(dirbegin,PartBegin,piece,Npiece);
     sizetot+=pd.Get_Npok();
   }
   //-Allocates memory.
@@ -242,7 +258,7 @@ void JPartsLoad4::LoadParticles(const std::string& casedir
     for(unsigned piece=0;piece<Npiece;piece++){
       if(piece){
         if(!PartBegin)pd.LoadFileCase(dir,casename,piece,Npiece);
-        else pd.LoadFilePart(dir,PartBegin,piece,Npiece);
+        else pd.LoadFilePart(dirbegin,PartBegin,piece,Npiece);
       }
       const unsigned npok=pd.Get_Npok();
       if(npok){
@@ -261,7 +277,8 @@ void JPartsLoad4::LoadParticles(const std::string& casedir
         pd.Get_Idp(npok,Idp+ntot);  
         pd.Get_Vel(npok,auxf3);  
         pd.Get_Rhop(npok,auxf);  
-        for(unsigned p=0;p<npok;p++)VelRho[ntot+p]=TFloat4(auxf3[p].x,auxf3[p].y,auxf3[p].z,auxf[p]);
+        for(unsigned p=0;p<npok;p++)
+          VelRho[ntot+p]=TFloat4(auxf3[p].x,auxf3[p].y,auxf3[p].z,auxf[p]);
         if(BoundNor && Npiece==1){
           const JBinaryDataArray* ar=pd.GetArray("BoundNor");
           if(ar->GetFileDataCount()!=BoundCount)Run_Exceptioon(
@@ -279,10 +296,26 @@ void JPartsLoad4::LoadParticles(const std::string& casedir
     if(!sizetot)Run_Exceptioon("Number of particles is invalid to calculates Y in 2D simulations.");
     Simulate2DPosY=Pos[0].y;
   }
-  //-Checks order of boundary particles.
-  CheckSortParticles();
-  //-Sorts particles according to Id. | Ordena particulas por Id.
-  //SortParticles();
+  //-Sorts boundary particles according to Idp.
+  SortParticlesBound();
+}
+
+//==============================================================================
+/// Defines normals for boundary particles.
+//==============================================================================
+tfloat3* JPartsLoad4::SetBoundNor(unsigned count){
+  delete[] BoundNor; BoundNor=NULL;
+  BoundCount=count;
+  if(BoundCount){
+    try{
+      BoundNor=new tfloat3[BoundCount];
+    }
+    catch(const std::bad_alloc){
+      Run_Exceptioon("Could not allocate the requested memory.");
+    }
+    memset(BoundNor,0,sizeof(tfloat3)*BoundCount);
+  }
+  return(BoundNor);
 }
 
 //==============================================================================

@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -70,6 +70,10 @@ class JDsPartMotionSave : protected JObject
   const unsigned MkCount;     ///<Number of moving and floating bodies.
   const unsigned PsCount;     ///<Number of reference positions (PsCount=MkCount*3).
 
+  unsigned PartBegin;         ///<Indicates PART number to restart (0=disabled).
+  std::string PartBeginDir;   ///<Searches directory for starting PART.
+  double PartBeginTimeStep;   ///<Initial instant of the simulation.
+
   unsigned MkMovingCount; ///<Number of moving bodies.
   unsigned MkFloatCount;  ///<Number of floating bodies.
   StMkMotionData* MkMotionData; ///<Information of moving/floating boundary Mk blocks [MkCount].
@@ -122,7 +126,9 @@ class JDsPartMotionSave : protected JObject
   void ConfigAddFloatingMk(word mktype,unsigned begin,unsigned mknp){
     ConfigAddMk(true,mktype,begin,mknp);
   }
-  void ConfigMotionRefs(unsigned np,const tdouble3* pos,const unsigned* idp);
+  void ConfigMotionRefs(unsigned np,const tdouble3* pos);
+  void ConfigRestart(unsigned partbegin,const std::string& partbegindir
+    ,double partbegintimestep);
 
   void SaveInitial();
 

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -157,7 +157,7 @@ void JCellDivCpu::AllocMemoryNp(ullong np,ullong npmin){
   }
   //-Show requested memory.
   const string txover=(npmin>1? fun::PrintStr(" (over-allocation: %.2fX)",double(SizeNp)/npmin): "");
-  Log->Printf("**CellDiv: Requested cpu memory for %s particles%s: %.1f MiB (%u times)."
+  Log->Printf("**CellDiv: Requested CPU memory for %s particles%s: %.1f MiB (%u times)."
     ,KINT(SizeNp),txover.c_str(),double(MemAllocNp)/MEBIBYTE,MemAllocNpTimes);
 }
 
@@ -234,8 +234,8 @@ void JCellDivCpu::CheckMemoryNct(unsigned nctmin){
 /// Define simulation domain to use.
 /// Define el dominio de simulacion a usar.
 //==============================================================================
-void JCellDivCpu::DefineDomain(unsigned cellcode,tuint3 domcelini,tuint3 domcelfin
-  ,tdouble3 domposmin,tdouble3 domposmax)
+void JCellDivCpu::DefineDomain(TpCellCode cellcode,tuint3 domcelini
+  ,tuint3 domcelfin,tdouble3 domposmin,tdouble3 domposmax)
 {
   DomCellCode=cellcode;
   DomCelIni=domcelini;
@@ -370,6 +370,20 @@ void JCellDivCpu::CalcCellDomainFluid(unsigned n,unsigned pini,unsigned n2,unsig
     cellmax=MaxValues(cellmax,cmax);
   }
   //:Log->Printf("CalcDomainFluid> cell:(%s)-(%s)",fun::Uint3Str(cellmin).c_str(),fun::Uint3Str(cellmax).c_str());
+}
+
+//==============================================================================
+/// Reorder values of all particles (for type byte).
+/// Reordena datos de todas las particulas (para tipo byte).
+//==============================================================================
+void JCellDivCpu::SortArray(byte* vec){
+  const int n=int(Nptot);
+  const int ini=(DivideFull? 0: int(NpbFinal));
+  #ifdef OMP_USE
+    #pragma omp parallel for schedule (static) if(n>OMP_LIMIT_COMPUTELIGHT)
+  #endif
+  for(int p=ini;p<n;p++)VSort[p]=vec[SortPart[p]];
+  memcpy(vec+ini,VSort+ini,sizeof(byte)*(n-ini));
 }
 
 //==============================================================================
@@ -528,7 +542,7 @@ StDivDataCpu JCellDivCpu::GetCellDivData()const{
 //<vs_flexstruc_ini>
 //==============================================================================
 /// Sorts and updates the indices of the flexible structure particles.
-/// Ordena y actualiza los índices de las partículas de estructura flexible.
+/// Ordena y actualiza los indices de las particulas de estructura flexible.
 //==============================================================================
 void JCellDivCpu::UpdateIndices(unsigned n,unsigned* idx){
   if(DivideFull){
@@ -539,7 +553,7 @@ void JCellDivCpu::UpdateIndices(unsigned n,unsigned* idx){
 
 //==============================================================================
 /// Sorts the indices of the flexible structure particles.
-/// Ordena los índices de las partículas de estructura flexible.
+/// Ordena los indices de las particulas de estructura flexible.
 //==============================================================================
 void JCellDivCpu::SortIndices(unsigned* sortpart,unsigned* sortidx,unsigned np,bool stable){
   iota(sortidx,sortidx+np,0);
@@ -549,7 +563,7 @@ void JCellDivCpu::SortIndices(unsigned* sortpart,unsigned* sortidx,unsigned np,b
 
 //==============================================================================
 /// Updates the indices of the flexible structure particles.
-/// Actualiza los índices de las partículas de estructura flexible..
+/// Actualiza los indices de las particulas de estructura flexible..
 //==============================================================================
 void JCellDivCpu::UpdateIndices(unsigned np,const unsigned* sortidx,unsigned* idx){
   const int n=int(np);

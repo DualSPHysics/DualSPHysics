@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics v5.4.350 (26-11-2024) *** -->
+<!-- *** DualSPHysics v6.0 *** -->
+
 <!-- *** class: JGaugeSystem *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -9,6 +10,7 @@
 		<!-- Defines the default configuration for all gauges. -->
 		<default>
 			<savevtkpart value="false" comment="Creates VTK files for each PART (default=false)" />
+			<savevtksdir value="false" comment="Creates VTK files in different subfolders (default=false)" />
 			<computedt value="0.001" comment="Time between measurements. 0:all steps (default=TimeOut)" units_comment="s" />
 			<computetime start="0.1" end="0.2" comment="Start and end of measures. (default=simulation time)" units_comment="s" />
 			<output value="true" comment="Creates CSV and binary files of measurements (default=false)" />
@@ -83,12 +85,13 @@
 			<size3 length="0.3" distpt="#Dp*2" comment="Length and distance between measurement points for third direction" units_comment="m" />
 			<dirdat x="1" y="0" z="0" comment="Direction vector for computed linear velocity or other variables" />
 			<masslimit coef="0.45" comment="Coefficient to calculate mass of free-surface (default=0.5 on 3D and 0.4 on 2D)" />
-			<outputdata value="vel,veldir,rhop,zsurf" comment="Type of results requested (vel, veldir, rhop, zsurf)" />
+			<outputdata value="vel,veldir,rho,press,zsurf" comment="Type of results requested (vel, veldir, rho, press, zsurf)" />
 			<outputfmt value="bin,csv" comment="Output formats (bin, csv) (default=csv)" />
 			<output value="true" comment="Creates CSV and binary files of measurements (default=false)" />
 			<buffersize value="30" comment="Output buffer size (default=30)" />
 			<kclimit value="0.2" comment="Minimum value of sum_wab_vol to apply the Kernel Correction. Use NONE to disable (default=0.5)" />
 			<kcdummy value="0" comment="Dummy value for non-corrected values. Use NONE to disable (default=0)" />
+			<kcdummyvtk value="false" comment="Includes dummy points in VTK files (default=true)" />
 		</mesh>
 		<!-- Calculates Zsurf in a mesh of x-line points. Creates input for MESH-IN (https://doi.org/10.1016/j.oceaneng.2022.113400) -->
 		<mesh name="Zsurf">
@@ -98,7 +101,7 @@
 			<size1 length="1.0" distpt="0.1" comment="Length and distance between measurement points for first direction" units_comment="m" />
 			<size3 length="0.3" distpt="#Dp*2" comment="Length and distance between measurement points for third direction" units_comment="m" />
 			<masslimit coef="0.4" comment="Coefficient to calculate mass of free-surface (default=0.5 on 3D and 0.4 on 2D)" />
-			<outputdata value="zsurf" comment="Type of results requested (vel, veldir, rhop, zsurf)" />
+			<outputdata value="zsurf" comment="Type of results requested (vel, veldir, rho, press, zsurf)" />
 			<outputfmt value="bin,csv" comment="Output formats (bin, csv) (default=csv)" />
 			<output value="true" comment="Creates CSV and binary files of measurements (default=false)" />
 			<buffersize value="30" comment="Output buffer size (default=30)" />

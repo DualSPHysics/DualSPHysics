@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -142,7 +142,7 @@ void JCellDivGpu::AllocMemoryNp(ullong np,ullong npmin){
   }
   //-Show requested memory.
   const string txover=(npmin>1? fun::PrintStr(" (over-allocation: %.2fX)",double(SizeNp)/npmin): "");
-  Log->Printf("**CellDiv: Requested gpu memory for %s particles%s: %.1f MiB (%u times)."
+  Log->Printf("**CellDiv: Requested GPU memory for %s particles%s: %.1f MiB (%u times)."
     ,KINT(SizeNp),txover.c_str(),double(MemAllocGpuNp)/MEBIBYTE,MemAllocGpuNpTimes);
 }
 
@@ -218,8 +218,8 @@ void JCellDivGpu::CheckMemoryNct(unsigned nctmin){
 /// Defines the domain to be used by the simulation.
 /// Define el dominio de simulacion a usar.
 //==============================================================================
-void JCellDivGpu::DefineDomain(unsigned cellcode,tuint3 domcelini,tuint3 domcelfin
-  ,tdouble3 domposmin,tdouble3 domposmax)
+void JCellDivGpu::DefineDomain(TpCellCode cellcode,tuint3 domcelini
+  ,tuint3 domcelfin,tdouble3 domposmin,tdouble3 domposmax)
 {
   DomCellCode=cellcode;
   DomCelIni=domcelini;
@@ -398,11 +398,21 @@ void JCellDivGpu::SortDataArrays(const float3* a,float3* a2){
 /// Reorders data arrays according to SortPart (for float values).
 /// Ordena arrays de datos segun SortPart (para valores float).
 //==============================================================================
-void JCellDivGpu::SortDataArrays(const float* a, float* a2){
+void JCellDivGpu::SortDataArrays(const float* a,float* a2){
   const unsigned pini=(DivideFull? 0: NpbFinal);
   cudiv::SortDataParticles(Nptot,pini,SortPart,a,a2);
 }
 
+//==============================================================================
+/// Reorders data arrays according to SortPart (for byte values).
+/// Ordena arrays de datos segun SortPart (para valores byte).
+//==============================================================================
+void JCellDivGpu::SortDataArrays(const byte* a,byte* a2){
+  const unsigned pini=(DivideFull? 0: NpbFinal);
+  cudiv::SortDataParticles(Nptot,pini,SortPart,a,a2);
+}
+
+//<vs_advshift_ini>
 //==============================================================================
 /// Reorders data arrays according to SortPart (for uint,float4 values).
 /// Ordena arrays de datos segun SortPart (para valores uint,float4).
@@ -412,7 +422,7 @@ void JCellDivGpu::SortDataArrays(const unsigned* a,const float4* b
 {
   const unsigned pini=(DivideFull? 0: NpbFinal);
   cudiv::SortDataParticles(Nptot,pini,SortPart,a,b,a2,b2);
-}
+}//<vs_advshift_end>
 
 //==============================================================================
 /// Reorders PeriParent references.
@@ -469,7 +479,7 @@ tdouble3 JCellDivGpu::GetDomainLimits(bool limitmin,unsigned slicecellmin)const{
 //<vs_flexstruc_ini>
 //==============================================================================
 /// Sorts and updates the indices of the flexible structure particles.
-/// Ordena y actualiza los índices de las partículas de estructura flexible.
+/// Ordena y actualiza los indices de las particulas de estructura flexible.
 //==============================================================================
 void JCellDivGpu::UpdateIndices(unsigned n,unsigned* idx){
   if(DivideFull){

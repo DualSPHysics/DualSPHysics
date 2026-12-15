@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -16,7 +16,7 @@
  You should have received a copy of the GNU Lesser General Public License along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>. 
 */
 
-/// \file JSphCpu.cpp \brief Implements the class \ref JSphCpu.
+/// \file JSphCpu_preloop.cpp \brief Implements Preloop code in the class \ref JSphCpu.
 
 #include "JSphCpu.h"
 #include "JCellSearch_inline.h"
@@ -185,14 +185,12 @@ void JSphCpu::CallComputeFSNormals(const StDivDataCpu& divdata
       if(Simulate2D){ const bool sim2d=true;
         switch(TKernel){
           case KERNEL_Wendland:  InteractionComputeFSNormals<KERNEL_Wendland,sim2d>(count,Npb,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal);  break;
-          case KERNEL_Cubic:     InteractionComputeFSNormals<KERNEL_Cubic   ,sim2d>(count,Npb,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal);  break;
           default: Run_Exceptioon("Kernel unknown.");
         }
       }
       else{ const bool sim2d=false;
         switch(TKernel){
           case KERNEL_Wendland:  InteractionComputeFSNormals<KERNEL_Wendland,sim2d>(count,Npb,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal);  break;
-          case KERNEL_Cubic:     InteractionComputeFSNormals<KERNEL_Cubic   ,sim2d>(count,Npb,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal);  break;
           default: Run_Exceptioon("Kernel unknown.");
         }
       }
@@ -312,7 +310,7 @@ template<TpKernel tker,bool sim2d,bool shiftadv> void JSphCpu::PreLoopInteractio
     bool    nearfs=false;                     //-Bool for detecting near free-surface particles.                <ShiftingAdvanced>
     float   pou=false;                        //-Partition of unity for normal correction.                      <ShiftingAdvanced>
       
-    float mindist=KernelSize;                 //-Set Min Distance from free-surface to kernel radius.           <ShiftingAdvanced>
+    float mindist=KernelSize;                 //-Set Min Distance from free-surface to kernel size.             <ShiftingAdvanced>
     float maxarccos=0.0;                      //-Variable for identify high-curvature free-surface particle     <ShiftingAdvanced>
     bool bound_inter=false;                   //-Variable for identify free-surface that interact with boundary <ShiftingAdvanced>
     unsigned fsp1=fstype[p1];         
@@ -346,18 +344,19 @@ template<TpKernel tker,bool sim2d,bool shiftadv> void JSphCpu::PreLoopInteractio
             //===== Get mass of particle p2 ===== 
             float massp2=(boundp2? MassBound: MassFluid); //-Contiene masa de particula segun sea bound o fluid.
             bool ftp2;
-            //float ftmassp2;    //-Contains mass of floating body or massf if fluid. | Contiene masa de particula floating o massp2 si es bound o fluid.
             const typecode cod=code[p2];
             ftp2=CODE_IsFloating(cod);
-            // ftmassp2=(ftp2? ftomassp[CODE_GetTypeValue(cod)]: massp2);
+            if(ftp2)massp2=FtObjs[CODE_GetTypeValue(cod)].massp;
 
             if(shiftadv){
               const float massrho=massp2/rhopp2;
 
               //-Compute gradient of concentration and partition of unity.        
-              shiftvelp1.x+=massrho*frx;    
-              shiftvelp1.y+=massrho*fry;
-              shiftvelp1.z+=massrho*frz;          
+              if(fsp1<2 || (fsp1==2 && fstype[p2]==2)){
+                shiftvelp1.x+=massrho*frx;    
+                shiftvelp1.y+=massrho*fry;
+                shiftvelp1.z+=massrho*frz;
+              }
               const float wab=fsph::GetKernel_Wab<tker>(CSP,rr2);
               shiftvelp1.w+=wab*massrho;
 
@@ -365,7 +364,7 @@ template<TpKernel tker,bool sim2d,bool shiftadv> void JSphCpu::PreLoopInteractio
               if(boundp2 || ftp2)bound_inter=true;
 
               //-Check if it close to the free-surface, calculate distance from free-surface and smoothing of free-surface normals.
-              if(fstype[p2]==2 && !boundp2){
+              if(fstype[p2]>1 && fstype[p2]<3 && !boundp2){
                 nearfs=true;
                 mindist=min(sqrt(rr2),mindist);
                 pou+=wab*massrho;
@@ -427,14 +426,12 @@ void JSphCpu::PreLoopInteraction_ct(const StDivDataCpu& divdata
   if(npf){
     if(Simulate2D){ const bool sim2d=true;
       switch(TKernel){
-        case KERNEL_Cubic:       PreLoopInteraction_ct1 <KERNEL_Cubic     ,sim2d> (npf,Npb,divdata,dcell,pos,code,velrho,fstype,shiftvel,fsnormal,fsmindist);  break;
         case KERNEL_Wendland:    PreLoopInteraction_ct1 <KERNEL_Wendland  ,sim2d> (npf,Npb,divdata,dcell,pos,code,velrho,fstype,shiftvel,fsnormal,fsmindist);  break;
         default: Run_Exceptioon("Kernel unknown.");
       }
     }
     else{ const bool sim2d=false;
       switch(TKernel){
-        case KERNEL_Cubic:       PreLoopInteraction_ct1 <KERNEL_Cubic     ,sim2d> (npf,Npb,divdata,dcell,pos,code,velrho,fstype,shiftvel,fsnormal,fsmindist);  break;
         case KERNEL_Wendland:    PreLoopInteraction_ct1 <KERNEL_Wendland  ,sim2d> (npf,Npb,divdata,dcell,pos,code,velrho,fstype,shiftvel,fsnormal,fsmindist);  break;
         default: Run_Exceptioon("Kernel unknown.");
       }
@@ -460,7 +457,7 @@ void JSphCpu::ComputeShiftingVel(bool sim2d,float shiftcoef,bool ale,double dt
     const tfloat4  shiftp1=shiftvel[p];
     const float    fsmindistp1=fsmindist[p];
     const tfloat3  fsnormalp1=fsnormal[p];
-    const float    theta=min(1.f,max(0.f,(fsmindistp1-(float)KernelSize)/(float)(0.5*KernelSize-KernelSize)));
+    const float    theta=min(1.f,max(0.f,(float(KernelSize)-fsmindistp1)/float(KernelSize-KernelH)));
     tfloat4        shift_final=TFloat4(0,0,0,0);
     const float    normshift=(fsnormalp1.x*shiftp1.x+fsnormalp1.y*shiftp1.y+fsnormalp1.z*shiftp1.z);
 
@@ -484,18 +481,24 @@ void JSphCpu::ComputeShiftingVel(bool sim2d,float shiftcoef,bool ale,double dt
     if(sim2d)shift_final.y=0.0;
 
     const float rhovar=abs(shiftp1.x*shift_final.x+shiftp1.y*shift_final.y+shiftp1.z*shift_final.z)*min(KernelH,fsmindistp1);
-    const float eps=1e-5f;
+    const float eps=(fstypep1==1 || fstypep1==2? 5e-5f: 1e-2f);
     const float umagn_1=float(shiftcoef*KernelH/dt);
     const float umagn_2=float(abs(eps/(2.f*dt*rhovar)));
-    const float umagn=float(min(umagn_1,umagn_2)*min(KernelH,fsmindistp1)*dt);
+    const float umagn=float(-min(abs(umagn_1),abs(umagn_2))*min(KernelH,fsmindistp1)*dt);
 
     const float maxdist=float(0.1f*Dp);
-    shift_final.x=(fabs(umagn*shift_final.x)<maxdist? umagn*shift_final.x: (umagn*shift_final.x>=0? maxdist: -maxdist));
-    shift_final.y=(fabs(umagn*shift_final.y)<maxdist? umagn*shift_final.y: (umagn*shift_final.y>=0? maxdist: -maxdist));
-    shift_final.z=(fabs(umagn*shift_final.z)<maxdist? umagn*shift_final.z: (umagn*shift_final.z>=0? maxdist: -maxdist));
+    shift_final.x*=umagn;
+    shift_final.y*=umagn;
+    shift_final.z*=umagn;
+    const float distshift=sqrt(shift_final.x*shift_final.x+shift_final.y*shift_final.y+shift_final.z*shift_final.z);
+    if(distshift>maxdist && distshift>ALMOSTZERO){
+      const float coef=maxdist/distshift;
+      shift_final.x*=coef;
+      shift_final.y*=coef;
+      shift_final.z*=coef;
+    }
     shiftvel[p].x=float((shift_final.x)/dt);
     shiftvel[p].y=float((shift_final.y)/dt);
     shiftvel[p].z=float((shift_final.z)/dt);
   }
 }
-

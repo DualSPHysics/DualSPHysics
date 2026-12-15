@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -34,7 +34,7 @@ using namespace std;
 /// Constructor.
 //==============================================================================
 JSphFlexStrucBody::JSphFlexStrucBody(
-    unsigned idbody,word mkbound,const std::vector<word>& mkclamp,float particlevolume,float density,double youngmod,double poissratio,TpConstitModel constitmodel,float hgfactor)
+    unsigned idbody,word mkbound,const std::vector<word>& mkclamp,float particlevolume,float density,double youngmod,double poissratio,TpConstitModel constitmodel,float hgfactor,bool staggerdtfsi,bool rsterm)//<vs_staggerfsi>
     :Log(AppInfo.LogPtr()),IdBody(idbody),MkBound(mkbound),MkClamp(mkclamp)
 {
   ClassName="JSphFlexStrucBody";
@@ -45,6 +45,8 @@ JSphFlexStrucBody::JSphFlexStrucBody(
   PoissRatio=static_cast<float>(poissratio);
   ConstitModel=constitmodel;
   HgFactor=hgfactor;
+  StaggerDtFSI=staggerdtfsi;
+  RsTerm=rsterm;//<vs_rstrm>
   //-Compute the constitutive model matrix.
   if(ConstitModel==CONSTITMODEL_PlaneStrain || ConstitModel==CONSTITMODEL_SVK){
     //-Calculate coefficients for plane strain and St Venant Kirchoff models
@@ -95,6 +97,8 @@ void JSphFlexStrucBody::Reset(){
   PoissRatio=0;
   ConstitModel=CONSTITMODEL_None;
   HgFactor=0;
+  StaggerDtFSI=false;//<vs_staggerfsi>
+  RsTerm=false;//<vs_rstrm>
   ConstitMatrix=TMatrix6f(0);
 }
 
@@ -128,6 +132,8 @@ void JSphFlexStrucBody::GetConfig(std::vector<std::string>& lines)const{
   lines.push_back(fun::PrintStr("    Poisson ratio: %g",GetPoissRatio()));
   lines.push_back(fun::PrintStr("    Sound speed: %g",GetSoundSpeed()));
   lines.push_back(fun::PrintStr("    Hourglass correction factor: %g",GetHgFactor()));
+  lines.push_back(fun::PrintStr("    Staggered timestep for fluid and structure: %s", UseStaggerDtFSI() ? "Yes" : "No"));//<vs_staggerfsi>
+  lines.push_back(fun::PrintStr("    Riemann stabilization for structure: %s", UseRiemannStabilization() ? "Yes" : "No"));//<vs_rstrm>
   std::string cmodelstr=(ConstitModel==CONSTITMODEL_SVK? "St. Venant Kirchhoff" : (ConstitModel==CONSTITMODEL_PlaneStress? "Plane Stress": (ConstitModel==CONSTITMODEL_PlaneStrain? "Plane Strain": "None")));
   lines.push_back(fun::PrintStr("    Constitutive model: %s",cmodelstr.c_str()));
 }
@@ -219,7 +225,9 @@ void JSphFlexStruc::ReadXml(const JXml* sxml,TiXmlElement* lis){
       else if(constitmodel==CONSTITMODEL_PlaneStress && !(poissratio>-1.0 && poissratio<=0.5))
         Run_Exceptioon(fun::PrintStr("Valid Poisson ratio range for body %u constitutive model is -1 < poissratio <= 0.5.",id));
       float hgfactor=sxml->ReadElementFloat(ele,"hgfactor","value",true,0);
-      JSphFlexStrucBody* body=new JSphFlexStrucBody(id,mkbound,mkclamp,particlevolume,density,youngmod,poissratio,constitmodel,hgfactor);
+      bool useStaggeredDt=sxml->ReadElementBool(ele,"dtstaggered","value",true,false);//<vs_staggerfsi>
+      bool useRsTerm=sxml->ReadElementBool(ele,"rsterm","value",true,0);//<vs_rstrm>
+      JSphFlexStrucBody* body=new JSphFlexStrucBody(id,mkbound,mkclamp,particlevolume,density,youngmod,poissratio,constitmodel,hgfactor,useStaggeredDt,useRsTerm);//<vs_staggerfsi>
       List.push_back(body);
     }
     ele=ele->NextSiblingElement("flexstrucbody");

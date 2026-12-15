@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -34,7 +34,7 @@ typedef struct{
   int3 cellzero;
   const int2* beginendcell; //- int2*
   float scell;
-  unsigned domcellcode;
+  TpCellCode domcellcode;
   double3 domposmin;
   float kernelsize2;   ///<Maximum interaction distance squared (KernelSize^2).
   float poscellsize;   ///<Size of cells used for coding PosCell (it is usually KernelSize).
@@ -52,7 +52,7 @@ inline StDivDataGpu DivDataGpuNull(){
 /// Returns structure with data for neighborhood search on Single-GPU.
 //==============================================================================
 inline StDivDataGpu MakeDivDataGpu(int scelldiv,const tuint3& ncells
-  ,const tuint3& cellmin,const int2* beginendcell,float scell,unsigned domcellcode
+  ,const tuint3& cellmin,const int2* beginendcell,float scell,TpCellCode domcellcode
   ,const tdouble3& domposmin,float kernelsize2,float poscellsize)
 {
   StDivDataGpu ret;

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -91,6 +91,7 @@ void JGaugeItem::Reset(){
   FixedDomMCel=false;
   DomMCelIni0=DomMCelFin0=TUint3(0);
   SaveVtkPart=false;
+  SaveVtkSdir=false;
   ConfigComputeTiming(0,0,0);
   ConfigOutputTiming(false,0,0,0);
   TimeStep=0;
@@ -195,8 +196,11 @@ void JGaugeItem::GetConfig(std::vector<std::string>& lines)const{
     string tkcorr="none";
     if(gau->GetKcLimit()!=FLT_MAX){
       tkcorr=fun::PrintStr("ksupport >= %g",gau->GetKcLimit());
-      if(gau->GetKcDummy()!=FLT_MAX)tkcorr=tkcorr+fun::PrintStr(" (dummy:%g)",gau->GetKcDummy());
-      else tkcorr=tkcorr+" (dummy:none)";
+      if(gau->GetKcDummy()==FLT_MAX)tkcorr=tkcorr+" (dummy:none)";
+      else{
+        tkcorr=tkcorr+fun::PrintStr(" (dummy:%g)",gau->GetKcDummy());
+        if(!gau->GetKcDummyVtk())tkcorr=tkcorr+" (dummyvtk:false)";
+      }
     }
     lines.push_back(fun::PrintStr("KernelCorr.: %s",tkcorr.c_str()));
   }  //<vs_meeshdat_end>
@@ -211,11 +215,13 @@ void JGaugeItem::GetConfig(std::vector<std::string>& lines)const{
 //==============================================================================
 /// Returns filename for output results files.
 //==============================================================================
-std::string JGaugeItem::GetResultsFile(bool dirgauges,const std::string& fext
+std::string JGaugeItem::GetResultsFile(byte dirgauges,const std::string& fext
   ,const std::string& subname)const
 {
   //const string fdir=(dirgauges? AppInfo.GetDirDataOut(): AppInfo.GetDirOut());
-  const string fdir=(dirgauges? AppInfo.GetDirOut()+"gaugesvtks/": AppInfo.GetDirOut());
+  string fdir=AppInfo.GetDirOut();
+  if(dirgauges>0)fdir=fdir+"gaugesvtks/";
+  if(dirgauges>1)fdir=fdir+Name+subname+"/";
   return(fdir+"Gauges"+GetNameType(Type)+"_"+Name+subname+"."+fun::StrLower(fext));
 }
 
@@ -223,14 +229,14 @@ std::string JGaugeItem::GetResultsFile(bool dirgauges,const std::string& fext
 /// Returns filename for output results for CSV files.
 //==============================================================================
 std::string JGaugeItem::GetResultsFileCsv(const std::string& subname)const{
-  return(GetResultsFile(false,"csv",subname));
+  return(GetResultsFile(0,"csv",subname));
 }
 
 //==============================================================================
 /// Returns filename for output results for VTK files.
 //==============================================================================
 std::string JGaugeItem::GetResultsFileVtk(const std::string& subname)const{
-  return(GetResultsFile(true,"vtk",subname));
+  return(GetResultsFile((SaveVtkSdir? 2: 1),"vtk",subname));
 }
 
 //==============================================================================
@@ -479,7 +485,7 @@ template<TpKernel tker> void JGaugeVelocity::CalculeCpuT(const StDataCpu& datacp
 //==============================================================================
 void JGaugeVelocity::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:       //Kernel Wendland is used since Cubic is not available.
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -791,7 +797,7 @@ template<TpKernel tker> void JGaugeSwl::CalculeCpuT(const StDataCpu& datacpu)
 //==============================================================================
 void JGaugeSwl::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:       //Kernel Wendland is used since Cubic is not available.
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -1209,11 +1215,12 @@ JGaugeMesh::~JGaugeMesh(){
 //==============================================================================
 void JGaugeMesh::Reset(){
   OutDataList="";
-  ComputeRhop=ComputeVelxyz=ComputeVeldir=ComputeZsurf=false;
+  ComputeRho=ComputePress=ComputeVelxyz=ComputeVeldir=ComputeZsurf=false;
   SaveCsv=SaveBin=false;
   memset(&MeshBas,0,sizeof(jmsh::StMeshBasic));
   memset(&MeshPts,0,sizeof(jmsh::StMeshPts));
   KcLimit=KcDummy=0;
+  KcDummyVtk=true;
   MassLimit=0;
   delete   MeshDat;    MeshDat=NULL;
   delete[] MassDatCpu; MassDatCpu=NULL;
@@ -1279,7 +1286,10 @@ std::string JGaugeMesh::CorrectDataList(std::string datalist){
   for(unsigned c=0;c<nstr && !err;c++){
          if(vstr[c]=="vel"   )ret=ret+(ret.empty()? "": ",")+"Vel";
     else if(vstr[c]=="veldir")ret=ret+(ret.empty()? "": ",")+"VelDir";
-    else if(vstr[c]=="rhop"  )ret=ret+(ret.empty()? "": ",")+"Rhop";
+    else if(vstr[c]=="rhop" || vstr[c]=="rho"){
+      if(int(ret.find("Rhop"))<0)ret=ret+(ret.empty()? "": ",")+"Rhop";
+    }
+    else if(vstr[c]=="press" )ret=ret+(ret.empty()? "": ",")+"Press";
     else if(vstr[c]=="zsurf" )ret=ret+(ret.empty()? "": ",")+"Zsurf";
     else err=true;
   }
@@ -1290,14 +1300,15 @@ std::string JGaugeMesh::CorrectDataList(std::string datalist){
 /// Configure the output data selection.
 //==============================================================================
 void JGaugeMesh::ConfigDataList(std::string datalist){
-  ComputeRhop=ComputeVelxyz=ComputeVeldir=ComputeZsurf=false;
+  ComputeRho=ComputePress=ComputeVelxyz=ComputeVeldir=ComputeZsurf=false;
   datalist=fun::StrLower(fun::StrWithoutChar(datalist,' '));
   vector<string> vstr;
   unsigned nstr=fun::VectorSplitStr(",",datalist,vstr);
   for(unsigned c=0;c<nstr;c++){
          if(vstr[c]=="vel"   )ComputeVelxyz=true;
     else if(vstr[c]=="veldir")ComputeVeldir=true;
-    else if(vstr[c]=="rhop"  )ComputeRhop=true;
+    else if(vstr[c]=="rhop"  )ComputeRho=true;
+    else if(vstr[c]=="press" )ComputePress=true;
     else if(vstr[c]=="zsurf" )ComputeZsurf=true;
     else Run_Exceptioon("Output data name is unknown.");
   }
@@ -1311,7 +1322,8 @@ std::string JGaugeMesh::GetDataList()const{
   string ret;
   if(ComputeVelxyz)ret=ret+(ret.empty()? "": ",")+"Vel";
   if(ComputeVeldir)ret=ret+(ret.empty()? "": ",")+"VelDir";
-  if(ComputeRhop  )ret=ret+(ret.empty()? "": ",")+"Rhop";
+  if(ComputeRho   )ret=ret+(ret.empty()? "": ",")+"Rhop";
+  if(ComputePress )ret=ret+(ret.empty()? "": ",")+"Press";
   if(ComputeZsurf )ret=ret+(ret.empty()? "": ",")+"Zsurf";
   return(ret);
 }
@@ -1394,16 +1406,29 @@ void JGaugeMesh::SaveResults(){
       const unsigned na=arr->Count();
       for(unsigned ca=0;ca<na;ca++){
         const JDataArrays::StDataArray& ar=arr->GetArrayCte(ca);
-        string file=GetResultsFileCsv(string("_")+ar.keyname);
-        jcsv::JSaveCsv2 scsv(file,!first,AppInfo.GetCsvSepComa());
-        for(unsigned c=0;c<OutCount;c++){
-          jmsh::JMeshTDatasSave::SaveCsv(OutBuff[c].meshdat,ca,scsv,first && !c);
+        string kname=ar.keyname;
+        //-Creates extra CSV file with pressure.
+        if(kname=="Rhop" && ComputePress){
+          string file=GetResultsFileCsv(string("_")+"Press");
+          jcsv::JSaveCsv2 scsv(file,!first,AppInfo.GetCsvSepComa());
+          for(unsigned c=0;c<OutCount;c++){
+            jmsh::JMeshTDatasSave::SaveCsvPress(OutBuff[c].meshdat,ca,scsv
+              ,(first && !c),CSP.rhopzero,CSP.gamma,CSP.cteb);
+          }
+        }
+        //-Creates other CSV files.
+        if(kname!="Rhop" || ComputeRho){
+          string file=GetResultsFileCsv(string("_")+ar.keyname);
+          jcsv::JSaveCsv2 scsv(file,!first,AppInfo.GetCsvSepComa());
+          for(unsigned c=0;c<OutCount;c++){
+            jmsh::JMeshTDatasSave::SaveCsv(OutBuff[c].meshdat,ca,scsv,first && !c);
+          }
         }
       }
     }
     if(SaveBin){
       if(!MeshDataSave){
-        const string file=GetResultsFile(false,"mbi4");
+        const string file=GetResultsFile(0,"mbi4");
         Log->AddFileInfo(file,FileInfo);
         MeshDataSave=new jmsh::JMeshTDatasSave();
         MeshDataSave->Config(file,AppInfo.GetFullName(),OutBuff[0].meshdat);
@@ -1431,11 +1456,14 @@ void JGaugeMesh::SaveResults(){
 void JGaugeMesh::SaveVtkResult(unsigned cpart){
   //-Saves VTK with npt size data.
   Log->AddFileInfo(fun::FileNameSec(GetResultsFileVtk(),UINT_MAX),FileInfo);
-  jmsh::JMeshTDatasSave::SaveVtk(GetResultsFileVtk(),int(cpart),MeshDat,false);
+  float kcdummy=FLT_MAX;
+  if(!KcDummyVtk)kcdummy=KcDummy;
+  jmsh::JMeshTDatasSave::SaveVtkPress(GetResultsFileVtk(),int(cpart),MeshDat,false
+    ,ComputeRho,ComputePress,kcdummy,CSP.rhopzero,CSP.gamma,CSP.cteb);
   //-Saves VTK with zsurf data.
   if(ComputeZsurf){
     Log->AddFileInfo(fun::FileNameSec(GetResultsFileVtk("_Zsurf"),UINT_MAX),FileInfo);
-    jmsh::JMeshTDatasSave::SaveVtk(GetResultsFileVtk("_Zsurf"),int(cpart),MeshDat,true);
+    jmsh::JMeshTDatasSave::SaveVtkBasic(GetResultsFileVtk("_Zsurf"),int(cpart),MeshDat,true);
   }
 }
 
@@ -1602,7 +1630,7 @@ template<TpKernel tker> void JGaugeMesh::CalculeCpuT(const StDataCpu& datacpu){
 //==============================================================================
 void JGaugeMesh::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:       //Kernel Wendland is used since Cubic is not available.
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -1642,7 +1670,7 @@ void JGaugeMesh::AllocGpuMemory(int id){
   //fcuda::Malloc(&aug.Resultg,1);
   const unsigned npt12=MeshPts.npt1*MeshPts.npt2;
   const unsigned npt  =MeshPts.npt;
-  if(ComputeRhop  )fcuda::Malloc(&aug.DataRhopg ,npt);
+  if(ComputeRho || ComputePress)fcuda::Malloc(&aug.DataRhopg ,npt);
   if(ComputeVelxyz)fcuda::Malloc(&aug.DataVxyzg ,npt);
   if(ComputeVeldir)fcuda::Malloc(&aug.DataVdirg ,npt);
   if(ComputeZsurf )fcuda::Malloc(&aug.DataZsurfg,npt12);
@@ -1885,8 +1913,7 @@ template<TpKernel tker> void JGaugeForce::CalculeCpuT(const StDataCpu& datacpu){
           const tfloat4 velrho2=velrho[p2];
           const float press2=fsph::ComputePress(velrho2.w,CSP);
           //-Velocity derivative (Momentum equation).
-          const float prs=(press1+press2)/(velrho1.w*velrho2.w)
-            + (tker==KERNEL_Cubic? fsph::GetKernelCubic_Tensil(CSP,dr.w,velrho1.w,press1,velrho2.w,press2): 0);
+          const float prs=(press1+press2)/(velrho1.w*velrho2.w);
           const float p_vpm1=-prs*mass2;
           ace.x+=p_vpm1*frx;  ace.y+=p_vpm1*fry;  ace.z+=p_vpm1*frz;
           //-Aceleration from viscosity not included.
@@ -1912,7 +1939,7 @@ template<TpKernel tker> void JGaugeForce::CalculeCpuT(const StDataCpu& datacpu){
 //==============================================================================
 void JGaugeForce::CalculeCpu(const StDataCpu& datacpu){
   switch(CSP.tkernel){
-    case KERNEL_Cubic:       //Kernel Wendland is used since Cubic is not available.
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:    CalculeCpuT<KERNEL_Wendland>  (datacpu);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
@@ -2001,4 +2028,6 @@ void JGaugeForce::CalculeGpu(const StDataGpu& datagpu){
 }
 
 #endif
+
+
 

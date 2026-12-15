@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -50,8 +50,9 @@ private:
   float YoungMod;                   ///<Young's modulus.
   float PoissRatio;                 ///<Poisson ratio.
   TpConstitModel ConstitModel;      ///<Constitutive model.
-  float HgFactor;                   ///<Hourglass correction factor.
-
+  float HgFactor;                   ///<Hourglass correction factor. 
+  bool  StaggerDtFSI;				///<Staggered timestep for fluid and structure. //<vs_staggerfsi>
+  bool  RsTerm;						///<Riemann stabilisation term for structure.   //<vs_rstrm>
   tmatrix6f ConstitMatrix;          ///<Constitutive matrix.
 
   void Reset();
@@ -61,7 +62,7 @@ public:
   const word MkBound;                 ///<MkBound of flexible structure.
   const std::vector<word> MkClamp;    ///<MkBounds of clamps.
 
-  JSphFlexStrucBody(unsigned idbody,word mkbound,const std::vector<word>& mkclamp,float particlevolume,float density,double youngmod,double poissratio,TpConstitModel constitmodel,float hgfactor);
+  JSphFlexStrucBody(unsigned idbody,word mkbound,const std::vector<word>& mkclamp,float particlevolume,float density,double youngmod,double poissratio,TpConstitModel constitmodel,float hgfactor,bool staggerdtfsi,bool rsterm);
   ~JSphFlexStrucBody();
 
   void ConfigBoundCode(typecode boundcode);
@@ -77,7 +78,8 @@ public:
   float GetYoungMod()const{ return YoungMod; };
   float GetPoissRatio()const{ return PoissRatio; };
   float GetHgFactor()const{ return HgFactor; };
-
+  bool  UseStaggerDtFSI()const{return StaggerDtFSI;};//<vs_staggerfsi>
+  bool  UseRiemannStabilization()const{return RsTerm;};//<vs_rstrm>
   float GetParticleMass()const{ return GetParticleVolume()*GetDensity(); };
   tmatrix6f GetConstitMatrix()const{ return ConstitMatrix; };
   float GetSoundSpeed()const{ return(float(sqrt(GetYoungMod()*(1.0-GetPoissRatio())/(GetDensity()*(1.0+GetPoissRatio())*(1.0-2.0*GetPoissRatio()))))); }

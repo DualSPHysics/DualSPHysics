@@ -1,6 +1,6 @@
 ﻿//HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -69,9 +69,8 @@ public:
   void AddMkBlocks(word mkboundfirst,const std::vector<StMkMotionData>& mks);
   void AddMkBlocks(word mkboundfirst,unsigned nmk,const StMkMotionData* mks);
 
-  void ComputeRefPoints(unsigned casenfixed,unsigned casenmoving
-    ,unsigned casenfloat,unsigned np,const unsigned* idp,const tdouble3* posd
-    ,const tfloat3* posf,const unsigned* ridp);
+  void ComputeRefPointsSorted(unsigned casenfixed,unsigned casenmoving
+    ,unsigned casenfloat,unsigned np,const tdouble3* posd);
 
   void GetMotionRefData(StMkMotionData& v)const;
   void GetMotionRef(std::vector<StMkMotionData>& mks)const;

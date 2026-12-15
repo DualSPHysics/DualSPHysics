@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -326,10 +326,10 @@ void JCfgRunBase::LoadDouble6(std::string txopt,double def,tdouble3& v1,tdouble3
 }
 
 //==============================================================================
-/// Returns true when is empty or not 0.
+/// Returns true when is empty or number not 0 or Y or y.
 //==============================================================================
 bool JCfgRunBase::OptIsEnabled(const std::string& txopt){
-  return(txopt.empty()? true: atoi(txopt.c_str())!=0);
+  return(txopt.empty() || txopt=="Y" || txopt=="y"? true : atoi(txopt.c_str())!=0);
 }
 
 //==============================================================================

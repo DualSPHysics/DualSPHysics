@@ -1,5 +1,4 @@
-GenCase                   v5.4.354.01         07-04-2025
-IsoSurface                v5.4.266.01         09-04-2025
-MeasureTool               v5.4.266.01         09-04-2025
-PartVTK                   v5.4.266.01         09-04-2025
-PartVTKOut                v5.4.266.01         09-04-2025
+GenCase      v6.0.10    06-12-2026
+IsoSurface   v6.0.02    20-05-2026
+MeasureTool  v6.0.02    20-05-2026
+PartVTK      v6.0.02    20-05-2026

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -25,6 +25,7 @@
 #include "FunGeo3d.h"
 #include "FunSphKernelsCfg.h"
 #include "FunSphKernel.h"
+#include "FunSphEos.h"
 #include "JPartDataHead.h"
 #include "JSphMk.h"
 #include "JDsPartsInit.h"
@@ -44,6 +45,7 @@
 #include "JMLPistons.h"
 #include "JRelaxZones.h"
 #include "JChronoObjects.h"
+#include "JChronoObjectsFea.h" //<vs_chronofea>
 #include "JDsMooredFloatings.h"
 #include "JDsFtForcePoints.h"
 #include "JDsAccInput.h"
@@ -52,7 +54,8 @@
 #include "JDsPartMotionSave.h"
 #include "JDsPartFloatSave.h"
 #include "JPartFloatInfoBi4.h"
-#include "JDsExtraData.h"
+#include "JDsRestartSave.h"
+#include "JDsRestartLoad.h"
 #include "JDsPartsOut.h"
 #include "JSphShifting.h"
 #include "JSphShiftingAdv.h" //<vs_advshift>
@@ -67,6 +70,7 @@
 #include "JOutputCsv.h"
 #include "JSpVtkData.h"
 #include "JSpVtkShape.h"
+#include "JDsMixBound.h"
 #include <algorithm>
 
 using namespace std;
@@ -83,16 +87,18 @@ JSph::JSph(int gpucount,bool withmpi):Cpu(gpucount==0)
   DataOutBi4=NULL;
   PartMotionSave=NULL;
   PartFloatSave=NULL;
-  SvExtraDataBi4=NULL;
+  SvRestartData=NULL;
   PartsOut=NULL;
   Log=NULL;
   CfgRun=NULL;
   ViscoTime=NULL;
+  MixBModeData=NULL;
   FixedDt=NULL;
   SaveDt=NULL;
   OutputTime=NULL;
   MkInfo=NULL;
   PartsInit=NULL;
+  PartBeginData=NULL;
   DsMotion=NULL;
   FtObjs=NULL;
   FtLinearVel=NULL;
@@ -105,6 +111,7 @@ JSph::JSph(int gpucount,bool withmpi):Cpu(gpucount==0)
   MLPistons=NULL;
   RelaxZones=NULL;
   ChronoObjects=NULL;
+  ChronoObjectsFea=NULL;//<vs_chronofea>
   Moorings=NULL;
   ForcePoints=NULL;
   Shifting=NULL;
@@ -134,14 +141,16 @@ JSph::~JSph(){
   delete DataOutBi4;     DataOutBi4=NULL;
   delete PartMotionSave; PartMotionSave=NULL;
   delete PartFloatSave;  PartFloatSave=NULL;
-  delete SvExtraDataBi4; SvExtraDataBi4=NULL;
+  delete SvRestartData;  SvRestartData=NULL;
   delete PartsOut;       PartsOut=NULL;
   delete ViscoTime;      ViscoTime=NULL;
+  delete[] MixBModeData; MixBModeData=NULL;
   delete FixedDt;        FixedDt=NULL;
   delete SaveDt;         SaveDt=NULL;
   delete OutputTime;     OutputTime=NULL;
   delete MkInfo;         MkInfo=NULL;
   delete PartsInit;      PartsInit=NULL;
+  delete PartBeginData;  PartBeginData=NULL;
   delete DsMotion;       DsMotion=NULL;
   AllocMemoryFloating(0,false);
   delete[] DemData;     DemData=NULL;
@@ -150,6 +159,7 @@ JSph::~JSph(){
   delete MLPistons;     MLPistons=NULL;
   delete RelaxZones;    RelaxZones=NULL;
   delete ChronoObjects; ChronoObjects=NULL;
+  delete ChronoObjectsFea;ChronoObjectsFea=NULL; //<vs_chronofea>
   delete Moorings;      Moorings=NULL;
   delete ForcePoints;   ForcePoints=NULL;
   delete Shifting;      Shifting=NULL;
@@ -167,6 +177,10 @@ JSph::~JSph(){
 /// Initialisation of variables.
 //==============================================================================
 void JSph::InitVars(){
+ #ifdef _WITHMR //<vs_vrres_ini>
+  VResCount=0;
+  VResId=-1;
+ #endif         //<vs_vrres_end>
   ClearCfgDomain();
   OutPosCount=OutRhoCount=OutMovCount=0;
   Simulate2D=false;
@@ -179,31 +193,34 @@ void JSph::InitVars(){
   DirOut="";
   DirDataOut="";
   DirVtkOut="";
+  DirRestartOut="";
   FileXml="";
   TStep=STEP_None;
   InterStep=INTERSTEP_None;
   InterNum=0;
   VerletSteps=40;
   TKernel=KERNEL_Wendland;
-  KCubic ={0,0,0,0,0,0,0,0};
   KWend  ={0,0};
   TVisco=VISCO_None;
+  TTurb=TRB_None;
   TDensity=DDT_None; DDTValue=0; DDTArray=false;
   DDTRamp=TDouble3(0); //<vs_ddramp>
+  DivCleaning=false;   //<vs_divclean>
+  DivCleanKp=0;        //<vs_divclean>
   ShiftingMode=(Shifting? Shifting->GetShiftMode(): SHIFT_None);
   Visco=0; ViscoBoundFactor=1;
   TBoundary=BC_DBC;
-  SlipMode=SLIP_None;
-  MdbcCorrector=false;
+  SlipModes=BSLIP_DBCVel0;
+  delete[] MixBModeData; MixBModeData=NULL;
+  Mdbc2NoPen=false;                //<vs_m2dbcNP>
   UseNormals=false;
   UseNormalsFt=false;
   SvNormals=false;
   AbortNoNormals=true;
-  NoPenetration=false;                //<vs_m2dbcNP>
-  TMdbc2=MDBC2_None;                  //<vs_m2dbcNP>  
   UseDEM=false;  //(DEM)
   delete[] DemData; DemData=NULL;  //(DEM)
   UseChrono=false;
+  UseChronoFea=false; //<vs_chronofea>
   UseWavegenAWAS=false;
   RhopOut=true; RhopOutMin=700; RhopOutMax=1300;
   TimeMax=TimePart=0;
@@ -248,11 +265,11 @@ void JSph::InitVars(){
   PeriActive=0; PeriX=PeriY=PeriZ=false;
   PeriXinc=PeriYinc=PeriZinc=TDouble3(0);
 
-  PartBeginDir=""; 
+  PartBeginDir="";
+  PartBeginDirData="";
+  PartBeginDirRestart="";
   PartBegin=PartBeginFirst=0;
   PartBeginTimeStep=0; 
-  PartBeginTotalNp=0;
-  RestartChrono=false;
 
   WrnPartsOut=true;
 
@@ -264,8 +281,10 @@ void JSph::InitVars(){
   FtIgnoreRadius=false;
   WithFloating=false;
 
-  FlexStrucCount=0; //<vs_flexstruc>
-  FlexStrucCs0=0;   //<vs_flexstruc>
+  FlexStrucCount=0;   //<vs_flexstruc>
+  FlexStrucCs0=0;     //<vs_flexstruc>
+  StaggerDtFsi=false; //<vs_staggerfsi>
+  RsTerm=false;       //<vs_rstrm>
 
   DivCleaning=false;  //<vs_divclean>
   DivCleanKp=0;       //<vs_divclean>
@@ -305,6 +324,7 @@ void JSph::InitVars(){
   TimeStepIni=0;
   TimeStep=TimeStepM1=0;
   TimePartNext=0;
+  SvPartNext=false;
   LastDt=0;
 
   VerletStep=0;
@@ -533,9 +553,7 @@ std::string JSph::GetFeatureList(){
   string list;
   if(AVAILABLE_CHRONO     )list=list+", Project Chrono coupling";
   if(AVAILABLE_MOORDYNPLUS)list=list+", MoorDynPlus coupling";
-  if(AVAILABLE_WAVEGEN    )list=list+", Wave generation";
   if(AVAILABLE_FLEXSTRUC  )list=list+", FlexStruc";    //<vs_flexstruc>
-                           list=list+", mDBC no-slip"; //<vs_m2dbc>
   #ifdef CODE_SIZE4
                            list=list+", MkWord";
   #endif
@@ -559,8 +577,9 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   SvPosDouble=false; //-Options by default.
   SvExtraParts="";   //-Options by default.
   DirOut=fun::GetDirWithSlash(cfg->DirOut);
-  DirDataOut=(!cfg->DirDataOut.empty()? fun::GetDirWithSlash(DirOut+cfg->DirDataOut): DirOut);
+  DirDataOut=fun::GetDirWithSlash(DirOut+"data");
   DirVtkOut=fun::GetDirWithSlash(DirOut+"vtks");
+  DirRestartOut=fun::GetDirWithSlash(DirOut+"restartdata");
   CaseName=cfg->CaseName; 
   DirCase=fun::GetDirWithSlash(fun::GetDirParent(CaseName));
   CaseName=CaseName.substr(DirCase.length());
@@ -571,7 +590,27 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   PartBeginDir=cfg->PartBeginDir; 
   PartBegin=cfg->PartBegin; 
   PartBeginFirst=cfg->PartBeginFirst;
-  RestartChrono=cfg->RestartChrono;
+  if(PartBegin){
+    PartBeginDir=fun::GetDirWithoutSlash(PartBeginDir);
+    const string lastpath=fun::GetFile(PartBeginDir);
+    if(lastpath=="data")PartBeginDir=fun::GetParentPath(PartBeginDir);
+    PartBeginDir=fun::GetDirWithSlash(PartBeginDir);
+    PartBeginDirData=fun::GetDirWithSlash(PartBeginDir+"data");
+    PartBeginDirRestart=fun::GetDirWithSlash(PartBeginDir+"restartdata");
+  }
+  //-Paths update for VRes. //<vs_vrres_ini>
+  #ifdef _WITHMR
+  if(VResCount){
+    const string vrname=fun::PrintStr("_vres%02u",VResId);
+    DirDataOut=fun::GetDirWithSlash(fun::GetDirWithoutSlash(DirDataOut)+vrname);
+    DirVtkOut=fun::GetDirWithSlash(fun::GetDirWithoutSlash(DirVtkOut)+vrname);
+    DirRestartOut=fun::GetDirWithSlash(fun::GetDirWithoutSlash(DirRestartOut)+vrname);
+    if(PartBegin){
+      PartBeginDirData=fun::GetDirWithSlash(fun::GetDirWithoutSlash(PartBeginDirData)+vrname);
+      PartBeginDirRestart=fun::GetDirWithSlash(fun::GetDirWithoutSlash(PartBeginDirRestart)+vrname);
+    }
+  }
+  #endif                    //<vs_vrres_end>
 
   //-Output options:
   CsvSepComa=cfg->CsvSepComa;
@@ -591,6 +630,11 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   const string runpath=AppInfo.GetRunPath();
   Log->Printf("ProgramFile=\"%s\"",fun::GetPathLevels(fun::GetCanonicalPath(runpath,AppInfo.GetRunCommand()),3).c_str());
   Log->Printf("Available features: %s.",GetFeatureList().c_str());
+  Log->Printf("Build date: %s",AppInfo.GetBuildDate().c_str());
+  Log->Printf("Platform: %s",AppInfo.GetPlatform().c_str());
+  Log->Printf("Compiler: %s",AppInfo.GetCompiler().c_str());
+  if(!AppInfo.GetCudaCompiler().empty())Log->Printf("CUDA Compiler: %s",AppInfo.GetCudaCompiler().c_str());
+  if(!AppInfo.GetBuildDefs().empty())Log->Printf("Build defs: %s",AppInfo.GetBuildDefs().c_str());
   Log->Printf("ExecutionDir=\"%s\"",fun::GetPathLevels(runpath,3).c_str());
   Log->Printf("XmlFile=\"%s\"",fun::GetPathLevels(fun::GetCanonicalPath(runpath,FileXml),3).c_str());
   Log->Printf("OutputDir=\"%s\"",fun::GetPathLevels(fun::GetCanonicalPath(runpath,DirOut),3).c_str());
@@ -600,7 +644,7 @@ void JSph::LoadConfig(const JSphCfgRun* cfg){
   if(AppInfo.GetCreateDirs()){
     fun::MkdirPath(DirOut);
     if(DirOut!=DirDataOut)fun::MkdirPath(DirDataOut);
-    if(SvData&SDAT_Vtk || SvNormals)fun::MkdirPath(DirVtkOut);
+    if(SvData&SDAT_Vtk || SvNormals || SvDomainVtk)fun::MkdirPath(DirVtkOut);
   }
 
   if(PartBegin){
@@ -627,13 +671,26 @@ void JSph::LoadKernelSelection(const JSphCfgRun* cfg,const JXml* cxml){
   //-Load kernel selection from execution parameters from XML.
   JCaseEParms eparms;
   eparms.LoadXml(cxml,"case.execution.parameters");
-  switch(eparms.GetValueInt("Kernel",true,2)){
-    case 1:  TKernel=KERNEL_Cubic;     break;
-    case 2:  TKernel=KERNEL_Wendland;  break;
-    default: Run_Exceptioon("Kernel choice is not valid.");
+  //-Kernel configuration.
+  string xke=eparms.GetValueStrUp("Kernel",true,"WC2");
+  //-Compatibility with deprecated options.
+  if(xke=="1" || xke=="2" || xke=="3"){
+    if(xke=="1")Run_Exceptioon("The XML option Kernel=1 is not valid. Cubic Spline kernel has been removed as of version 6.0.23.");
+    else if(xke=="2")xke="WC2";
+    else if(xke=="3")xke="WC6";
+    Log->PrintWarning("Numeric keys for the XML parameter <Kernel> are deprecated. Use the current keys instead.");
   }
+  //-Kernel selection.
+       if(xke=="WC2")TKernel=KERNEL_Wendland;
+  else if(xke=="WC6")TKernel=KERNEL_WendlandC6;
+  else Run_Exceptioon("Kernel choice is not valid.");
   //-Load kernel selection from execution parameters from commands.
   if(cfg->TKernel)TKernel=cfg->TKernel;
+  //-Checks kernel selection.
+#ifdef DISABLE_KERNELS_EXTRA
+  if(TKernel!=KERNEL_Wendland && !Cpu)
+    Run_Exceptioon("Only the WendlandC2 kernel is enabled in the current GPU build.");
+#endif
 }
 
 //==============================================================================
@@ -653,6 +710,8 @@ void JSph::LoadConfigCtes(const JXml* cxml){
   Dp=ctes.GetDp();
   MassFluid=(float)ctes.GetMassFluid();
   MassBound=(float)ctes.GetMassBound();
+  if(MassBound!=MassFluid)Run_Exceptioon(
+    "The lattice option is no longer supported, so MassBound and MassFluid must match.");
   Gravity=ToTFloat3(ctes.GetGravity());
   if(ctes.GetEps()!=0)Log->PrintWarning("Eps value is not used (this correction was removed).");
 }
@@ -663,125 +722,220 @@ void JSph::LoadConfigCtes(const JXml* cxml){
 void JSph::LoadConfigParameters(const JXml* cxml){
   JCaseEParms eparms;
   eparms.LoadXml(cxml,"case.execution.parameters");
-  if(eparms.Exists("FtSaveAce"))SaveFtAce=(eparms.GetValueInt("FtSaveAce",true,0)!=0); //-For Debug.
-  if(eparms.Exists("PosDouble")){
-    Log->PrintWarning("The parameter \'PosDouble\' is deprecated.");
-    SvPosDouble=(eparms.GetValueInt("PosDouble")==2);
-  }
-  if(eparms.Exists("SavePosDouble"))SvPosDouble=(eparms.GetValueInt("SavePosDouble",true,0)!=0);
+  //-Checks XML parameters.
+  string xlist="FtSaveAce SavePosDouble SaveExtraParts";
+  xlist=xlist+" Boundary SlipMode NoPenetration";
+  xlist=xlist+" StepAlgorithm VerletSteps Kernel";
+  xlist=xlist+" ViscoTreatment Visco ViscoBoundFactor Turbulence";
+  xlist=xlist+" DensityDT DensityDTvalue DivCleanKp";
+  xlist=xlist+" ShiftCoef ShiftTFS";                       //-Old shifting.
+  xlist=xlist+" ShiftAdvCoef ShiftAdvALE ShiftAdvNCPress"; //-Old shifting. //<vs_advshift>
+  xlist=xlist+" Shifting ShiftSkMode ShiftSkCoef ShiftSkTFS";
+  xlist=xlist+" ShiftAdvCoef ShiftAdvALE ShiftAdvNCPress"; //<vs_advshift>
+  xlist=xlist+" RigidAlgorithm FtIgnoreRadius FtPause";
+  xlist=xlist+" CoefDtMin DtIni DtMin DtFixed DtFixedFile DtAllParticles";
+  xlist=xlist+" TimeMax TimeOut TimeOutExtra";
+  xlist=xlist+" RhopOutMin RhopOutMax";
+  xlist=xlist+" WrnPartsOut MinFluidStop";
+  xlist=xlist+" XPeriodicIncZ XPeriodicIncY";
+  xlist=xlist+" YPeriodicIncX YPeriodicIncZ";
+  xlist=xlist+" ZPeriodicIncX ZPeriodicIncY";
+  xlist=xlist+" XYPeriodic XZPeriodic YZPeriodic";
+  string fileerr,keyerr=eparms.CheckKeyParms(xlist,fileerr);
+  if(!keyerr.empty())Run_ExceptioonFile(fun::PrintStr(
+    "The parameter key=\"%s\" is invalid.",keyerr.c_str()),fileerr);
+  //-Loads XML parameters.
+  if(eparms.Exists("FtSaveAce"))SaveFtAce=eparms.GetValueBool("FtSaveAce",true,false); //-For Debug.
+  if(eparms.Exists("SavePosDouble"))SvPosDouble=eparms.GetValueBool("SavePosDouble",true,false);
   if(eparms.Exists("SaveExtraParts"))SvExtraParts=eparms.GetValue("SaveExtraParts");
-  switch(eparms.GetValueInt("RigidAlgorithm",true,1)){ //(DEM)
-    case 0:  RigidMode=FTRIGID_Free;    FtMode=FTMODE_Ext;                   break;
-    case 1:  RigidMode=FTRIGID_Sph;     FtMode=FTMODE_Sph;                   break;
-    case 2:  RigidMode=FTRIGID_Dem;     FtMode=FTMODE_Ext;  UseDEM=true;     break;
-    case 3:  RigidMode=FTRIGID_Chrono;  FtMode=FTMODE_Ext;  UseChrono=true;  break;
-    default: Run_Exceptioon("Rigid algorithm is not valid.");
+  //-RigidAlgorithm configuration.
+  {
+    string xri=eparms.GetValueStrUp("RigidAlgorithm",true,"SPH");
+    //-Compatibility with deprecated options.
+    if(xri=="0" || xri=="1" || xri=="2" || xri=="3"){
+      if(xri=="0")xri="FREE";
+      if(xri=="1")xri="SPH";
+      if(xri=="2")xri="DEM";
+      if(xri=="3")xri="CHR";
+      Log->PrintWarning("Numeric keys for the XML parameter <RigidAlgorithm> are deprecated. Use the current keys instead.");
+    }
+    //-RigidAlgorithm selection.
+         if(xri=="FREE"){ RigidMode=FTRIGID_Free;    FtMode=FTMODE_Ext;                  }
+    else if(xri=="SPH" ){ RigidMode=FTRIGID_Sph;     FtMode=FTMODE_Sph;                  }
+    else if(xri=="DEM" ){ RigidMode=FTRIGID_Dem;     FtMode=FTMODE_Ext;  UseDEM=true;    }
+    else if(xri=="CHR" ){ RigidMode=FTRIGID_Chrono;  FtMode=FTMODE_Ext;  UseChrono=true; }
+    else Run_Exceptioon("Rigid algorithm is not valid.");
   }
-  switch(eparms.GetValueInt("StepAlgorithm",true,1)){
-    case 1:  TStep=STEP_Verlet;      break;
-    case 2:  TStep=STEP_Symplectic;  break;
-    default: Run_Exceptioon("Step algorithm is not valid.");
+  //-StepAlgorithm configuration.
+  {
+    string xsa=eparms.GetValueStrUp("StepAlgorithm",true,"SYM");
+    //-Compatibility with deprecated options.
+    if(xsa=="1" || xsa=="2"){
+      if(xsa=="1")xsa="VER";
+      if(xsa=="2")xsa="SYM";
+      Log->PrintWarning("Numeric keys for the XML parameter <StepAlgorithm> are deprecated. Use the current keys instead.");
+    }
+    //-StepAlgorithm selection.
+         if(xsa=="SYM")TStep=STEP_Symplectic;
+    else if(xsa=="VER")TStep=STEP_Verlet;
+    else Run_Exceptioon("Step algorithm is not valid.");
+    //-Other parameters.
+    VerletSteps=eparms.GetValueInt("VerletSteps",true,40);
   }
-  VerletSteps=eparms.GetValueInt("VerletSteps",true,40);
-  switch(eparms.GetValueInt("ViscoTreatment",true,1)){
-    case 1:  TVisco=VISCO_Artificial;  break;
-    case 2:  TVisco=VISCO_LaminarSPS;  break;
-    case 3:  TVisco=VISCO_Laminar;     break;
-    default: Run_Exceptioon("Viscosity treatment is not valid.");
+  //-ViscoTreatment configuration.
+  {
+    string xvi=eparms.GetValueStrUp("ViscoTreatment",true,"LAM");
+    //-Compatibility with deprecated options.
+    bool lamsps=false;
+    if(xvi=="1" || xvi=="2" || xvi=="3"){
+      if(xvi=="1")xvi="ART";
+      if(xvi=="2"){ xvi="LAM"; lamsps=true; }
+      if(xvi=="3")xvi="LAM";
+      Log->PrintWarning("Numeric keys for the XML parameter <ViscoTreatment> are deprecated. Use the current keys instead.");
+    }
+    //-ViscoTreatment selection.
+         if(xvi=="LAM")TVisco=VISCO_Laminar;
+    else if(xvi=="ART")TVisco=VISCO_Artificial;
+    else Run_Exceptioon("Viscosity treatment is not valid.");
+    //-Other parameters.
+    Visco=eparms.GetValueFloat("Visco");
+    ViscoBoundFactor=eparms.GetValueFloat("ViscoBoundFactor",true,1.f);
+    string filevisco=eparms.GetValueStr("ViscoTime",true);
+    if(!filevisco.empty()){
+      ViscoTime=new JDsViscoInput();
+      ViscoTime->LoadFile(DirCase+filevisco);
+    }
+    //-Turbulence selection.
+    string xtu=eparms.GetValueStrUp("Turbulence",true,(lamsps? "SPS": "NO"));
+         if(xtu=="NO" )TTurb=TRB_None;
+    else if(xtu=="SPS")TTurb=TRB_SPS;
+    else Run_Exceptioon("Turbulence model is not valid.");
   }
-  Visco=eparms.GetValueFloat("Visco");
-  ViscoBoundFactor=eparms.GetValueFloat("ViscoBoundFactor",true,1.f);
-  string filevisco=eparms.GetValueStr("ViscoTime",true);
-  if(!filevisco.empty()){
-    ViscoTime=new JDsViscoInput();
-    ViscoTime->LoadFile(DirCase+filevisco);
-  }
-
   //-Boundary configuration.
-  switch(eparms.GetValueInt("Boundary",true,1)){
-    case 1:  TBoundary=BC_DBC;      break;
-    case 2:  TBoundary=BC_MDBC;     break;
-    default: Run_Exceptioon("Boundary Condition method is not valid.");
+  {
+    string xbc=eparms.GetValueStrUp("Boundary",true,"DBC");
+    //-Compatibility with deprecated options.
+    if(xbc=="1" || xbc=="2" || xbc=="3"){
+      if(xbc=="1")xbc="DBC";
+      if(xbc=="2")xbc="MDBC";
+      if(xbc=="3")xbc="MIX";
+      Log->PrintWarning("Numeric keys for the XML parameter <Boundary> are deprecated. Use the current keys instead.");
+    }
+    //-Boundary selection.
+         if(xbc=="DBC" ){ TBoundary=BC_DBC;  SlipModes=BSLIP_DBCVel0; }
+    else if(xbc=="MDBC"){ TBoundary=BC_MDBC; SlipModes=BSLIP_OldVel0; }
+    else if(xbc=="MIX" ){ TBoundary=BC_MIX;  SlipModes=BSLIP_None;    }
+    else Run_Exceptioon("Boundary Condition method is not valid.");
   }
   if(TBoundary==BC_MDBC){
-    UseNormals=true;    
-    switch(eparms.GetValueInt("SlipMode",true,1)){
-      case 1:  SlipMode=SLIP_Vel0;      break;
-      case 2:  SlipMode=SLIP_NoSlip;    break;
-      case 3:  SlipMode=SLIP_FreeSlip;  break;
-      default: Run_Exceptioon("Slip mode is not valid.");
+    string xsm=eparms.GetValueStrUp("SlipMode",true,"NS");
+    //-Compatibility with deprecated options.
+    if(xsm=="1" || xsm=="11" || xsm=="2" || xsm=="3"){
+      if(xsm=="1" )xsm="M22";
+      if(xsm=="11")xsm="V0";
+      if(xsm=="2" )xsm="NS";
+      if(xsm=="3" )xsm="FS";
+      Log->PrintWarning("Numeric keys for the XML parameter <SlipMode> are deprecated. Use the current keys instead.");
     }
+    //-SlipMode selection.
+         if(xsm=="NS" )SlipModes=BSLIP_NoSlip;
+    else if(xsm=="FS" )SlipModes=BSLIP_FreeSlip;
+    else if(xsm=="V0" )SlipModes=BSLIP_TanVel0;
+    else if(xsm=="M22")SlipModes=BSLIP_OldVel0;
+    else Run_Exceptioon("mDBC slip mode is not valid.");
+    UseNormals=true;
     //<vs_m2dbcNP_ini>
-    if(SlipMode>=SLIP_NoSlip) NoPenetration=eparms.GetValueBool("NoPenetration",true,false);   
-    if(SlipMode>=SLIP_NoSlip) TMdbc2=(NoPenetration? MDBC2_NoPen: MDBC2_Std);
+    if(SlipModes>=BSLIP_TanVel0)Mdbc2NoPen=eparms.GetValueBool("NoPenetration",true,false);   
     //<vs_m2dbcNP_end>
+
   } 
 
   //-Density Diffusion Term configuration.
-  if(eparms.Exists("DeltaSPH")){
-    if(eparms.Exists("DensityDT"))Run_Exceptioon("The parameters \'DeltaSPH\' and \'DensityDT\' cannot be combined. Only \'DensityDT\' should be used.");
-    float v=eparms.GetValueFloat("DeltaSPH");
-    if(v>0){
-      TDensity=DDT_DDT;
-      DDTValue=v;
+  {
+    string xdd=eparms.GetValueStrUp("DensityDT",true,"NO");
+    //-Compatibility with deprecated options.
+    if(eparms.Exists("DeltaSPH"))Run_Exceptioon("The parameter \'DeltaSPH\' is not valid. It should be replaced by \'DensityDT\'.");
+    if(xdd=="0" || xdd=="1" || xdd=="2" || xdd=="3"){
+      if(xdd=="0")xdd="NO";
+      if(xdd=="1"){
+        Run_Exceptioon("The XML option DensityDT=1 is not valid. Molteni and Colagrossi DDT has been removed as of version 6.0.23.");
+      }
+      if(xdd=="2"){
+        Run_Exceptioon("The XML option DensityDT=2 is not valid. Fourtakas (inner mode) DDT has been removed as of version 6.0.23.");
+      }
+      if(xdd=="3")xdd="FO";
+      Log->PrintWarning("Numeric keys for the XML parameter <DensityDT> are deprecated. Use the current keys instead.");
     }
-    Log->PrintWarning("The parameter \'DeltaSPH\' is deprecated. It should be replaced by \'DensityDT\'.");
-  }
-  else{
-    const int tddt=eparms.GetValueInt("DensityDT",true,0);
-    switch(tddt){
-      case 0:  TDensity=DDT_None;     break;
-      case 1:  TDensity=DDT_DDT;      break;
-      case 2:  TDensity=DDT_DDT2;     break;
-      case 3:  TDensity=DDT_DDT2Full; break;
-      default: Run_Exceptioon("Density Diffusion Term mode is not valid.");
-    }
+    //-DensityDT selection.
+         if(xdd=="NO"  )TDensity=DDT_None;
+    else if(xdd=="FO"  )TDensity=DDT_Fourt;
+    else Run_Exceptioon("Density Diffusion Term is not valid.");
+    //-Other parameters.
     DDTValue=eparms.GetValueFloat("DensityDTvalue",true,0.1f);
+    DDTArray=false;
   }
-  DDTArray=false;
 
-  //-Old shifting configuration.
+  //-Shifting configuration.
   if(eparms.Exists("Shifting")){
-    TpShifting shiftmode=SHIFT_None;
-    switch(eparms.GetValueInt("Shifting",true,0)){
-      case 0:  shiftmode=SHIFT_None;     break;
-      case 1:  shiftmode=SHIFT_NoBound;  break;
-      case 2:  shiftmode=SHIFT_NoFixed;  break;
-      case 3:  shiftmode=SHIFT_Full;     break;
-      case 4:  shiftmode=SHIFT_FS;       break; //<vs_advshift>
-      default: Run_ExceptioonFile("Shifting mode in <execution><parameters> is not valid.",FileXml);
+    string xsh=eparms.GetValueStrUp("Shifting");
+    string xskm=eparms.GetValueStrUp("ShiftSkMode",true);
+    //-Compatibility with deprecated options.
+    bool xshold=false;
+    if(xsh=="0" || xsh=="1" || xsh=="2" || xsh=="3" || xsh=="4"){
+      xshold=true;
+      if(xsh=="0")xsh="NO";
+      if(xsh=="1"){ xsh="SK"; xskm="NOBC"; }
+      if(xsh=="2"){ xsh="SK"; xskm="NOFX"; }
+      if(xsh=="3"){ xsh="SK"; xskm="FULL"; }
+      if(xsh=="4")xsh="ADV";
+      Log->PrintWarning("Numeric keys for the XML parameter <Shifting> are deprecated. Use the current keys instead.");
     }
-    if(shiftmode<=SHIFT_Full){
-      const float shiftcoef=eparms.GetValueFloat("ShiftCoef",true,-2);
-      const float shifttfs=eparms.GetValueFloat("ShiftTFS",true,0);
+    //-Shifting selection.
+    TpShifting shiftmode=SHIFT_None;
+    if(xsh=="NO")shiftmode=SHIFT_None;
+    else if(xsh=="SK"){
+      if(xskm=="NOBC")shiftmode=SHIFT_SkNoBound;
+      else if(xskm=="NOFX")shiftmode=SHIFT_SkNoFixed;
+      else if(xskm=="FULL" || xskm=="")shiftmode=SHIFT_SkFull;
+      else if(!eparms.Exists("ShiftSkMode"))Run_Exceptioon("Shifting mode (ShiftSkMode parameter) for Skillen approach is missing.");
+      else Run_Exceptioon("Shifting mode for Skillen approach is not valid.");
+    }
+    else if(xsh=="ADV")shiftmode=SHIFT_AdvFS;
+    else Run_ExceptioonFile("Shifting approach in <execution><parameters> is not valid.",FileXml);
+
+    if(shiftmode!=SHIFT_None && shiftmode<=SHIFT_SkFull){
+      //-Check for mixed use of legacy and modern configuration modes.
+      if(xshold){
+        if(eparms.Exists("ShiftSkCoef"))Run_Exceptioon("Key parameter \'ShiftSkCoef\' is not valid in legacy shifting configuration.");
+        if(eparms.Exists("ShiftSkTFS"))Run_Exceptioon("Key parameter \'ShiftSkTFS\' is not valid in legacy shifting configuration.");
+      }
+      else{
+        if(eparms.Exists("ShiftCoef"))Run_Exceptioon("Key parameter \'ShiftCoef\' is not valid in modern shifting configuration.");
+        if(eparms.Exists("ShiftTFS"))Run_Exceptioon("Key parameter \'ShiftTFS\' is not valid in modern shifting configuration.");
+      }
+      const float shiftcoef=eparms.GetValueFloat((xshold? "ShiftCoef": "ShiftSkCoef"),true,-2);
+      const float shifttfs=eparms.GetValueFloat((xshold? "ShiftTFS": "ShiftSkTFS"),true,0);
       Shifting=new JSphShifting(Simulate2D,Dp,KernelH);
       Shifting->ConfigBasic(shiftmode,shiftcoef,shifttfs);
     }
-    if(shiftmode==SHIFT_FS){ //<vs_advshift_ini>
+    if(shiftmode==SHIFT_AdvFS){ //<vs_advshift_ini>
       const float shiftcoef=eparms.GetValueFloat("ShiftAdvCoef",true,-0.01f);
-      const bool  aleform=eparms.GetValueBool("ShiftAdvALE",true,false);
-      const bool  ncpress=eparms.GetValueBool("ShiftAdvNCPress",true,false);
+      const bool  aleform  =eparms.GetValueBool("ShiftAdvALE",true,false);
+      const bool  ncpress  =eparms.GetValueBool("ShiftAdvNCPress",true,false);
       ShiftingAdv=new JSphShiftingAdv(Simulate2D,Dp,KernelH);
       ShiftingAdv->ConfigBasic(shiftcoef,aleform,ncpress);
     } //<vs_advshift_end>
   }
-
-  //<vs_divclean_ini>
-  //Divergence cleaning configuration.
+  
+  //Divergence cleaning configuration. //<vs_divclean_ini>
   if(eparms.Exists("DivCleanKp")){
-    #ifndef AVAILABLE_DIVCLEAN
-      Run_Exceptioon("Divergence cleaning is not available in the current compilation.");
-    #else
-      DivCleanKp=(eparms.GetValueFloat("DivCleanKp",true,0));
-      DivCleaning=DivCleanKp>0;
-      if(DivCleaning && TStep==STEP_Verlet)Run_Exceptioon("Divergence cleaning is not available with Verlet time integrator.");
-    #endif
-  }
-  //<vs_divclean_ini>
+    DivCleanKp=(eparms.GetValueFloat("DivCleanKp",true,0));
+    DivCleaning=(DivCleanKp>0);
+  } //<vs_divclean_end>
 
-  WrnPartsOut=(eparms.GetValueInt("WrnPartsOut",true,1)!=0);
+  WrnPartsOut=eparms.GetValueBool("WrnPartsOut",true,true);
   FtPause=eparms.GetValueFloat("FtPause",true,0);
-  FtIgnoreRadius=(eparms.GetValueInt("FtIgnoreRadius",true,0)!=0);
+  FtIgnoreRadius=eparms.GetValueBool("FtIgnoreRadius",true,false);   
 
   TimeMax=eparms.GetValueDouble("TimeMax");
   TimePart=eparms.GetValueDouble("TimeOut");
@@ -792,7 +946,7 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   DtIni=max(0.0,eparms.GetValueDouble("DtIni",true,0));
   DtMin=max(0.0,eparms.GetValueDouble("DtMin",true,0));
   CoefDtMin=eparms.GetValueFloat("CoefDtMin",true,0.05f);
-  DtAllParticles=(eparms.GetValueInt("DtAllParticles",true,0)==1);
+  DtAllParticles=eparms.GetValueBool("DtAllParticles",true,false);   
 
   double valuefixeddt=max(0.0,eparms.GetValueDouble("DtFixed",true,0));
   string filefixeddt=eparms.GetValueStr("DtFixedFile",true);
@@ -807,7 +961,6 @@ void JSph::LoadConfigParameters(const JXml* cxml){
   if(eparms.Exists("RhopOutMin"))RhopOutMin=eparms.GetValueFloat("RhopOutMin");
   if(eparms.Exists("RhopOutMax"))RhopOutMax=eparms.GetValueFloat("RhopOutMax");
 
-  if(eparms.Exists("PartsOutMax"))Log->PrintWarning("The XML option \'PartsOutMax\' is deprecated. Use \'MinFluidStop\' option.");
   MinFluidStop=eparms.GetValueFloat("MinFluidStop",true,0);
 
   //-Configuration of periodic boundaries.
@@ -820,31 +973,23 @@ void JSph::LoadConfigParameters(const JXml* cxml){
     if(eparms.Exists("YPeriodicIncZ")){ PeriYinc.z=eparms.GetValueDouble("YPeriodicIncZ"); PeriY=true; }
     if(eparms.Exists("ZPeriodicIncX")){ PeriZinc.x=eparms.GetValueDouble("ZPeriodicIncX"); PeriZ=true; }
     if(eparms.Exists("ZPeriodicIncY")){ PeriZinc.y=eparms.GetValueDouble("ZPeriodicIncY"); PeriZ=true; }
-    if(eparms.Exists("XYPeriodic")){ PeriX=true;  PeriY=true;  PeriZ=false;  PeriXinc=PeriYinc=PeriZinc=TDouble3(0); }
-    if(eparms.Exists("XZPeriodic")){ PeriX=true;  PeriY=false; PeriZ=true;   PeriXinc=PeriYinc=PeriZinc=TDouble3(0); }
-    if(eparms.Exists("YZPeriodic")){ PeriX=false; PeriY=true;  PeriZ=true;   PeriXinc=PeriYinc=PeriZinc=TDouble3(0); }
+    if(eparms.GetValueBool("XYPeriodic",true,false)){
+      PeriX=true;  PeriY=true;  PeriZ=false;
+      PeriXinc=PeriYinc=PeriZinc=TDouble3(0);
+    }
+    if(eparms.GetValueBool("XZPeriodic",true,false)){
+      PeriX=true;  PeriY=false; PeriZ=true;
+      PeriXinc=PeriYinc=PeriZinc=TDouble3(0);
+    }
+    if(eparms.GetValueBool("YZPeriodic",true,false)){
+      PeriX=false; PeriY=true;  PeriZ=true;
+      PeriXinc=PeriYinc=PeriZinc=TDouble3(0);
+    }
     PeriActive=DefPeriActive(PeriX,PeriY,PeriZ);
     if(Simulate2D && PeriY)Run_Exceptioon("Cannot use periodic conditions in Y with 2D simulations");
   }
 
   //-Configuration of domain size.
-  bool resizeold=false;
-  float incz=eparms.GetValueFloat("IncZ",true,0.f);
-  if(incz){
-    ClearCfgDomain();
-    CfgDomainParticlesPrcMax.z=incz;
-    resizeold=true;
-  }
-  string key;
-  if(eparms.Exists(key="DomainFixed")){ ConfigDomainFixed(TDouble3(eparms.GetValueNumDouble(key,0),eparms.GetValueNumDouble(key,1),eparms.GetValueNumDouble(key,2)),TDouble3(eparms.GetValueNumDouble(key,3),eparms.GetValueNumDouble(key,4),eparms.GetValueNumDouble(key,5))); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedXmin")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedYmin")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedZmin")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedXmax")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedYmax")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(eparms.Exists(key="DomainFixedZmax")){ ConfigDomainFixedValue(key,eparms.GetValueDouble(key)); resizeold=true; }
-  if(!eparms.IsPosDefault() && resizeold)Run_ExceptioonFile("Combination of <simulationdomain> with IncZ or DomainFixedXXX in <parameters> section of XML is not allowed.",FileXml);
-  if(resizeold)Log->PrintWarning("The options IncZ and DomainFixedXXXX are deprecated.");
   ConfigDomainResize("Xmin",&eparms);
   ConfigDomainResize("Ymin",&eparms);
   ConfigDomainResize("Zmin",&eparms);
@@ -871,50 +1016,84 @@ void JSph::TimeOutExtraUpdate(double timestep){
 //==============================================================================
 /// Loads the case configuration to be executed.
 //==============================================================================
-void JSph::LoadConfigCommands(const JSphCfgRun* cfg){
+void JSph::LoadConfigCommands(const JSphCfgRun* cfg,JDsMixBound* mixbounds){
   //-Aplies configuration using command line.
   if(cfg->SvPosDouble>=0)SvPosDouble=(cfg->SvPosDouble!=0);
   if(cfg->SvExtraParts!="undefined")SvExtraParts=cfg->SvExtraParts;
-  if(cfg->TBoundary>=0){
-    TBoundary=BC_DBC;
-    SlipMode=SLIP_None;
-    switch(cfg->TBoundary){
-      case 1:  TBoundary=BC_DBC;   break;
-      case 2:  TBoundary=BC_MDBC;  break;
+
+  //-Applies mix boundary configuration when only default configuration is defined.
+  if(TBoundary==BC_MIX && mixbounds->OnlyDefault()){
+    const TpBSlipType btype=mixbounds->GetDefaultBoundType();
+    switch(btype){
+      case BSLIP_DBCVel0:  TBoundary=BC_DBC;   SlipModes=btype;  break;
+      case BSLIP_OldVel0:  TBoundary=BC_MDBC;  SlipModes=btype;  break;
+      case BSLIP_TanVel0:  TBoundary=BC_MDBC;  SlipModes=btype;  break;
+      case BSLIP_NoSlip:   TBoundary=BC_MDBC;  SlipModes=btype;  break;
+      case BSLIP_FreeSlip: TBoundary=BC_MDBC;  SlipModes=btype;  break;
       default: Run_Exceptioon("Boundary method is not valid.");
     }
-    if(TBoundary==BC_MDBC)switch(cfg->SlipMode){
-      case 1:  SlipMode=SLIP_Vel0;      break;
-      case 2:  SlipMode=SLIP_NoSlip;    break;
-      case 3:  SlipMode=SLIP_FreeSlip;  break;
-      default: Run_Exceptioon("Slip mode for mDBC is not valid.");
-    }
+    Mdbc2NoPen=mixbounds->GetDefaultNoPen();
+    mixbounds->Reset(); //-Removes mix boundary configuration.
   }
- // if(TBoundary==BC_MDBC){
-  //  if(SlipMode!=SLIP_Vel0 && SlipMode!=SLIP_NoSlip && SlipMode != SLIP_FreeSlip)Run_Exceptioon(
-  //    "Only the slip modes velocity=0 and no-slip are allowed with mDBC conditions.");
-  //}
-  MdbcCorrector=(SlipMode>=SLIP_NoSlip);
-  UseNormals=(TBoundary==BC_MDBC);
+
   if(cfg->TBoundary>=0){
-    NoPenetration=false;
-    TMdbc2=MDBC2_None;
-    if(SlipMode>=SLIP_NoSlip)NoPenetration=cfg->NoPenetration;
-    if(SlipMode>=SLIP_NoSlip) TMdbc2=(NoPenetration? MDBC2_NoPen: MDBC2_Std);
+    TBoundary=BC_DBC;
+    SlipModes=BSLIP_DBCVel0;
+    Mdbc2NoPen=false;
+    switch(cfg->TBoundary){
+      case 1:  TBoundary=BC_DBC;  SlipModes=BSLIP_DBCVel0;  break;
+      case 2:  TBoundary=BC_MDBC; SlipModes=BSLIP_OldVel0;  break;
+      case 3:  TBoundary=BC_MIX;  SlipModes=BSLIP_None;     break;
+      default: Run_Exceptioon("Boundary method is not valid.");
+    }
+    if(TBoundary==BC_MDBC){
+      switch(cfg->SlipMode){
+        case BSLIP_OldVel0:
+        case BSLIP_TanVel0: 
+        case BSLIP_NoSlip:  
+        case BSLIP_FreeSlip: SlipModes=TpBSlipType(cfg->SlipMode);  break;
+        default: Run_Exceptioon("Slip mode for mDBC is not valid.");
+      }
+      if(SlipModes>=BSLIP_TanVel0)Mdbc2NoPen=cfg->MdbcNoPen;
+    }
+    if(TBoundary!=BC_MIX)mixbounds->Reset(); //-Removes mix boundary configuration.
   }
-    
+  UseNormals=(TBoundary==BC_MDBC);
+  if(SlipModes==BSLIP_OldVel0)Log->PrintWarning(
+    "Note that you have selected the legacy mDBC formulation "
+    "described by English et al. (2022). "
+    "The improved mDBC formulation described by English et al. "
+    "(2025), used with the no-slip mode, is recommended."
+  );
+  //-Applies mix boundary configuration.
+  if(mixbounds->IsEnabled()){
+    if(TBoundary!=BC_MIX)Run_Exceptioon("The boundary condition settings in <parameters> do not match the settings in <special><mixboundary>. 'Boundary' in <parameters> must be 3 when <special><mixboundary> is defined.");
+    if(mixbounds->IsEmpty())Run_Exceptioon("The boundary condition settings in <special><mixboundary> is empty.");
+  }
+
   if(cfg->TStep)TStep=cfg->TStep;
   if(cfg->VerletSteps>=0)VerletSteps=cfg->VerletSteps;
-  if(cfg->TVisco){ TVisco=cfg->TVisco; Visco=cfg->Visco; }
+
+  if(cfg->TVisco){ 
+    TVisco=cfg->TVisco;
+    Visco=cfg->Visco;
+  }
   if(cfg->ViscoBoundFactor>=0)ViscoBoundFactor=cfg->ViscoBoundFactor;
+  if(!cfg->TTrb.empty()){
+    if(cfg->TTrb=="SPS")TTurb=TRB_SPS;
+    else if(cfg->TTrb=="NO")TTurb=TRB_None;
+    else Run_Exceptioon("Turbulence model is not valid.");
+  }
+  //-Checks compatibility between the viscosity treatment and turbulnce model.
+  if(TVisco!=VISCO_Laminar && TTurb==TRB_SPS)
+    Run_Exceptioon("The SPS turbulence model can only be used with laminar viscosity.");
+  if(TTurb==TRB_SPS)TVisco=VISCO_LaminarSPS;
 
   //-Density Diffusion Term configuration.
   if(cfg->TDensity>=0){
     switch(cfg->TDensity){
-      case 0:  TDensity=DDT_None;     break;
-      case 1:  TDensity=DDT_DDT;      break;
-      case 2:  TDensity=DDT_DDT2;     break;
-      case 3:  TDensity=DDT_DDT2Full; break;
+      case 0:  TDensity=DDT_None;   break;
+      case 3:  TDensity=DDT_Fourt;  break;
       default: Run_Exceptioon("Density Diffusion Term mode is not valid.");
     }
     if(cfg->DDTValue>=0)DDTValue=cfg->DDTValue;
@@ -927,34 +1106,40 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg){
   } //<vs_ddramp_end>
   DDTArray=(TDensity!=DDT_None && Cpu); //-It is necessary because the interaction is divided in two steps: fluid-fluid/float and fluid-bound.
   //-Checks warnings of DDT according to gravity.
-  if(Gravity.z==0){
-    if(TDensity==DDT_DDT2)Log->PrintWarning("The option DDT:2 is equal to DDT:1 when gravity.z is zero.");
-    if(TDensity==DDT_DDT2Full)Log->PrintWarning("The option DDT:3 is equal to DDT:1 (but applied to the entire fluid) when gravity.z is zero.");
+  if(Gravity.z==0 && TDensity==DDT_Fourt)
+    Log->PrintWarning("Fourtakas DDT is equal to Molteni and Colagrossi DDT (but applied to the entire fluid) when gravity.z is zero.");
+  if((Gravity.x!=0 || Gravity.y!=0) && TDensity==DDT_Fourt){
+    Log->PrintWarning("Gravity.x or Gravity.y is not zero, but only gravity.z is used in Fourtakas DDT approach.");
   }
-  if((Gravity.x!=0 || Gravity.y!=0) && (TDensity==DDT_DDT2 || TDensity==DDT_DDT2Full)){
-    Log->PrintWarning("Gravity.x or Gravity.y is not zero, but only gravity.z is used in DDT:2 or DDT:3 calculations.");
-  }
-  
+
+  //-Divergence Cleaning configuration. //<vs_divclean_ini>
+  if(cfg->DivCleanKp>=0){
+    DivCleanKp=cfg->DivCleanKp;
+    DivCleaning=(DivCleanKp>0);
+  } //<vs_divclean_end>
+
   //-Shifting configuration.
   if(cfg->Shifting>=0){
     TpShifting shiftmode=SHIFT_None;
     switch(cfg->Shifting){
-      case 0:  shiftmode=SHIFT_None;     break;
-      case 1:  shiftmode=SHIFT_NoBound;  break;
-      case 2:  shiftmode=SHIFT_NoFixed;  break;
-      case 3:  shiftmode=SHIFT_Full;     break;
-      case 4:  shiftmode=SHIFT_FS;       break;
+      case 0:  shiftmode=SHIFT_None;       break;
+      case 1:  shiftmode=SHIFT_SkNoBound;  break;
+      case 2:  shiftmode=SHIFT_SkNoFixed;  break;
+      case 3:  shiftmode=SHIFT_SkFull;     break;
+      case 4:  shiftmode=SHIFT_AdvFS;      break;
       default: Run_Exceptioon("Shifting mode is not valid.");
     }
-    if(shiftmode<=shiftmode){
+    //-Skillen shifting approach.
+    if(shiftmode<=SHIFT_SkFull){
       delete ShiftingAdv; ShiftingAdv=NULL; //<vs_advshift>
       if(!Shifting)Shifting=new JSphShifting(Simulate2D,Dp,KernelH);
-      Shifting->ConfigBasic(shiftmode);
+      Shifting->ConfigBasic(shiftmode,cfg->ShiSkCoef,cfg->ShiSkTFS);
     }
-    if(shiftmode==SHIFT_FS){ //<vs_advshift_ini>
+    //-Ricci shifting approach. //<vs_advshift_ini>
+    if(shiftmode==SHIFT_AdvFS){
       delete Shifting; Shifting=NULL;
       if(!ShiftingAdv)ShiftingAdv=new JSphShiftingAdv(Simulate2D,Dp,KernelH);
-      ShiftingAdv->ConfigBasic(ShiftingAdv->GetShiftCoef(),cfg->ShiftAdvALE,cfg->ShiftAdvNCP);
+      ShiftingAdv->ConfigBasic(cfg->ShiAdvCoef,cfg->ShiAdvALE,cfg->ShiAdvNCP);
     } //<vs_advshift_end>
   }
 
@@ -993,8 +1178,19 @@ void JSph::LoadConfigCommands(const JSphCfgRun* cfg){
   }
   RhopOut=(RhopOutMin<RhopOutMax);
   if(!RhopOut){ RhopOutMin=-FLT_MAX; RhopOutMax=FLT_MAX; }
-  if(RhopZero<RhopOutMin || RhopZero>RhopOutMax)
-    Run_Exceptioon(fun::PrintStr("The reference density value %f is outside the defined limits [%f,%f].",RhopZero,RhopOutMin,RhopOutMax));
+  if(RhopZero<RhopOutMin || RhopZero>RhopOutMax)Run_Exceptioon(fun::PrintStr(
+    "The reference density value %f is outside the defined limits [%f,%f].",RhopZero,RhopOutMin,RhopOutMax));
+
+  //-Checks divergence cleaning compatibility. //<vs_divclean_ini>
+  if(DivCleaning && TStep==STEP_Verlet)Run_Exceptioon("Divergence cleaning is not available with Verlet time integrator.");
+  if(DivCleaning && Mgpu)Run_Exceptioon("Divergence cleaning is not yet supported by Multi-GPU executions."); //<vs_mggpu>
+  //<vs_divclean_end>
+
+  //-Shows the collected warnings by cfg object.
+  if(!cfg->Warnings.empty()){
+    for(unsigned c=0;c<unsigned(cfg->Warnings.size());c++)
+      Log->PrintWarning(cfg->Warnings[c]);
+  }
 }
 
 //==============================================================================
@@ -1019,8 +1215,11 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
 
   //-Execution parameters from XML.
   LoadConfigParameters(cxml);
+  //-Loads configuration of boundary modes by MK.
+  JDsMixBound mixbounds;
+  mixbounds.LoadXmlConfig(cxml,"case.execution.special.mixboundary");
   //-Execution parameters from commands.
-  LoadConfigCommands(cfg);
+  LoadConfigCommands(cfg,&mixbounds);
   //-Configures other constants according to formulation options and loads more values in CSP structure.
   ConfigConstants2();
 
@@ -1042,6 +1241,18 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
   MkInfo=new JSphMk();
   MkInfo->Config(&parts);
 
+  //-Loads MIX boundary configuration according to Mk and set boundary configuration.
+  if(TBoundary==BC_MIX){
+    MixBModeData=new byte[MixBoundModeSize];
+    memset(MixBModeData,0,sizeof(byte)*MixBoundModeSize);
+    SlipModes=BSLIP_None;
+    bool mixnopen=false;
+    MkInfo->ConfigMixBounds(&mixbounds,MixBModeData,SlipModes,mixnopen);
+    Mdbc2NoPen=mixnopen;
+    UseNormals=(SlipModes>=BSLIP_OldVel0);
+  }
+  mixbounds.Reset();
+
   //-Configuration of GaugeSystem.
   GaugeSystem=new JGaugeSystem(GpuCount);
 
@@ -1057,6 +1268,13 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
     UseChrono=true;
     if(RigidMode==FTRIGID_Chrono && !ChronoObjects->GetUseCollision())
       Log->PrintfWarning("Collisions are configured in terms of Chrono (RigidAlgorithm=3) but the collisions are disabled in Chrono configuration.");
+    //<vs_chronofea_ini>
+    if(xml.GetNodeSimple("case.execution.special.chrono.configfea",true)){
+	    ChronoObjectsFea=new JChronoObjectsFea(&xml,"case.execution.special.chrono.configfea"
+        ,Cpu,Simulate2D,Dp,CaseNfixed,MkInfo,ChronoObjects->GetChronoData(),Gravity);
+      UseChronoFea=true;
+      if(!ChronoObjectsFea->GetChObjFeaCount())Run_Exceptioon("There are not FEA floating objects configured.");
+    }//<vs_chronofea_end>
   }
   else if(RigidMode==FTRIGID_Chrono)Run_ExceptioonFile("Chrono configuration in XML file for defined rigid-algorithm is missing.",FileXml);
 
@@ -1169,6 +1387,7 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
         fobj->usechrono=(ChronoObjects && ChronoObjects->ConfigBodyFloating(fblock.GetMkType()
           ,fblock.GetMassbody(),fblock.GetCenter(),inertiaini,fblock.GetTranslationFree()
           ,fblock.GetRotationFree(),fobj->fvel,fobj->fomega));
+        fobj->usefea=(ChronoObjects && ChronoObjectsFea && ChronoObjectsFea->UseFea(fobj->mkbound)); //<vs_chronofea>
         //-Additional data.
         fobj->extforcelin=TFloat3(0);
         fobj->extforceang=TFloat3(0);
@@ -1210,11 +1429,11 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
         //-Loads data for collisions using DEM.
         if(UseDEM){
           const unsigned tav=CODE_GetTypeAndValue(MkInfo->Mkblock(cmk)->Code);
-          DemData[tav]=LoadDemData(true,&block);
+          DemData[tav]=LoadDemData(false,&block);
         }
         //-Loads data for collisions using Chrono.
         if(ChronoObjects && ChronoObjects->UseDataDVI(mkbound)){
-          const StDemData data=LoadDemData(false,&block);
+          const StDemData data=LoadDemData(true,&block);
           if(block.Type==TpPartFloating)ChronoObjects->ConfigDataBodyFloating(mkbound,data.kfric,data.sfric,data.restitu,data.young,data.poisson);
           if(block.Type==TpPartMoving)  ChronoObjects->ConfigDataBodyMoving  (mkbound,data.kfric,data.sfric,data.restitu,data.young,data.poisson);
           if(block.Type==TpPartFixed)   ChronoObjects->ConfigDataBodyFixed   (mkbound,data.kfric,data.sfric,data.restitu,data.young,data.poisson);
@@ -1223,7 +1442,6 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
     }
   }
 
-  //<vs_flexstruc_ini>
   //-Configuration of flexible structures.
   if(xml.GetNodeSimple("case.execution.special.flexstrucs",true)){
     #ifndef AVAILABLE_FLEXSTRUC
@@ -1231,6 +1449,7 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
     #else
       if(!AVAILABLE_FLEXSTRUC)Run_Exceptioon("FlexStruc feature is not available in the current compilation.");
     #endif
+    //<vs_flexstruc_ini>
     FlexStruc=new JSphFlexStruc(Simulate2D,Dp,&xml,"case.execution.special.flexstrucs",MkInfo);
     FlexStrucCount=FlexStruc->GetCount();
     FlexStrucCs0=FlexStruc->GetInitialSoundSpeed();
@@ -1238,8 +1457,8 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
       DtIni=KernelH/FlexStrucCs0;
       DtMin=(KernelH/FlexStrucCs0)*CoefDtMin;
     }
+    //<vs_flexstruc_end>
   }
-  //<vs_flexstruc_end>
 
   //-Configuration of Inlet/Outlet.
   if(xml.GetNodeSimple(JSphInOut::XmlPath,true)){
@@ -1277,7 +1496,7 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
 
   //-Configuration of OutputParts object. //<vs_outpaarts_ini>
   if(xml.GetNodeSimple("case.execution.special.outputparts",true)){
-    OutputParts=new JDsOutputParts(Cpu,Dp*10);
+    OutputParts=new JDsOutputParts(Cpu,Simulate2D,Dp,KernelSize,Dp*10);
     OutputParts->LoadXml(&xml,"case.execution.special.outputparts"
       ,MkInfo,FtCount,FtObjs);
   } //<vs_outpaarts_end>
@@ -1290,10 +1509,12 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
   //<vs_flexstruc_ini>
   //-Checks invalid options for flexible structures.
   if(FlexStruc){
-    if(PartBegin)   Run_Exceptioon("Simulation restart not allowed when flexible structures are used.");
-    if(PeriActive)  Run_Exceptioon("Flexible structures are not allowed with periodic conditions.");
-    if(TBoundary==BC_MDBC&&SlipMode==SLIP_Vel0)Run_Exceptioon("Flexible structures are not allowed with original mDBC (SlipMode=1).");
-    if(TBoundary==BC_MDBC&&TStep==STEP_Verlet) Run_Exceptioon("Flexible structures with mDBC are not allowed with Verlet.");
+    if(PartBegin) Run_Exceptioon("Simulation restart not allowed when flexible structures are used.");
+    if(PeriActive)Run_Exceptioon("Flexible structures are not allowed with periodic conditions.");
+    if(TBoundary==BC_MDBC && SlipModes<BSLIP_NoSlip)
+      Run_Exceptioon("Flexible structures are not allowed with original mDBC (SlipMode=1).");
+    if(TBoundary==BC_MDBC && TStep==STEP_Verlet)
+      Run_Exceptioon("Flexible structures with mDBC are not allowed with Verlet.");
   }
   //<vs_flexstruc_end>
 
@@ -1306,13 +1527,13 @@ void JSph::LoadCaseConfig(const JSphCfgRun* cfg){
 //==============================================================================
 /// Loads coefficients used for DEM or Chrono objects.
 //==============================================================================
-StDemData JSph::LoadDemData(bool checkdata,const JCasePartBlock* block)const{
+StDemData JSph::LoadDemData(bool chronodata,const JCasePartBlock* block)const{
   const word mk=block->GetMk();
   const word mkbound=block->GetMkType();
   StDemData data;
   memset(&data,0,sizeof(StDemData));
-  //-Checks necessary values for collisions using DEM or Chrono.
-  if(checkdata){
+  //-Checks necessary values for collisions using DEM (no Chrono).
+  if(!chronodata){
     const string objdesc=fun::PrintStr("Object mk=%u (mkbound=%u)",mk,mkbound);
     if(!block->ExistsSubValue("Kfric","value"))Run_Exceptioon(objdesc+" - Value of Kfric is invalid.");
     //if(!block->ExistsSubValue("Sfric","value"))Run_Exceptioon(objdesc+" - Value of Sfric is invalid.");
@@ -1322,18 +1543,20 @@ StDemData JSph::LoadDemData(bool checkdata,const JCasePartBlock* block)const{
   }
   //-Loads necessary values for collisions using DEM or Chrono.
   data.kfric=block->GetSubValueFloat("Kfric","value",true,FLT_MAX);
-  //data.sfric=block->GetSubValueFloat("Sfric","value",true,FLT_MAX); 
+  data.sfric=block->GetSubValueFloat("Sfric","value",true,FLT_MAX); 
   data.restitu=block->GetSubValueFloat("Restitution_Coefficient","value",true,FLT_MAX);
   data.young=block->GetSubValueFloat("Young_Modulus","value",true,FLT_MAX);
   data.poisson=block->GetSubValueFloat("PoissonRatio","value",true,FLT_MAX);
   if(block->ExistsValue("Kfric_User"))data.kfric=block->GetValueFloat("Kfric_User");
-  //if(block->ExistsValue("Sfric_User"))data.sfric=block->GetValueFloat("Sfric_User");
+  if(block->ExistsValue("Sfric_User"))data.sfric=block->GetValueFloat("Sfric_User");
   if(block->ExistsValue("Restitution_Coefficient_User"))data.restitu=block->GetValueFloat("Restitution_Coefficient_User");
+  if(!chronodata)data.sfric=FLT_MAX; //-Not used by DEM (only Chrono).
 
   //-Checks and initialises the friction coefficients when one of them was not defined.
-  data.sfric=FLT_MAX; //-Disable sfric.
-  if     (data.kfric==FLT_MAX && data.sfric!=FLT_MAX)data.kfric=data.sfric; 
-  else if(data.kfric!=FLT_MAX && data.sfric==FLT_MAX)data.sfric=data.kfric;
+  if(chronodata){
+    if     (data.kfric==FLT_MAX && data.sfric!=FLT_MAX)data.kfric=data.sfric; 
+    else if(data.kfric!=FLT_MAX && data.sfric==FLT_MAX)data.sfric=data.kfric;
+  }
 
   //-Loads necessary values for DEM.
   data.massp=MassBound;
@@ -1375,6 +1598,18 @@ void JSph::VisuDemCoefficients()const{
 /// particulas como excluidas.
 //==============================================================================
 void JSph::LoadCodeParticles(unsigned np,const unsigned* idp,typecode* code)const{
+  #ifdef _WITHMR //<vs_vrres_ini>
+  if(VResCount && PartBegin && PartBeginData){
+    //-Assigns code to each group of particles.
+    const ullong vresnptotal=PartBeginData->GetPartBeginTotalNp();
+    for(unsigned p=0;p<np;p++){
+      //-VRes creates fluid IDs beyond CaseNp; BufferInit restores their buffer zones.
+      if(idp[p]>=CaseNp && ullong(idp[p])<vresnptotal)code[p]=CODE_TYPE_FLUID;
+      else code[p]=MkInfo->GetCodeById(idp[p]);
+    }
+  }
+  else
+  #endif         //<vs_vrres_end>
   //-Assigns code to each group of particles.
   for(unsigned p=0;p<np;p++)code[p]=MkInfo->GetCodeById(idp[p]);
 }
@@ -1385,26 +1620,13 @@ void JSph::LoadCodeParticles(unsigned np,const unsigned* idp,typecode* code)cons
 void JSph::ConfigBoundNormals(unsigned np,unsigned npb,const tdouble3* pos
   ,const unsigned* idp,tfloat3* boundnor)
 {
+  const string refile=(PartBegin? "_Restart": "");
   //-Checks current normals.
-  if(!PartBegin){
-    bool ftnor=false;
-    for(unsigned p=0;p<np && !ftnor;p++)
-      ftnor=(idp[p]<CaseNbound && idp[p]>=CaseNpb && boundnor[p]!=TFloat3(0));
-    UseNormalsFt=ftnor;
-  }
-
-  //-Loads normals for restart mode.
-  if(PartBegin){
-    if(JDsExtraDataLoad::ExistsPartData(PartBeginDir,int(PartBegin))){
-      JDsExtraDataLoad edat(CaseNbound,CaseNfloat,Log);
-      edat.LoadPartData(PartBeginDir,int(PartBegin));
-      UseNormalsFt=edat.LoadNormals(np,npb,idp,boundnor);
-    }
-    else Run_Exceptioon(fun::PrintStr("No extra data available to restart at PART_%04d with mDBC.",PartBegin).c_str());
-  }
-
+  UseNormalsFt=false;
+  for(unsigned p=0;p<np && !UseNormalsFt;p++)
+    UseNormalsFt=(idp[p]<CaseNbound && idp[p]>=CaseNpb && boundnor[p]!=TFloat3(0));
   //-Saves normals from boundary particles to boundary limit.
-  const string file1=DirOut+"CfgInit_Normals.vtk";
+  const string file1=DirOut+"CfgInit_Normals"+refile+".vtk";
   Log->AddFileInfo(file1,"Saves VTK file with initial normals (from boundary particles to boundary limit).");
   SaveVtkNormals(file1,-1,np,npb,pos,idp,boundnor,(PartBegin? 0.5f: 1.f));
   //-Counts the null normals.
@@ -1417,17 +1639,17 @@ void JSph::ConfigBoundNormals(unsigned np,unsigned npb,const tdouble3* pos
     if(!PartBegin)boundnor[p]=(boundnor[p]*2.f);
   }
   //-Saves normals from boundary particles to ghost node.
-  const string file2=DirOut+"CfgInit_NormalsGhost.vtk";
+  const string file2=DirOut+"CfgInit_NormalsGhost"+refile+".vtk";
   Log->AddFileInfo(file2,"Saves VTK file with initial normals (from boundary particles to ghost node).");
   SaveVtkNormals(file2,-1,np,npb,pos,idp,boundnor,1.f);
   if(nerr  >0)Log->PrintfWarning("There are %u of %u fixed or moving boundary particles without normal data.",nerr,npb);
   if(nerrft>0)Log->PrintfWarning("There are %u of %u floating particles without normal data.",nerrft,CaseNfloat);
-  if(TBoundary==BC_MDBC && nerr==npb && nerrft==CaseNfloat){
+  if(UseNormals && nerr==npb && nerrft==CaseNfloat){
     if(AbortNoNormals)Run_Exceptioon("No valid normal vectors for using mDBC.");
     else Log->PrintfWarning("No valid normal vectors for using mDBC.");
   }
   if(UseNormalsFt && (!UseChrono || !ChronoObjects->GetUseCollision()))
-    Log->PrintWarning("When mDBC is applied to floating bodies, their collisions should be solved using Chrono (RigidAlgorithm=3).");
+    Log->PrintWarning("When mDBC is applied to floating bodies, their collisions should be solved using Chrono (RigidAlgorithm=CHR).");
 }
 
 //==============================================================================
@@ -1487,15 +1709,12 @@ void JSph::ConfigConstants1(bool simulate2d){
   KernelSize2=KernelSize*KernelSize;
   //-Computes kernel constants.
   switch(TKernel){
-    case KERNEL_Cubic:       KCubic =fsph::GetKernelCubic_Ctes     (simulate2d,h);  break;
     case KERNEL_Wendland:    KWend  =fsph::GetKernelWendland_Ctes  (simulate2d,h);  break;
+    case KERNEL_WendlandC6:  KWendC6=fsph::GetKernelWendlandC6_Ctes(simulate2d,h);  break;
     default: Run_Exceptioon("Kernel unknown.");
   }
   //-Wendland constants are always computed since this kernel is used in some parts where other kernels are not defined (e.g. Gauge code does not support Cubic Spline).
   if(TKernel!=KERNEL_Wendland)KWend=fsph::GetKernelWendland_Ctes  (simulate2d,h);
-#ifdef DISABLE_KERNELS_EXTRA
-  if(TKernel!=KERNEL_Wendland)Run_Exceptioon("Only Wendland kernel was compiled in this binary distribution.");
-#endif
   //-Computes other constants.
   Cs0=sqrt(double(Gamma)*double(CteB)/double(RhopZero));
   Eta2=float((h*0.1)*(h*0.1));
@@ -1504,8 +1723,8 @@ void JSph::ConfigConstants1(bool simulate2d){
   CSP.simulate2d    =Simulate2D;
   CSP.simulate2dposy=Simulate2DPosY;
   CSP.tkernel       =TKernel;
-  CSP.kcubic        =KCubic;
   CSP.kwend         =KWend;
+  CSP.kwendc6       =KWendC6;
   CSP.kernelh       =KernelH;
   CSP.cteb          =CteB;
   CSP.gamma         =Gamma;
@@ -1564,7 +1783,7 @@ void JSph::VisuConfig(){
   //-SavePosDouble. 
   Log->Print(fun::VarStr("SavePosDouble",SvPosDouble));
   if(SvPosDouble)ConfigInfo=ConfigInfo+sep+"SvPosDouble";
-  //-SaveExtraData. 
+  //-SvExtraParts. 
   Log->Print(fun::VarStr("SvExtraParts",SvExtraParts));
   if(!SvExtraParts.empty())ConfigInfo=ConfigInfo+sep+"SvExtraParts";
   //-Other configurations. 
@@ -1572,15 +1791,32 @@ void JSph::VisuConfig(){
   Log->Print(fun::VarStr("SvTimers",SvTimers));
   if(DsPips)Log->Print(fun::VarStr("PIPS-steps",DsPips->StepsNum));
   //-Boundary. 
-  Log->Print(fun::VarStr("Boundary",GetBoundName(TBoundary)));
-  ConfigInfo=ConfigInfo+sep+GetBoundName(TBoundary);
+  Log->Print(fun::VarStr("Boundary",GetNameBoundary(TBoundary)));
+  ConfigInfo=ConfigInfo+sep+GetNameBoundary(TBoundary);
   if(TBoundary==BC_MDBC){
-    Log->Print(fun::VarStr("  SlipMode",GetSlipName(SlipMode)));
-    Log->Print(fun::VarStr("  mDBC-Corrector",MdbcCorrector));
-    Log->Print(fun::VarStr("  No Penetration",NoPenetration));
-    ConfigInfo=ConfigInfo+"("+GetSlipName(SlipMode);
-    if(MdbcCorrector)ConfigInfo=ConfigInfo+" - Corrector";
+    Log->Print(fun::VarStr("  SlipMode",GetNameBSlip(TpBSlipType(SlipModes))));
+    if(SlipModes>=BSLIP_TanVel0){
+      Log->Print(fun::VarStr("  mDBC-NoPenetration",Mdbc2NoPen));
+      Log->Print(fun::VarStr("  mDBC-NoPenetrationFt",Mdbc2NoPen));
+      Log->Print(fun::VarStr("  mDBC-TanVelFt",true));
+    }
+    if(SlipModes==BSLIP_OldVel0){
+      Log->Printf("  mDBC-NoPenetration=%s",BOOLCHR(false));
+    }
+    ConfigInfo=ConfigInfo+"("+GetNameBSlip(TpBSlipType(SlipModes));
+    if(Mdbc2NoPen)ConfigInfo=ConfigInfo+" - NoPen";
     ConfigInfo=ConfigInfo+")";
+  }
+  if(TBoundary==BC_MIX){
+    JDsMixBoundInfo mixboundinfo;
+    for(unsigned cmk=0;cmk<MkInfo->Size();cmk++){
+      const JSphMkBlock* mkbk=MkInfo->Mkblock(cmk);
+      if(mkbk->Type<=TpPartFloating)mixboundinfo.AddMk(mkbk->Type,mkbk->Mk,mkbk->GetBoundMode());
+    }
+    vector<string> bmconfig;
+    mixboundinfo.GetMkConfig(bmconfig);
+    Log->Print(bmconfig);
+    Log->Print(fun::VarStr("  mDBC-NoPenetration",Mdbc2NoPen));
   }
   //-StepAlgorithm. 
   Log->Print(fun::VarStr("StepAlgorithm",GetStepName(TStep)));
@@ -1597,13 +1833,15 @@ void JSph::VisuConfig(){
   ConfigInfo=ConfigInfo+sep+fsph::GetKernelName(TKernel);
 
   //-Viscosity.
-  Log->Print(fun::VarStr("Viscosity",GetViscoName(TVisco)));
+  Log->Print(fun::VarStr("Viscosity",GetViscosityName(TVisco)));
   Log->Print(fun::VarStr("  Visco",Visco));
   Log->Print(fun::VarStr("  ViscoBoundFactor",ViscoBoundFactor));
-  if(ViscoBoundFactor!=1.f && SlipMode>=SLIP_NoSlip)
+  if(ViscoBoundFactor!=1.f && SlipModes>=BSLIP_NoSlip)
     Log->PrintWarning("ViscoBoundFactor should be 1.0 when mDBC no-slip or free slip is used.");
   if(ViscoTime)Log->Print(fun::VarStr("ViscoTime",ViscoTime->GetFile()));
   ConfigInfo=ConfigInfo+sep+"Visco_"+GetViscoName(TVisco)+fun::PrintStr("(%gb%g)",Visco,ViscoBoundFactor);
+  //-Turbulence.
+  Log->Print(fun::VarStr("Turbulence",GetNameTurbulence(TTurb)));
   //-DensityDiffusion.
   Log->Print(fun::VarStr("DensityDiffusion",GetDDTName(TDensity)));
   ConfigInfo=ConfigInfo+sep+fun::PrintStr("DDT%d",int(TDensity));
@@ -1619,16 +1857,10 @@ void JSph::VisuConfig(){
     } //<vs_ddramp_end>
     ConfigInfo=ConfigInfo+cinfo;
   }
-  if(TDensity==DDT_DDT2Full && KernelH/Dp>1.5)Log->PrintWarning(
-    "It is advised that selected DDT: \'Fourtakas et al 2019 (full)\' is used with several boundary layers of particles when h/dp>1.5 (2h <= layers*Dp)");
-  #ifdef AVAILABLE_DIVCLEAN
-  if(DivCleaning){
-    Log->Print(fun::VarStr("Div Cleaning","true"));
-    Log->Print(fun::VarStr(" Div Cleaning Kp",DivCleanKp));
-  }else{
-    Log->Print(fun::VarStr("Div Cleaning","false"));
-  }
-  #endif
+  
+  //-Divergence Cleaning.                                            //<vs_divclean>
+  if(DivCleaning)Log->Printf("DivCleaning=True (Kp=%g)",DivCleanKp); //<vs_divclean>
+  else Log->Print(fun::VarStr("DivCleaning",false));                 //<vs_divclean>
   //-Shifting.
   if(Shifting){
     Shifting->VisuConfig();
@@ -1670,7 +1902,8 @@ void JSph::VisuConfig(){
   if(kernelk!=2.f)Log->Print(fun::VarStr("KernelK",kernelk));
   Log->Print(fun::VarStr("KernelSize",KernelSize));
   Log->Print(fun::VarStr("CteB",CteB));
-  Log->Print(fun::VarStr("Gamma",Gamma));
+  if(fsph::ComputePressUseGamma7(Gamma))Log->Printf("Gamma=%g (gamma7)",Gamma);
+  else Log->Print(fun::VarStr("Gamma",Gamma));
   Log->Print(fun::VarStr("RhopZero",RhopZero));
   Log->Print(fun::VarStr("Cs0",Cs0));
   Log->Print(fun::VarStr("CFLnumber",CFLnumber));
@@ -1688,7 +1921,6 @@ void JSph::VisuConfig(){
     Log->Print(fun::VarStr("SpsBlin",SpsBlin));
   }
   if(UseDEM)VisuDemCoefficients();
-  if(CaseNfloat)Log->Print(fun::VarStr("FtPause",FtPause));
   Log->Printf("TimeMax=%g",TimeMax);
   Log->Printf("TimePart=%g",TimePart);
   if(TimePartExtra>=0)Log->Printf("TimePartExtra=%g",TimePartExtra);
@@ -1724,19 +1956,22 @@ void JSph::VisuRefs(){
   if(Mgpu)Log->Print("- New multi-GPU implementation for Smoothed Particle Hydrodynamics on heterogeneous clusters (Dominguez et al., 2013  https://doi.org/10.1016/j.cpc.2013.03.008)");
   Log->Print("- Optimised CPU multi-core and GPU implementation (Dominguez et al., 2013  https://doi.org/10.1016/j.cpc.2012.10.015)");
   //-Boundary conditions:
-  if(TBoundary==BC_DBC )Log->Print("- Dynamic boundary conditions (Crespo et al., 2007  https://doi.org/10.3970/cmc.2007.005.173)");
-  if(TBoundary==BC_MDBC)Log->Print("- Modified Dynamic boundary conditions (English et al., 2021  https://doi.org/10.1007/s40571-021-00403-3)");
+  if(SlipModes&BSLIP_DBCVel0)Log->Print("- Dynamic boundary conditions (Crespo et al., 2007  https://doi.org/10.3970/cmc.2007.005.173)");
+  if(SlipModes>=BSLIP_OldVel0)Log->Print("- Modified Dynamic boundary conditions (English et al., 2022  https://doi.org/10.1007/s40571-021-00403-3)");
+  if(SlipModes>=BSLIP_TanVel0)Log->Print("- Improved Modified Dynamic boundary conditions (English et al., 2025  https://doi.org/10.1016/j.compfluid.2025.106870)");
   //-Density diffusion Term:
-  if(TDensity==DDT_DDT     )Log->Print("- Density diffusion Term: Molteni (Molteni and Colagrossi, 2009  https://doi.org/10.1016/j.cpc.2008.12.004)");
-  if(TDensity==DDT_DDT2    )Log->Print("- Density diffusion Term: Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
-  if(TDensity==DDT_DDT2Full)Log->Print("- Density diffusion Term: Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
+  if(TDensity==DDT_Fourt)Log->Print("- Density diffusion Term: DDT Fourtakas (Fourtakas et al., 2019  https://doi.org/10.1016/j.compfluid.2019.06.009)");
+  //-Divergence cleaning:
+  if(DivCleaning)Log->Print("- Divergence cleaning correction (Fourtakas et al., 2025  https://doi.org/10.1016/j.compfluid.2025.106638)");
   //-Viscosity:
   if(TVisco==VISCO_Artificial)Log->Print("- Viscosity: Artificial (Monaghan, 1992  https://doi.org/10.1146/annurev.aa.30.090192.002551)");
-  if(TVisco==VISCO_Laminar || TVisco==VISCO_LaminarSPS)Log->Print("- Viscosity: Laminar + SPS turbulence model (Dalrymple and Rogers, 2006  https://doi.org/10.1016/j.coastaleng.2005.10.004)");
+  if(TVisco==VISCO_Laminar || TVisco==VISCO_LaminarSPS)Log->Print("- Viscosity: Laminar (Lo and Shao, 2002  https://doi.org/10.1016/S0141-1187(03)00002-6)");
   if(ViscoBoundFactor!=1     )Log->Print("- Viscosity: ViscoBoundFactor coefficient (Barreiro et al., 2014  https://doi.org/10.1371/journal.pone.0111031)");
+  //-Turbulence:
+  if(TTurb==TRB_SPS)Log->Print("- Turbulence: Sub-particle scale (SPS) (Dalrymple and Rogers, 2006  https://doi.org/10.1016/j.coastaleng.2005.10.004)");
   //-Kernel functions:
-  if(TKernel==KERNEL_Cubic   )Log->Print("- Kernel: Cubic Spline (Monaghan, 1992  https://doi.org/10.1146/annurev.aa.30.090192.002551)");
-  if(TKernel==KERNEL_Wendland)Log->Print("- Kernel: Quintic Wendland (Wendland, 1995  https://doi.org/10.1007/BF02123482)");
+  if(TKernel==KERNEL_Wendland  )Log->Print("- Kernel: WendlandC2 (Wendland, 1995  https://doi.org/10.1007/BF02123482)");
+  if(TKernel==KERNEL_WendlandC6)Log->Print("- Kernel: WendlandC6 (Wendland, 1995  https://doi.org/10.1007/BF02123482)");
   //-Time integration scheme: 
   if(TStep==STEP_Verlet    )Log->Print("- Time integration scheme: Verlet (Verlet, 1967  https://doi.org/10.1103/PhysRev.159.98)");
   if(TStep==STEP_Symplectic)Log->Print("- Time integration scheme: Symplectic (Leimkhuler, 1996  https://doi.org/10.1007/978-3-319-16375-8_1)");
@@ -1749,8 +1984,10 @@ void JSph::VisuRefs(){
   if(WithFloating )Log->Print("- Floating objects (Canelas et al., 2015  https://doi.org/10.1002/fld.4031)");
   if(UseDEM       )Log->Print("- Coupling SPH-DCDEM (Canelas et al., 2017  https://doi.org/10.1061/(ASCE)HY.1943-7900.0001331)");
   if(UseChrono    )Log->Print("- New coupling with Project Chrono (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cpc.2022.108581)");
-  if(Moorings     )Log->Print("- Coupling with MoorDynPlus (Dominguez et al., 2019  https://doi.org/10.1016/j.coastaleng.2019.103560)");
-  if(Shifting     )Log->Print("- Shifting algorithm (Lind et al., 2012  https://doi.org/10.1016/j.jcp.2011.10.027)");
+  if(UseChronoFea )Log->Print("- Coupling SPH-FEA for FSI (Martinez-Estevez et al., 2023  https://doi.org/10.1016/j.cma.2023.115989)"); //<vs_chronofea>
+  if(Moorings     )Log->Print("- Coupling with MoorDynPlus (Martinez-Estevez et al., 2026  https://doi.org/10.1016/j.joes.2025.12.001)");
+  if(Shifting     )Log->Print("- Shifting algorithm (Skillen et al., 2013  https://doi.org/10.1016/j.cma.2013.05.017)");
+  if(ShiftingAdv  )Log->Print("- Advanced shifting algorithms (Ricci et al., 2025  https://doi.org/10.1016/j.cpc.2025.109609)");
   if(AccInput     )Log->Print("- External imposed forces (Longshaw and Rogers, 2015  https://doi.org/10.1016/j.advengsoft.2015.01.008)");
   if(FlexStruc    )Log->Print("- Flexible fluid-structure interaction (O'Connor and Rogers, 2021  https://doi.org/10.1016/j.jfluidstructs.2021.103312)"); //<vs_flexstruc>
   //-Wave generation:
@@ -1760,11 +1997,13 @@ void JSph::VisuRefs(){
   const bool solw=(WaveGen && WaveGen->WavesSolitary());
   const bool focw=(WaveGen && WaveGen->WavesFocused());
   const bool inow=(InOut && InOut->Use_AwasVel());
+  const byte rzmo=(RelaxZones? (RelaxZones->Use_Meshdata()? 2: 1): 0);
   if(lonw        )Log->Print("- Long-crested wave generation (Altomare et al., 2017  https://doi.org/10.1016/j.coastaleng.2017.06.004)");
   if(solw        )Log->Print("- Solitary wave generation (Dominguez et al., 2019  https://doi.org/10.1080/21664250.2018.1560682)");
   if(focw        )Log->Print("- Focused waves theory (Whittaker et al., 2017  https://doi.org/10.1016/j.coastaleng.2016.12.001)");
   if(MLPistons   )Log->Print("- Multi-layer Piston for wave generation (Altomare et al., 2015  https://doi.org/10.1142/S0578563415500242)");
-  if(RelaxZones  )Log->Print("- Relaxation Zone for wave generation (Altomare et al., 2018  https://doi.org/10.1016/j.apor.2018.09.013)");
+  if(rzmo>0      )Log->Print("- Relaxation Zone for wave generation (Altomare et al., 2018  https://doi.org/10.1016/j.apor.2018.09.013)");
+  if(rzmo>1      )Log->Print("- SPH coupling based on near-field flow nesting by relaxation zone (Ferraro et al., 2026  https://doi.org/10.1016/j.cpms.2026.05.002)");
   if(inow        )Log->Print("- Wave generation and absorption using open boundaries (Verbrugghe et al., 2019  https://doi.org/10.1016/j.cpc.2019.02.003)");
   if(awas && damp)Log->Print("- AWAS & Damping: Active and passive wave absorption (Altomare et al., 2017  https://doi.org/10.1016/j.coastaleng.2017.06.004)");
   else if(awas)   Log->Print("- AWAS: Active Wave Absorption System (Altomare et al., 2017  https://doi.org/10.1016/j.coastaleng.2017.06.004)");
@@ -1849,26 +2088,6 @@ void JSph::RunInitialize(unsigned np,unsigned npb,const tdouble3* pos
       delete[] mktype; mktype=NULL;
     }
   }
-}
-
-//==============================================================================
-/// Creates PartsInit object with initial particle data for automatic 
-/// configurations.
-///
-/// Crea el objeto PartsInit con los datos iniciales de las particulas para 
-/// configuraciones automaticas.
-//==============================================================================
-void JSph::CreatePartsInit(unsigned np,const tdouble3* pos,const typecode* code){
-  PartsInit=new JDsPartsInit(Simulate2D,Simulate2DPosY,Dp,MkInfo,np,pos,code);
-}
-
-//==============================================================================
-/// Free memory of PartsInit.
-///
-/// Libera memoria de PartsInit.
-//==============================================================================
-void JSph::FreePartsInit(){
-  delete PartsInit; PartsInit=NULL;
 }
 
 //==============================================================================
@@ -2017,43 +2236,25 @@ void JSph::ConfigPosCellGpu(){
 /// Computes maximum distance between particles and center of floating.
 /// Calcula distancia maxima entre particulas y centro de cada floating.
 //==============================================================================
-void JSph::CalcFloatingRadius(unsigned np,const tdouble3* pos,const unsigned* idp){
+void JSph::CalcFloatingRadius(unsigned np,const tdouble3* pos){
   const float overradius=1.2f; //-Percentage of ration increase. | Porcentaje de incremento de radio. 
-  unsigned* ridp=new unsigned[CaseNfloat];
-  //-Assigns values UINT_MAX. 
-  memset(ridp,255,sizeof(unsigned)*CaseNfloat); 
-  //-Computes position according to id assuming that all particles are not periodic.
-  //-Calcula posicion segun id suponiendo que todas las particulas son normales (no periodicas).
-  const unsigned idini=CaseNpb,idfin=CaseNpb+CaseNfloat;
-  for(unsigned p=0;p<np;p++){
-    const unsigned id=idp[p];
-    if(idini<=id && id<idfin)ridp[id-idini]=p;
-  }
-  //-Checks that all floating particles are located.  
-  //-Comprueba que todas las particulas floating estan localizadas.
-  for(unsigned fp=0;fp<CaseNfloat;fp++){
-    if(ridp[fp]==UINT_MAX)Run_Exceptioon("There are floating particles not found.");
-  }
   //-Calculates maximum distance between particles and center of the floating (all are valid).  
   //-Calcula distancia maxima entre particulas y centro de floating (todas son validas).
   float radiusmax=0;
   for(unsigned cf=0;cf<FtCount;cf++){
     StFloatingData* fobj=FtObjs+cf;
-    const unsigned fpini=fobj->begin-CaseNpb;
+    const unsigned fpini=fobj->begin;
     const unsigned fpfin=fpini+fobj->count;
     const tdouble3 fcen=fobj->center;
     double r2max=0;
-    for(unsigned fp=fpini;fp<fpfin;fp++){
-      const int p=ridp[fp];
+    for(unsigned p=fpini;p<fpfin;p++){
       const double dx=fcen.x-pos[p].x,dy=fcen.y-pos[p].y,dz=fcen.z-pos[p].z;
-      double r2=dx*dx+dy*dy+dz*dz;
+      const double r2=dx*dx+dy*dy+dz*dz;
       if(r2max<r2)r2max=r2;
     }
     fobj->radius=float(sqrt(r2max)*overradius);
     if(radiusmax<fobj->radius)radiusmax=fobj->radius;
   }
-  //-Deallocate of memory.  
-  delete[] ridp; ridp=NULL;
   //-Checks maximum radius < dimensions of the periodic domain.
   //-Comprueba que el radio maximo sea menor que las dimensiones del dominio periodico.
   const string errtex="The floating body radius (%g [m]) is too large for periodic distance in %c (%g [m]). If the floating body crosses the periodical limits, the simulation may be incorrect. *** If you want to avoid this initial verification please use \'FtIgnoreRadius\' in the XML file (parameters section).";
@@ -2102,32 +2303,6 @@ tdouble3 JSph::UpdatePeriodicPos(tdouble3 ps)const{
 }
 
 //==============================================================================
-/// Sets configuration for recordering of particles.
-/// Establece configuracion para grabacion de particulas.
-//==============================================================================
-void JSph::RestartCheckData(bool loadpsingle){
-  if(PartBegin){
-    //-Loads particle blocks information.
-    JPartDataHead parthead;
-    parthead.LoadFile(PartBeginDir);
-    const string filehead=fun::GetDirWithSlash(PartBeginDir)+parthead.GetFileName();
-    //-Checks particle blocks information.
-    const unsigned nmk=MkInfo->Size();
-    if(nmk!=parthead.MkBlockCount())Run_ExceptioonFile("Number of Mk blocks is invalid.",filehead);
-    for(unsigned c=0;c<nmk;c++){
-      const JSphMkBlock* pmk=MkInfo->Mkblock(c);
-      const JPartDataHeadMkBlock& mbk=parthead.Mkblock(c);
-      if(pmk->Type!=mbk.Type)Run_ExceptioonFile(fun::PrintStr("Type of Mk block %u does not match.",c),filehead);
-      if(pmk->Mk!=mbk.Mk)Run_ExceptioonFile(fun::PrintStr("Mk value of Mk block %u does not match.",c),filehead);
-      if(pmk->MkType!=mbk.MkType)Run_ExceptioonFile(fun::PrintStr("MkType value of Mk block %u does not match.",c),filehead);
-      if(pmk->Count!=mbk.Count)Run_ExceptioonFile(fun::PrintStr("Count value of Mk block %u does not match.",c),filehead);
-    }
-    //-Checks warnings.
-    if(loadpsingle)Log->PrintWarning("Restarting from single precision data generates some minor differences in the results.");
-  }
-}
-
-//==============================================================================
 /// Checks the initial density of fluid particles. If some particle is out of 
 /// limits throws an exception.
 /// Comprueba la densidad inicial de las particulas fluido. Si alguna particula 
@@ -2145,22 +2320,51 @@ void JSph::CheckRhoLimits(){
 }
 
 //==============================================================================
-/// Load particles of case and process.
-/// Carga particulas del caso a procesar.
+/// Creates PartsInit object with initial particle data for automatic 
+/// configurations.
+///
+/// Crea el objeto PartsInit con los datos iniciales de las particulas para 
+/// configuraciones automaticas.
+//==============================================================================
+void JSph::CreatePartsInit(const JSphMk* mkinfo,unsigned np,const tdouble3* pos
+  ,const unsigned* idp)
+{
+  PartsInit=new JDsPartsInit(Simulate2D,Simulate2DPosY,Dp,CaseNp,CaseNfixed
+    ,CaseNmoving,CaseNfloat,MkInfo,np,pos,idp);
+}
+
+//==============================================================================
+/// Free memory of PartsInit.
+///
+/// Libera memoria de PartsInit.
+//==============================================================================
+void JSph::FreePartsInit(){
+  delete PartsInit; PartsInit=NULL;
+}
+
+//==============================================================================
+/// Load initial particles of case and restart particle data.
+/// Carga particulas iniciales del caso y datos de particulas para reinicio.
 //==============================================================================
 void JSph::LoadCaseParticles(){
   Log->Print("Loading initial state of particles...");
-  PartsLoaded=new JPartsLoad4(Cpu);
-  PartsLoaded->LoadParticles(DirCase,CaseName,PartBegin,PartBeginDir);
+  PartsLoaded=new JPartsLoad4(Cpu,Log);
+  PartsLoaded->LoadParticlesInit(DirCase,CaseName);
   PartsLoaded->CheckConfig(CaseNp,CaseNfixed,CaseNmoving,CaseNfloat,CaseNfluid
     ,Simulate2D,Simulate2DPosY,TpPeri(PeriActive));
-
-  if(PartBegin)RestartCheckData(PartsLoaded->GetPosSingle());
   Log->Printf("Loaded particles: %s",KINT(PartsLoaded->GetCount()));
 
   //-Checks if the initial density of fluid particles is out of limits.
   //-Comprueba si la densidad inicial de las particulas fluido esta fuera de los limites.
   CheckRhoLimits();
+
+  //-Checks initial normal data when it is required.
+  if(UseNormals && !PartsLoaded->GetBoundNor()){
+    if(AbortNoNormals)Run_ExceptioonFile(
+      "No normal data for mDBC in the input file.",PartsLoaded->GetFileLoaded());
+    else Log->PrintWarning(fun::PrintStr("No normal data for mDBC in the input file (%s)."
+      ,PartsLoaded->GetFileLoaded().c_str()));
+  }
 
   //-Collect information of loaded particles.
   //-Recupera informacion de las particulas cargadas.
@@ -2173,13 +2377,14 @@ void JSph::LoadCaseParticles(){
   //-Calcula limites reales de la simulacion.
   if(PartsLoaded->MapSizeLoaded())PartsLoaded->GetMapSize(MapRealPosMin,MapRealPosMax);
   else{
-    PartsLoaded->CalculeLimits(double(KernelH)*BORDER_MAP,Dp/2.,PeriX,PeriY,PeriZ,MapRealPosMin,MapRealPosMax);
+    PartsLoaded->CalculeLimits(double(KernelH)*BORDER_MAP,Dp/2.,PeriX,PeriY,PeriZ
+      ,MapRealPosMin,MapRealPosMax);
     ResizeMapLimits();
   }
 
   Log->Print(string("MapRealPos(final)=")+fun::Double3gRangeStr(MapRealPosMin,MapRealPosMax));
   MapRealSize=MapRealPosMax-MapRealPosMin;
-  Log->Print("**Initial state of particles is loaded");
+  Log->Print("**Initial state of particles is loaded.");
 
   //-Configure limits of periodic axes. 
   //-Configura limites de ejes periodicos.
@@ -2197,31 +2402,133 @@ void JSph::LoadCaseParticles(){
   if(!Cpu)ConfigPosCellGpu();
   //-Saves initial domain in CfgInit_Domain.vtk (CasePosMin/Max, MapRealPosMin/Max and Map_PosMin/Max).
   SaveInitialDomainVtk();
+
+  //-Creates PartsInit object with initial particle data for automatic configurations.
+  CreatePartsInit(MkInfo,PartsLoaded->GetCount(),PartsLoaded->GetPos()
+    ,PartsLoaded->GetIdp());
+  //-Computes MK domain for boundary and fluid particles.
+  MkInfo->ComputeMkDomains(PartsInit->GetNp(),PartsInit->GetPos(),PartsInit->GetCode());
+
+  //-Loads particles from another simulation for simulation restart.
+  if(PartBegin)RestartLoadPart(PartsLoaded);
+}
+
+//==============================================================================
+/// Checks type and mk of particles with respect to the initial condition.
+/// Comprueba tipo y mk de particulas conrespecto a la condicion inicial.
+//==============================================================================
+void JSph::RestartCheckData(bool loadpsingle){
+  if(PartBegin){
+    //-Loads particle blocks information.
+    JPartDataHead parthead;
+    parthead.LoadFile(PartBeginDirData);
+    const string filehead=JPartDataHead::GetFileName(PartBeginDirData);
+    //-Checks particle blocks information.
+    const unsigned nmk=MkInfo->Size();
+    if(nmk!=parthead.MkBlockCount())Run_ExceptioonFile("Number of Mk blocks is invalid.",filehead);
+    for(unsigned c=0;c<nmk;c++){
+      const JSphMkBlock* pmk=MkInfo->Mkblock(c);
+      const JPartDataHeadMkBlock& mbk=parthead.Mkblock(c);
+      if(pmk->Type!=mbk.Type)Run_ExceptioonFile(fun::PrintStr("Type of Mk block %u does not match.",c),filehead);
+      if(pmk->Mk!=mbk.Mk)Run_ExceptioonFile(fun::PrintStr("Mk value of Mk block %u does not match.",c),filehead);
+      if(pmk->MkType!=mbk.MkType)Run_ExceptioonFile(fun::PrintStr("MkType value of Mk block %u does not match.",c),filehead);
+      if(pmk->Count!=mbk.Count)Run_ExceptioonFile(fun::PrintStr("Count value of Mk block %u does not match.",c),filehead);
+    }
+    //-Checks warnings.
+    if(loadpsingle)Log->PrintWarning("Restarting from single precision data generates some minor differences in the results.");
+  }
+}
+
+//==============================================================================
+/// Loads particle data from another simulation for simulation restart.
+/// Carga datos de particulas de otra simulacion para reinicio.
+//==============================================================================
+void JSph::RestartLoadPart(JPartsLoad4* partsloaded){
+  Log->Print("Loading restart state of particles...");
+  partsloaded->LoadParticles(DirCase,CaseName,PartBegin,PartBeginDirData);
+  partsloaded->CheckConfig(CaseNp,CaseNfixed,CaseNmoving,CaseNfloat,CaseNfluid
+    ,Simulate2D,Simulate2DPosY,TpPeri(PeriActive));
+  Log->Printf("Loaded particles: %s",KINT(partsloaded->GetCount()));
+  //-Checks type and mk of particles with respect to the initial condition.
+  RestartCheckData(partsloaded->GetPosSingle());
+  //-Checks if the initial density of fluid particles is out of limits.
+  CheckRhoLimits();
+  //-Loads extra data for restart option.
+  PartBeginData=new JDsRestartLoad(CaseNbound,CaseNfixed,CaseNmoving,CaseNfloat,Log);
+  PartBeginData->LoadPartData(PartBeginDirRestart,int(PartBegin));
+  PartBeginData->LoadBeginVars(partsloaded->GetPartBeginTimeStep()
+    ,partsloaded->GetPartBeginTotalNp(),partsloaded->GetSymplecticDtPre()
+    ,partsloaded->GetDemDtForce());
+  //-Loads MkInfo with current MK domain limits.
+  JSphMk mkinfobegin(MkInfo);
+  #ifdef _WITHMR //<vs_vrres_ini>
+  if(VResCount){
+    const unsigned np=partsloaded->GetCount();
+    const unsigned* idp=partsloaded->GetIdp();
+    const tdouble3* pos=partsloaded->GetPos();
+    //-Compute initial MK domains without the fluid particles created by VRes.
+    const ullong nptotal=partsloaded->GetPartBeginTotalNp();
+    vector<unsigned> mkidp;
+    vector<tdouble3> mkpos;
+    mkidp.reserve(min(np,CaseNp));
+    mkpos.reserve(min(np,CaseNp));
+    for(unsigned p=0;p<np;p++){
+      if(idp[p]<CaseNp){
+        mkidp.push_back(idp[p]);
+        mkpos.push_back(pos[p]);
+      }
+      else if(ullong(idp[p])>=nptotal)
+        Run_Exceptioon("VRes restart particle Idp is outside the saved NpTotal.");
+    }
+    mkinfobegin.ComputeMkDomainsByIdp(unsigned(mkidp.size()),mkpos.data(),mkidp.data());
+  }
+  else
+  #endif         //<vs_vrres_end>
+  mkinfobegin.ComputeMkDomainsByIdp(PartsLoaded->GetCount(),PartsLoaded->GetPos(),PartsLoaded->GetIdp());
+  PartBeginData->LoadMkInfoBegin(&mkinfobegin);
+  //-Loads normals data in partsloaded object.
+  if(UseNormals){
+    tfloat3* boundnor=partsloaded->SetBoundNor(CaseNbound);
+    PartBeginData->GetNormals(CaseNbound,boundnor);
+  }
+  PartBeginData->ResetNormals();
+  //-Loads floating data.
+  PartBeginData->GetFtData(FtCount,FtObjs);
+  Log->Print("**Particle restart state is loaded.");
 }
 
 //==============================================================================
 /// Initialisation of variables and objects for execution.
 /// Inicializa variables y objetos para la ejecucion.
 //==============================================================================
-void JSph::InitRun(unsigned np,const unsigned* idp,const tdouble3* pos){
+void JSph::InitRun(){
+  const unsigned  np0  =PartsInit->GetNp();
+  const tdouble3* pos0 =PartsInit->GetPos();
+  const typecode* code0=PartsInit->GetCode();
+
   InterStep=(TStep==STEP_Symplectic? INTERSTEP_SymPredictor: INTERSTEP_Verlet);
   VerletStep=0;
   if(FixedDt)DtIni=FixedDt->GetDt(TimeStep,DtIni);
   if(TStep==STEP_Symplectic)SymplecticDtPre=DtIni;
   if(UseDEM)DemDtForce=DtIni; //(DEM)
   
-  //-Loads data from other simulation to restart it.
+  //-Loads values from other simulation to restart it.
   if(PartBegin){
-    PartBeginTimeStep=PartsLoaded->GetPartBeginTimeStep();
-    PartBeginTotalNp=PartsLoaded->GetPartBeginTotalNp();
-    if(TStep==STEP_Symplectic && PartsLoaded->GetSymplecticDtPre())SymplecticDtPre=PartsLoaded->GetSymplecticDtPre();
-    if(UseDEM && PartsLoaded->GetDemDtForce())DemDtForce=PartsLoaded->GetDemDtForce(); //(DEM)
+    PartBeginTimeStep=PartBeginData->GetPartBeginTimeStep();
+    if(TStep==STEP_Symplectic && PartBeginData->GetSymplecticDtPre())
+      SymplecticDtPre=PartBeginData->GetSymplecticDtPre();
+    if(UseDEM && PartBeginData->GetDemDtForce())
+      DemDtForce=PartBeginData->GetDemDtForce(); //(DEM)
+    //-Uses Inlet information from PART read.
+    if(PartBeginData->GetPartBeginTotalNp()){
+      TotalNp=PartBeginData->GetPartBeginTotalNp();
+      IdMax=unsigned(TotalNp-1);
+    }
   }
-  //-Free memory of PartsLoaded.
-  delete PartsLoaded; PartsLoaded=NULL;
 
   //-Adjust parameters to start.
   PartIni=PartBeginFirst;
+  if(PartIni!=PartBegin)Run_Exceptioon("PartBeginFirst must match PartBegin.");
   TimeStepIni=(!PartIni? 0: PartBeginTimeStep);
   //-Adjust motion for the instant of the loaded PART.
   if(DsMotion){
@@ -2230,17 +2537,16 @@ void JSph::InitRun(unsigned np,const unsigned* idp,const tdouble3* pos){
   }
   //-Adjust motion paddles for the instant of the loaded PART.
   if(WaveGen)WaveGen->SetTimeMod(!PartIni? PartBeginTimeStep: 0);
-  //-Adjust Multi-layer pistons for the instant of the loaded PART.
+  //-Configures Multi-Layer Pistons according to particles and initial time.
   if(MLPistons){
+    MLPistons->PreparePiston(Dp,np0,pos0);
+    //-Adjust Multi-layer pistons for the instant of the loaded PART.
     MLPistons->SetTimeMod(!PartIni? PartBeginTimeStep: 0);
     MLPistons->CalculateMontionInit(TimeStepIni);
   }
 
-  //-Uses Inlet information from PART read.
-  if(PartBeginTimeStep && PartBeginTotalNp){
-    TotalNp=PartBeginTotalNp;
-    IdMax=unsigned(TotalNp-1);
-  }
+  //-Computes radius of floating bodies and check periodic limits.
+  if(CaseNfloat && PeriActive!=0 && !PartBegin)CalcFloatingRadius(np0,pos0);
 
   //-Shows Initialize configuration.
   if(InitializeInfo.size()){
@@ -2254,7 +2560,7 @@ void JSph::InitRun(unsigned np,const unsigned* idp,const tdouble3* pos){
   xml.LoadFile(FileXml);
 
   //-Configuration of GaugeSystem.
-  GaugeSystem->ConfigCtes(CSP,TimeMax,TimePart,Scell,ScellDiv
+  GaugeSystem->ConfigCtes(CSP,DBL_MAX,TimePart,Scell,ScellDiv
     ,Map_PosMin,Map_PosMin,Map_PosMax);
   if(xml.GetNodeSimple("case.execution.special.gauges",true))
     GaugeSystem->LoadXml(&xml,"case.execution.special.gauges",MkInfo);
@@ -2283,33 +2589,38 @@ void JSph::InitRun(unsigned np,const unsigned* idp,const tdouble3* pos){
   //-Prepares ChronoObjects configuration.
   if(ChronoObjects){
     Log->Print("Chrono Objects configuration:");
-    if(PartBegin){
-      if(!RestartChrono)Run_Exceptioon("Simulation restart not allowed when Chrono is used.");
-      else Log->PrintWarning("Be careful as restart mode is not fully supported by Chrono.");
-    }
+    if(PartBegin)Log->Print("Chrono restart mode is enabled.");
     ChronoObjects->Init(MkInfo);
+    if(PartBegin)ChronoObjects->LoadRestartState(PartBeginData? PartBeginData->GetPartData(): NULL);
+    if(ChronoObjectsFea)ChronoObjectsFea->Init(FtObjs,FtCount,CaseNpb,ChronoObjects->GetChronoLib(),TimeMax); //<vs_chronofea>
     ChronoObjects->VisuConfig(""," ");
+    if(ChronoObjectsFea)ChronoObjectsFea->VisuConfig(""," ");//<vs_chronofea>
   }
 
   //-Prepares Moorings configuration.
   if(Moorings){
     Log->Print("Moorings configuration:");
-    if(!PartBegin)Moorings->Config(FtCount,FtObjs,ForcePoints);
-    else Run_Exceptioon("Simulation restart not allowed when moorings are used.");
+    if(!PartBegin)Moorings->Init(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax);
+    else Moorings->LoadRestartState(FtCount,FtObjs,ForcePoints,Map_PosMin,Map_PosMax
+      ,PartBeginData? PartBeginData->GetPartData(): NULL);
     Moorings->VisuConfig(""," ");
   }
 
   //-Prepares ForcePoints configuration.
   if(ForcePoints){
     Log->Printf("ForcePoints configuration:");
-    ForcePoints->Config(FtCount,FtObjs,PeriActive,PeriX,PeriY,PeriZ,PeriXinc,PeriYinc,PeriZinc);
-    if(!PartBegin)ForcePoints->CheckPoints(MkInfo,np,idp,pos);
-    else Run_Exceptioon("Simulation restart not allowed when FtForces is used.");
-    ForcePoints->VisuConfig(""," ",FtCount,FtObjs);
+    if(!PartBegin || Moorings){
+      ForcePoints->Config(FtCount,FtObjs,PeriActive,PeriX,PeriY,PeriZ,PeriXinc,PeriYinc,PeriZinc);
+      ForcePoints->CheckPoints(MkInfo,np0,pos0);
+      if(ChronoObjectsFea)ChronoObjectsFea->ConfigMooringForcePoints(ForcePoints);
+      if(Moorings && !PartBegin)Moorings->InitFairleadPos(ForcePoints);
+      ForcePoints->VisuConfig(""," ",FtCount,FtObjs);
+    }
+    else Run_Exceptioon("Simulation restart is not supported when FtForces is used.");
   }
 
   //-Reconfigures PartFloatSave to include information from ForcePoints.
-  if(ForcePoints && ForcePoints->GetPtCount() && PartFloatSave){
+  if(ForcePoints && ForcePoints->GetPtCount() && PartFloatSave && !PartBegin){
     PartFloatSave->ReconfigForcePoints(ForcePoints);
   }
 
@@ -2357,41 +2668,15 @@ void JSph::InitRun(unsigned np,const unsigned* idp,const tdouble3* pos){
     Log->Print(lines);
   } //<vs_outpaarts_end>
 
-  //-Adjust variables of floating body particles for restart.
-  if(CaseNfloat && PartBegin)InitFloatingsRestart();
-
   Part=PartIni; Nstep=0; PartNstep=0; PartOut=0;
   TimeStep=TimeStepIni;
   TimeStepM1=TimeStep;
   TimePartNext=(SvAllSteps? TimeStep: OutputTime->GetNextTime(TimeStep));
+  SvPartNext=false;
 }
 
 //==============================================================================
-/// Adjust variables of floating body particles.
-/// Ajusta variables de particulas floating body.
-//==============================================================================
-void JSph::InitFloatingsRestart(){
-  JPartFloatInfoBi4Load ftfile;
-  const string filedata=JPartFloatInfoBi4Load::GetFileNameDef(true,PartBeginDir);
-  ftfile.LoadFile(filedata);
-  //-Checks if the constant data match.
-  for(unsigned cf=0;cf<FtCount;cf++){
-    const StFloatingData& ft=FtObjs[cf];
-    ftfile.CheckHeadData(cf,ft.mkbound,ft.begin,ft.count,ft.mass,ft.massp);
-  }
-  //-Load PART data. | Carga datos de PART.
-  const JPartFloatInfoBi4Data* ftdata=ftfile.GetFtData();
-  const unsigned idx=ftdata->GetIdxPart(PartBegin,true);
-  for(unsigned cf=0;cf<FtCount;cf++){
-    FtObjs[cf].center=ftdata->GetPartCenter(idx,cf);
-    FtObjs[cf].fvel  =ftdata->GetPartVelLin(idx,cf);
-    FtObjs[cf].fomega=ftdata->GetPartVelAng(idx,cf);
-    FtObjs[cf].radius=ftdata->GetHeadRadius(cf);
-  }
-}
-
-//==============================================================================
-/// Returns linear forces from external file according to timestep.
+/// Prepares WaveGen configuration.
 //==============================================================================
 void JSph::WavesInit(JGaugeSystem* gaugesystem,const JSphMk* mkinfo
   ,double timemax,double timepart)
@@ -2410,26 +2695,32 @@ void JSph::WavesInit(JGaugeSystem* gaugesystem,const JSphMk* mkinfo
     //-Obtains initial limits of paddle for AWAS configuration.
     const unsigned cmk=mkinfo->GetMkBlockByMkBound(mkbound);
     const bool missingmk=(cmk>=mkinfo->Size());
+    StWvgDimensions wdims0=wdims;
+    StWvgDimensions wdimsbeg=wdims;
     if(!missingmk){
-      wdims.padposmin=mkinfo->Mkblock(cmk)->GetPosMin();
-      wdims.padposmax=mkinfo->Mkblock(cmk)->GetPosMax();
+      wdimsbeg.padposmin=wdims0.padposmin=mkinfo->Mkblock(cmk)->GetPosMin();
+      wdimsbeg.padposmax=wdims0.padposmax=mkinfo->Mkblock(cmk)->GetPosMax();
+      if(PartBeginData){
+        wdimsbeg.padposmin=PartBeginData->GetMkInfoBegin()->Mkblock(cmk)->GetPosMin();
+        wdimsbeg.padposmax=PartBeginData->GetMkInfoBegin()->Mkblock(cmk)->GetPosMax();
+      }
     }
     else{
-      wdims.padposmin=wdims.padposmax=TDouble3(DBL_MAX);
+      wdims0.padposmin=wdims0.padposmax=TDouble3(DBL_MAX);
+      wdimsbeg.padposmin=wdimsbeg.padposmax=TDouble3(DBL_MAX);
       if(ignore_missingmk)Log->PrintfWarning(
         "Wave paddle is ignored since particles with mkbound=%d are missing.",mkbound);
     }
     if(!ignore_missingmk || !missingmk){
-      WaveGen->InitPaddle(cp,timemax,timepart,wdims);
+      WaveGen->InitPaddle(cp,timemax,timepart,wdims0,wdimsbeg);
       //-Configures gauge according AWAS configuration.
       if(WaveGen->PaddleUseAwas(cp)){
         const string gname=fun::PrintStr("AwasMkb%02u",mkbound);
         const double coefmassdef=(Simulate2D? 0.4: 0.5);
         double masslimit,tstart,gdp;
         tdouble3 point0,point2;
-        WaveGen->PaddleGetAwasInfo(cp,coefmassdef,wdims.massfluid,masslimit
+        WaveGen->PaddleGetAwasInfo(cp,coefmassdef,wdims0.massfluid,masslimit
           ,tstart,gdp,point0,point2);
-
         //-Creates gauge for AWAS.
         JGaugeSwl* gswl=gaugesystem->AddGaugeSwl(gname,tstart,DBL_MAX,0
           ,false,point0,point2,gdp,float(masslimit));
@@ -2646,11 +2937,15 @@ void JSph::FtComputeAceVel(double dt,bool predictor,bool saveftvalues
           ApplyConstraints(fobj.constraints,acelin,aceang);
           ApplyConstraints(fobj.constraints,fvel,fomega);
         }
-
         //-Store data to update floating.
         fto_acelinang[cf]=TFloat6(acelin,aceang);
         fto_vellinang[cf]=TFloat6(fvel,fomega);
         fto_center[cf]=fcenter;
+      }
+      else{
+        //-Provide the current floating state for validation during the pause to avoid Nan values.
+        fto_vellinang[cf]=TFloat6(fobj.fvel,fobj.fomega);
+        fto_center[cf]=fobj.center;
       }
     }
     //-Saves linear and angular acceleration of floatings (for debug).
@@ -2683,6 +2978,41 @@ void JSph::FtComputeChrono(double dt,bool predictor
 }
 
 //==============================================================================
+/// Checks NaN values for floating body update.
+//==============================================================================
+void JSph::FtCheckValues(double dt,bool predictor,bool chrono
+  ,const tfloat6* fto_acelinang,const tfloat6* fto_vellinang
+  ,const tdouble3* fto_center)
+{
+  bool err=false;
+  for(unsigned cf=0;cf<FtCount;cf++){
+    const tfloat3  alin=fto_acelinang[cf].getlo();
+    const tfloat3  aang=fto_acelinang[cf].gethi();
+    const tfloat3  vlin=fto_vellinang[cf].getlo();
+    const tfloat3  vang=fto_vellinang[cf].gethi();
+    const tdouble3 fcen=fto_center[cf];
+    if(fun::IsNAN(alin) || fun::IsNAN(aang) || fun::IsNAN(vlin) 
+      || fun::IsNAN(vang) || fun::IsNAN(fcen))
+    {
+      if(!err){
+        Log->Print(" ");
+        Log->Print("*** ERROR: Some of the values for floating body calculation is NaN. ***");
+        Log->Printf("TimeStep: %f  (Nstep: %u)  predictor-step:%s  **%s**"
+          ,TimeStep,Nstep,BOOLCHR(predictor),(chrono? "Chrono calculation": "SPH calculation"));
+        err=true;
+      }
+      Log->Printf("Floating %u (mkbound:%u):",cf,FtObjs[cf].mkbound);
+      Log->Printf("  Acceleration:  linear:(%g,%g,%g)  angular:(%g,%g,%g)"
+        ,alin.x,alin.y,alin.z,aang.x,aang.y,aang.z);
+      Log->Printf("  Velocity....:  linear:(%g,%g,%g)  angular:(%g,%g,%g)"
+        ,vlin.x,vlin.y,vlin.z,vang.x,vang.y,vang.z);
+      Log->Printf("  Center......: (%g,%g,%g)",fcen.x,fcen.y,fcen.z);
+    }
+  }
+  if(err)Run_Exceptioon("NaN values in floating body calculation.");
+}
+
+//==============================================================================
 /// Update floating data (FtObjs[]) for next step according to new velocity 
 /// and new center. 
 //==============================================================================
@@ -2702,8 +3032,6 @@ void JSph::FtUpdateFloatings(double dt,const tfloat6* fto_vellinang
     FtObjs[cf].fomega=fomega;
   }
 }
-
-
 
 //==============================================================================
 /// Display a message with reserved memory for the basic data of particles.
@@ -2730,7 +3058,7 @@ void JSph::PrintHeadPart(){
 /// Establece configuracion para grabacion de particulas.
 //==============================================================================
 void JSph::ConfigSaveData(unsigned piece,unsigned pieces,std::string div
-  ,unsigned np,const tdouble3* pos,const unsigned* idp)
+  ,unsigned np,const tdouble3* pos,const unsigned* idp,const tfloat3* boundnor)
 {
   //-Stores basic information of simulation data.
   JPartDataHead parthead;
@@ -2774,18 +3102,23 @@ void JSph::ConfigSaveData(unsigned piece,unsigned pieces,std::string div
   if(SvData&SDAT_Binx && (CaseNmoving || CaseNfloat)){
     const word mkboundfirst=MkInfo->GetMkBoundFirst();
     const unsigned countmk=MkInfo->CountBlockType(TpPartMoving)+MkInfo->CountBlockType(TpPartFloating);
-    PartMotionSave=new JDsPartMotionSave(Cpu||Mgpu,AppName,DirDataOut,CaseNfixed,CaseNmoving,CaseNfloat,mkboundfirst,countmk,TimePart,TimePartExtra);
+    PartMotionSave=new JDsPartMotionSave(Cpu||Mgpu,AppName,DirDataOut,CaseNfixed
+      ,CaseNmoving,CaseNfloat,mkboundfirst,countmk,TimePart,TimePartExtra);
     for(unsigned cmk=0;cmk<MkInfo->Size();cmk++){
       const JSphMkBlock* pmk=MkInfo->Mkblock(cmk);
-      if(pmk->Type==TpPartMoving  )PartMotionSave->ConfigAddMovingMk  (pmk->MkType,pmk->Begin,pmk->Count);
-      if(pmk->Type==TpPartFloating)PartMotionSave->ConfigAddFloatingMk(pmk->MkType,pmk->Begin,pmk->Count);
+      if(pmk->Type==TpPartMoving)
+        PartMotionSave->ConfigAddMovingMk  (pmk->MkType,pmk->Begin,pmk->Count);
+      if(pmk->Type==TpPartFloating)
+        PartMotionSave->ConfigAddFloatingMk(pmk->MkType,pmk->Begin,pmk->Count);
     }
-    PartMotionSave->ConfigMotionRefs(np,pos,idp);
+    PartMotionSave->ConfigMotionRefs(PartsInit->GetNp(),PartsInit->GetPos());
+    if(PartBegin)PartMotionSave->ConfigRestart(PartBegin,PartBeginDir
+      ,PartBeginData->GetPartBeginTimeStep());
     PartMotionSave->SaveInitial();
     Log->AddFileInfo(DirDataOut+PartMotionSave->GetFileName(true)
       ,"Main binary file with motion reference data of moving and floating objects during simulation.");
     if(PartMotionSave->ExtraIsActive()){
-      PartMotionSave->AddDataExtraCpu(Part,TimeStep,Nstep,np,NULL,NULL);
+      if(!PartBegin)PartMotionSave->AddDataExtraCpu(Part,TimeStep,Nstep,np,NULL,NULL);
       Log->AddFileInfo(DirDataOut+PartMotionSave->GetFileName(false)
         ,"Extra binary file with motion reference data of moving and floating objects during simulation.");
     }
@@ -2797,23 +3130,24 @@ void JSph::ConfigSaveData(unsigned piece,unsigned pieces,std::string div
     PartFloatSave=new JDsPartFloatSave(Cpu,AppName,DirDataOut,mkboundfirst
       ,FtCount,TimePart,TimePartExtra);
     PartFloatSave->ConfigFtData(FtCount,FtObjs);
-    PartFloatSave->SetFtData(Part,TimeStep,Nstep,FtObjs,NULL);
+    const double timestep=(PartBegin? PartBeginData->GetPartBeginTimeStep(): TimeStep);
+    if(PartBegin)PartFloatSave->ConfigRestart(PartBegin,PartBeginDir,timestep);
+    PartFloatSave->SetFtData(Part,timestep,Nstep,FtObjs,NULL);
     PartFloatSave->SaveInitial();
     Log->AddFileInfo(DirDataOut+PartFloatSave->GetFileName(true)
       ,"Main binary file with floating data during simulation.");
     if(PartFloatSave->ExtraIsActive()){
-      PartFloatSave->AddDataExtra(Part,TimeStep,Nstep);
+      if(!PartBegin)PartFloatSave->AddDataExtra(Part,timestep,Nstep);
       Log->AddFileInfo(DirDataOut+PartFloatSave->GetFileName(false)
         ,"Extra binary file with floating data during simulation.");
     }
   }
   TimeOutExtraUpdate(TimeStep);
-  //-Configures object to store extra data.
-  if(SvData&SDAT_Binx && !SvExtraParts.empty()){
-    if(TBoundary==BC_MDBC || !SvPosDouble){
-      SvExtraDataBi4=new JDsExtraDataSave(AppName,DirDataOut,CaseNbound,CaseNfloat,Log);
-      SvExtraDataBi4->Config(SvExtraParts);
-    }
+  //-Configures object to store extra data to restart.
+  if(SvData&SDAT_Binx && !SvExtraParts.empty() && SvExtraParts!="0"){
+    SvRestartData=new JDsRestartSave(AppName,DirRestartOut
+      ,CaseNbound,CaseNfixed,CaseNmoving,CaseNfloat,Log);
+    SvRestartData->ConfigInit(SvExtraParts,np,idp,boundnor,FtCount,FtObjs);
   }
   //-Creates object to store excluded particles until recordering. 
   //-Crea objeto para almacenar las particulas excluidas hasta su grabacion.
@@ -2840,38 +3174,52 @@ void JSph::AbortBoundOut(JLog2* log,unsigned nout,const unsigned* idp
   //-Prepares data of excluded boundary particles.
   byte* type=new byte[nout];
   byte* motive=new byte[nout];
-  unsigned outfixed=0,outmoving=0,outfloat=0;
-  unsigned outpos=0,outrho=0,outmov=0;
-  bool outxmin=false,outymin=false,outzmin=false;
-  bool outxmax=false,outymax=false,outzmax=false;
+  unsigned noutfixed=0,noutmoving=0,noutfloat=0;
+  unsigned noutpos=0,noutrho=0,noutmov=0;
+  unsigned noutposnan=0,noutposinf=0;
+  unsigned noutvarnan=0,noutvarinf=0;
+  tuint3 noutmin=TUint3(0),noutmax=TUint3(0);
   for(unsigned p=0;p<nout;p++){
     //-Checks type of particle.
     switch(CODE_GetType(code[p])){
-      case CODE_TYPE_FIXED:     type[p]=0;  outfixed++;   break;
-      case CODE_TYPE_MOVING:    type[p]=1;  outmoving++;  break; 
-      case CODE_TYPE_FLOATING:  type[p]=2;  outfloat++;   break; 
-      default:                  type[p]=99;               break; 
+      case CODE_TYPE_FIXED:     type[p]=0;  noutfixed++;   break;
+      case CODE_TYPE_MOVING:    type[p]=1;  noutmoving++;  break; 
+      case CODE_TYPE_FLOATING:  type[p]=2;  noutfloat++;   break; 
+      default:                  type[p]=99;                break; 
     }
     //-Checks reason for exclusion.
     switch(CODE_GetSpecialValue(code[p])){
-      case CODE_OUTPOS:  motive[p]=1; outpos++;  break;
-      case CODE_OUTRHO:  motive[p]=2; outrho++;  break; 
-      case CODE_OUTMOV:  motive[p]=3; outmov++;  break; 
-      default:           motive[p]=0;            break; 
+      case CODE_OUTPOS:  motive[p]=1; noutpos++;  break;
+      case CODE_OUTRHO:  motive[p]=2; noutrho++;  break; 
+      case CODE_OUTMOV:  motive[p]=3; noutmov++;  break; 
+      default:           motive[p]=0;             break; 
     }
     //-Checks out-position limits.
     if(CODE_GetSpecialValue(code[p])==CODE_OUTPOS){
       const tdouble3 rpos=pos[p];
-      //-Check limits of real domain. | Comprueba limites del dominio reales.
-      const double dx=rpos.x-MapRealPosMin.x;
-      const double dy=rpos.y-MapRealPosMin.y;
-      const double dz=rpos.z-MapRealPosMin.z;
-      if(!PeriX && dx<0)outxmin=true;
-      if(!PeriX && dx>=MapRealSize.x)outxmax=true;
-      if(!PeriY && dy<0)outymin=true;
-      if(!PeriY && dy>=MapRealSize.y)outymax=true;
-      if(!PeriZ && dz<0)outzmin=true;
-      if(!PeriZ && dz>=MapRealSize.z)outzmax=true;
+      if(isfinite(rpos.x) && isfinite(rpos.y) && isfinite(rpos.z)){
+        //-Check limits of real domain. | Comprueba limites del dominio reales.
+        const double dx=rpos.x-MapRealPosMin.x;
+        const double dy=rpos.y-MapRealPosMin.y;
+        const double dz=rpos.z-MapRealPosMin.z;
+        if(!PeriX && dx<0)noutmin.x++;
+        if(!PeriX && dx>=MapRealSize.x)noutmax.x++;
+        if(!PeriY && dy<0)noutmin.y++;
+        if(!PeriY && dy>=MapRealSize.y)noutmax.y++;
+        if(!PeriZ && dz<0)noutmin.z++;
+        if(!PeriZ && dz>=MapRealSize.z)noutmax.z++;
+      }
+      else{//-Checks NaN or infinity values in position.
+        if(fun::IsNAN(rpos.x) || fun::IsNAN(rpos.y) || fun::IsNAN(rpos.z))noutposnan++;
+        else noutposinf++;
+      }
+    }
+    {//-Checks NaN or infinity values in velocity or density.
+      const tfloat3 v=vel[p];
+      if(!isfinite(v.x) || !isfinite(v.y) || !isfinite(v.z) || !isfinite(rho[p])){
+        if(fun::IsNAN(v.x) || fun::IsNAN(v.y) || fun::IsNAN(v.z) || fun::IsNAN(rho[p]))noutvarnan++;
+        else noutvarinf++;
+      }
     }
   }
   //-Shows excluded particles information.
@@ -2879,20 +3227,63 @@ void JSph::AbortBoundOut(JLog2* log,unsigned nout,const unsigned* idp
   log->Print("*** ERROR: Some boundary particle was excluded. ***");
   if(UseChrono && PeriActive!=0)log->Print("*** Maybe some Chrono object went beyond the periodic limits. Be careful when combining the use of Chrono with periodic limits.");
   log->Printf("TimeStep: %f  (Nstep: %u)",TimeStep,Nstep);
-  unsigned npunknown=nout-outfixed-outmoving-outfloat;
-  if(!npunknown)log->Printf("Total boundary: %u  (fixed=%u  moving=%u  floating=%u)",nout,outfixed,outmoving,outfloat);
-  else log->Printf("Total boundary: %u  (fixed=%u  moving=%u  floating=%u  UNKNOWN=%u)",nout,outfixed,outmoving,outfloat,npunknown);
-  npunknown=nout-outpos-outrho-outmov;
-  if(!npunknown)log->Printf("Excluded for: position=%u  rho=%u  velocity=%u",outpos,outrho,outmov);
-  else log->Printf("Excluded for: position=%u  rho=%u  velocity=%u  UNKNOWN=%u",outpos,outrho,outmov,npunknown);
-  if(outxmin)log->Print("Some boundary particle exceeded the -X limit (left limit) of the simulation domain.");
-  if(outxmax)log->Print("Some boundary particle exceeded the +X limit (right limit) of the simulation domain.");
-  if(outymin)log->Print("Some boundary particle exceeded the -Y limit (front limit) of the simulation domain.");
-  if(outymax)log->Print("Some boundary particle exceeded the +Y limit (back limit) of the simulation domain.");
-  if(outzmin)log->Print("Some boundary particle exceeded the -Z limit (bottom limit) of the simulation domain.");
-  if(outzmax)log->Print("Some boundary particle exceeded the +Z limit (top limit) of the simulation domain.");
+  //-Shows number of excluded particles according to to particle type.
+  const unsigned npunknown=nout-noutfixed-noutmoving-noutfloat;
+  if(!npunknown)log->Printf("Total excluded boundary: %u  (fixed=%u  moving=%u  floating=%u)",nout,noutfixed,noutmoving,noutfloat);
+  else log->Printf("Total excluded boundary: %u  (fixed=%u  moving=%u  floating=%u  UNKNOWN=%u)",nout,noutfixed,noutmoving,noutfloat,npunknown);
+  //-Shows number of excluded particles by cause of exclusion.
+  const unsigned ntunknown=nout-noutpos-noutrho-noutmov;
+  if(!ntunknown)log->Printf("Excluded for: position=%u  rho=%u  velocity=%u",noutpos,noutrho,noutmov);
+  else log->Printf("Excluded for: position=%u  rho=%u  velocity=%u  UNKNOWN=%u",noutpos,noutrho,noutmov,npunknown);
+  if(noutposnan || noutposinf || noutvarnan || noutvarinf){
+    log->Print("\nNaN or infinity values in excluded particles:");
+    if(noutposnan)log->Printf("  %s boundary particles with NaN values in position.",KINT(noutposnan));
+    if(noutposinf)log->Printf("  %s boundary particles with +/-infinity values in position.",KINT(noutposinf));
+    if(noutvarnan)log->Printf("  %s boundary particles with NaN values in velocity or density.",KINT(noutvarnan));
+    if(noutvarinf)log->Printf("  %s boundary particles with +/-infinity values in velocity or density.",KINT(noutvarinf));
+  }
+  if(noutmin!=TUint3(0) || noutmax!=TUint3(0)){
+    log->Print("\nParticles position outside the domain limits:");
+    if(noutmin.x)log->Printf("  %s boundary particle exceeded the -X limit (left limit) of the simulation domain."  ,KINT(noutmin.x));
+    if(noutmax.x)log->Printf("  %s boundary particle exceeded the +X limit (right limit) of the simulation domain." ,KINT(noutmax.x));
+    if(noutmin.y)log->Printf("  %s boundary particle exceeded the -Y limit (front limit) of the simulation domain." ,KINT(noutmin.y));
+    if(noutmax.y)log->Printf("  %s boundary particle exceeded the +Y limit (back limit) of the simulation domain."  ,KINT(noutmax.y));
+    if(noutmin.z)log->Printf("  %s boundary particle exceeded the -Z limit (bottom limit) of the simulation domain.",KINT(noutmin.z));
+    if(noutmax.z)log->Printf("  %s boundary particle exceeded the +Z limit (top limit) of the simulation domain."   ,KINT(noutmax.z));
+  }
   log->Print(" ");
-  //-Creates VTK file.
+  //-Creates VTK and CSV files.
+  {
+    JDataArrays arrays;
+    arrays.AddArray("Pos"   ,nout,pos   ,false);
+    arrays.AddArray("Idp"   ,nout,idp   ,false);
+    arrays.AddArray("Vel"   ,nout,vel   ,false);
+    arrays.AddArray("Rho"   ,nout,rho   ,false);
+    arrays.AddArray("Type"  ,nout,type  ,false);
+    arrays.AddArray("Motive",nout,motive,false);
+    //-Creates VTK file.
+    const string filev=DirOut+"Error_BoundaryOut.vtk";
+    log->AddFileInfo(filev,"Saves the excluded boundary particles.");
+    JSpVtkData::Save(filev,arrays,"Pos");
+    //-Creates CSV file.
+    const string filec=DirOut+"Error_BoundaryOut.csv";
+    log->AddFileInfo(filec,"Saves the excluded boundary particles.");
+    JOutputCsv ocsv(AppInfo.GetCsvSepComa());
+    const unsigned nmax=1000000;
+    if(nout<=nmax)ocsv.SaveCsv(filec,arrays);
+    else{
+      unsigned pini=0,pfin=nmax;
+      ocsv.SaveCsv(filec,arrays,pini,pfin);
+      pini=pfin; pfin=pini+nmax;
+      for(unsigned c=1;c<10 && pini<nout;c++){
+        const string file2=DirOut+fun::FileNameSec("Error_BoundaryOut.csv",c);
+        ocsv.SaveCsv(file2,arrays,pini,pfin);
+        pini=pfin;
+        pfin=(pini+nmax<=nout? pini+nmax: nout);
+      }
+    }
+  }
+  //-Creates CSV file.
   {
     JDataArrays arrays;
     arrays.AddArray("Pos"   ,nout,pos   ,false);
@@ -2906,7 +3297,7 @@ void JSph::AbortBoundOut(JLog2* log,unsigned nout,const unsigned* idp
     JSpVtkData::Save(file,arrays,"Pos");
   }
   //-Aborts execution.
-  Run_Exceptioon("Fixed, moving or floating particles were excluded. Check VTK file Error_BoundaryOut.vtk with excluded particles.");
+  Run_Exceptioon("Fixed, moving or floating particles were excluded. Check CSV or VTK file Error_BoundaryOut.vtk with excluded particles.");
 }
 
 //==============================================================================
@@ -3128,7 +3519,7 @@ void JSph::SavePartData(unsigned npsave,unsigned nout,const JDataArrays& arrays
       const unsigned* idp=arrays.GetArrayUint   ("Idp");
       const tfloat3*  vel=arrays.GetArrayFloat3 ("Vel");
       const float*    rho=arrays.GetArrayFloat  ("Rho");
-      if(SvPosDouble || (SvExtraDataBi4 && SvExtraDataBi4->CheckSave(Part))){
+      if(SvPosDouble || (SvRestartData && SvRestartData->CheckSave(Part))){
         DataBi4->AddPartData(npsave,idp,pos,vel,rho);
       }
       else{
@@ -3171,6 +3562,11 @@ void JSph::SavePartData(unsigned npsave,unsigned nout,const JDataArrays& arrays
     arrays2.MoveArray(arrays2.Count()-1,0);
     arrays2.AddArray("Type",npsave,type);
     arrays2.MoveArray(arrays2.Count()-1,4);
+    //-Adds pressure array.
+    const float* rho=arrays2.GetArrayFloat("Rho");
+    float* press=arrays2.CreateArrayPtrFloat("Press",npsave);
+    //-Computes pressure starting from density. 
+    for(unsigned p=0;p<npsave;p++)press[p]=fsph::ComputePress(rho[p],CSP);
     //-Defines fields to be stored.
     if(SvData&SDAT_Vtk){
       JSpVtkData::Save(DirVtkOut+fun::FileNameSec("PartVtk.vtk",Part),arrays2,"Pos");
@@ -3286,12 +3682,33 @@ void JSph::SaveData(unsigned npsave,const JDataArrays& arrays
   if(SaveDt)SaveDt->SaveData();
   if(GaugeSystem)GaugeSystem->SaveResults(Part);
   if(ChronoObjects)ChronoObjects->SavePart(Part);
+  if(ChronoObjectsFea)ChronoObjectsFea->SavePart(Part); //<vs_chronofea>
   if(Moorings)Moorings->SaveData(Part);
   if(ForcePoints)ForcePoints->SaveData(Part);
   if(DsPips && DsPips->SvData && SvData!=SDAT_None)DsPips->SaveData();
 
   //-Checks request for simulation termination.
   CheckTermination();
+}
+
+//==============================================================================
+/// Saves extra data to restart option.
+/// Guarda datos extra para la opcion de reinicio.
+//==============================================================================
+void JSph::SaveRestartData(unsigned nsave,const unsigned* idp,const tfloat3* bnor){
+  if(SvRestartData->CheckSave(Part)){
+    SvRestartData->ConfigPartData(Part,TimeStep,Nstep);
+    //-Saves normals for mDBC.
+    if(SvRestartData->GetVarNorSize())SvRestartData->AddNormals(nsave,idp,bnor);
+    //-Saves floating data.
+    if(FtCount)SvRestartData->AddFtData(FtCount,FtObjs);
+    //-Saves MoorDynPlus data.
+    if(Moorings)SvRestartData->AddMoorDynPlusData(Moorings);
+    //-Saves Chrono data.
+    if(ChronoObjects)SvRestartData->AddChronoData(ChronoObjects);
+    //-Saves file.
+    SvRestartData->SavePartData();
+  }
 }
 
 //==============================================================================
@@ -3333,7 +3750,7 @@ void JSph::CheckTermination(){
 //==============================================================================
 void JSph::SaveDomainVtk(unsigned ndom,const tdouble6* vdom)const{ 
   if(vdom){
-    const string file=DirDataOut+fun::FileNameSec("Domain.vtk",Part);
+    const string file=DirVtkOut+fun::FileNameSec("Domain.vtk",Part);
     JSpVtkShape ss;
     ss.AddBoxes(ndom,(const tdouble3*)vdom,KernelH*0.5f);
     ss.SaveVtk(file,"Box");
@@ -3578,40 +3995,13 @@ std::string JSph::GetStepName(TpStep tstep){
 }
 
 //==============================================================================
-/// Returns name of boundary method in text format.
-/// Devuelve nombre de condicioens de contorno en texto.
-//==============================================================================
-std::string JSph::GetBoundName(TpBoundary tboundary){
-  string tx;
-  if(tboundary==BC_DBC)tx="DBC";
-  else if(tboundary==BC_MDBC)tx="mDBC";
-  else tx="???";
-  return(tx);
-}
-
-//==============================================================================
-/// Returns name of Slip mode for mDBC in text format.
-/// Devuelve nombre de modo Slip para mDBC en texto.
-//==============================================================================
-std::string JSph::GetSlipName(TpSlipMode tslip){
-  string tx;
-  if(tslip==SLIP_Vel0)tx="DBC vel=0";
-  else if(tslip==SLIP_NoSlip)tx="No-slip";
-  else if(tslip==SLIP_FreeSlip)tx="Free-slip";
-  else tx="???";
-  return(tx);
-}
-
-//==============================================================================
 /// Returns name of Density Diffusion Term in text format.
 /// Devuelve nombre del Density Diffusion Term en texto.
 //==============================================================================
 std::string JSph::GetDDTName(TpDensity tdensity)const{
   string tx;
-       if(tdensity==DDT_None    )tx="None";
-  else if(tdensity==DDT_DDT     )tx="Molteni and Colagrossi 2009";
-  else if(tdensity==DDT_DDT2    )tx="Fourtakas et al 2019 (inner)";
-  else if(tdensity==DDT_DDT2Full)tx="Fourtakas et al 2019 (full)";
+       if(tdensity==DDT_None )tx="None";
+  else if(tdensity==DDT_Fourt)tx="Fourtakas et al 2019 (full)";
   else tx="???";
   return(tx);
 }
@@ -3748,7 +4138,6 @@ void JSph::DgSaveCsvParticlesCpu(std::string filename,int numfile
   }
   else Run_ExceptioonFile("File could not be opened.",filename);
 }
-
 
 #ifdef _WITHMR //<vs_vrres_ini>
 void JSph::DgSaveVtkParticlesCpuMR(std::string filename,int numfile,unsigned pini,unsigned pfin
@@ -3918,5 +4307,4 @@ void JSph::DgSaveVtkParticlesCpuMRBound(std::string filename,int numfile,unsigne
 //    if(xace) delete[] xace;
 }
 #endif        //<vs_vrres_end>
-
 

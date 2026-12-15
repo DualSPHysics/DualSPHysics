@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -112,8 +112,6 @@ private:
   bool Data2DDefined;     ///<Toggles 2D simulation (cancels forces in Y axis).
   bool Data2D;            ///<Data dimension (2D, 3D)) 2D simulation (cancels forces in Y axis).
   double Data2DPosY;      ///<Y value in 2D simulations.    
-  int LatticeBound;       ///<Lattice to create boundary particles on its nodes.
-  int LatticeFluid;       ///<Lattice to create fluid particles on its nodes.
   tdouble3 Gravity;       ///<Gravity acceleration.
   double CFLnumber;       ///<CFL number (0.001-1).
   bool HSwlAuto;          ///<Activates the automatic computation of H_Swl.
@@ -169,8 +167,6 @@ public:
 
   bool GetData2D()const{ return(Data2D); }
   double GetData2DPosY()const{ return(Data2DPosY); }
-  int GetLatticeBound()const{ return(LatticeBound); }
-  int GetLatticeFluid()const{ return(LatticeFluid); }
   tdouble3 GetGravity()const{ return(Gravity); }
   double GetCFLnumber()const{ return(CFLnumber); }
   bool GetHSwlAuto()const{ return(HSwlAuto); }
@@ -189,8 +185,6 @@ public:
   double GetEps()const{ return(Eps); }
 
   void SetData2D(bool data2d,double data2dposy=0){ Data2D=data2d; Data2DPosY=(data2d? data2dposy: 0); Data2DDefined=true; }
-  void SetLatticeBound(bool simple){ LatticeBound=(simple? 1: 2); }
-  void SetLatticeFluid(bool simple){ LatticeFluid=(simple? 1: 2); }
   void SetGravity(const tdouble3& g){ Gravity=g; }
   void SetCFLnumber(double v){ 
     if(!v)Run_Exceptioon("Value cannot be zero.");

@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
-<DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+<DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
 EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
 School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -55,6 +55,15 @@ private:
   std::string SubName;
   std::string SubVer;
   std::string Date;
+  std::string TCodSrc;
+
+  //-Build information.
+  std::string BuildDate;
+  std::string Platform;
+  std::string Compiler;
+  std::string CudaCompiler;
+  std::string CudaTargets;
+  std::string BuildDefs;
 
   //-Execution paths.
   std::string RunCommand;
@@ -72,14 +81,18 @@ private:
   JLog2* Log;
 #endif
 
+private:
+  void ConfigBuildInfo(std::string tcsrc);
+
 public:
-  JAppInfo(std::string name,std::string ver,std::string date);
+  JAppInfo(std::string name,std::string ver,std::string date,std::string tcodsrc="");
   JAppInfo(std::string name,std::string ver,std::string subname
-    ,std::string subver,std::string date);
+    ,std::string subver,std::string date,std::string tcodsrc="");
   ~JAppInfo();
   void Reset();
   void ClearNameExtra(){ MainNameExtra=""; };
   void AddNameExtra(std::string extra);
+  void ConfigBuildDefs(std::string bdefs){ BuildDefs=bdefs; }
 
   void ConfigRunPaths(std::string runcommand);
   void ConfigOutput(bool createdirs,bool csvsepcoma,std::string dirout
@@ -101,6 +114,12 @@ public:
   std::string GetMainName()const{ return(MainName); }
   std::string GetMainVer()const{ return(MainVer); }
   std::string GetDate()const{ return(Date); }
+
+  std::string GetBuildDate()const{ return(BuildDate); };
+  std::string GetPlatform()const{ return(Platform); };
+  std::string GetCompiler()const{ return(Compiler); };
+  std::string GetCudaCompiler()const{ return(CudaCompiler); };
+  std::string GetBuildDefs()const{ return(BuildDefs); };
 
   std::string GetRunCommand()const{ return(RunCommand); };
   std::string GetRunPath()const{ return(RunPath); };

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -78,9 +78,12 @@ __global__ void KerAddAccInputAng(unsigned n,unsigned pini,typecode codesel1
       accz+=(velang.x*innery)-(velang.y*innerx);
 
       //-Coriolis acceleration 2w x (v_i - v) (term3).
-      accx+=((2.0*velang.y)*velz)-((2.0*velang.z)*(vely-vellin.y));
-      accy+=((2.0*velang.z)*velx)-((2.0*velang.x)*(velz-vellin.z));
-      accz+=((2.0*velang.x)*vely)-((2.0*velang.y)*(velx-vellin.x));
+      const double w2x=2.0*velang.x;
+      const double w2y=2.0*velang.y;
+      const double w2z=2.0*velang.z; 
+      accx+=(w2y*velz)-(w2z*(vely-vellin.y));
+      accy+=(w2z*velx)-(w2x*(velz-vellin.z));
+      accz+=(w2x*vely)-(w2y*(velx-vellin.x));
 
       //-Stores the new acceleration value.
       ace[p]=make_float3(float(accx),float(accy),float(accz));

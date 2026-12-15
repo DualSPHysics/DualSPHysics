@@ -1,6 +1,6 @@
 ﻿//HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -36,158 +36,12 @@
 namespace fsph{
 
 //##############################################################################
-//# Cubic Spline kernel
-//##############################################################################
-//==============================================================================
-/// Returns the name of the kernel in text format.
-//==============================================================================
-inline const char* GetKernelCubic_Name(){ return("CubicSpline"); }
-//==============================================================================
-/// Returns factor value to compute KernelSize according to KernelH.
-//==============================================================================
-inline float GetKernelCubic_Factor(){ return(2.0f); }
-//==============================================================================
-/// Returns constants for kernel calculation.
-//==============================================================================
-inline StKCubicCte GetKernelCubic_Ctes(bool sim2d,double h){
-  StKCubicCte kc={0,0,0,0,0,0,0,0};
-  if(sim2d){
-    const double a1=10./(PI*7.);
-    const double a2=a1/(h*h);
-    const double aa=a1/(h*h*h);
-    const double deltap=1./1.5;
-    const double wdeltap=a2*(1.-1.5*deltap*deltap+0.75*deltap*deltap*deltap);
-    kc.od_wdeltap=float(1./wdeltap);
-    kc.a1=float(a1);
-    kc.a2=float(a2);
-    kc.aa=float(aa);
-    kc.a24=float(0.25*a2);
-    kc.c1=float(-3.*aa);
-    kc.d1=float(9.*aa/4.);
-    kc.c2=float(-3.*aa/4.);
-  }
-  else{
-    const double a1=1./PI;
-    const double a2=a1/(h*h*h);
-    const double aa=a1/(h*h*h*h);
-    const double deltap=1./1.5;
-    const double wdeltap=a2*(1.-1.5*deltap*deltap+0.75*deltap*deltap*deltap);
-    kc.od_wdeltap=float(1./wdeltap);
-    kc.a1=float(a1);
-    kc.a2=float(a2);
-    kc.aa=float(aa);
-    kc.a24=float(0.25*a2);
-    kc.c1=float(-3.*aa);
-    kc.d1=float(9.*aa/4.);
-    kc.c2=float(-3.*aa/4.);
-  }
-  return(kc);
-}
-//============================================================================== 
-/// Returns the kernel (wab).
-//==============================================================================
-inline float GetKernelCubic_Wab(const StKCubicCte& kc,float h,float rr2){
-  const float rad=sqrt(rr2);
-  const float qq=rad/h;
-  if(rad>h){
-    const float wqq1=2.0f-qq;
-    const float wqq2=wqq1*wqq1;
-    return(kc.a24*(wqq2*wqq1));
-  }
-  else{
-    const float wqq2=qq*qq;
-    return(kc.a2*(1.0f+(0.75f*qq-1.5f)*wqq2));
-  }
-}
-//============================================================================== 
-/// Returns fac of kernel (module of the gradient of the kernel divided by the 
-/// distance between particles).
-//==============================================================================
-inline float GetKernelCubic_Fac(const StKCubicCte& kc,float h,float rr2){
-  const float rad=sqrt(rr2);
-  const float qq=rad/h;
-  if(rad>h){
-    const float wqq1=2.0f-qq;
-    const float wqq2=wqq1*wqq1;
-    return(kc.c2*wqq2/rad);
-  }
-  else{
-    const float wqq2=qq*qq;
-    return((kc.c1*qq+kc.d1*wqq2)/rad);
-  }
-}
-//============================================================================== 
-/// Returns wab (the kernel) and fac (module of the gradient of the kernel 
-/// divided by the distance between particles).
-//==============================================================================
-inline float GetKernelCubic_WabFac(const StKCubicCte& kc,float h,float rr2
-  ,float& fac)
-{
-  const float rad=sqrt(rr2);
-  const float qq=rad/h;
-  if(rad>h){
-    const float wqq1=2.0f-qq;
-    const float wqq2=wqq1*wqq1;
-    fac=(kc.c2*wqq2/rad);
-    return(kc.a24*(wqq2*wqq1));
-  }
-  else{
-    float wqq2=qq*qq;
-    fac=((kc.c1*qq+kc.d1*wqq2)/rad);
-    return(kc.a2*(1.0f+(0.75f*qq-1.5f)*wqq2));
-  }
-}
-//==============================================================================
-/// Return tensil correction of kernel Cubic.
-//==============================================================================
-inline float GetKernelCubic_Tensil(const StKCubicCte& kc,float h,float rr2
-  ,float rhop1,float pressp1,float rhop2,float pressp2)
-{
-  const float wab=GetKernelCubic_Wab(kc,h,rr2);
-  float fab=wab*kc.od_wdeltap;
-  fab*=fab; fab*=fab; //fab=fab^4
-  const float tensilp1=(pressp1/(rhop1*rhop1))*(pressp1>0? 0.01f: -0.2f);
-  const float tensilp2=(pressp2/(rhop2*rhop2))*(pressp2>0? 0.01f: -0.2f);
-  return(fab*(tensilp1+tensilp2));
-}
-
-//============================================================================== 
-/// Returns the kernel (wab).
-//==============================================================================
-inline float GetKernelCubic_Wab(const StCteSph& csp,float rr2){
-  return(GetKernelCubic_Wab(csp.kcubic,csp.kernelh,rr2));
-}
-//============================================================================== 
-/// Returns fac of kernel (module of the gradient of the kernel divided by the 
-/// distance between particles).
-//==============================================================================
-inline float GetKernelCubic_Fac(const StCteSph& csp,float rr2){
-  return(GetKernelCubic_Fac(csp.kcubic,csp.kernelh,rr2));
-}
-//============================================================================== 
-/// Returns wab (the kernel) and fac (module of the gradient of the kernel 
-/// divided by the distance between particles).
-//==============================================================================
-inline float GetKernelCubic_WabFac(const StCteSph& csp,float rr2,float& fac){
-  return(GetKernelCubic_WabFac(csp.kcubic,csp.kernelh,rr2,fac));
-}
-//============================================================================== 
-/// Return tensil correction of kernel Cubic.
-//==============================================================================
-inline float GetKernelCubic_Tensil(const StCteSph& csp,float rr2
-  ,float rhop1,float pressp1,float rhop2,float pressp2)
-{
-  return(GetKernelCubic_Tensil(csp.kcubic,csp.kernelh,rr2,rhop1,pressp1,rhop2,pressp2));
-}
-
-
-//##############################################################################
 //# Wendland kernel
 //##############################################################################
 //==============================================================================
 /// Returns the name of the kernel in text format.
 //==============================================================================
-inline const char* GetKernelWendland_Name(){ return("Wendland"); }
+inline const char* GetKernelWendland_Name(){ return("WendlandC2"); }
 //==============================================================================
 /// Returns factor value to compute KernelSize according to KernelH.
 //==============================================================================
@@ -243,6 +97,7 @@ inline float GetKernelWendland_WabFac(const StKWendlandCte& kc,float h,float rr2
   const float wqq=qq+qq+1.f;
   return(kc.awen*wqq*wqq2*wqq2);
 }
+//<vs_vrres_ini>
 //============================================================================== 
 /// Returns wab (the kernel) and fac (module of the gradient of the kernel 
 /// divided by the distance between particles) and facc(2nd derivative of the kernel).
@@ -259,7 +114,7 @@ inline float GetKernelWendland_WabFacFacc(const StKWendlandCte& kc,float h,float
   facc=-kc.bwenh*wqq2*(2.f*qq-1.f);
   return(kc.awen*wqq*wqq2*wqq2);
 }
-
+//<vs_vrres_end>
 //============================================================================== 
 /// Returns the kernel (wab).
 //==============================================================================
@@ -282,6 +137,104 @@ inline float GetKernelWendland_WabFac(const StCteSph& csp,float rr2,float& fac){
 }
 
 
+//##############################################################################
+//# WendlandC6 kernel
+//##############################################################################
+//==============================================================================
+/// Returns the name of the kernel in text format.
+//==============================================================================
+inline const char* GetKernelWendlandC6_Name(){ return("WendlandC6"); }
+//==============================================================================
+/// Returns factor value to compute KernelSize according to KernelH.
+//==============================================================================
+inline float GetKernelWendlandC6_Factor(){ return(2.0f); }
+//==============================================================================
+/// Returns constants for kernel calculation.
+//==============================================================================
+inline StKWendlandC6Cte GetKernelWendlandC6_Ctes(bool sim2d,double h){
+  StKWendlandC6Cte kc;
+  if(sim2d){
+    const double a=(78./(28.*PI*h*h));
+    kc.awen=float(a);
+    kc.bwenh=float(a/(h*h));
+  }
+  else{
+    const double a=(1365./(512.*PI*h*h*h));
+    kc.awen=float(a);
+    kc.bwenh=float(a/(h*h));
+  }
+  return(kc);
+}
+//============================================================================== 
+/// Returns the kernel (wab).
+//==============================================================================
+inline float GetKernelWendlandC6_Wab(const StKWendlandC6Cte& kc,float h,float rr2){
+  const float rad=sqrt(rr2);
+  const float qq=rad/h;
+  const float qq2=qq*qq;
+  const float qq12=(1-qq/2);
+  const float wqq4=qq12*qq12*qq12*qq12;
+  const float wqq8=wqq4*wqq4;
+  const float qq3=qq*qq2;
+  return(kc.awen*wqq8*(4.f*qq3+6.25f*qq2+4.f*qq+1));
+}
+//============================================================================== 
+/// Returns fac of kernel (module of the gradient of the kernel divided by the 
+/// distance between particles).
+//==============================================================================
+inline float GetKernelWendlandC6_Fac(const StKWendlandC6Cte& kc,float h,float rr2){
+  const float rad=sqrt(rr2);
+  const float qq=rad/h;
+  const float qq2=qq*qq;
+  const float qqm2=(qq-2);
+  const float qqm22=qqm2*qqm2;
+  const float fqq7=qqm22*qqm22*qqm22*qqm2;
+  return(kc.bwenh*11.f/512.f*fqq7*(8.f*qq2+7.f*qq+2.f));
+}
+//============================================================================== 
+/// Returns wab (the kernel) and fac (module of the gradient of the kernel 
+/// divided by the distance between particles).
+//==============================================================================
+inline float GetKernelWendlandC6_WabFac(const StKWendlandC6Cte& kc,float h
+  ,float rr2,float& fac)
+{
+  const float rad=sqrt(rr2);
+  const float qq=rad/h;
+  const float qq2=qq*qq;
+  const float qqm2=(qq-2);
+  const float qqm22=qqm2*qqm2;
+  const float fqq7=qqm22*qqm22*qqm22*qqm2;
+  fac=(kc.bwenh*11.f/512.f*fqq7*(8.f*qq2+7.f*qq+2.f));
+  const float qq12=(1-qq/2);
+  const float wqq4=qq12*qq12*qq12*qq12;
+  const float wqq8=wqq4*wqq4;
+  const float qq3=qq*qq2;
+  return(kc.awen*wqq8*(4.f*qq3+6.25f*qq2+4.f*qq+1));
+}
+
+//============================================================================== 
+/// Returns the kernel (wab).
+//==============================================================================
+inline float GetKernelWendlandC6_Wab(const StCteSph& csp,float rr2){
+  return(GetKernelWendlandC6_Wab(csp.kwendc6,csp.kernelh,rr2));
+}
+//============================================================================== 
+/// Returns fac of kernel (module of the gradient of the kernel divided by the 
+/// distance between particles).
+//==============================================================================
+inline float GetKernelWendlandC6_Fac(const StCteSph& csp,float rr2){
+  return(GetKernelWendlandC6_Fac(csp.kwendc6,csp.kernelh,rr2));
+}
+//============================================================================== 
+/// Returns wab (the kernel) and fac (module of the gradient of the kernel 
+/// divided by the distance between particles).
+//==============================================================================
+inline float GetKernelWendlandC6_WabFac(const StCteSph& csp,float rr2
+  ,float& fac)
+{
+  return(GetKernelWendlandC6_WabFac(csp.kwendc6,csp.kernelh,rr2,fac));
+}
+
 
 //##############################################################################
 //# Returns kernel information.
@@ -291,7 +244,7 @@ inline float GetKernelWendland_WabFac(const StCteSph& csp,float rr2,float& fac){
 //==============================================================================
 inline float GetKernel_Factor(TpKernel tker){
        if(tker==KERNEL_Wendland  )return(GetKernelWendland_Factor());
-  else if(tker==KERNEL_Cubic     )return(GetKernelCubic_Factor());
+  else if(tker==KERNEL_WendlandC6)return(GetKernelWendlandC6_Factor());
   return(0);
 }
 
@@ -304,7 +257,7 @@ inline float GetKernel_Factor(TpKernel tker){
 //==============================================================================
 template<TpKernel tker> inline float GetKernel_Wab(const StCteSph& csp,float rr2){
        if(tker==KERNEL_Wendland  )return(GetKernelWendland_Wab  (csp.kwend,csp.kernelh,rr2));
-  else if(tker==KERNEL_Cubic     )return(GetKernelCubic_Wab     (csp.kcubic,csp.kernelh,rr2));
+  else if(tker==KERNEL_WendlandC6)return(GetKernelWendlandC6_Wab(csp.kwendc6,csp.kernelh,rr2));  
   else return(0);
 }
 //============================================================================== 
@@ -313,7 +266,7 @@ template<TpKernel tker> inline float GetKernel_Wab(const StCteSph& csp,float rr2
 //==============================================================================
 template<TpKernel tker> inline float GetKernel_Fac(const StCteSph& csp,float rr2){
        if(tker==KERNEL_Wendland  )return(GetKernelWendland_Fac  (csp.kwend,csp.kernelh,rr2));
-  else if(tker==KERNEL_Cubic     )return(GetKernelCubic_Fac     (csp.kcubic,csp.kernelh,rr2));
+  else if(tker==KERNEL_WendlandC6)return(GetKernelWendlandC6_Fac(csp.kwendc6,csp.kernelh,rr2));
   else return(0);
 }
 //============================================================================== 
@@ -324,18 +277,21 @@ template<TpKernel tker> inline float GetKernel_WabFac(const StCteSph& csp,float 
   ,float& fac)
 {
        if(tker==KERNEL_Wendland  )return(GetKernelWendland_WabFac  (csp.kwend,csp.kernelh,rr2,fac));
-  else if(tker==KERNEL_Cubic     )return(GetKernelCubic_WabFac     (csp.kcubic,csp.kernelh,rr2,fac));
+  else if(tker==KERNEL_WendlandC6)return(GetKernelWendlandC6_WabFac(csp.kwendc6,csp.kernelh,rr2,fac));
   else return(0);
 }
-
+//<vs_vrres_ini>
+//============================================================================== 
+/// Returns wab (the kernel) and fac (module of the gradient of the kernel 
+/// divided by the distance between particles) and facc(2nd derivative of the kernel).
+//==============================================================================
 template<TpKernel tker> inline float GetKernel_WabFacFacc(const StCteSph& csp,float rr2
   ,float& fac,float& facc)
 {
        if(tker==KERNEL_Wendland  )return(GetKernelWendland_WabFacFacc  (csp.kwend,csp.kernelh,rr2,fac,facc));
-  // else if(tker==KERNEL_Cubic     )return(GetKernelCubic_WabFac     (csp.kcubic,csp.kernelh,rr2,fac));
   else return(0);
 }
-
+//<vs_vrres_end>
 
 }
 

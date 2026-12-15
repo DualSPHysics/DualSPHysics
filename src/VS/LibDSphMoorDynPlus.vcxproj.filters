@@ -1,6 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="..\source\Functions.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\FunGeo3d.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\IBody.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\IConnection.cpp" />
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\DSphMoorDynPlus.cpp" />
@@ -18,9 +24,76 @@
     <ClCompile Include="..\Source\Source_DSphMoorDynPlus\Misc.cpp">
       <Filter>Common</Filter>
     </ClCompile>
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\IWaves.cpp" />
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\JBathymetryPos.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\JTrianglesMesh.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\IBathymetryContact.cpp" />
+    <ClCompile Include="..\source\Source_DSphMoorDynPlus\IFloorGeo.cpp" />
+    <ClCompile Include="..\source\JDataArrays.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JException.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JLinearValue.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JLog2.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JObject.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JRangeFilter.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JReadDatafile.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JSaveCsv2.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JSpVtkData.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JSpVtkShape.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\JXml.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\tinystr.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\tinyxml.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\tinyxmlerror.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\tinyxmlparser.cpp">
+      <Filter>DsTools</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\source\DSphMoorDynPlus.h" />
+    <ClInclude Include="..\source\DSphMoorDynPlusUndef.h" />
+    <ClInclude Include="..\source\DualSphDef.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Functions.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\FunctionsMath.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\FunGeo3d.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IBody.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IConnection.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IEnvironment.h" />
@@ -29,9 +102,6 @@
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IOutput.h" />
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\IQSlines.h" />
     <ClInclude Include="..\source\Source_DSphMoorDynPlus\IApi.h">
-      <Filter>Common</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Source\Source_DSphMoorDynPlus\TypesMoorDyn.h">
       <Filter>Common</Filter>
     </ClInclude>
     <ClInclude Include="..\source\Source_DSphMoorDynPlus\FunMoorDynPlus.h">
@@ -49,11 +119,76 @@
     <ClInclude Include="..\Source\Source_DSphMoorDynPlus\Misc.h">
       <Filter>Common</Filter>
     </ClInclude>
-    <ClInclude Include="..\source\DSphMoorDynPlusUndef.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\IWaves.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\TypesMoorDynPlus.h">
+      <Filter>Common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\JBathymetryPos.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\JTrianglesMesh.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\IBathymetryContact.h" />
+    <ClInclude Include="..\source\Source_DSphMoorDynPlus\IFloorGeo.h" />
+    <ClInclude Include="..\source\JDataArrays.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JException.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JLinearValue.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JLinearValueDef.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JLog2.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JMatrix4.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JObject.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JRangeFilter.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JReadDatafile.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JSaveCsv2.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JSpVtkData.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JSpVtkShape.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JXml.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\JXmlDef.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\RunExceptionDef.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\tinystr.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\tinyxml.h">
+      <Filter>DsTools</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Common">
       <UniqueIdentifier>{08443e72-abc7-423b-a731-6e1607fea01e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="DsTools">
+      <UniqueIdentifier>{c4e306b5-a2c4-472b-a9f5-8432c69fbc09}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>

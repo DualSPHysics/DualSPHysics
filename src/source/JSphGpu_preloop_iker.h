@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -52,10 +52,7 @@ void ComputeShiftingVel(unsigned bsfluid,unsigned fluidnum,unsigned fluidini
   ,const float3* fsnormal,const float* fsmindist,float4* shiftvel
   ,cudaStream_t stm);    
 
-void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
-  ,unsigned* periparent);
-
-void PeriPreLoopCorr(unsigned n,unsigned pinit,const unsigned* periparent
+void PeriPreLoopCorr(unsigned n,unsigned pinit,const unsigned* periidx
   ,unsigned* fstype,float4* shiftvel);
 }
 

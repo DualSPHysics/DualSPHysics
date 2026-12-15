@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -265,6 +265,9 @@ void JRelaxZoneUniformGpu::SetFluidVelUniform(unsigned n,unsigned pini
 //##############################################################################
 //# JRelaxZoneMeshdataExt
 //##############################################################################
+#include "JMeshTDatasXml.h"
+#include "JMeshTDatasDsVel.h"
+#include "Functions.h"
 //==============================================================================
 /// Constructor.
 //==============================================================================
@@ -274,23 +277,47 @@ JRelaxZoneMeshdataExt::JRelaxZoneMeshdataExt(word id,std::string appname
 {
   ClassName="JRelaxZoneMeshdataExt";
   Ptr=NULL;
+  //-Input velocity in time from mesh data (for VelMode==InVelM_Interpolated).
+  jmsh::JMeshTDatasDsVel* inputmeshvel=new jmsh::JMeshTDatasDsVel(AppName,Cpu);
+  Ptr=(void*)inputmeshvel;
 }
 //==============================================================================
 // Destructor.
 //==============================================================================
 JRelaxZoneMeshdataExt::~JRelaxZoneMeshdataExt(){
   DestructorActive=true;
+  jmsh::JMeshTDatasDsVel* inputmeshvel=(jmsh::JMeshTDatasDsVel*)Ptr;
+  delete inputmeshvel;
   Ptr=NULL;
 }
 //==============================================================================
 // Loads velocity configuration from <meshdata>.
 //==============================================================================
 void JRelaxZoneMeshdataExt::Config(const JXml* sxml,TiXmlElement* xmes){
+  jmsh::JMeshTDatasDsVel* InputMeshVel=(jmsh::JMeshTDatasDsVel*)Ptr;
+  jmsh::StMeshVelExtCfg cfg;
+  jmsh::JMeshTDatasXml::ReadXmlVelExt(sxml,xmes,cfg);
+  InputMeshVel->ConfigVel(DirData+cfg.file,cfg.setpos,cfg.initialtime
+    ,cfg.looptmax,cfg.looptbeg,cfg.velmagnitude,Direction
+    ,cfg.velreverse,cfg.velmul,cfg.veladd);
 }
 //==============================================================================
 // Introduce informacion de configuracion en lines.
 //==============================================================================
 void JRelaxZoneMeshdataExt::GetConfig(std::vector<std::string>& lines)const{
+  const jmsh::JMeshTDatasDsVel* InputMeshVel=(jmsh::JMeshTDatasDsVel*)Ptr;
+  //-Velocity configuration.
+  lines.push_back(fun::PrintStr("Velocity file: %s",InputMeshVel->GetFileIn().c_str()));
+  string txreverse=(InputMeshVel->GetVelReverse()? "(Reverse: true)": "");
+  lines.push_back(fun::PrintStr("  Mode: %s %s",(InputMeshVel->GetVelMagnitude()? "Vel-Magnitude": "Vel-XYZ"),txreverse.c_str()));
+  if(InputMeshVel->GetInitialTime()!=0)lines.push_back(fun::PrintStr("  Initial time: %g [s]",InputMeshVel->GetInitialTime()));
+  if(InputMeshVel->GetLoopTbeginRq()!=DBL_MAX)
+    lines.push_back(fun::PrintStr("  Loop-Times: %g -> %g (-%g)  (configured: %g -> %g)"
+      ,InputMeshVel->GetLoopTbeg(),InputMeshVel->GetLoopTmax(),InputMeshVel->GetLoopTsub()
+      ,InputMeshVel->GetLoopTbeginRq(),InputMeshVel->GetLoopTmaxRq()));
+  if(InputMeshVel->GetSetPos()!=TDouble3(0))lines.push_back(fun::PrintStr("  SetPos: (%s)",fun::Double3gStr(InputMeshVel->GetSetPos()).c_str()));
+  if(InputMeshVel->GetSetVelMul()!=TDouble3(1))lines.push_back(fun::PrintStr("  SetVelMul: (%s)",fun::Double3gStr(InputMeshVel->GetSetVelMul()).c_str()));
+  if(InputMeshVel->GetSetVelAdd()!=TDouble3(0))lines.push_back(fun::PrintStr("  SetVelAdd: (%s)",fun::Double3gStr(InputMeshVel->GetSetVelAdd()).c_str()));
 }
 //==============================================================================
 /// Sets velocity of fluid.
@@ -298,12 +325,17 @@ void JRelaxZoneMeshdataExt::GetConfig(std::vector<std::string>& lines)const{
 void JRelaxZoneMeshdataExt::SetFluidVelOmp(double timestep,unsigned n,unsigned pini
   ,const byte* rzid,const float* rzfactor,const tdouble3* pos,tfloat4* velrhop)
 {
+  jmsh::JMeshTDatasDsVel* InputMeshVel=(jmsh::JMeshTDatasDsVel*)Ptr;
+  InputMeshVel->InterpolateRzVelCpu(timestep,Id1,n,pini,rzid,rzfactor,pos,velrhop);
 }
 //==============================================================================
 /// Initialise rzid[]=0 (for GPU).
 //==============================================================================
 void JRelaxZoneMeshdataExt::InitFindGpu(unsigned n,unsigned pini,byte* rzid)
 {
+  #ifdef _WITHGPU
+    cudaMemset((rzid+pini),0,sizeof(byte)*n);
+  #endif
 }
 
 //==============================================================================
@@ -321,6 +353,16 @@ void JRelaxZoneMeshdataExt::FindFluidVelGpu(unsigned n,unsigned pini
   ,const tdouble2* posxy,const double* posz,const unsigned* idp
   ,byte* rzid,float* rzfactor)
 {
+  #ifdef _WITHGPU
+    const bool useborderdmp=(borderdmp!=TFloat3(0));
+    curelaxzone::FindFluidVelMesh(n,pini,cenpla
+      ,dompla1,dompla2,dompla3,domsize1,domsize2,domsize3
+      ,useborderdmp,borderdmp,widthhalf
+      ,coeff,falpha,fbeta,fsub,fdiv
+      ,fluidbeginidp
+      ,(const double2*)posxy,posz,idp
+      ,Id1,rzid,rzfactor);
+  #endif
 }
 
 //==============================================================================
@@ -330,6 +372,11 @@ void JRelaxZoneMeshdataExt::SetFluidVelGpu(double timestep,unsigned n,unsigned p
   ,const byte* rzid,const float* rzfactor,const tdouble2* posxy,const double* posz
   ,tfloat4* velrhop)
 {
+  #ifdef _WITHGPU
+  jmsh::JMeshTDatasDsVel* InputMeshVel=(jmsh::JMeshTDatasDsVel*)Ptr;
+  InputMeshVel->InterpolateRzVelGpu(timestep,Id1,n,pini,rzid,rzfactor
+    ,(const double2*)posxy,posz,(float4*)velrhop);
+  #endif
 }
 
 

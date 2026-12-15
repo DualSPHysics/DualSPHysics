@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics [Chrono] v5.4 (15-03-2025) *** -->
+<!-- *** DualSPHysics [Chrono] v6.0 *** -->
 <!-- *** class: JChronoObjects *** -->
-<!------------------------------------------------------------------------------->
-<!------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
 <!-- *** Example to define the bodies and links using Chrono *** -->
 <casedef>
 	<!-- Define body materials  -->
@@ -27,21 +27,36 @@
 		<property name="SetResCoeff" Restitution_Coefficient_User="0.4321" />
 	</properties>
 </casedef>
+
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!-- *** Special section to define the Chrono's setup *** -->
 <execution>
 	<special>
 		<chrono>
 			<savedata value="-1" comment="Saves CSV with data exchange for each time interval (0=all steps)" />
 			<schemescale value="1" comment="Scale used to create the initial scheme of Chrono objects (default=1)" />
+			<gravity value="true" comment="Use gravity acceleration in Chrono (default=true)" />
+			<ompthreads value="1" comment="Number of Chrono OpenMP threads (default=1)" />
+			<!-- Optional Chrono internal substepping. -->
+			<timestepper>
+				<substepping mode="off" comment="off|fixed|auto. When off, no internal subdivision is requested.">
+					<maxdt value="0" comment="Requested internal Chrono dt limit in seconds. Zero disables this criterion; maxsteps can override it." />
+					<maxsteps value="1" comment="Cap on requested Chrono subdivisions (default=1)." />
+					<maxdispdp value="0" comment="Dimensionless displacement limit relative to dp, estimated from current speed. Zero disables it." />
+					<maxrot value="0" comment="Rotation limit in radians, estimated from current angular speed. Zero disables it." />
+				</substepping>
+			</timestepper>
 			<!-- Enable collisions for chrono -->
 			<collision activate="true">
 				<distancedp value="0.5" comment="Allowed collision overlap according Dp (default=0.5)" />
-				<contactmethod value="0" comment="Contact method type. 0:NSC (Non Smooth Contacts), 1:SMC (SMooth Contacts). (default=0)" />
+				<contactmethod value="0" comment="Contact method type. 0:NSC, 1:SMC."/>
 			</collision>
 			<!-- Disable collisions for chrono -->
 			<collision activate="false" />
 			<!-- Define the bodies for Chrono -->
 			<bodyfixed id="domain" mkbound="0" modelfile="domain.obj" /> <!-- Link a mesh file to enable contact modelling -->
-			<!-- <bodymoving id="piston" mkbound="10" massbody="10" modelfile="piston.vtk" />  The use of predefined moving objects by Chrono is disabled for now -->
+			<bodymoving id="piston" mkbound="10" massbody="10" modelfile="piston.vtk" />
 			<bodyfloating id="box1" mkbound="1" modelfile="box.obj" />
 			<bodyfloating id="box2" mkbound="2"/> <!-- Don't link a mesh file to disable contact modelling -->
 			<bodyfloating id="box3" mkbound="3"/>
@@ -143,13 +158,39 @@
 			</link_pulley>
 		</chrono>
 	</special>
-	...
 </execution>
-<!------------------------------------------------------------------------------->
-<!------------------------------------------------------------------------------->
-<!-- *** Examples of defining the geometry of objects ***					  -->
-<!-- Note that geometry definition is only necessary when Chrono manages	   -->
-<!-- collisions between boundary objects (fixed, moving or floating).		  -->
+
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!-- *** Alternative Chrono collision definitions *** -->
+<!-- Use contactmethod value 0 for NSC or value 1 for SMC. -->
+<chrono>
+	<collision activate="true">
+		<distancedp value="0.5" comment="Allowed collision overlap according Dp (default=0.5)" />
+		<!--  NSC -->
+		<contactmethod value="0" comment="Contact method type. 0:NSC, 1:SMC.">
+			<rollingfriction value="0" comment="NSC rolling friction." />
+			<spinningfriction value="0" comment="NSC spinning friction." />
+			<dampingf value="0" comment="NSC damping factor." />
+			<compliance value="0" comment="NSC normal compliance." />
+			<compliancet value="0" comment="NSC tangential compliance." />
+			<compliancerolling value="0" comment="NSC rolling compliance." />
+			<compliancespinning value="0" comment="NSC spinning compliance." />
+		</contactmethod>
+		<!--  SMC -->
+		<contactmethod value="1" comment="Contact method type. 0:NSC, 1:SMC.">
+			<kn value="1.0e6" comment="SMC normal stiffness." />
+			<gn value="100" comment="SMC normal damping." />
+			<adhesion value="0" comment="SMC adhesion." />
+		</contactmethod>
+	</collision>
+</chrono>
+
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!-- *** Examples of defining the geometry of objects ***					     -->
+<!-- Note that geometry definition is only necessary when Chrono manages	     -->
+<!-- collisions between boundary objects (fixed, moving or floating).		     -->
 <chrono>
 	<savedata value="0.02" comment="Saves CSV with data exchange for each time interval (0=all steps)" />
 	<!-- Geometry files (OBJ or VTK files) is defined by "modelfile". -->
@@ -170,28 +211,30 @@
 	<bodyfixed id="domain" mkbound="10" modelfile="AutoActual" modelnormal="invert" />
 </chrono>
 
-<!------------------------------------------------------------------------->
-<!------------------------------------------------------------------------->
-<!-- *** Attribute "scaleforce" in elements <bodyfloating> to enable *** --> 
-<!-- *** the use of a coefficient to scale the forces of each object.*** -->
-<!-- *** The scale factor will be multipled by the fluid force       *** -->
-<scaleforce>
-	<body mkbound="1" x="0.01" y="1" z="1" comment="Scale forces in all directions."/>
-	<body mkbound="2-4" x="0.02" y="1" z="1" comment="Scale forces in all directions."/>
-	<body mkbound="5" file="ScaleForce.csv" comment="Scale forces in all directions."/>
-	<body mkbound="5" comment="Scale forces in all directions.">
-		<scale time="0" x="0.01" y="1" z="1"/>
-		<scale time="5" x="0.5" y="1" z="1"/>
-		<scale time="5" x="0.8" y="1" z="1"/>
-		<scaletime="10" x="1" y="1" z="0.5"/>
-	</body>
-</scaleforce>
+<!-- ***=============================================================*** -->
+<!-- ***=============================================================*** -->
+<!-- *** Use chrono/scaleforce/body to scale transferred linear forces. *** -->
+<!-- *** Rigid input includes hydrodynamic, external, mooring and weight loads. *** -->
+<!-- *** Rigid torque is not directly scaled by these coefficients. *** -->
+<chrono active="true">
+	<scaleforce>
+		<body mkbound="1" x="0.01" y="1" z="1" comment="Scale forces in all directions."/>
+		<body mkbound="2-4" x="0.02" y="1" z="1" comment="Scale forces in all directions."/>
+		<body mkbound="5" file="ScaleForce.csv" comment="Scale forces in all directions."/>
+		<body mkbound="5" comment="Scale forces in all directions.">
+			<scale time="0" x="0.01" y="1" z="1"/>
+			<scale time="5" x="0.5" y="1" z="1"/>
+			<scale time="5" x="0.8" y="1" z="1"/>
+			<scale time="10" x="1" y="1" z="0.5"/>
+		</body>
+	</scaleforce>
+</chrono>
 
-<!----------------------------------------------------------------------------------------->
-<!----------------------------------------------------------------------------------------->
-<!-- *** Attribute "active" in elements <chrono>, <bodyXXX> and <link_XXX> to enable *** --> 
-<!-- *** (using active="true" or active="1") or disable (using active="false"        *** -->
-<!-- *** or active="0"). It is an optional attribute and true by default.            *** -->
+<!-- ***=======================================================================*** -->
+<!-- ***=======================================================================*** -->
+<!-- *** Attribute "active" in chrono, bodyXXX and link_XXX elements to enable *** -->
+<!-- *** (using active="true" or active="1") or disable (using active="false"  *** -->
+<!-- *** or active="0"). It is an optional attribute and true by default.      *** -->
 <chrono active="true">
 	<bodyfixed active="true"/>
 	<bodyfloating active="true"/>
@@ -202,15 +245,14 @@
 	<link_spheric active="true"/>
 	<link_pulley active="true"/>
 </chrono>
-<!----------------------------------------------------------------------------------------->
-<!----------------------------------------------------------------------------------------->
-<!-- *** Attribute "imposefric" in elements <bodyXXX> to impose its kfric value when *** --> 
-<!-- *** this body collides with other (using imposefric="true" or imposefric="1")   *** --> 
-<!-- *** or disable (using imposefric="false" or imposefric="0"). It is an optional  *** -->
-<!-- *** attribute and false by default.                                             *** -->
+
+<!-- ***============================================================================*** -->
+<!-- ***============================================================================*** -->
+<!-- *** Attribute "imposefric" in bodyXXX elements to impose its kfric value when  *** -->
+<!-- *** this body collides with other (using imposefric="true" or imposefric="1")  *** --> 
+<!-- *** or disable (using imposefric="false" or imposefric="0"). It is an optional *** -->
+<!-- *** attribute and false by default.                                            *** -->
 <chrono>
 	<bodyfixed id="domain" mkbound="10" modelfile="AutoActual" modelnormal="invert" imposefric="true" />
 	<bodyfloating id="box" mkbound="51" modelfile="AutoActual" imposefric="true" />
 </chrono>
-
-

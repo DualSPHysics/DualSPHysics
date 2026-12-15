@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -116,6 +116,7 @@ void JGaugeSystem::FreeMemoryGpu(int id){
 //==============================================================================
 void JGaugeSystem::ResetCfgDefault(){
   CfgDefault.savevtkpart=false;
+  CfgDefault.savevtksdir=false;
   CfgDefault.computedt=TimePart;
   CfgDefault.computestart=0;
   CfgDefault.computeend=TimeMax;
@@ -133,9 +134,9 @@ void JGaugeSystem::ConfigCtes(const StCteSph& csp,double timemax,double timepart
   ,tdouble3 domposmax)
 {
   CSP=csp;
-  //-Wendland kernel is used when Cubic is selected.
-  if(CSP.tkernel==KERNEL_Cubic){
-    Log->PrintfWarning("The kernel Cubic Spline is not available in GaugeSystem, so kernel Wendland is used.");
+  //-GaugeSystem only uses the Wendland kernel.
+  if(CSP.tkernel!=KERNEL_Wendland){
+    Log->PrintfWarning("The Wendland kernel is used in GaugeSystem although the Wendland kernel is not used for SPH interaction.");
     if(!CSP.kwend.awen || !CSP.kwend.bwenh)Run_Exceptioon("Constants of kernel Wendland are not defined.");
   }
   TimeMax=timemax;
@@ -222,11 +223,13 @@ void JGaugeSystem::LoadPoints(JXml* sxml,TiXmlElement* lis
 /// Reads list of initial conditions in the XML node.
 //==============================================================================
 JGaugeItem::StDefault JGaugeSystem::ReadXmlCommon(const JXml* sxml
-  ,TiXmlElement* ele)const
+  ,TiXmlElement* ele,const std::string& checknames)const
 {
   JGaugeItem::StDefault cfg=CfgDefault;
   if(ele){
+    if(!checknames.empty())sxml->CheckElementNames(ele,true,checknames);
     cfg.savevtkpart =sxml->ReadElementBool  (ele,"savevtkpart","value",true,CfgDefault.savevtkpart);
+    cfg.savevtksdir =sxml->ReadElementBool  (ele,"savevtksdir","value",true,CfgDefault.savevtksdir);
     cfg.computedt   =sxml->ReadElementDouble(ele,"computedt"  ,"value",true,CfgDefault.computedt);
     cfg.computestart=sxml->ReadElementDouble(ele,"computetime","start",true,CfgDefault.computestart);
     cfg.computeend  =sxml->ReadElementDouble(ele,"computetime","end"  ,true,CfgDefault.computeend);
@@ -245,7 +248,9 @@ void JGaugeSystem::ReadXml(const JXml* sxml,TiXmlElement* lis,const JSphMk* mkin
   if(!ConfiguredCtes)Run_Exceptioon("The object is not yet configured.");
   //-Loads default configuration.
   ResetCfgDefault();
-  CfgDefault=ReadXmlCommon(sxml,lis->FirstChildElement("default"));
+  string chknames0="savevtkpart computedt computetime output outputdt outputtime";
+  chknames0=chknames0+" savevtksdir"; //<vs_meeshaa>
+  CfgDefault=ReadXmlCommon(sxml,lis->FirstChildElement("default"),chknames0);
   //-Loads gauge definitions.
   TiXmlElement* ele=lis->FirstChildElement(); 
   while(ele){
@@ -254,17 +259,19 @@ void JGaugeSystem::ReadXml(const JXml* sxml,TiXmlElement* lis,const JSphMk* mkin
       if(sxml->CheckElementActive(ele)){
         const string name=sxml->GetAttributeStr(ele,"name");
         if(GetGaugeIdx(name)!=UINT_MAX)Run_ExceptioonFile(fun::PrintStr("The name \'%s\' already exists.",name.c_str()),sxml->ErrGetFileRow(ele));
-        const JGaugeItem::StDefault cfg=ReadXmlCommon(sxml,ele);
+        const JGaugeItem::StDefault cfg=ReadXmlCommon(sxml,ele,"");
         //-Loads points
         //std::vector<tdouble3> points;
         //LoadPoints(sxml,ele,points);
         JGaugeItem* gau=NULL;
         if(cmd=="velocity"){
+          sxml->CheckElementNames(ele,true,chknames0+" point");
           const tdouble3 point=sxml->ReadElementDouble3(ele,"point");
           gau=AddGaugeVel(name,cfg.computestart,cfg.computeend,cfg.computedt
             ,true,point);
         }
         else if(cmd=="swl"){
+          sxml->CheckElementNames(ele,true,chknames0+" masslimit pointdp point0 point2");
           //-Reads masslimit.
           float masslimit=0;
           switch(sxml->CheckElementAttributes(ele,"masslimit","value coef",true,true)){
@@ -288,6 +295,7 @@ void JGaugeSystem::ReadXml(const JXml* sxml,TiXmlElement* lis,const JSphMk* mkin
             ,true,pt0,pt2,pointdp,masslimit);
         }
         else if(cmd=="maxz"){
+          sxml->CheckElementNames(ele,true,chknames0+" point0 height distlimit");
           const tdouble3 pt0=sxml->ReadElementDouble3(ele,"point0");
           const float height=sxml->ReadElementFloat(ele,"height","value");
           //-Reads distlimit.
@@ -303,12 +311,16 @@ void JGaugeSystem::ReadXml(const JXml* sxml,TiXmlElement* lis,const JSphMk* mkin
             ,true,pt0,height,distlimit);
         }
         else if(cmd=="force"){
+          sxml->CheckElementNames(ele,true,chknames0+" target");
           const word mkbound=(word)sxml->ReadElementUnsigned(ele,"target","mkbound");
           gau=AddGaugeForce(name,cfg.computestart,cfg.computeend,cfg.computedt
             ,true,mkinfo,mkbound);
         }
         else if(cmd=="mesh"){ //<vs_meeshdat_ini>
-          sxml->CheckElementNames(ele,true,"outputdata outputfmt buffersize dirdat point vec1 vec2 vec3 size1 size2 size3 kclimit kcdummy masslimit savevtkpart computedt computetime output outputdt outputtime");
+          string chknames=chknames0+" point vec1 vec2 vec3 size1 size2 size3";
+          chknames=chknames+" dirdat masslimit outputdata outputfmt buffersize";
+          chknames=chknames+" kclimit kcdummy kcdummyvtk";
+          sxml->CheckElementNames(ele,true,chknames);
           jmsh::StMeshBasic mesh={TDouble3(0),TDouble3(0),TDouble3(0),TDouble3(0),0,0,0,0,0,0,TFloat3(0)};
           mesh.ptref=sxml->ReadElementDouble3(ele,"point");
           mesh.vec1=sxml->ReadElementDouble3(ele,"vec1",true);
@@ -354,6 +366,9 @@ void JGaugeSystem::ReadXml(const JXml* sxml,TiXmlElement* lis,const JSphMk* mkin
           float kcdummy=0;
           if(fun::StrLower(sxml->ReadElementStr(ele,"kcdummy","value",true))=="none")kcdummy=FLT_MAX;
           else kcdummy=sxml->ReadElementFloat(ele,"kcdummy","value",true,0);
+          //-Reads kcdummyvtk.
+          bool kcdummyvtk=true;
+          if(kcdummy!=FLT_MAX)kcdummyvtk=sxml->ReadElementBool(ele,"kcdummyvtk","value",true,true);
           //-Reads masslimit.
           float masslimit=0;
           switch(sxml->CheckElementAttributes(ele,"masslimit","value coef",true,true)){
@@ -365,9 +380,10 @@ void JGaugeSystem::ReadXml(const JXml* sxml,TiXmlElement* lis,const JSphMk* mkin
           //-Creates gauge object.
           gau=AddGaugeMesh(name,cfg.computestart,cfg.computeend,cfg.computedt
             ,true,mesh,outdata,tfmt,buffersize,kclimit,kcdummy,masslimit);
+          ((JGaugeMesh*)gau)->SetKcDummyVtk(kcdummyvtk);
         }  //<vs_meeshdat_end>
         else Run_ExceptioonFile(fun::PrintStr("Gauge type \'%s\' is invalid.",cmd.c_str()),sxml->ErrGetFileRow(ele));
-        gau->SetSaveVtkPart(cfg.savevtkpart);
+        gau->SetSaveVtkPart(cfg.savevtkpart,cfg.savevtksdir);
         //gau->ConfigComputeTiming(cfg.computestart,cfg.computeend,cfg.computedt);
         gau->ConfigOutputTiming (cfg.output,cfg.outputstart,cfg.outputend,cfg.outputdt);
       }
@@ -390,7 +406,7 @@ JGaugeVelocity* JGaugeSystem::AddGaugeVel(std::string name,double computestart
   gau->ConfigDomMCel(fixed);
   gau->ConfigComputeTiming(computestart,computeend,computedt);
   //-Uses common configuration.
-  gau->SetSaveVtkPart(CfgDefault.savevtkpart);
+  gau->SetSaveVtkPart(CfgDefault.savevtkpart,CfgDefault.savevtksdir);
   gau->ConfigOutputTiming(CfgDefault.output,CfgDefault.outputstart
     ,CfgDefault.outputend,CfgDefault.outputdt);
   Gauges.push_back(gau);
@@ -412,7 +428,7 @@ JGaugeSwl* JGaugeSystem::AddGaugeSwl(std::string name,double computestart
   gau->ConfigDomMCel(fixed);
   gau->ConfigComputeTiming(computestart,computeend,computedt);
   //-Uses common configuration.
-  gau->SetSaveVtkPart(CfgDefault.savevtkpart);
+  gau->SetSaveVtkPart(CfgDefault.savevtkpart,CfgDefault.savevtksdir);
   gau->ConfigOutputTiming(CfgDefault.output,CfgDefault.outputstart
     ,CfgDefault.outputend,CfgDefault.outputdt);
   Gauges.push_back(gau);
@@ -433,7 +449,7 @@ JGaugeMaxZ* JGaugeSystem::AddGaugeMaxZ(std::string name,double computestart
   gau->ConfigDomMCel(fixed);
   gau->ConfigComputeTiming(computestart,computeend,computedt);
   //-Uses common configuration.
-  gau->SetSaveVtkPart(CfgDefault.savevtkpart);
+  gau->SetSaveVtkPart(CfgDefault.savevtkpart,CfgDefault.savevtksdir);
   gau->ConfigOutputTiming(CfgDefault.output,CfgDefault.outputstart
     ,CfgDefault.outputend,CfgDefault.outputdt);
   Gauges.push_back(gau);
@@ -458,7 +474,7 @@ JGaugeMesh* JGaugeSystem::AddGaugeMesh(std::string name,double computestart
   gau->ConfigDomMCel(fixed);
   gau->ConfigComputeTiming(computestart,computeend,computedt);
   //-Uses common configuration.
-  gau->SetSaveVtkPart(CfgDefault.savevtkpart);
+  gau->SetSaveVtkPart(CfgDefault.savevtkpart,CfgDefault.savevtksdir);
   gau->ConfigOutputTiming(CfgDefault.output,CfgDefault.outputstart
     ,CfgDefault.outputend,CfgDefault.outputdt);
   Gauges.push_back(gau);
@@ -492,7 +508,7 @@ JGaugeForce* JGaugeSystem::AddGaugeForce(std::string name,double computestart
   gau->ConfigDomMCel(fixed);
   gau->ConfigComputeTiming(computestart,computeend,computedt);
   //-Uses common configuration.
-  gau->SetSaveVtkPart(CfgDefault.savevtkpart);
+  gau->SetSaveVtkPart(CfgDefault.savevtkpart,CfgDefault.savevtksdir);
   gau->ConfigOutputTiming(CfgDefault.output,CfgDefault.outputstart
     ,CfgDefault.outputend,CfgDefault.outputdt);
   Gauges.push_back(gau);

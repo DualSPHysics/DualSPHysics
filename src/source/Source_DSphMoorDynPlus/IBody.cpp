@@ -1,7 +1,7 @@
 /*===================================================================================
-<MOORDYNPLUS> Copyright (c) 2025 by Ivan Martinez-Estevez
+<MOORDYNPLUS> Copyright (c) 2026 by I. Martinez-Estevez
 
-Ivan Martinez-Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
+Ivan Martinez Estevez and Jose M. Dominguez (Universidade de Vigo, Spain)
 Matt Hall (github.com/mattEhall)
 
 This file is part of MoorDynPlus. MoorDynPlus is free software: you can 
@@ -65,9 +65,28 @@ void IBody::Reset() {
 void IBody::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleb,const unsigned numBody) {
 	std::string function="LoadXml";
 	TiXmlNode* node=sxml->GetNode(place,false);
-	if(!node)Run_Exceptioon("Cannot find the element \'"+place+"\'.");
-	if(!eleb)Run_Exceptioon("Cannot find the element \'"+place+"."+eleb->Value()+"\'.");	
+	if(!node || !eleb)Run_Exceptioon("Cannot find the element \'"+place+"\'.");
 	ReadXml(sxml,place,eleb,numBody);
+}
+
+//==============================================================================
+/// Returns XML format options handled by IBody.
+//==============================================================================
+std::string IBody::GetXmlFormat(){
+	std::string fmt=R"xml(		
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Fluid-driven objects in <moordynplus>.<bodies>.							   		 *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <bodies>
+        <body ref="45" comment="Fluid-driven object to attach mooring lines."/>
+        <body ref="50" comment="Fluid-driven object to attach mooring lines.">
+            <depth value="0.5" comment="Water depth for this body. Overrides the global water depth for its lines unless a line depth is defined or floorgeo is used." units_comment="m"/>
+        </body>
+    </bodies>
+</moordynplus>
+)xml";
+  return fmt;
 }
 
 //==============================================================================
@@ -75,10 +94,7 @@ void IBody::LoadXml(JXml* sxml,const std::string& place,TiXmlElement* eleb,const
 //==============================================================================
 void IBody::ReadXml(JXml* sxml,const std::string& place_in,TiXmlElement* eleBody,const unsigned numBody) {
 	//-Loads mooring zones.
-	//PRINT: look the Number of Mooting tag
 	sxml->CheckElementNames(eleBody,false,"depth");
-
-	if(Debug) Log->PrintfDbg("numBody - IBody: %d\n",numBody);
 
 	if(eleBody) { 
 		Idb=numBody; //ID of mooring

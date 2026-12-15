@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -34,6 +34,7 @@
 //:# - Cambio de nombre de J.SpaceEParms a J.CaseEParms. (28-06-2020)
 //:# - Nuevo atributo active para habilitar o deshabilitar paramtros. (11-10-2024)
 //:# - Nuevo metodo GetValueNumBool(). (04-12-2024)
+//:# - Nuevo metodo CheckKeyParms(). (07-07-2026)
 //:#############################################################################
 
 /// \file JCaseEParms.h \brief Declares the class \ref JCaseEParms.
@@ -84,7 +85,8 @@ public:
 private:
   typedef std::vector<JCaseEParmsItem> VecList;
   typedef std::vector<JCaseEParmsItem>::iterator VecListIt;
-  
+  std::string FileRow;
+  std::string MainComment;
   VecList List;
   //-Defines simulation domain.
   std::string Posminx,Posminy,Posminz;
@@ -103,6 +105,8 @@ public:
   JCaseEParms();
   ~JCaseEParms();
   void Reset();
+
+  void SetMainComment(const std::string& comment){ MainComment=comment; }
 
   void Add(const std::string& key,const std::string& value
     ,const std::string& active,const std::string& comment
@@ -140,6 +144,7 @@ public:
   float GetValueFloat(const std::string& key,bool optional=false,float valdef=0){
     return(GetValueNumFloat(key,0,optional,valdef));
   }
+  std::string GetValueStrUp(const std::string& key,bool optional=false,std::string valdef="");
   std::string GetValueStr(const std::string& key,bool optional=false,std::string valdef=""){
     return(GetValueNumStr(key,0,optional,valdef));
   }
@@ -159,6 +164,8 @@ public:
   void LoadXml(const JXml* sxml,const std::string& place
     ,bool onlyactivated=true);
   void SaveXml(JXml* sxml,const std::string& place)const;
+
+  std::string CheckKeyParms(const std::string& keys,std::string& fileerr)const;
 };
 
 #endif

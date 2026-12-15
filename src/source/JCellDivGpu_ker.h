@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -48,7 +48,7 @@ inline unsigned LimitsPosSize(unsigned ndata){
 }
 
 
-void LimitsCell(unsigned np,unsigned pini,unsigned cellcode,const unsigned* dcell
+void LimitsCell(unsigned np,unsigned pini,TpCellCode cellcode,const unsigned* dcell
   ,const typecode* code,unsigned* aux,tuint3& celmin,tuint3& celmax);
 void CalcBeginEndCell(bool full,unsigned np,unsigned npb,unsigned sizebegcell
   ,unsigned cellfluid,const unsigned* cellpart,int2* begcell);
@@ -73,11 +73,11 @@ void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart
 void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart
   ,const float* a,float* a2);
 void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart
-  ,const unsigned* a,const float4* b,unsigned* a2,float4* b2);
-
+  ,const byte* a,byte* a2);
+void SortDataParticles(unsigned np,unsigned pini,const unsigned* sortpart  //<vs_advshift>
+  ,const unsigned* a,const float4* b,unsigned* a2,float4* b2);             //<vs_advshift>
 void SortArrayPeriParent(unsigned np,const unsigned* sortpart,unsigned* rsortpart
   ,const unsigned* a,unsigned* a2);
-
 
 void SortIndices(unsigned* sortpart,unsigned* sortidx,unsigned np,bool stable); //<vs_flexstruc>
 void UpdateIndices(unsigned n,const unsigned* sortidx,unsigned* idx);           //<vs_flexstruc>

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -117,9 +117,9 @@ void JSphShifting::Reset(){
 std::string JSphShifting::GetShiftingModeStr()const{
   string tx;
   if(ShiftMode==SHIFT_None)tx="None";
-  else if(ShiftMode==SHIFT_NoBound)tx="NoBound";
-  else if(ShiftMode==SHIFT_NoFixed)tx="NoFixed";
-  else if(ShiftMode==SHIFT_Full)tx="Full";
+  else if(ShiftMode==SHIFT_SkNoBound)tx="NoBound";
+  else if(ShiftMode==SHIFT_SkNoFixed)tx="NoFixed";
+  else if(ShiftMode==SHIFT_SkFull)tx="Full";
   else tx="???";
   return(tx);
 }
@@ -164,10 +164,10 @@ JMatrix4d JSphShifting::ReadRotate3D(const JXml* sxml,TiXmlElement* ele){
 void JSphShifting::ReadXml(const JXml* sxml,TiXmlElement* lis){
   const int smode=sxml->ReadElementInt(lis,"mode","value");
   switch(smode){
-    case 0:  ShiftMode=SHIFT_None;     break;
-    case 1:  ShiftMode=SHIFT_NoBound;  break;
-    case 2:  ShiftMode=SHIFT_NoFixed;  break;
-    case 3:  ShiftMode=SHIFT_Full;     break;
+    case 0:  ShiftMode=SHIFT_None;       break;
+    case 1:  ShiftMode=SHIFT_SkNoBound;  break;
+    case 2:  ShiftMode=SHIFT_SkNoFixed;  break;
+    case 3:  ShiftMode=SHIFT_SkFull;     break;
     default: Run_ExceptioonFile("Shifting mode is not valid.",sxml->ErrGetFileRow(lis,"mode"));
   }
   //-Loads other configurations when shifting is activated.
@@ -237,10 +237,10 @@ void JSphShifting::AddZone(bool fromxml,const tdouble3& posref
 //==============================================================================
 void JSphShifting::VisuConfig(std::string txhead,std::string txfoot){
   if(!txhead.empty())Log->Print(txhead);
-  Log->Print(fun::VarStr("Shifting",GetShiftingModeStr()));
-  Log->Print(fun::VarStr("  ShiftCoef",ShiftCoef));
-  if(ShiftTFS)Log->Print(fun::VarStr("  ShiftTFS",ShiftTFS));
-  else Log->Printf("  ShiftTFS=%g (disabled)",ShiftTFS);
+  Log->Print(fun::VarStr("Shifting",GetShiftingModeStr()+" mode (Skillen approach)"));
+  Log->Print(fun::VarStr("  ShiftSkCoef",ShiftCoef));
+  if(ShiftTFS)Log->Print(fun::VarStr("  ShiftSkTFS",ShiftTFS));
+  else Log->Printf("  ShiftSkTFS=%g (disabled)",ShiftTFS);
   if(!GetCount())Log->Print(fun::VarStr("  ShiftDomain","Full"));
   else{
     string tx;

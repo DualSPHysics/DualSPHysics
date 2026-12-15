@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics (19-03-2020) *** -->
+<!-- *** DualSPHysics v6.0 *** -->
 <!-- *** class: JWaveAwasZsurf *** -->
 <!------------------------------------------------------------------------------->
 <!------------------------------------------------------------------------------->
@@ -10,15 +10,15 @@
 		<piston>
 			...
 			<awas_zsurf>
-				<startawas value="0" comment="Time to start AWAS correction (default=start+ramp*waveperiod)" />
-				<swl value="0.266" comment="Still water level (free-surface water)" />
+				<startawas value="0" comment="Time to start AWAS correction [s] (default=start+ramp*waveperiod)" />
+				<swl value="0.266" comment="Still water level (free-surface water) [m]" />
 				<elevation value="2" comment="Order wave to calculate elevation 1:1st order, 2:2nd order (default=2)" />
-				<gaugex value="0.05" comment="Position in X from piston to measure free-surface water (default=5*Dp)" />
+				<gaugex value="0.05" comment="Position in X from piston to measure free-surface water [m] (default=5*Dp)" />
 				<_gaugex valueh="3" comment="Position in X from piston to measure free-surface water (according H value)" />
 				<_gaugex valuedp="5" comment="Position in X from piston to measure free-surface water (according Dp value)" />
-				<gaugey value="1" comment="Position in Y to measure free-surface water" />
-				<gaugezmin value="0.05" comment="Minimum position in Z to measure free-surface water, it must be in water (default=domain limits)" />
-				<gaugezmax value="0.5" comment="Maximum position in Z to measure free-surface water (default=domain limits)" />
+				<gaugey value="1" comment="Position in Y to measure free-surface water [m]" />
+				<gaugezmin value="0.05" comment="Minimum position in Z to measure free-surface water, it must be in water [m] (default=domain limits)" />
+				<gaugezmax value="0.5" comment="Maximum position in Z to measure free-surface water [m] (default=domain limits)" />
 				<gaugedp value="0.25" comment="Resolution to measure free-surface water, it uses Dp*gaugedp (default=0.1)" />
 				<_coefmasslimit value="0.4" comment="Coefficient to calculate mass of free-surface (default=0.5 on 3D and 0.4 on 2D)" />
 				<savedata value="1" comment="Saves CSV with information 1:by part, 2:more information, 3:by step (default=0)" />

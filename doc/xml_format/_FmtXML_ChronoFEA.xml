@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- *** DualSPHysics [ChronoFea] v6.0 *** -->
+<!-- *** class: JChronoObjectsFea *** -->
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!-- *** Example to define the Finite Elements using Chrono *** -->
+<casedef>
+	...
+	<mainlist>
+		<!-- Cylinder -->                  				
+		<setmkbound mk="51" />
+		<drawcylinder radius="0.03">
+			<point x="1.5" y="0.0" z="0.01" /> 
+			<point x="1.5" y="0.0" z="0.45" />
+		</drawcylinder>
+		<shapeout file="cylinder1" />
+		<!-- Rectangle -->                  				
+		<setmkbound mk="52" />
+        <drawbox>
+            <boxfill>solid</boxfill>
+            <point x="0" y="-0.02" z="-0.02" />
+            <size x="0.35" y="0.04" z="0.04" />
+        </drawbox>
+		<shapeout file="rectangle1" />
+	</mainlist>
+	...
+	<!-- Define the FEA bodies as floatings -->
+	<floatings>
+		<floating mkbound="51-53" rhopbody="0.01" />
+	</floatings>
+	<!-- Define the properties of materials -->
+	<properties>
+		<propertyfile file="Floating_Materials.xml" path="materials" />
+		<links>
+			<link mkbound="51" property="steel" comment="Property for the cylinder" />
+			<link mkbound="52" property="steel" comment="Property for the rectangle" />
+		</links>
+	</properties>
+	...
+</casedef>
+<execution>
+	<special>
+		<chrono>
+			<!-- Define a list of FEA bodies -->
+			<configfea>
+				<savedata value="0.01" comment="Saves CSV with node positions, forces, velocities, accelerations and rotations (0=all steps)">
+					<start value="0" comment="Start time to save data. (default=0)" />
+					<finish value="10" comment="End time to save data. (default=#TimeMax)" />
+					<precision value="6" comment="Requested CSV precision (default=6)" />
+				</savedata>
+				
+				<savevtk value="true" comment="Saves VTK nodes and geometry (default=false)" />
+				<savevtk_nodes value="true" comment="Saves VTK nodes (default=savevtk)" />
+				<savevtk_geo value="true" comment="Saves VTK beam geometry (default=savevtk)" />
+			    <!-- Define each FEA body -->
+			    <!-- userot=true enable the node rotations to compute the deformation/bendinf of the structure -->
+				<floating mkbound="51" userot="true" />
+			    <!-- userot=false disable the node rotations; it uses the node positions to compute the deformation/bendinf of the structure -->
+				<floating mkbound="52-53" userot="false" />
+				<!-- Load external forces from csv file-->
+				<!--*** onlyfile indicates which forces will be applied to the FEA object.              ***-->
+				<!--*** To apply only forces loaded from file (using onlyfile="true" or onlyfile="1")   ***--> 
+				<!--*** To calculate forces by the summation of the particle interaction and the forces ***-->
+				<!--*** loaded from a the file (using onlyfile="false" or onlyfile="0").                ***--> 
+				<!--*** It is an optional. Default=false                                                ***-->
+				<floating mkbound="53">
+					<loadforces onlyfile="false" file="CaseExternalForces.csv" units_comment="N"/>
+				</floating>
+				<!-- Load external loads from csv file-->
+				<!--*** onlyfile indicates which forces will be applied to the FEA object.              ***-->
+				<!--*** To apply only loads loaded from file (using onlyfile="true" or onlyfile="1")    ***--> 
+				<!--*** To calculate forces/loads by the summation of the particle interaction and the  ***-->
+				<!--*** forces loaded from a the file (using onlyfile="false" or onlyfile="0").         ***--> 
+				<!--*** It is an optional. Default=false                                                ***-->
+				<floating mkbound="53">
+					<loadloads onlyfile="false" file="CaseExternalLoads.csv" units_comment="N/m"/>
+				</floating>
+				<!-- Apply linear loads along the beams-->
+				<!--*** Uses the ChLoadBeamWrenchDistributed object to apply them        .              ***-->
+				<!--*** It is an optional. Default=false                                                ***-->
+				<floating mkbound="54">
+					<linearloads value="true" comment="Apply linear loads along the beams. (default=false)"/>
+				</floating>
+				<!-- Apply initial conditions -->
+				<!--*** linearvelini.  Linear velocities                                                ***-->
+				<!--*** angularvelini. Angular velocities                                               ***-->
+				<floating mkbound="55">
+					<linearvelini x="1" y="3" z="2" units_comment="m/s" />
+					<angularvelini x="0.2" y="0.4" z="0.6" units_comment="rad/s" />
+				</floating>
+			</configfea>
+					
+			<!-- Disable collisions for chrono -->
+			<collision activate="false" />
+			
+			<!-- Enable or disable separate FEA mesh gravity, assembled from structural element and nodal masses. -->
+			<gravity value="true" comment="Use of gravity acceleration. (default=true)"/>
+			<!-- Node section -->
+			<nodes>
+				<node ref="0" fixed="false" x="0" y="0" z="0"/>
+				<node ref="1" fixed="false" x="0.35" y="0" z="0"/>
+				<node ref="2" fixed="true" x="0.35" y="0" z="-0.35"/>
+				<node ref="3" fixed="false" x="0.35" y="0" z="0" mass="0.5"/> 
+				<node ref="4" fixed="true" x="0.0" y="0" z="-0.35" mass="1.5"/>
+			</nodes>
+			<!-- Define a FEA body floating (FEA Body)-->
+			<feafloating id="cylinder1" mkbound="51" modelfile="AutoActual">
+				<!-- Define type of FEA Body -->
+				<beamEuler segments="10" comment="Number of nodes=Segments+1. Euler beams only use linear order.">
+					<pointA noderef="0" comment="Start of beam"/>
+					<pointB noderef="1" comment="End of beam"/>
+					<!-- Define the section properties -->
+					<!-- Circular beam -->
+					<section shape="0" comment="Required shape: 0:Circular, 1:Rectangular.">
+						<radius value="0.03" comment="Radius of cylinder." units_comment="m"/>
+						<density value="7850" comment="Density of the beam." units_comment="kg/m^3"/>
+						<poisson value="0.3" comment="Poisson ratio. Zero is rejected, including the omitted-value default."/>
+						<youngmodulus value="210e6" comment=" Young elastic modulus." units_comment="N/m^2"/> 
+						<rgdamping value="0.0" comment="Stiffness-proportional Rayleigh coefficient beta (default=0)." units_comment="s"/>
+					</section>
+				</beamEuler>
+			</feafloating>
+
+			<!-- Connect a FEA node to a 3D hinge fixed in space.  If rotpoint is omitted, the initial position of noderef is used as hinge point. -->
+			<link_feahinge idbody1="cylinder1" noderef="0">
+				<rotpoint x="0" y="0" z="0" comment="Point for rotation in global coordinates (optional)" />
+				<rotvector x="0" y="0" z="1" comment="Hinge axis in global coordinates" />
+				<rotstiffness value="500" comment="Rotational stiffness around hinge axis [Nm/rad]" />
+				<rotdamping value="10" comment="Rotational damping around hinge axis [Nms/rad]" />
+			</link_feahinge>
+
+			<!-- Define a FEA body floating (FEA Body)-->
+			<feafloating id="rectangle1" mkbound="52" modelfile="AutoActual">
+				<!-- Define type of FEA Body -->
+				<beamEuler segments="10" comment="Number of nodes=Segments+1. Euler beams only use linear order.">
+					<pointA noderef="2" comment="Start of beam"/>
+					<pointB noderef="1" comment="End of beam"/>
+					<!-- Define the section properties -->
+					<!-- Rectangular beam -->
+					<section shape="1" comment="Required shape: 0:Circular, 1:Rectangular.">
+						<width value="0.04" comment="Width of the beam section (default=1)." units_comment="m"/>
+                        <thickness value="0.04" comment="Required thickness of the beam section." units_comment="m"/>
+						<density value="7850" comment="Density of the beam." units_comment="kg/m^3"/>
+						<poisson value="0.3" comment="Poisson ratio. Zero is rejected, including the omitted-value default."/>
+						<youngmodulus value="210e6" comment=" Young elastic modulus." units_comment="N/m^2"/> 
+						<rgdamping value="0.0" comment="Stiffness-proportional Rayleigh coefficient beta (default=0)." units_comment="s"/>
+						<axrigmul value="1000" comment="Requested axial rigidity multiplier (dimensionless, default=1)."/>
+					</section>
+				</beamEuler>
+			</feafloating>
+
+			<!-- Define a FEA body floating (FEA Body)-->
+			<feafloating id="rectangle1" mkbound="53" modelfile="AutoActual">
+				<!-- Define type of FEA Body -->
+				<beamEuler segments="10" comment="Number of nodes=Segments+1. Euler beams only use linear order.">
+					<pointA noderef="3" comment="Start of beam"/>
+					<pointB fixed="true" x="0.0" y="0" z="-0.35" comment="Unique node. This is not shared." />
+					<!-- Define the section properties -->
+					<!-- Rectangular beam -->
+					<section shape="1" comment="Required shape: 0:Circular, 1:Rectangular.">
+						<width value="0.04" comment="Width of the beam section (default=1)." units_comment="m"/>
+                        <thickness value="0.04" comment="Required thickness of the beam section." units_comment="m"/>
+						<density value="7850" comment="Density of the beam." units_comment="kg/m^3"/>
+						<poisson value="0.3" comment="Poisson ratio. Zero is rejected, including the omitted-value default."/>
+						<youngmodulus value="210e6" comment=" Young elastic modulus." units_comment="N/m^2"/> 
+						<rgdamping value="0.0" comment="Stiffness-proportional Rayleigh coefficient beta (default=0)." units_comment="s"/>
+						<axrigmul value="1000" comment="Requested axial rigidity multiplier (dimensionless, default=1)."/>
+					</section>
+				</beamEuler>
+			</feafloating>
+			...
+		</chrono>
+	</special>
+	...
+</execution>
+
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!-- *** Alternative Chrono FEA collision definitions ***                -->
+<!-- *** FEA bodies require SMC contacts when collisions are enabled.*** -->
+<chrono>
+	<collision activate="true">
+		<distancedp value="0.5" comment="Allowed collision overlap according Dp (default=0.5)" />
+		<contactmethod value="1" comment="Contact method type. 0:NSC, 1:SMC. SMC is required for FEA collisions.">
+			<kn value="1.0e6" comment="SMC normal stiffness." />
+			<gn value="100" comment="SMC normal damping." />
+			<adhesion value="0" comment="SMC adhesion." />
+		</contactmethod>
+		<feacollision mode="mesh-rigidbody" overlap="0"
+			comment="mode=mesh-rigidbody|mesh-mesh. overlap=0 uses beam radius/half-size as node-cloud contact radius." />
+	</collision>
+</chrono>
+
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!--*** Beam shapes ***-->
+
+<!-- Active legacy size is rejected; use width and thickness for rectangular sections. -->
+<section shape="0" comment="Required shape: 0:Circular, 1:Rectangular.">
+	<radius value="0.03" comment="Radius of cylinder." units_comment="m"/>
+	...
+</section>
+
+<!-- Rectangular -->
+<section shape="1" comment="Required shape: 0:Circular, 1:Rectangular.">
+	<width value="0.04" comment="Width of the beam section (default=1)." units_comment="m"/>
+	<thickness value="0.04" comment="Required thickness of the beam section." units_comment="m"/>
+	...
+</section>
+
+<!----------------------------------------------------------------------------------->
+<!----------------------------------------------------------------------------------->
+<!--*** Building modes  ***-->
+<!-- Automatic using ChBuilder. Define a number of segments, pointA and PointB -->
+<beamEuler segments="10" comment="Number of nodes=Segments+1. Euler beams use linear order.">
+	<pointA fixed="true" x="0" y="0" z="0" comment="Start of beam"/>
+	<pointB fixed="false" x="0.35" y="0" z="0" comment="End of beam"/>
+	...
+</beamEuler>

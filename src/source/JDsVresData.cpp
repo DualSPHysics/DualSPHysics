@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -200,23 +200,28 @@ void JDsVResDataLoad::LoadPartData(std::string dir,int cpart){
 }
 
 //==============================================================================
-/// Load normals data from extra data.
+/// Load interface motion, accumulated mass and zone matrices from restart data.
 //==============================================================================
 void JDsVResDataLoad::LoadArray(unsigned np,unsigned msize,tfloat3* velmot
   ,float* mass,double* matarray)
 {
   JBinaryDataArray* ar=Data->GetArray("Mat");
+  if(!ar || ar->GetCount()!=msize || ar->GetType()!=JBinaryDataDef::DatDouble)
+    Run_ExceptioonFile("Matrix data is missing or invalid.",FileData);
   const double* vmat=(const double* )ar->GetDataPointer();
   for(unsigned p=0;p<msize;p++)matarray[p]=vmat[p];
 
   ar=Data->GetArray("Mass");
+  if(!ar || ar->GetCount()!=np || ar->GetType()!=JBinaryDataDef::DatFloat)
+    Run_ExceptioonFile("Mass data is missing or invalid.",FileData);
   const float* vmass=(const float* )ar->GetDataPointer();
-  for(unsigned p=0;p<msize;p++)mass[p]=vmass[p];
+  for(unsigned p=0;p<np;p++)mass[p]=vmass[p];
 
   ar=Data->GetArray("VelMot");
+  if(!ar || ar->GetCount()!=np || ar->GetType()!=JBinaryDataDef::DatFloat3)
+    Run_ExceptioonFile("VelMot data is missing or invalid.",FileData);
   const tfloat3* vvm=(const tfloat3* )ar->GetDataPointer();
-  for(unsigned p=0;p<msize;p++)velmot[p]=vvm[p];
-  
+  for(unsigned p=0;p<np;p++)velmot[p]=vvm[p];
 }
 
 //==============================================================================

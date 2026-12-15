@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -25,6 +25,7 @@
 #include "JSphGpu_VRes_iker.h"
 #include "JTimeControl.h"
 #include "JDsOutputTime.h"
+#include "JDsRestartSave.h"
 #include "JCellDivGpuSingle.h"
 #include "JSphInOut.h"
 #include "JXml.h"
@@ -95,7 +96,7 @@ void JSphGpuSingle_VRes::VisuConfigVRes(){
 //==============================================================================
 void JSphGpuSingle_VRes::VResInit(const JSphCfgRun* cfg,JCaseVRes casemultires,unsigned id){
    VRes=new JSphVRes(Cpu,CSP,casemultires,id,MapRealPosMin
-    ,MapRealPosMax,AppName,DirDataOut,PartBegin,PartBeginDir);
+    ,MapRealPosMax,AppName,DirDataOut,PartBegin,PartBeginDirData);
    VRes->Config();
 }
 
@@ -103,15 +104,13 @@ void JSphGpuSingle_VRes::VResInit(const JSphCfgRun* cfg,JCaseVRes casemultires,u
 /// Add warning for VRes execution.
 //==============================================================================
 void JSphGpuSingle_VRes::AddWarningVRes(){
-   if(Moorings)Log->PrintWarning("The use of MoorDynPlus with Variable resolution is an experimental feature.");
-   if(UseChrono)Log->PrintWarning("The use of CHRONO with Variable resolution is an experimental feature.");
-   if(FlexStruc)Log->PrintWarning("The use of FlexStruct with Variable resolution is an experimental feature.");
-   if(TKernel==KERNEL_Cubic) Run_Exceptioon("Cubic Kernel is not available with Variable resolution execution.");
-   if(TStep==STEP_Verlet) Run_Exceptioon("Verlet Time Integration is not available with Variable resolution execution.");
-   if(Shifting)Log->PrintWarning("Shifting==4 is recommended with Variable resolution execution.");
-   #ifdef AVAILABLE_DIVCLEAN
-   if(DivCleaning) Run_Exceptioon("Divergence cleaning is not available with Variable resolution execution.");
-   #endif
+  if(Moorings)Log->PrintWarning("The use of MoorDynPlus with Variable resolution is an experimental feature.");
+  if(UseChrono)Log->PrintWarning("The use of CHRONO with Variable resolution is an experimental feature.");
+  if(FlexStruc)Log->PrintWarning("The use of FlexStruct with Variable resolution is an experimental feature.");
+  if(TKernel==KERNEL_WendlandC6)Run_Exceptioon("WendlandC6 Kernel is not available with Variable resolution execution.");
+  if(TStep==STEP_Verlet) Run_Exceptioon("Verlet Time Integration is not available with Variable resolution execution.");
+  if(Shifting)Log->PrintWarning("Shifting==4 is recommended with Variable resolution execution.");
+  if(DivCleaning) Run_Exceptioon("Divergence cleaning is not available with Variable resolution execution.");
 }
 
 //==============================================================================
@@ -134,9 +133,9 @@ void JSphGpuSingle_VRes::BufferInit(StInterParmsbg *parms){
 
   acfloat3* boundnormc=new acfloat3("-",Arrays_Cpu,false);
   boundnormc->Reserve();
-  if(TBoundary==BC_MDBC)BoundNor_g->CuCopyToHost(boundnormc,Np);
+  if(UseNormals)BoundNor_g->CuCopyToHost(boundnormc,Np);
   VRes->CheckNormals(TBoundary,Npb,0,AuxPos_c->cptr()
-    ,Idp_c->cptr(),Code_c->ptr(),AC_CPTR(boundnormc),VResId);
+    ,Idp_c->cptr(),Code_c->ptr(),AC_CPTR(boundnormc),MixBModeData,VResId);
   boundnormc->Free();
 
 	for(unsigned i=0;i<VRes->GetCount();i++){
@@ -237,9 +236,7 @@ void JSphGpuSingle_VRes::ComputeStepBuffer(double dt,std::vector<JMatrix4d> mat,
       if(BoundNor_g)    BoundNor_g  ->CuMemsetOffset(Np,0,newnp);
       if(FSType_g)      FSType_g    ->CuMemsetOffset(Np,0,newnp);
       if(ShiftVel_g)    ShiftVel_g  ->CuMemsetOffset(Np,0,newnp);
-      #ifdef AVAILABLE_DIVCLEAN
-      if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp);
-      #endif
+      if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp); //<vs_divclean>
       Np+=newnp; 
       TotalNp+=newnp;
       IdMax=unsigned(TotalNp-1);
@@ -287,19 +284,20 @@ void JSphGpuSingle_VRes::PreLoopProcedureVRes(TpInterStep interstep){
       ,FSNormal_g->cptr(),FSMinDist_g->cptr(),ShiftVel_g->ptr(),NULL);
     //-Updates pre-loop variables in periodic particles.
     BufferShifting();
-    if(PeriParent_g){
-      cusph::PeriPreLoopCorr(Np,0,PeriParent_g->cptr(),FSType_g->ptr()
-        ,ShiftVel_g->ptr());
-    }
+    
 
     //-Saves VTK for debug.
-    if(0 && runshift && TimeStep+LastDt>=TimePartNext){
+    if(1 && runshift && TimeStep+LastDt>=TimePartNext){
 		  DgSaveVtkParticlesGpu("Compute_FreeSurface_",Part,0,Np,Posxy_g->cptr()
         ,Posz_g->cptr(),Code_g->cptr(),FSType_g->cptr(),ShiftVel_g->cptr()
         ,FSNormal_g->cptr());
 	  }
     
     Timersg->TmStop(TMG_SuShifting,true);
+  }
+  if(PeriIdx_g){
+    cusph::PeriPreLoopCorr(Np,0,PeriIdx_g->cptr(),AG_PTR(FSType_g)
+      ,AG_PTR(ShiftVel_g));
   }
 }
 
@@ -418,6 +416,15 @@ void JSphGpuSingle_VRes::Init(std::string appname,const JSphCfgRun* cfg,JLog2* l
 
   //-Load parameters and input data.
   LoadConfig(cfg);
+  NpDynamic=true; //-VRes creates fluid particles; save NpTotal for restart.
+  //Log->Printf("VR_%d> DirOut..............:[%s]",VResId,DirOut.c_str());
+  //Log->Printf("VR_%d> DirDataOut..........:[%s]",VResId,DirDataOut.c_str());
+  //Log->Printf("VR_%d> DirVtkOut...........:[%s]",VResId,DirVtkOut.c_str());
+  //Log->Printf("VR_%d> DirRestartOut.......:[%s]",VResId,DirRestartOut.c_str());
+  //Log->Printf("VR_%d> PartBeginDir........:[%s]",VResId,PartBeginDir.c_str());
+  //Log->Printf("VR_%d> PartBeginDirData....:[%s]",VResId,PartBeginDirData.c_str());
+  //Log->Printf("VR_%d> PartBeginDirRestart.:[%s]",VResId,PartBeginDirRestart.c_str());
+
   LoadCaseParticles();
   VisuConfig();
   VisuConfigVRes();
@@ -533,7 +540,8 @@ void JSphGpuSingle_VRes::Finish(double dt1){
     if(VRES_DG_SAVEVTK)DgSaveVtkParticlesGpuMultiRes("Compute_",Part,0,Np,Posxy_g->cptr(),Posz_g->cptr(),Code_g->cptr(),Idp_g->cptr(),Velrho_g->cptr(),NULL,NULL);
     if(VRES_DG_SAVEVTK)VRes->SaveNormals(DirDataOut+"NormalsBuffer_",Part);
     if(VRES_DG_SAVEVTK)VRes->SaveVtkDomains(DirDataOut+"Domains",Part,Simulate2D);
-    if(VRES_DG_SAVEVTK)VRes->SaveVResData(Part,TimeStep,Nstep);
+    if(VRES_DG_SAVEVTK || (SvRestartData && SvRestartData->CheckSave(Part)))
+      VRes->SaveVResData(Part,TimeStep,Nstep);
 
     SaveData();
     Part++;

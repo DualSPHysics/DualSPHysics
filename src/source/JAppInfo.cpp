@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
-<DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+<DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
 EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
 School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -20,6 +20,7 @@ You should have received a copy of the GNU Lesser General Public License along w
 
 #include <cstdio>
 #include "JAppInfo.h"
+#include "JAppBuildInfo.h"
 #include "Functions.h"
 
 #ifdef JAppInfo_UseLog
@@ -34,29 +35,40 @@ using namespace std;
 //==============================================================================
 // Constructor.
 //==============================================================================
-JAppInfo::JAppInfo(std::string name,std::string ver,std::string date){
-  ClassName="JAppInfo";
-  #ifdef JAppInfo_UseLog
-    Log=NULL;
-  #endif
-  Reset();
-  MainName=name; MainVer=ver; Date=date;
-}
-
-//==============================================================================
-// Constructor with subname.
-//==============================================================================
-JAppInfo::JAppInfo(std::string name,std::string ver
-  ,std::string subname,std::string subver,std::string date)
+JAppInfo::JAppInfo(std::string name,std::string ver,std::string date
+  ,std::string tcsrc)
 {
   ClassName="JAppInfo";
   #ifdef JAppInfo_UseLog
     Log=NULL;
   #endif
   Reset();
-  MainName=name; MainVer=ver; Date=date;
+  MainName=name;
+  MainVer=ver;
+  Date=date;
+  TCodSrc=tcsrc;
+  ConfigBuildInfo(TCodSrc);
+}
+
+//==============================================================================
+// Constructor with subname.
+//==============================================================================
+JAppInfo::JAppInfo(std::string name,std::string ver
+  ,std::string subname,std::string subver,std::string date
+  ,std::string tcsrc)
+{
+  ClassName="JAppInfo";
+  #ifdef JAppInfo_UseLog
+    Log=NULL;
+  #endif
+  Reset();
+  MainName=name;
+  MainVer=ver;
   SubName=subname;
   SubVer=subver;
+  Date=date;
+  TCodSrc=tcsrc;
+  ConfigBuildInfo(TCodSrc);
 }
 
 //==============================================================================
@@ -72,8 +84,10 @@ JAppInfo::~JAppInfo(){
 //==============================================================================
 void JAppInfo::Reset(){
   //-Application information.
-  MainName=MainNameExtra=MainVer=Date="";
+  MainName=MainNameExtra=MainVer=Date=TCodSrc="";
   SubName=SubVer="";
+  //-Build information.
+  BuildDate=Platform=Compiler=CudaCompiler=CudaTargets=BuildDefs="";
   //-Execution paths.
   RunCommand=RunPath=ProgramPath="";
   //-Output configuration.
@@ -84,6 +98,21 @@ void JAppInfo::Reset(){
   #ifdef JAppInfo_UseLog
     delete Log; Log=NULL;
   #endif
+}
+
+//==============================================================================
+// Loads build information.
+//==============================================================================
+void JAppInfo::ConfigBuildInfo(std::string tcsrc){
+  JAppBuildInfo binfo;
+  binfo.FillBuildInfo();
+  BuildDate=binfo.GetCommonInfo().date+" "+binfo.GetCommonInfo().time;
+  if(!tcsrc.empty())BuildDate=BuildDate+" ("+tcsrc+")";
+  Platform=binfo.GetPlatformArch();
+  Compiler=binfo.GetCompilerVer(true);
+  CudaTargets=binfo.GetGpuTargets();
+  CudaCompiler=binfo.GetCudaCompilerVer();
+  if(!CudaTargets.empty())CudaCompiler=CudaCompiler+" (GPU targets: "+CudaTargets+")";
 }
 
 //==============================================================================
@@ -113,7 +142,9 @@ void JAppInfo::ConfigRunPaths(std::string runcommand){
 //==============================================================================
 // Configures general output options.
 //==============================================================================
-void JAppInfo::ConfigOutput(bool createdirs,bool csvsepcoma,std::string dirout,std::string dirdataout){
+void JAppInfo::ConfigOutput(bool createdirs,bool csvsepcoma,std::string dirout
+  ,std::string dirdataout)
+{
   CreateDirs=createdirs;
   CsvSepComa=csvsepcoma;
   DirOut=fun::GetDirWithSlash(dirout);

@@ -1,0 +1,175 @@
+
+
+ <DUALSPHYSICS6> Copyright (c) 2026 by
+ Dr Jose M. Dominguez Alonso, Prof. Alejandro Crespo,
+ Dr Georgios Fourtakas, Prof. Benedict Rogers,
+ Dr Renato Vacondio, Dr Corrado Altomare,
+ Dr Angelo Tafuni, Dr Orlando Garcia Feal,
+ Dr Ivan Martinez Estevez, Dr Joseph O'Connor,
+ Dr Aaron English, Dr Francesco Ricci,
+ Dr Bonaventura Tagliafierro, Dr Yi Zhan, Dr Ruofeng Feng,
+ Prof. Moncho Gomez Gesteira, Prof. Peter Stansby
+
+ Institutions:
+ - Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
+ - School of Engineering, University of Manchester, Manchester, UK.
+ - Department of Engineering and Architecture, University of Parma, Parma, Italy.
+ - Maritime Engineering Laboratory, Universitat Politecnica de Catalunya - BarcelonaTech, Barcelona, Spain.
+ - School of Applied Engineering and Technology, New Jersey Institute of Technology, Newark, USA.
+ - EPCC, University of Edinburgh, Edinburgh, UK.
+
+ DualSPHysics(TM) is free software: you can redistribute it and/or
+ modify it under the terms of the GNU Lesser General Public License
+ as published by the Free Software Foundation, either version 2.1 of
+ the License, or (at your option) any later version.
+
+ DualSPHysics is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU Lesser General Public License for more details.
+
+ You should have received a copy of the GNU Lesser General Public License
+ along with DualSPHysics. If not, see <http://www.gnu.org/licenses/>.
+
+ Trademark notice:
+ DualSPHysics(TM) is the trademark used to identify the DualSPHysics project
+ and its official software releases. The GNU Lesser General Public License
+ does not in itself grant trademark rights. Modified versions and third-party
+ distributions must not be presented in a manner that falsely implies
+ official status, affiliation, or endorsement by the DualSPHysics project.
+ Nothing in this trademark notice restricts the rights granted under
+ the GNU Lesser General Public License.
+
+ Free download source files and documentation from DualSPHysics website (http://dual.sphysics.org).
+ Full list of developers and contributors is available at https://dual.sphysics.org/developers
+ Properly cite the use of DualSPHysics (Dominguez et al., 2022) (https://dual.sphysics.org/references).
+
+
+DualSPHysics6 v6.0.33 (08-12-2026)
+===================================
+LoadDsphConfig> .../bin/windows/DsphConfig.xml
+Available features: Project Chrono coupling, MoorDynPlus coupling, FlexStruc, GPU execution, OpenMP execution.
+
+Information about execution parameters:
+
+  DualSPHysics [name_case [dir_out]] [options]
+
+  General options:
+    -h          Shows information about parameters
+    -ver        Shows version information
+    -info       Shows version features in JSON format
+    -opt <file> Loads a file configuration
+
+  Execution options for CPU:
+    -cpu        Execution on CPU (option by default)
+    -ompthreads:<int>  Only for CPU execution, indicates the number of threads
+                by host for parallel execution, this takes the number of cores
+                of the device by default (or using zero value)
+
+  Execution options for Single-GPU:
+    -gpu[:id]   Execution on GPU and optional id of the device
+
+  General execution options:
+    -stable     The result is always the same but the execution is slower
+    -saveposdouble:<0/1>  Saves position using double precision (default=0)
+    -svextraparts:<int>   PART interval for saving extra data (default=0)
+    -svextraparts:<list>  List of PARTs for saving extra data (default=0)
+
+    -cellmode:<mode>  Specifies the cell division mode
+        full      Lowest and the least expensive in memory (by default)
+        half      Fastest and the most expensive in memory
+    -cellfixed:<0/1>  Cell domain is fixed according maximum domain size
+                      (default=0)
+
+  Formulation options:
+    -dbc              Dynamic Boundary Condition DBC (by default)
+    -mdbc_ns[:nopen]  Modified Dynamic Boundary Condition mDBC (no-slip mode)
+    -mdbc_fs[:nopen]  Modified Dynamic Boundary Condition mDBC (free-slip mode)
+    -mdbc_v0[:nopen]  Modified Dynamic Boundary Condition mDBC (tanvel=0 mode)
+    -mdbc22           Original Modified Dynamic Boundary Condition from 2022 (vel=0 mode)
+    -mixbc            Mixed boundary conditions (defined by XML <mixboundary>)
+
+    -symplectic      Symplectic algorithm as time step algorithm
+    -verlet[:steps]  Verlet algorithm as time step algorithm and number of
+                     time steps to switch equations
+
+    -kerwc2          WendlandC2 kernel (by default)
+
+    -viscoart:<float>          Artificial viscosity [0-1]
+    -viscolam:<float>          Laminar viscosity [order of 1E-6]
+    -viscoboundfactor:<float>  Multiplies the viscosity value of boundary
+
+    -turbno            No turbulence model is applied
+    -turbsps           SPS turbulence model (only with Laminar viscosity)
+
+    -ddtno             Density Diffusion Term (DDT) formulation is NOT used
+    -ddtfo             DDT by Fourtakas et al 2019
+    -ddtvalue:<float>  Constant for DDT (0.1 by default)
+
+    -divclean:<float>  Kappa parameter for Divergence Cleaning (0 by default)
+
+    -shiftno       Shifting correction is NOT applied
+    -shiftsk:<mode>:<coef>:<TFS> Set Shifting correction based on Skillen et al. (2013)
+        <mode>     Shifting mode: NOBC:Not applied near boundary, NOFX:Near fixed boundary, 3:FULL (default=FULL)
+        <coef>     Shifting coefficient (default=-2)
+        <TFS>      Threshold to detect free surface. Typically 1.5 for 2D and 2.75 for 3D (default=0)
+    -shiftadv:<coef>:<ALE>:<NCP> Set advanced shifting correction based on Ricci et al. (2025)
+        <coef>     Shifting coefficient (default=-0.01)
+        <ALE>      ALE formulation: Y/N (default=N)
+        <NCP>      Non conservative pressure formulation: Y/N (default=N)
+
+  Simulation options:
+    -name <string>      Specifies path and name of the case 
+    -runname <string>   Specifies name for case execution
+    -dirout <dir>       Specifies the general output directory 
+
+    -partbegin:begin dir 
+     Specifies the beginning of the simulation starting from a given PART
+     (begin) and located in the directory (dir)
+
+    -tmax:<float>   Maximum time of simulation
+    -tout:<float>   Time between output files
+    -toutx:<float>  Time between extra output files on motion and floatings
+
+    -cfl:<float> CFL number coefficient to multiply dt
+    -ftpause:<float> Time to start floating bodies movement. By default 0
+    -rhopout:min:max Excludes fluid particles out of these density limits
+    -domain_fixed:xmin:ymin:zmin:xmax:ymax:zmax    The domain is fixed
+     with the specified values
+
+  Variable resolution options:
+    -vres                     Execution with variable resolution algorithm
+    -vres_fast:<0/1>          Precision of variable resolution interpolation (0=double, 1=single)
+    -vres_order:<uint>        Maximum order vres interpolation (0=0th, 1:1st, 2:2nd)
+    -vres_method:<uint>       Interpolation method (0=Liu-Liu Correction, 1:Moving Least Square)
+    -vres_threshold:<float>   Threshold for vres interpolation
+
+  Output options:
+    -sv:[formats,...] Specifies the output formats.
+        none    No particles files are generated
+        binx    Binary files (by default)
+        info    Information about execution in .ibi4 format (by default)
+        vtk     VTK files
+        csv     CSV files
+    -svnormals:<0/1> Saves normal vector of boundary particles (default=0)
+    -svres:<0/1>     Generates file that summarises the execution process
+    -svtimers:<0/1>  Obtains timing for each individual process
+    -svdomainvtk:<0/1>  Generates VTK file with domain limits
+    -svpips:<mode>:n  Compute PIPS of simulation each n steps (100 by default),
+       mode options: 0=disabled (by default), 1=no save details, 2=save details
+
+    -createdirs:<0/1> Creates full path for output files
+                      (value by default is read from DsphConfig.xml or 1)
+    -csvsep:<0/1>     Separator character in CSV files (0=semicolon, 1=coma)
+                      (value by default is read from DsphConfig.xml or 0)
+
+  Debug options:
+    -nsteps:<uint>  Maximum number of steps allowed (activates nortimes)
+    -svsteps:<0/1>  Saves a PART for each step (activates nortimes)
+    -nortimes:<0/1> Removes execution dependent values from bi4 files
+
+  Examples:
+    DualSPHysics case out_case -sv:binx,csv 
+    DualSPHysics -name case -dirout out_case -sv:binx,csv 
+
+Finished execution (code=0).

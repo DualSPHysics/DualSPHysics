@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -158,6 +158,18 @@ tuint3* JDebugSphGpu::GetPosCell_Cell(unsigned n,const tfloat4* poscell){
 }
 
 //==============================================================================
+/// Find value in array since first position. 
+/// Returns UINT_MAX when it was not found.
+//==============================================================================
+unsigned JDebugSphGpu::FindValue(unsigned value,unsigned n,const unsigned* v
+  ,unsigned first)
+{
+  unsigned c=first;
+  for(;c<n && v[c]!=value;c++);
+  return(c<n? c: UINT_MAX);
+}
+
+//==============================================================================
 /// Checks list of variables and returns the unknown variable.
 //==============================================================================
 std::string JDebugSphGpu::PrepareVars(const std::string& vlist){
@@ -169,7 +181,9 @@ std::string JDebugSphGpu::PrepareVars(const std::string& vlist){
 //==============================================================================
 std::string JDebugSphGpu::CheckVars(std::string vlist){
   string allvars= ",all,idp,gid,seq,cell,code,vel,rho,ace,ar,viscdt,poscell";
-  allvars=allvars+",boundnor,motionvel,motionace,spstaurho2,sps2strain,";
+  allvars=allvars+",boundnor,motionvel,motionace";
+  allvars=allvars+",boundmodx,tangenvel,";
+  allvars=allvars+",spstaurho2,sps2strain,";
   vlist=fun::StrLower(vlist);
   while(!vlist.empty()){
     string var=fun::StrSplit(",",vlist);
@@ -285,6 +299,18 @@ void JDebugSphGpu::LoadParticlesData(const JSphGpuSingle* gp,unsigned pini
     const float3* ptrg=AG_CPTR(gp->MotionAce_g);
     if(ptrg)arrays->AddArray("MotionAce",n,fcuda::ToHostFloat3(pini,n,ptrg),true);
     else if(!all)Run_ExceptioonFileSta("The variable MotionAceg is NULL.",file);
+  }
+  //-Loads boundmodx.
+  if(all || FindVar("boundmodx",vars)){
+    const byte* ptrg=AG_CPTR(gp->BoundModx_g);
+    if(ptrg)arrays->AddArray("BoundModx",n,fcuda::ToHostByte(pini,n,ptrg),true);
+    else if(!all)Run_ExceptioonFileSta("The variable BoundModx_g is NULL.",file);
+  }
+  //-Loads tangenvel.
+  if(all || FindVar("tangenvel",vars)){
+    const float3* ptrg=AG_CPTR(gp->TangenVel_g);
+    if(ptrg)arrays->AddArray("TangenVel",n,fcuda::ToHostFloat3(pini,n,ptrg),true);
+    else if(!all)Run_ExceptioonFileSta("The variable TangenVel_g is NULL.",file);
   }
   //-Loads ace.
   if(all || FindVar("ace",vars)){

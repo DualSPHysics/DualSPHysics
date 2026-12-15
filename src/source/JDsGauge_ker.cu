@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -115,7 +115,7 @@ void Interaction_GaugeVel(const StCteSph& CSP,const StDivDataGpu& dvd
   //:JDgKerPrint info;
   //:byte* ik=NULL; //info.GetInfoPointer(sgridf,bsfluid);
   switch(CSP.tkernel){
-    case KERNEL_Cubic:   //Kernel Cubic is not available.
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:{ const float aker=CSP.kwend.awen;
       KerInteractionGaugeVel<KERNEL_Wendland> <<<sgrid,bsize>>> (aker,Double3(ptpos)
         ,dvd.scelldiv,dvd.nc,dvd.cellzero,beginendcellfluid
@@ -232,7 +232,7 @@ void Interaction_GaugeSwl(const StCteSph& CSP,const StDivDataGpu& dvd
   dim3 sgrid=GetSimpleGridSize(bsize,bsize);
   const unsigned smem=sizeof(float)*(bsize+1);
   switch(CSP.tkernel){
-    case KERNEL_Cubic:   //Kernel Cubic is not available.
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:{ const float aker=CSP.kwend.awen;
       KerInteractionGaugeSwl<KERNEL_Wendland> <<<sgrid,bsize,smem>>> (aker
         ,point0.x,point0.y,point0.z,pointdir.x,pointdir.y,pointdir.z
@@ -426,7 +426,7 @@ void ComputeGaugeMesh(const StCteSph& CSP,const StDivDataGpu& dvd
 {
   const bool tvel=(ptvel!=NULL || ptvdir!=NULL);
   switch(CSP.tkernel){
-    case KERNEL_Cubic:   //Kernel Cubic is not available.
+    case KERNEL_WendlandC6:
     case KERNEL_Wendland:{ const float aker=CSP.kwend.awen;
       if(tvel)ComputeGaugeMeshT<KERNEL_Wendland,true >(aker,CSP,dvd,mp,kclimit,kcdummy,posxy,posz,code,velrhop,ptvel,ptvdir,ptrhop,ptmass);
       else    ComputeGaugeMeshT<KERNEL_Wendland,false>(aker,CSP,dvd,mp,kclimit,kcdummy,posxy,posz,code,velrhop,ptvel,ptvdir,ptrhop,ptmass);
@@ -568,7 +568,7 @@ void Interaction_GaugeForce(const StCteSph& CSP,const StDivDataGpu& dvd
     const unsigned bsize=128;
     dim3 sgrid=GetSimpleGridSize(n,bsize);
     switch(CSP.tkernel){
-      case KERNEL_Cubic:   //Kernel Cubic is not available.
+      case KERNEL_WendlandC6:
       case KERNEL_Wendland:{ const float bhker=CSP.kwend.bwenh;
         KerInteractionGaugeForce<KERNEL_Wendland> <<<sgrid,bsize>>>(bhker,n,idbegin,codesel
           ,dvd.scelldiv,dvd.nc,dvd.cellzero,beginendcellfluid

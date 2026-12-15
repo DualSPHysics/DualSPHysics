@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -66,7 +66,7 @@ void JSphGpuSingle::InOutCheckProximity(unsigned newnp){
   if(Np && newnp){
     //-Obtain particle data from GPU memory.
     unsigned nfilter=0;
-    if(Np!=ParticlesDataDown(Np,0,true,false,NULL,nfilter))
+    if(Np!=ParticlesDataDown(Np,0,true,false,NULL,NULL,nfilter))
       Run_Exceptioon("The number of particles is invalid.");
     //-Check proximity on CPU.
     InOut->InitCheckProximity(Np,newnp,Scell,AuxPos_c->cptr(),Idp_c->cptr()
@@ -127,9 +127,7 @@ void JSphGpuSingle::InOutInit(double timestepini){
   if(SpsTauRho2_g)SpsTauRho2_g->CuMemsetOffset(Np,0,newnp);
   if(BoundNor_g)BoundNor_g->CuMemsetOffset(Np,0,newnp);
   if(FSType_g)FSType_g->CuMemsetOffset(Np,3,newnp); //<vs_advshift>
-  #ifdef AVAILABLE_DIVCLEAN
-  if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp);
-  #endif
+  if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp); //<vs_divclean>
   if(DBG_INOUT_PARTINIT)DgSaveVtkParticlesGpu("CfgInOut_InletIni.vtk",0,Np,Np+newnp
     ,Posxy_g->cptr(),Posz_g->cptr(),Code_g->cptr(),Idp_g->cptr(),Velrho_g->cptr());
 
@@ -250,9 +248,7 @@ void JSphGpuSingle::InOutComputeStep(double stepdt){
   if(SpsTauRho2_g)SpsTauRho2_g->CuMemsetOffset(Np,0,newnp);
   if(BoundNor_g)BoundNor_g->CuMemsetOffset(Np,0,newnp);
   if(FSType_g)FSType_g->CuMemsetOffset(Np,3,newnp); //<vs_advshift>
-  #ifdef AVAILABLE_DIVCLEAN
-  if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp);
-  #endif
+  if(PsiClean_g)PsiClean_g->CuMemsetOffset(Np,0,newnp); //<vs_divclean>
 
   //-Updates number of particles.
   if(newnp){

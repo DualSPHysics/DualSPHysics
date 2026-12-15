@@ -1,6 +1,6 @@
 ﻿//HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -34,6 +34,16 @@ inline const char* GetViscoName(TpVisco tvisco){
   switch(tvisco){
     case VISCO_Laminar:    return("Laminar");
     case VISCO_LaminarSPS: return("Laminar+SPS");
+    case VISCO_Artificial: return("Artificial");
+  }
+  return("???");
+}
+
+///Returns only the name of the viscosity formulation.
+inline const char* GetViscosityName(TpVisco tvisco){
+  switch(tvisco){
+    case VISCO_LaminarSPS:  
+    case VISCO_Laminar:    return("Laminar");
     case VISCO_Artificial: return("Artificial");
   }
   return("???");

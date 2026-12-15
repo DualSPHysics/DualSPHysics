@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -33,31 +33,31 @@
 typedef struct{
   unsigned np,npb,npbok,npf; // npf=np-npb
   StDivDataCpu divdata;
+  //-Input data arrays.
   const unsigned* dcell;
   const tdouble3* pos;
   const tfloat4*  velrho;
   const unsigned* idp;
   const typecode* code;
   const float*    press;
-  const byte*     boundmode;    //<vs_m2dbc>
+  const byte*     boundmodx;    //<vs_m2dbc>
   const tfloat3*  tangenvel;    //<vs_m2dbc>
   const tfloat3*  motionvel;    //<vs_m2dbc>
-  const tfloat3*  boundnormal;  //<vs_m2dbcNP> 
-  tfloat4*   nopenshift;        //<vs_m2dbcNP> 
+  const tfloat3*  boundnor;     //<vs_m2dbcNP> 
   const tfloat3*  dengradcorr;
-  float*        ar;
-  tfloat3*      ace;
-  float*        delta;
-  TpShifting    shiftmode;
-  tfloat4*      shiftposfs;
-  tsymatrix3f*  spstaurho2;
-  tsymatrix3f*  sps2strain;
-  unsigned*     fstype;        //<vs_advshift>
-  tfloat4*      shiftvel;      //<vs_advshift>
-  const float*  psiclean;        //<vs_divclean> 
-  float*        psicleanrhs;     //<vs_divclean>
-  float         divcleankp;      //<vs_divclean>
-  bool          divclean;        //<vs_divclean> 
+  //-Output data arrays.
+  float*          ar;
+  tfloat3*        ace;
+  float*          delta;
+  tfloat4*        nopenshift;   //<vs_m2dbcNP> 
+  TpShifting      shiftmode;
+  tfloat4*        shiftposfs;
+  tsymatrix3f*    spstaurho2;
+  tsymatrix3f*    sps2strain;
+  unsigned*       fstype;       //<vs_advshift>
+  tfloat4*        shiftvel;     //<vs_advshift>
+  const float*    psiclean;     //<vs_divclean> 
+  float*          psicleanrhs;  //<vs_divclean>
 }stinterparmsc;
 
 ///Collects parameters for particle interaction on CPU.
@@ -65,33 +65,32 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
   ,StDivDataCpu divdata,const unsigned* dcell
   ,const tdouble3* pos,const tfloat4* velrho,const unsigned* idp
   ,const typecode* code,const float* press
-  ,const byte*    boundmode    //<vs_m2dbc>
+  ,const byte*    boundmodx    //<vs_m2dbc>
   ,const tfloat3* tangenvel    //<vs_m2dbc>
   ,const tfloat3* motionvel    //<vs_m2dbc>
-  ,const tfloat3* boundnormal  //<vs_m2dbcNP> 
-  ,tfloat4* nopenshift         //<vs_m2dbcNP> 
+  ,const tfloat3* boundnor     //<vs_m2dbcNP> 
   ,const tfloat3* dengradcorr
   ,float* ar,tfloat3* ace,float* delta
+  ,tfloat4* nopenshift         //<vs_m2dbcNP> 
   ,TpShifting shiftmode,tfloat4* shiftposfs
   ,tsymatrix3f* spstaurho2,tsymatrix3f* sps2strain
-  ,unsigned* fstype,tfloat4* shiftvel  //<vs_advshift>
-  ,const float* psiclean,float* psicleanrhs   //<vs_divclean>
-  ,float divcleankp,bool divclean             //<vs_divclean>
+  ,unsigned* fstype,tfloat4* shiftvel        //<vs_advshift>
+  ,const float* psiclean,float* psicleanrhs  //<vs_divclean>
 )
 {
   stinterparmsc d={np,npb,npbok,(np-npb)
     ,divdata,dcell
     ,pos,velrho,idp
     ,code,press
-    ,boundmode,tangenvel,motionvel //<vs_m2dbc>
-    ,boundnormal,nopenshift       //<vs_m2dbcNP> 
+    ,boundmodx,tangenvel     //<vs_m2dbc>
+    ,motionvel,boundnor      //<vs_m2dbcNP> 
     ,dengradcorr
     ,ar,ace,delta
+    ,nopenshift              //<vs_m2dbcNP> 
     ,shiftmode,shiftposfs
     ,spstaurho2,sps2strain
-    ,fstype,shiftvel    //<vs_advshift>
+    ,fstype,shiftvel        //<vs_advshift>
     ,psiclean,psicleanrhs   //<vs_divclean>
-    ,divcleankp,divclean    //<vs_divclean>
   };
   return(d);
 }
@@ -100,7 +99,6 @@ inline stinterparmsc StInterparmsc(unsigned np,unsigned npb,unsigned npbok
 ///Structure to collect interaction results.
 typedef struct{
   float viscdt;
-  float cspsiclean;
 }StInterResultc;
 
 
@@ -120,6 +118,7 @@ private:
   JCellDivCpu* CellDiv;
 
 protected:
+  JSphCpu* GetJSphCpu(){ return(this);}; ///<Returns a pointer to this class. | Devuelve un puntero a esta clase. //<vs_chronofea>
   int OmpThreads;       ///<Max number of OpenMP threads in execution on CPU host (minimum 1). | Numero maximo de hilos OpenMP en ejecucion por host en CPU (minimo 1).
 
   StDivDataCpu DivData; ///<Current data of cell division for neighborhood search on CPU.
@@ -151,14 +150,13 @@ protected:
   acuint*     Dcell_c;   ///<Cells inside DomCells coded with DomCellCode.
   acdouble3*  Pos_c;
   acfloat4*   Velrho_c;
-
-  acuint*     PeriParent_c; ///<Particle index to access to the parent of periodic particles (Opt).
+  acuint*     PeriIdx_c; ///<Particle index to access to the parent of periodic particles (Opt).
 
   //-Variables for mDBC (Opt).
   acfloat3*   BoundNor_c;   ///<Normal (x,y,z) pointing from boundary particles to ghost nodes (Opt).
   acfloat3*   MotionVel_c;  ///<Velocity of a moving boundary particle (Opt).                  //<vs_m2dbc>
   acfloat3*   MotionAce_c;  ///<Acceleration of a moving boundary (Opt).                       //<vs_m2dbc>
-  acbyte*     BoundMode_c;  ///<Boundary particle on off switch to multiply massp2 (Opt,Null). //<vs_m2dbc>
+  acbyte*     BoundModx_c;  ///<BC configuration for boundary particles (Opt,Null).            //<vs_m2dbc>
   acfloat3*   TangenVel_c;  ///<Velocity tangent to boundary (Opt,Null).                       //<vs_m2dbc>
     
   //-Variables for compute step VERLET (Opt).
@@ -173,9 +171,8 @@ protected:
   acfloat*    Ar_c;         ///<Sum of density variation (Null). 
   acfloat*    Press_c;      ///<Pressure computed starting from density for interaction (Null). Press[]=fsph::ComputePress(Rho,CSP)
   acfloat*    Delta_c;      ///<Sum of Delta-SPH value when DELTA_DynamicExt (Null).
+  acfloat4*   NoPenShift_c; ///<mDBC velocity correction to prevent penetrating boundary (Null). //<vs_m2dbcNP>
   acfloat4*   ShiftPosfs_c; ///<Particle displacement and free surface detection for Shifting (Null).
-  acfloat4*   NoPenShift_c; ///<Particle Velocity correction to prevent particle penetrating boundary (Null). // SHABA
-
 
   //<vs_advshift_ini>
   //-Variable for advanced shifting formulation. 
@@ -190,7 +187,6 @@ protected:
   acfloat*  PsiClean_c;       ///<Scalar value for divergence cleaning model.
   acfloat*  PsiCleanPre_c;    ///<Sympletic: in order to keep predictor values.
   acfloat*  PsiCleanRhs_c;    ///<Sum of Phi value for divergence cleaning.
-  acfloat*  CsPsiClean_c;     ///<Local Speed of sound.
   float     CsPsiCleanMax;    ///<Max value of the local speed of sound for stability condition.
   //<vs_divclean_end>
 
@@ -235,7 +231,7 @@ protected:
 
   unsigned GetParticlesData(unsigned n,unsigned pini,bool onlynormal
     ,unsigned* idp,tdouble3* pos,tfloat3* vel,float* rho,typecode* code
-    ,const byte* filter,unsigned& npfilterdel);
+    ,tfloat3* bnor,const byte* filter,unsigned& npfilterdel);
   void ConfigOmp(const JSphCfgRun* cfg);
 
   void ConfigRunMode();
@@ -253,36 +249,37 @@ protected:
     ,const tdouble3* pos,const tfloat4* velrho,const typecode* code,const unsigned* id
     ,float& viscdt,float* ar)const;
 
-  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-    ,bool shift,TpMdbc2Mode mdbc2
-    ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
+  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
+    ,bool shiftadv,bool aleform,bool ncpress  //<vs_advshift>
+    ,bool divclean> //<vs_divclean>
     void InteractionForcesFluid
-    (unsigned n,unsigned pinit,bool boundp2,float visco
-    ,StDivDataCpu divdata,const unsigned* dcell
+    (unsigned n,unsigned pinit,bool boundp2,TpMdbc2Mode tmdbc2x,bool bcnopen
+    ,float visco,StDivDataCpu divdata,const unsigned* dcell
     ,const tsymatrix3f* tau,tsymatrix3f* gradvel
     ,const tdouble3* pos,const tfloat4* velrho,const typecode* code
     ,const unsigned* idp,const float* press,const tfloat3* dengradcorr
-    ,const byte* boundmode,const tfloat3* tangenvel,const tfloat3* motionvel //<vs_m2dbc>
-    ,const tfloat3* boundnormal //<vs_m2dbcNP> SHABA
+    ,const byte* boundmode,const tfloat3* tangenvel    //<vs_m2dbc>
+    ,const tfloat3* motionvel,const tfloat3* boundnor  //<vs_m2dbcNP>
     ,float& viscdt,float* ar,tfloat3* ace,float* delta
+    ,tfloat4* nopenshift                               //<vs_m2dbcNP>
     ,TpShifting shiftmode,tfloat4* shiftposfs
-    ,tfloat4* nopenshift
-    ,unsigned* fstype,tfloat4* shiftvel,tmatrix3d* lcorr                      //<vs_advshift>
-    ,float* fstresh,tfloat3* presssym,tfloat3* pressasym,float* pou           //<vs_advshift>
-    ,const float* psiclean,float* psicleanrhs,float& cspsiclean)const; //<vs_divclean>
+    ,unsigned* fstype,tfloat4* shiftvel,tmatrix3d* lcorr               //<vs_advshift>
+    ,float* fstresh,tfloat3* presssym,tfloat3* pressasym,float* pou    //<vs_advshift>
+    ,const float* psiclean,float* psicleanrhs)const;   //<vs_divclean>
 
   void InteractionForcesDEM(unsigned nfloat,StDivDataCpu divdata,const unsigned* dcell
     ,const unsigned* ftridp,const StDemData* demobjs
     ,const tdouble3* pos,const tfloat4* velrho,const typecode* code
     ,const unsigned* idp,float& viscdt,tfloat3* ace)const;
 
-  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2
-    ,bool shiftadv,bool aleform,bool ncpress,bool divclean>  //<vs_advshift>
+  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
+    ,bool shiftadv,bool aleform,bool ncpress  //<vs_advshift>
+    ,bool divclean> //<vs_divclean>
     void Interaction_ForcesCpuT(const stinterparmsc& t,StInterResultc& res)const;
-  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2
-,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
-  void Interaction_Forces_ct7(const stinterparmsc& t,StInterResultc& res)const;
-  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2>
+  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
+    ,bool shiftadv,bool aleform,bool ncpress> //<vs_advshift>> 
+    void Interaction_Forces_ct7(const stinterparmsc& t,StInterResultc& res)const;
+  template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift>
     void Interaction_Forces_ct6(const stinterparmsc& t,StInterResultc& res)const;
   template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity> 
     void Interaction_Forces_ct5(const stinterparmsc& t,StInterResultc& res)const;
@@ -294,19 +291,23 @@ protected:
     void Interaction_Forces_ct2(const stinterparmsc& t,StInterResultc& res)const;
   void Interaction_Forces_ct(const stinterparmsc& t,StInterResultc& res)const;
 
-
   //------------------------------------------
   //-mDBC implementation in JSphCpu_mdbc.cpp
   //------------------------------------------
   template<TpKernel tker,bool sim2d> void InteractionMdbcCorrectionT2(unsigned n
     ,StDivDataCpu divdata,const tdouble3* pos,const typecode* code
-    ,const unsigned* idp,const tfloat3* boundnor,tfloat4* velrho);
+    ,const unsigned* idp,const byte* boundmodx,const tfloat3* boundnor
+    ,tfloat4* velrho);
   template<TpKernel tker> void Interaction_MdbcCorrectionT(const StDivDataCpu& divdata
     ,const tdouble3* pos,const typecode* code,const unsigned* idp
-    ,const tfloat3* boundnor,tfloat4* velrho);
+    ,const byte* boundmodx,const tfloat3* boundnor,tfloat4* velrho);
   void Interaction_MdbcCorrection(const StDivDataCpu& divdata
     ,const tdouble3* pos,const typecode* code,const unsigned* idp
-    ,const tfloat3* boundnor,tfloat4* velrho);
+    ,const byte* boundmodx,const tfloat3* boundnor,tfloat4* velrho);
+  void SetBoundModeMix(const byte* mixbmodedata,unsigned nb
+    ,const typecode* code,const tfloat3* boundnor,byte* boundmodx);
+  void SetBoundModeOne(TpBSlipType slipmode,bool bcnopen,unsigned nb
+    ,const typecode* code,const tfloat3* boundnor,byte* boundmodx);
   //------------------------------------------
 
   //<vs_m2dbc_ini>
@@ -321,15 +322,15 @@ protected:
   template<TpKernel tker,bool sim2d> void InteractionMdbc2CorrectionT2
     (unsigned n,const StDivDataCpu &divdata,const tdouble3* pos,const typecode* code
     ,const unsigned* idp,const tfloat3* boundnor,const tfloat3* motionvel
-    ,const tfloat3* motionace,tfloat4* velrho,byte* boundmode,tfloat3* tangenvel);
+    ,const tfloat3* motionace,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel);
   template<TpKernel tker> void Interaction_Mdbc2CorrectionT
     (const StDivDataCpu &divdata,const tdouble3* pos,const typecode* code
     ,const unsigned* idp,const tfloat3* boundnor,const tfloat3* motionvel
-    ,const tfloat3* motionace,tfloat4* velrho,byte* boundmode,tfloat3* tangenvel);
+    ,const tfloat3* motionace,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel);
   void Interaction_Mdbc2Correction(const StDivDataCpu& divdata
     ,const tdouble3* pos,const typecode* code,const unsigned* idp
     ,const tfloat3* boundnor,const tfloat3* motionvel,const tfloat3* motionace
-    ,tfloat4* velrho,byte* boundmode,tfloat3* tangenvel);
+    ,tfloat4* velrho,byte* boundmodx,tfloat3* tangenvel);
   void CopyMotionVelAce(unsigned nmoving,double dt,const unsigned* ridpmot
     ,const tfloat4* velrho,tfloat3* motionvel,tfloat3* motionace)const;
   //------------------------------------------
@@ -379,20 +380,21 @@ protected:
   //------------------------------------------
   //<vs_advshift_end>
 
-
   void ComputeSpsTau(unsigned n,unsigned pini,const tfloat4* velrho
     ,const tsymatrix3f* sps2strain,tsymatrix3f* tau_rho2)const;
 
   void ComputeVerletVarsFluid(bool shift,const tfloat3* indirvel
-    ,const tfloat4* velrho1,const tfloat4* velrho2,const byte* boundmode
-    ,double dt,double dt2,const float* ar,const tfloat3* ace,const tfloat4* shiftposfs
-    ,tdouble3* pos,unsigned* cell,typecode* code,tfloat4* velrhonew,const tfloat4* nopenshift)const;
-  void ComputeVelrhoBound(const tfloat4* velrhoold,const byte* boundmode
+    ,const tfloat4* velrho1,const tfloat4* velrho2,const byte* boundmodx
+    ,double dt,double dt2,const float* ar,const tfloat3* ace
+    ,const tfloat4* shiftposfs,const tfloat4* nopenshift
+    ,tdouble3* pos,unsigned* cell,typecode* code,tfloat4* velrhonew)const;
+  void ComputeVelrhoBound(const tfloat4* velrhoold,const byte* boundmodx
     ,const float* ar,double armul,tfloat4* velrhonew)const;
   void ComputeVerlet(double dt);
 
   void ComputeSymplecticPre(double dt);
   void ComputeSymplecticCorr(double dt);
+  void PsiComputeSymplectic(bool predictor,double dt); //<vs_divclean>
 
   double DtVariable(bool final);
 
@@ -417,6 +419,9 @@ protected:
     ,const unsigned* ridpmot,tdouble3* pos,unsigned* dcell,tfloat4* velrho,typecode* code)const;
 
   //<vs_flexstruc_ini>
+  //------------------------------------------
+  //-FlexStruc implementation in JSphCpu_flexstruc.cpp
+  //------------------------------------------
   void SetFlexStrucClampCodes(unsigned np,const tdouble3* pos,const StFlexStrucData* flexstrucdata,typecode* code)const;
   unsigned CountFlexStrucParts(unsigned npb,const typecode* code)const;
   void CalcFlexStrucRidp(unsigned npb,const typecode* code,unsigned* flexstrucridp)const;
@@ -439,14 +444,16 @@ protected:
   void CalcFlexStrucNormals()const;
   void UpdateFlexStrucGeometry()const;
   inline tmatrix3f CalcFlexStrucPK1Stress(const tmatrix3f& defgrad,const tmatrix6f& cmat)const;
-  template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void InteractionForcesFlexStruc(unsigned np,float visco
+  template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2> 
+    void InteractionForcesFlexStruc(unsigned np,float visco
       ,StDivDataCpu divdata,const unsigned* dcell
       ,const tdouble3* pos,const tfloat4* velrhop,const float* press,const typecode* code
       ,const byte* boundmode,const tfloat3* tangenvel
       ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
       ,const tdouble3* pos0,const unsigned* numpairs,const unsigned* const* pairidx,const tmatrix3f* kercorr,const tmatrix3f* defgrad
       ,float& flexstrucdt,tfloat3* ace)const;
-  template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void Interaction_ForcesFlexStrucT(float& flexstrucdtmax)const;
+  template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode tmdbc2> 
+    void Interaction_ForcesFlexStrucT(float& flexstrucdtmax)const;
   template<TpKernel tker,TpVisco tvisco> void Interaction_ForcesFlexStruc_ct1(float& flexstrucdtmax)const;
   template<TpKernel tker> void Interaction_ForcesFlexStruc_ct0(float& flexstrucdtmax)const;
   void Interaction_ForcesFlexStruc(float& flexstrucdtmax)const;
@@ -455,7 +462,19 @@ protected:
   void ComputeSemiImplicitEulerFlexStruc(double dt,tdouble3* pos,unsigned* dcell,typecode* code)const;
   void ComputeSymplecticPreFlexStruc(double dtm,tdouble3* pos,unsigned* dcell,typecode* code)const;
   void ComputeSymplecticCorrFlexStruc(double dtm,double dt,tdouble3* pos,unsigned* dcell,typecode* code)const;
+  //------------------------------------------
   //<vs_flexstruc_end>
+
+  //<vs_staggerfsi_ini>
+  #ifndef DISABLE_STAGGERFSI
+  void ComputeVerlet_Fluid(double dt);
+  void ComputeVerlet_Structure(double dt);
+  void ComputeSymplecticPre_Fluid(double dt);
+  void ComputeSymplecticCorr_Fluid(double dt);
+  void ComputeSymplecticPre_Structure(double dt);
+  void ComputeSymplecticCorr_Structure(double dt);
+  #endif //DISABLE_STAGGERFSI
+  //<vs_staggerfsi_end>
 
 public:
   JSphCpu(bool withmpi);
@@ -496,8 +515,6 @@ protected:
 
   float Interaction_InOutZsurf(unsigned nptz,const tfloat3* ptzpos,float maxdist,float zbottom
     ,const StDivDataCpu& divdata,const tdouble3* pos,const typecode* code);
-
-  
 
 };
 

@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -29,6 +29,7 @@
 //:# - Comprueba opcion active en elementos de primer y segundo nivel. (18-03-2020)  
 //:# - Cambio de nombre de J.Damping a J.DsDamping. (28-06-2020)
 //:# - Mejora de codigo para la implementacion de nuevas opcioens de damping. (14-10-2021)
+//:# - Genera VTK con aplicacion de damping sobre fluido inicial. (21-03-2026)
 //:#############################################################################
 
 /// \file JDsDamping.h \brief Declares the class \ref JDsDamping.
@@ -102,13 +103,14 @@ public:
   virtual void SaveVtkConfig(double dp,JSpVtkShape* ss)const=0;
   virtual void GetConfig(std::vector<std::string>& lines)const=0;
 
-  virtual void ComputeDampingCpu(double dt,unsigned n,unsigned pini
-    ,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const=0;
+  virtual void ComputeDampingCpu(double timestep,double dt,unsigned n
+    ,unsigned pini,float rmax,const tdouble3* pos,const typecode* code
+    ,tfloat4* velrhop)const=0;
 
 #ifdef _WITHGPU
-  virtual void ComputeDampingGpu(double dt,unsigned n,unsigned pini
-    ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const=0;
+  virtual void ComputeDampingGpu(double timestep,double dt,unsigned n
+    ,unsigned pini,float rmax,const double2* posxy,const double* posz
+    ,const typecode* code,float4* velrhop,cudaStream_t stm)const=0;
 #endif
 };
 
@@ -149,13 +151,13 @@ public:
   void SaveVtkConfig(double dp,JSpVtkShape* ss)const;
   void GetConfig(std::vector<std::string>& lines)const;
 
-  void ComputeDampingCpu(double dt,unsigned n,unsigned pini
-    ,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const;
+  void ComputeDampingCpu(double timestep,double dt,unsigned n,unsigned pini
+    ,float rmax,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const;
 
 #ifdef _WITHGPU
-  void ComputeDampingGpu(double dt,unsigned n,unsigned pini
-    ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const;
+  void ComputeDampingGpu(double timestep,double dt,unsigned n,unsigned pini
+    ,float rmax,const double2* posxy,const double* posz,const typecode* code
+    ,float4* velrhop,cudaStream_t stm=NULL)const;
 #endif
 };  
 
@@ -211,13 +213,13 @@ public:
   void SaveVtkConfig(double dp,JSpVtkShape* ss)const;
   void GetConfig(std::vector<std::string>& lines)const;
 
-  void ComputeDampingCpu(double dt,unsigned n,unsigned pini
-    ,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const;
+  void ComputeDampingCpu(double timestep,double dt,unsigned n,unsigned pini
+    ,float rmax,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const;
 
 #ifdef _WITHGPU
-  void ComputeDampingGpu(double dt,unsigned n,unsigned pini
-    ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const;
+  void ComputeDampingGpu(double timestep,double dt,unsigned n,unsigned pini
+    ,float rmax,const double2* posxy,const double* posz,const typecode* code
+    ,float4* velrhop,cudaStream_t stm=NULL)const;
 #endif
 };  
 
@@ -245,13 +247,13 @@ public:
   void SaveVtkConfig(double dp,JSpVtkShape* ss)const;
   void GetConfig(std::vector<std::string>& lines)const;
 
-  void ComputeDampingCpu(double dt,unsigned n,unsigned pini
-    ,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const;
+  void ComputeDampingCpu(double timestep,double dt,unsigned n,unsigned pini
+    ,float rmax,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const;
 
 #ifdef _WITHGPU
-  void ComputeDampingGpu(double dt,unsigned n,unsigned pini
-    ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const;
+  void ComputeDampingGpu(double timestep,double dt,unsigned n,unsigned pini
+    ,float rmax,const double2* posxy,const double* posz,const typecode* code
+    ,float4* velrhop,cudaStream_t stm=NULL)const;
 #endif
 };  
 
@@ -265,11 +267,22 @@ class JDsDamping : protected JObject
 {
 private:
   JLog2* Log;
+  bool SvCfgPart;       ///<Saves VTK with damping application to fluid particles.
   const double Dp;      ///<Initial distance between particles [m].
   std::vector<JDsDampingOp*> List;
 
   void ReadXml(const JXml* sxml,TiXmlElement* ele);
   void SaveVtkConfig(double dp)const;
+
+  void SaveVtkDamping(int fnum,unsigned n,const tdouble3* posd
+    ,const tfloat3* posf,const typecode* code,const tfloat4* vr)const;
+  void SaveVtkDampingCpu(int fnum,unsigned n,unsigned pini
+    ,const tdouble3* pos,const typecode* code)const;
+#ifdef _WITHGPU
+  void SaveVtkDampingGpu(int fnum,unsigned n,unsigned pini
+    ,const double2* posxy,const double* posz,const typecode* code
+    ,cudaStream_t stm=NULL)const;
+#endif
 
 public:
   JDsDamping(double dp);
@@ -282,13 +295,14 @@ public:
   void VisuConfig(std::string txhead,std::string txfoot);
 
   void ComputeDampingCpu(double timestep,double dt,unsigned n,unsigned pini
-    ,const tdouble3* pos,const typecode* code,tfloat4* velrhop)const;
+    ,const tdouble3* pos,const typecode* code,tfloat4* velrhop,int fnum=-1)const;
 
 #ifdef _WITHGPU
   void ComputeDampingGpu(double timestep,double dt,unsigned n,unsigned pini
     ,const double2* posxy,const double* posz,const typecode* code
-    ,float4* velrhop)const;
+    ,float4* velrhop,cudaStream_t stm=NULL,int fnum=-1)const;
 #endif
+
 };
 
 

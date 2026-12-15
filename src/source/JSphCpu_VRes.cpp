@@ -248,7 +248,7 @@ template<TpKernel tker,bool sim2d,TpVresOrder vrorder,TpVresMethod vrmethod>
 
         cond=(1.0/treshold)*scaleh;
       }else if (vrorder==VrOrder_1st){
-        if(vrmethod==VrMethod_Liu) scaleh = kernelh2;
+        if(vrmethod==VrMethod_Liu) scaleh = kernelh2*kernelh2;
         else scaleh=1.0;
 
         int P[m_dim]{0};
@@ -327,8 +327,8 @@ void Interaction_BufferExtrap(unsigned bufferpartcount,const int *bufferpart
       Interaction_BufferExtrap_ct0<KERNEL_Wendland> (bufferpartcount,bufferpart,t,posb,velrhopb,codeb,order,vrmethod,mrthreshold);  break;
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-    	throw "KERNEL_Cubic is not available when variable resolution is active.";
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
     break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
@@ -587,8 +587,8 @@ void Interaction_BufferExtrapFlux(const stinterparmscb &t,StrDataVresCpu &vres
       Interaction_BufferExtrapFlux_ct0<KERNEL_Wendland>(t,vres,dp,dt,vrorder,vrmethod,mrthreshold);
     break;
 #ifndef DISABLE_KERNELS_EXTRA
-    case KERNEL_Cubic:
-    	throw "KERNEL_Cubic is not available when variable resolution is active.";
+    case KERNEL_WendlandC6:
+    	throw "KERNEL_WendlandC6 is not available when variable resolution is active.";
     break;
 #endif
     default: throw "Kernel unknown at Interaction_InOutExtrap().";
@@ -630,27 +630,33 @@ void BufferShiftingCpu(unsigned n,unsigned pinit,const tdouble3 *pos
 
       if((fabs(dis.x)>boxsize.x/2.0 )){
         tfloat3 normal=TFloat3(static_cast<float>(mat.a11), static_cast<float>(mat.a21), static_cast<float>(mat.a31));
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
                 // shiftpos[p1].x=0.0f;
 
       } 
       if((fabs(dis.y)>boxsize.y/2.0)){
         tfloat3 normal=TFloat3(static_cast<float>(mat.a12), static_cast<float>(mat.a22), static_cast<float>(mat.a32));
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
                 // shiftpos[p1].y=0.0f;
 
       }
       if((fabs(dis.z)>boxsize.z/2.0)){
         tfloat3 normal=TFloat3(static_cast<float>((mat.a13)), static_cast<float>(mat.a23), static_cast<float>(mat.a33));
-        shiftpos[p1].x=shiftp1.x-normal.x*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].y=shiftp1.y-normal.y*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
-        shiftpos[p1].z=shiftp1.z-normal.z*(shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z);
+        const float dot=shiftp1.x*normal.x+shiftp1.y*normal.y+shiftp1.z*normal.z;
+        shiftp1.x-=normal.x*dot;
+        shiftp1.y-=normal.y*dot;
+        shiftp1.z-=normal.z*dot;
                         // shiftpos[p1].z=0.0f;
       }
+      shiftpos[p1].x=shiftp1.x;
+      shiftpos[p1].y=shiftp1.y;
+      shiftpos[p1].z=shiftp1.z;
     }
   }
 }
@@ -897,14 +903,12 @@ void CallComputeFSNormals(const unsigned np,const unsigned npb
       if(csp.simulate2d){ const bool sim2d=true;
         switch(csp.tkernel){
           case KERNEL_Wendland:  InteractionComputeFSNormals<KERNEL_Wendland,sim2d>(count,npb,csp,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal,vresdata);  break;
-          case KERNEL_Cubic:     InteractionComputeFSNormals<KERNEL_Cubic   ,sim2d>(count,npb,csp,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal,vresdata);  break;
           default: fun::Run_ExceptioonFun("Kernel unknown.");
         }
       }
       else{ const bool sim2d=false;
         switch(csp.tkernel){
           case KERNEL_Wendland:  InteractionComputeFSNormals<KERNEL_Wendland,sim2d>(count,npb,csp,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal,vresdata);  break;
-          case KERNEL_Cubic:     InteractionComputeFSNormals<KERNEL_Cubic   ,sim2d>(count,npb,csp,divdata,dcell,pos,code,velrho,listp,fstype,fsnormal,vresdata);  break;
           default: fun::Run_ExceptioonFun("Kernel unknown.");
         }
       }
@@ -1133,14 +1137,12 @@ void CallCorrectShiftBuff(const unsigned np,const unsigned npb
       if(csp.simulate2d){ const bool sim2d=true;
         switch(csp.tkernel){
           case KERNEL_Wendland:  CorrectShiftBuff<KERNEL_Wendland,sim2d>(npf,npb,csp,dcell,pos,code,shiftvel,fstype,vresdata);  break;
-          case KERNEL_Cubic:     CorrectShiftBuff<KERNEL_Cubic   ,sim2d>(npf,npb,csp,dcell,pos,code,shiftvel,fstype,vresdata);  break;
           default: fun::Run_ExceptioonFun("Kernel unknown.");
         }
       }
       else{ const bool sim2d=false;
         switch(csp.tkernel){
           case KERNEL_Wendland:  CorrectShiftBuff<KERNEL_Wendland,sim2d>(npf,npb,csp,dcell,pos,code,shiftvel,fstype,vresdata);  break;
-          case KERNEL_Cubic:     CorrectShiftBuff<KERNEL_Cubic   ,sim2d>(npf,npb,csp,dcell,pos,code,shiftvel,fstype,vresdata);  break;
           default: fun::Run_ExceptioonFun("Kernel unknown.");
         }
       }

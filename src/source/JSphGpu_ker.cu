@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -32,9 +32,9 @@
 #pragma warning(disable : 4503) //Cancels "warning C4503: decorated name length exceeded, name was truncated"
 #include <thrust/device_vector.h>
 #include <thrust/sort.h>
-#include <thrust/gather.h>
-#include <thrust/logical.h>
-#include <thrust/count.h>
+#include <thrust/gather.h>   //<vs_flexstruc>
+#include <thrust/logical.h>  //<vs_flexstruc>
+#include <thrust/count.h>    //<vs_flexstruc>
 
 __constant__ StCteInteraction CTE;
 #define CTE_AVAILABLE
@@ -284,6 +284,58 @@ void ComputeAceMod(unsigned n,const typecode* code,const float3* ace
   }
 }
 
+//<vs_divclean_ini>
+//##############################################################################
+//# Kernels for the DivClean calculation.
+//##############################################################################
+//------------------------------------------------------------------------------
+/// Calculates cspsiclean values after particle interaction (only normal fluid 
+/// particles).
+//------------------------------------------------------------------------------
+template <unsigned blockSize> __global__ void KerPsiComputeMaxValues(unsigned n
+  ,float divcleankp,const typecode* code,const float4* velrho,float* cspsiclean)
+{
+  extern __shared__ float sdat[];
+  const unsigned tid=threadIdx.x;
+  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  float cspsi=-FLT_MAX;
+  if(p<n){
+    const typecode rcod=(code? code[p]: 0);
+    if(!code || (CODE_IsNormal(rcod) && CODE_IsFluid(rcod))){
+      const float rhop1=velrho[p].w;
+      const float pressp1=cufsph::ComputePressCte(rhop1);
+      const float cs1=divcleankp*sqrt(fabs(pressp1/rhop1));
+      cspsi=cs1;
+    }
+  }
+  sdat[tid]=cspsi;
+  __syncthreads();
+  if(blockSize>=512){ if(tid<256)sdat[tid]=max(sdat[tid],sdat[tid+256]);  __syncthreads(); }
+  if(blockSize>=256){ if(tid<128)sdat[tid]=max(sdat[tid],sdat[tid+128]);  __syncthreads(); }
+  if(blockSize>=128){ if(tid<64) sdat[tid]=max(sdat[tid],sdat[tid+64]);   __syncthreads(); }
+  if(tid<32)KerReduMaxFloatWarp<blockSize>(sdat,tid);
+  if(tid==0)cspsiclean[blockIdx.x]=sdat[0];
+}
+
+//==============================================================================
+/// Calculates cspsiclean values after particle interaction (only normal fluid 
+/// particles).
+//==============================================================================
+unsigned PsiComputeMaxValues(unsigned n,float divcleankp,const typecode* code
+  ,const float4* velrho,float* cspsiclean,cudaStream_t stm)
+{
+  unsigned n_blocks=0;
+  if(n){
+    const unsigned smemSize=SPHBSIZE*sizeof(float);
+    const dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
+    n_blocks=sgrid.x*sgrid.y;
+    KerPsiComputeMaxValues<SPHBSIZE> <<<sgrid,SPHBSIZE,smemSize,stm>>> 
+      (n,divcleankp,code,velrho,cspsiclean);
+  }
+  return(n_blocks);
+}
+//<vs_divclean_end>
+
 
 //##############################################################################
 //# Other kernels...
@@ -423,18 +475,18 @@ __device__ double3 KerUpdatePeriodicPos(double3 ps)
 }
 
 //------------------------------------------------------------------------------
-/// Helper function for No penetration algorithm.
+/// Helper function for No penetration algorithm. //<vs_m2dbcNP>
 //------------------------------------------------------------------------------
 __device__ void ComputeNoPenVel(const float dv,const float norm,const float dr
-  ,float& nopencount,float& nopenshift)
+  ,byte& nopencount,float& nopenshift)
 {
-  const float vfc=dv*norm;
-  if(vfc<0.f){//-fluid particle moving towards boundary?
-    const float ratio=max(abs(dr/norm),0.25f);
-    const float factor=-4.f*ratio+3.f;
-    nopencount+=1.f; //-boundary particle counter for average
-                //-delta v = sum uij dot (nj cross nj)
-    nopenshift-=factor*dv*norm*norm;
+  if(dv*norm<0.f){//-Fluid particle moving towards boundary?
+    const float ratio=max(min(abs(dr),0.75f),0.25f);
+    //const float factor=-4.f*ratio+3.f; // Linear
+    //const float factor = 8.f * ratio * ratio - 12.f * ratio + 4.5f; // Quadratic
+    const float factor=32.f*ratio*ratio*ratio-48.f*ratio*ratio+18.f*ratio; // Cubic 
+    nopenshift-=factor*dv*norm*norm; //-delta v = sum uij dot (nj cross nj)
+    nopencount++; //-boundary particle counter for average
   }
 }
 
@@ -452,7 +504,7 @@ template<TpKernel tker,TpFtMode ftmode>
   (unsigned p1,const unsigned& pini,const unsigned& pfin
   ,const float* ftomassp
   ,const float4* poscell,const float4* velrho,const typecode* code,const unsigned* idp
-  ,float massf,const float4& pscellp1,const float4& velrhop1,float& arp1,float& visc)
+  ,const float4& pscellp1,const float4& velrhop1,float& arp1,float& visc)
 {
   for(int p2=pini;p2<pfin;p2++){
     const float4 pscellp2=poscell[p2];
@@ -466,21 +518,20 @@ template<TpKernel tker,TpFtMode ftmode>
       const float frx=fac*drx,fry=fac*dry,frz=fac*drz; //-Gradients.
 
       const float4 velrhop2=velrho[p2];
-      //-Obtains particle mass p2 if there are floating bodies.
-      //-Obtiene masa de particula p2 en caso de existir floatings.
-      float ftmassp2;    //-Contains mass of floating body or massf if fluid. | Contiene masa de particula floating o massf si es fluid.
-      bool compute=true; //-Deactivated when DEM is used and is float-float or float-bound. | Se desactiva cuando se usa DEM y es float-float o float-bound.
+      //-Set the mass of particle 2 and manage when it is part of floating bodies.
+      float massp2=CTE.massf;
+      bool compute=true;
       if(USE_FLOATING){
         const typecode cod=code[p2];
-        bool ftp2=CODE_IsFloating(cod);
-        ftmassp2=(ftp2? ftomassp[CODE_GetTypeValue(cod)]: massf);
+        const bool ftp2=CODE_IsFloating(cod);
+        if(ftp2)massp2=ftomassp[CODE_GetTypeValue(cod)];
         compute=!(USE_FTEXTERNAL && ftp2); //-Deactivated when DEM or Chrono is used and is bound-float. | Se desactiva cuando se usa DEM o Chrono y es bound-float.
       }
 
       if(compute){
         //-Density derivative (Continuity equation).
         const float dvx=velrhop1.x-velrhop2.x, dvy=velrhop1.y-velrhop2.y, dvz=velrhop1.z-velrhop2.z;
-        arp1+=(USE_FLOATING? ftmassp2: massf)*(dvx*frx+dvy*fry+dvz*frz)*(velrhop1.w/velrhop2.w);
+        arp1+=massp2*(dvx*frx+dvy*fry+dvz*frz)*(velrhop1.w/velrhop2.w);
 
         {//===== Viscosity ===== 
           const float dot=drx*dvx + dry*dvy + drz*dvz;
@@ -521,9 +572,10 @@ template<TpKernel tker,TpFtMode ftmode>
       unsigned pini,pfin=0;  cunsearch::ParticleRange(c2,c3,ini1,fin1,beginendcellfluid,pini,pfin);
       if(pfin){
         KerInteractionForcesBoundBox<tker,ftmode> (p1,pini,pfin,ftomassp,poscell
-          ,velrho,code,idp,CTE.massf,pscellp1,velrhop1,arp1,visc);
+          ,velrho,code,idp,pscellp1,velrhop1,arp1,visc);
       }
     }
+
     //-Stores results.
     if(arp1 || visc){
       ar[p1]+=arp1;
@@ -537,22 +589,26 @@ template<TpKernel tker,TpFtMode ftmode>
 /// Realiza la interaccion de una particula con un conjunto de ellas. (Fluid/Float-Fluid/Float/Bound)
 //------------------------------------------------------------------------------
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode mdbc2
-  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift>
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
+  ,bool shiftadv,bool aleform,bool ncpress //<vs_advshift>
+  ,bool divclean> //<vs_divclean>
   __device__ void KerInteractionForcesFluidBox
   (bool boundp2,unsigned p1,const unsigned& pini,const unsigned& pfin,float visco
   ,const float* ftomassp,const float2* tauff,const float3* dengradcorr
   ,const float4* poscell,const float4* velrho,const typecode* code,const unsigned* idp
-  ,const byte* boundmode,const float3* tangenvel,const float3* motionvel,const float3* boundnorm //<vs_m2dbc>
-  ,float massp2,bool ftp1
+  ,const byte* boundmodx,const float3* tangenvel     //<vs_m2dbc>
+  ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
+  ,bool ftp1
   ,const float4& pscellp1,const float4& velrhop1,float pressp1
   ,const float2& taup1_xx_xy,const float2& taup1_xz_yy,const float2& taup1_yz_zz
   ,float2& two_strainp1_xx_xy,float2& two_strainp1_xz_yy,float2& two_strainp1_yz_zz
   ,float3& acep1,float& arp1,float& visc,float& deltap1
-  ,TpShifting shiftmode,float4& shiftposfsp1,float3& nopenshift, float3& nopencount
-  ,float& fs_treshold,unsigned& neigh,float& pou //<vs_advshift>
-  ,const float4* shiftvel,float3& presssym,float3& pressasym,tmatrix3f& lcorr,const float3 shiftp1 //<vs_advshift>
-  ,const float* psiclean,float& psicleanr,const float psicleanp1)     //<vs_divclean>
+  ,float3& nopenshift,uchar3& nopencount             //<vs_m2dbcNP>
+  ,TpShifting shiftmode,float4& shiftposfsp1
+  ,float& fs_treshold,unsigned& neigh,float& pou                  //<vs_advshift>
+  ,const float4* shiftvel,float3& presssym,float3& pressasym      //<vs_advshift>
+  ,tmatrix3f& lcorr,const float3 shiftp1                          //<vs_advshift>
+  ,const float* psiclean,const float psicleanp1,float& psicleanr) //<vs_divclean>
 {
   for(int p2=pini;p2<pfin;p2++){
     const float4 pscellp2=poscell[p2];
@@ -565,76 +621,59 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       const float fac=cufsph::GetKernel_Fac<tker>(rr2);
       const float frx=fac*drx,fry=fac*dry,frz=fac*drz; //-Gradients.
 
-      //-Obtains mass of particle p2 if any floating bodies exist.
-      //-Obtiene masa de particula p2 en caso de existir floatings.
-      bool ftp2=false;         //-Indicates if it is floating. | Indica si es floating.
-      float ftmassp2;    //-Contains mass of floating body or massf if fluid. | Contiene masa de particula floating o massp2 si es bound o fluid.
-      bool compute=true; //-Deactivated when DEM is used and is float-float or float-bound. | Se desactiva cuando se usa DEM y es float-float o float-bound.
+      //-Set the mass of particle 2 and manage when it is part of floating bodies.
+      float massp2=CTE.massf;
+      bool compute=true;
+      bool ftp2=false;   //-Indicates if it is floating. | Indica si es floating.
       if(USE_FLOATING){
         const typecode cod=code[p2];
         ftp2=CODE_IsFloating(cod);
-        ftmassp2=(ftp2? ftomassp[CODE_GetTypeValue(cod)]: massp2);
-        #ifdef DELTA_HEAVYFLOATING
-          if(ftp2 && tdensity==DDT_DDT && ftmassp2<=(massp2*1.2f))deltap1=FLT_MAX;
-        #else
-          if(ftp2 && tdensity==DDT_DDT)deltap1=FLT_MAX;
-        #endif
-        if(ftp2 && shift && shiftmode==SHIFT_NoBound)shiftposfsp1.x=FLT_MAX; //-Cancels shifting with floating bodies. | Con floatings anula shifting.
+        if(ftp2)massp2=ftomassp[CODE_GetTypeValue(cod)];
+        if(ftp2 && shift && shiftmode==SHIFT_SkNoBound)shiftposfsp1.x=FLT_MAX; //-Cancels shifting with floating bodies. | Con floatings anula shifting.
         compute=!(USE_FTEXTERNAL && ftp1 && (boundp2 || ftp2)); //-Deactivated when DEM or Chrono is used and is float-float or float-bound. | Se desactiva cuando se usa DEM o Chrono y es float-float o float-bound.
       }
-      //-Changing the mass of boundary particle with boundmode. //<vs_m2dbc_ini>
-      if(mdbc2>=MDBC2_Std && boundp2 && !ftp2){
-        if(boundmode[p2]==BMODE_MDBC2OFF)massp2=0;
+      //-Changing the mass of boundary particle with boundmodx. //<vs_m2dbc_ini>
+      if(tmdbc2x>=MDBC2_TanVel0 && boundp2 && !ftp2){
+        if(BCM_IsMassOff(boundmodx[p2]))massp2=0;
       } //<vs_m2dbc_end>
 
       const float4 velrhop2=velrho[p2];
       //-Velocity derivative (Momentum equation).
       if(compute && !ncpress){
         const float pressp2=cufsph::ComputePressCte(velrhop2.w);
-        const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w)
-          +(tker==KERNEL_Cubic? cufsph::GetKernelCubic_Tensil(rr2,velrhop1.w,pressp1,velrhop2.w,pressp2): 0);
-        const float p_vpm=-prs*(USE_FLOATING? ftmassp2: massp2);
+        const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w);
+        const float p_vpm=-prs*massp2;
         acep1.x+=p_vpm*frx; acep1.y+=p_vpm*fry; acep1.z+=p_vpm*frz;
       }
 
       if(ncpress && compute){ //<vs_advshift_ini>
         const float pressp2=cufsph::ComputePressCte(velrhop2.w);
-        const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w)
-          +(tker==KERNEL_Cubic? cufsph::GetKernelCubic_Tensil(rr2,velrhop1.w,pressp1,velrhop2.w,pressp2): 0);
-        const float p_vpm=-prs*(USE_FLOATING? ftmassp2: massp2);
+        const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w);
+        const float p_vpm=-prs*massp2;
         const float ncprs=(-pressp1+pressp2)/(velrhop1.w*velrhop2.w);
-        const float ncp_vpm=-ncprs*(USE_FLOATING? ftmassp2: massp2);
+        const float ncp_vpm=-ncprs*massp2;
         presssym.x+=p_vpm*frx; presssym.y+=p_vpm*fry; presssym.z+=p_vpm*frz;
         pressasym.x+=ncp_vpm*frx; pressasym.y+=ncp_vpm*fry; pressasym.z+=ncp_vpm*frz;
       } //<vs_advshift_end>    
 
       //-Density derivative (Continuity equation).
       float dvx=velrhop1.x-velrhop2.x, dvy=velrhop1.y-velrhop2.y, dvz=velrhop1.z-velrhop2.z;
-      #ifndef MDBC2_KEEPVEL
-      if(mdbc2>=MDBC2_Std && boundp2 && !ftp2){ //<vs_m2dbc_ini>
-        const float3 movvelp2=motionvel[p2];
-        dvx=velrhop1.x-movvelp2.x; //-mDBC2 no slip.
-        dvy=velrhop1.y-movvelp2.y;
-        dvz=velrhop1.z-movvelp2.z;
-      } //<vs_m2dbc_end>
-      #endif
-      if(compute)arp1+=(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)*(velrhop1.w/velrhop2.w);
+      const float massdvfr=(compute? massp2*(dvx*frx+dvy*fry+dvz*frz): 0);
+      if(compute)arp1+=massdvfr*(velrhop1.w/velrhop2.w);
 
-      #ifdef AVAILABLE_DIVCLEAN
+      //-Divergence cleaning correction. //<vs_divclean_ini>
       if(divclean && compute){
-        float psicleanp2=psiclean[p2];
-        if(boundp2)psicleanp2=psicleanp1;
-        float dvpsiclean=-(psicleanp1+psicleanp2)*massp2/(velrhop2.w);
+        psicleanr+=massdvfr/(velrhop2.w);
+        const float psicleanp2=(boundp2? psicleanp1: psiclean[p2]);
+        const float dvpsiclean=-(psicleanp1+psicleanp2)*massp2/(velrhop2.w);
         acep1.x+=dvpsiclean*frx; acep1.y+=dvpsiclean*fry; acep1.z+=dvpsiclean*frz;
-        psicleanr+=CTE.cs0*CTE.cs0*(USE_FLOATING? ftmassp2: massp2)*(dvx*frx+dvy*fry+dvz*frz)/(velrhop2.w);
-      }
-      #endif
+      }//<vs_divclean_end>
 
       if(aleform && compute){ //<vs_advshift_ini>
         float4 shiftp2=make_float4(0.f,0.f,0.f,0.f);
         if(!boundp2 && !ftp2 && !ftp1)shiftp2=shiftvel[p2];      
 
-        float massrhop=(USE_FLOATING? ftmassp2: massp2)/velrhop2.w;
+        float massrhop=massp2/velrhop2.w;
         float rhozeroover1=CTE.rhopzero/velrhop1.w;
         float divshiftp1=shiftp1.x*frx+shiftp1.y*fry+shiftp1.z*frz;
         float divshiftp2=shiftp2.x*frx+shiftp2.y*fry+shiftp2.z*frz;
@@ -652,65 +691,63 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
         arp1+=massrhop*(dvx1*frx+dvy1*fry+dvz1*frz);
         // //-Density derivative (Continuity equation).
         arp1+=massrhop*(dvx*frx+dvy*fry+dvz*frz)*velrhop1.w;
-      } //<vs_advshift_end>
+        if(divclean){ //<vs_divclean_ini>
+          //-ALE terms are divided by Cs0^2 since psicleanr is multiplied by Cs0^2 at the end.
+          const float ovcs02=1.f/(CTE.cs0*CTE.cs0);
+          const float psicleanp2=(boundp2? psicleanp1: psiclean[p2]);
+          const float dvpsix=shiftp1.x*psicleanp1+shiftp2.x*psicleanp2;
+          const float dvpsiy=shiftp1.y*psicleanp1+shiftp2.y*psicleanp2;
+          const float dvpsiz=shiftp1.z*psicleanp1+shiftp2.z*psicleanp2;
+          psicleanr+=ovcs02*massrhop*(psicleanp1*(dvx*frx+dvy*fry+dvz*frz)+(dvpsix*frx+dvpsiy*fry+dvpsiz*frz));
+        }//<vs_divclean_end>
+      }//<vs_advshift_end>
 
       const float cbar=CTE.cs0;
       const float dot3=(tdensity!=DDT_None || shift? drx*frx+dry*fry+drz*frz: 0);
-      //-Density Diffusion Term (Molteni and Colagrossi 2009).
-      if(tdensity==DDT_DDT && deltap1!=FLT_MAX){
-        const float rhop1over2=velrhop1.w/velrhop2.w;
-        const float visc_densi=CTE.ddtkh*cbar*(rhop1over2-1.f)/(rr2+CTE.eta2);
-        const float delta=visc_densi*dot3*(USE_FLOATING? ftmassp2: massp2);
-        //deltap1=(boundp2? FLT_MAX: deltap1+delta);
-        deltap1=(boundp2 && CTE.tboundary==BC_DBC? FLT_MAX: deltap1+delta);
-      }
       //-Density Diffusion Term (Fourtakas et al 2019).
-      if((tdensity==DDT_DDT2 || (tdensity==DDT_DDT2Full && !boundp2)) && deltap1!=FLT_MAX && !ftp2){
+      if(tdensity==DDT_Fourt && !boundp2 && deltap1!=FLT_MAX && !ftp2){
         const float rh=1.f+CTE.ddtgz*drz;
         const float drho=CTE.rhopzero*pow(rh,1.f/CTE.gamma)-CTE.rhopzero;  
         const float visc_densi=CTE.ddtkh*cbar*((velrhop2.w-velrhop1.w)-drho)/(rr2+CTE.eta2);
         const float delta=visc_densi*dot3*massp2/velrhop2.w;
-        deltap1=(boundp2? FLT_MAX: deltap1-delta); //-blocks it makes it boil - bloody DBC
+        deltap1-=delta;
       }
 
       //-Shifting correction.
       if(shift && shiftposfsp1.x!=FLT_MAX){
-        const float massrho=(USE_FLOATING? ftmassp2: massp2)/velrhop2.w;
-        const bool noshift=(boundp2 && (shiftmode==SHIFT_NoBound || (shiftmode==SHIFT_NoFixed && CODE_IsFixed(code[p2]))));
+        const float massrho=massp2/velrhop2.w;
+        const bool noshift=(boundp2 && (shiftmode==SHIFT_SkNoBound || (shiftmode==SHIFT_SkNoFixed && CODE_IsFixed(code[p2]))));
         shiftposfsp1.x=(noshift? FLT_MAX: shiftposfsp1.x+massrho*frx); //-Removes shifting for the boundaries. | Con boundary anula shifting.
         shiftposfsp1.y+=massrho*fry;
         shiftposfsp1.z+=massrho*frz;
         shiftposfsp1.w-=massrho*dot3;
       }
 
-      //-No-Penetration correction SHABA
-      if(boundp2 && mdbc2==MDBC2_NoPen && !ftp2){//<vs_m2dbcNP_ini>
-        const float rrmag=sqrt(rr2);
-        if(rrmag<1.25f*CTE.dp){ //-if fluid particle is less than 1.25dp from a boundary particle
-          const float norm=sqrt(boundnorm[p2].x*boundnorm[p2].x+boundnorm[p2].y*boundnorm[p2].y+boundnorm[p2].z*boundnorm[p2].z);
-          const float normx=boundnorm[p2].x/norm; float normy=boundnorm[p2].y/norm; float normz=boundnorm[p2].z/norm;
-          const float normdist=(normx*drx+normy*dry+normz*drz);
-          if(normdist<0.75f*norm && norm<1.75f*float(CTE.dp)) {//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
+      //-mDBC No-Penetration correction.
+      if(bcnopen && (boundp2 || ftp2)){//<vs_m2dbcNP_ini>
+        if(rr2<CTE.nopendp125p && BCM_IsNoPen(boundmodx[p2])){ //-if fluid particle is less than 1.25dp from a boundary particle
+          const float3 bnor=boundnor[p2];
+          const float norm=sqrt(bnor.x*bnor.x + bnor.y*bnor.y + bnor.z*bnor.z);
+          const float normx=bnor.x/norm,normy=bnor.y/norm,normz=bnor.z/norm;
+          const float normdist=abs(normx*drx + normy*dry + normz*drz);
+          if(normdist<0.75f*norm && norm<CTE.nopendp175){//-if normal distance is less than 0.75 boundary normal size and only first layer of bound
             const float3 movvelp2=motionvel[p2];
-            float absx=abs(normx);
-            float absy=abs(normy);
-            float absz=abs(normz);
-            // decompose the normal and apply correction in each direction separately
-            if(drx*normx<0.75f && absx>0.001f*CTE.dp)cusph::ComputeNoPenVel(velrhop1.x-movvelp2.x,normx,drx,
-                                                              nopencount.x,nopenshift.x);
-            if(dry*normy<0.75f && absy>0.001f*CTE.dp)cusph::ComputeNoPenVel(velrhop1.y-movvelp2.y,normy,dry,
-                                                              nopencount.y,nopenshift.y);
-            if(drz*normz<0.75f && absz>0.001f*CTE.dp)cusph::ComputeNoPenVel(velrhop1.z-movvelp2.z,normz,drz,
-                                                            nopencount.z,nopenshift.z);
+            //-Decompose the normal and apply correction in each direction separately.
+            if(abs(drx*normx)<0.75f*abs(bnor.x) && abs(bnor.x)>0.001f*CTE.dp)
+              cusph::ComputeNoPenVel(velrhop1.x-movvelp2.x,normx,drx/bnor.x,nopencount.x,nopenshift.x);
+            if(abs(dry*normy)<0.75f*abs(bnor.y) && abs(bnor.y)>0.001f*CTE.dp)
+              cusph::ComputeNoPenVel(velrhop1.y-movvelp2.y,normy,dry/bnor.y,nopencount.y,nopenshift.y);
+            if(abs(drz*normz)<0.75f*abs(bnor.z) && abs(bnor.z)>0.001f*CTE.dp)
+              cusph::ComputeNoPenVel(velrhop1.z-movvelp2.z,normz,drz/bnor.z,nopencount.z,nopenshift.z);
           }
         }
       }//<vs_m2dbcNP_end>
 
       //-Advanced shifting. //<vs_advshift_ini>
       if(shiftadv && compute){
-        const float massrho=(USE_FLOATING? ftmassp2: massp2)/velrhop2.w;        
+        const float massrho=massp2/velrhop2.w;        
         const float wab=cufsph::GetKernel_Wab<KERNEL_Wendland>(rr2);
-        pou+=wab*massrho;
+        if(!boundp2)pou+=wab*massrho;
         fs_treshold-=massrho*(drx*frx+dry*fry+drz*frz);
         if(ncpress && compute){
           float vfrx=frx*massrho; float vfry=fry*massrho; float vfrz=frz*massrho;
@@ -722,7 +759,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
       //===== Viscosity ===== 
       if(compute){
-        if(mdbc2>=MDBC2_Std && boundp2 && !ftp2){ //<vs_m2dbc_ini>
+        if(tmdbc2x==MDBC2_NoSlipOrFree  && (boundp2 || ftp2) && BCM_IsMDBC2_NSFR(boundmodx[p2])){//<vs_m2dbc_ini>
           const float3 tangentvelp2=tangenvel[p2];
           dvx=velrhop1.x-tangentvelp2.x;
           dvy=velrhop1.y-tangentvelp2.y;
@@ -735,14 +772,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
           if(dot<0){
             const float amubar=CTE.kernelh*dot_rr2;  //amubar=CTE.kernelh*dot/(rr2+CTE.eta2);
             const float robar=(velrhop1.w+velrhop2.w)*0.5f;
-            const float pi_visc=(-visco*cbar*amubar/robar)*(USE_FLOATING? ftmassp2: massp2);
+            const float pi_visc=(-visco*cbar*amubar/robar)*massp2;
             acep1.x-=pi_visc*frx; acep1.y-=pi_visc*fry; acep1.z-=pi_visc*frz;
           }
         }
         if(tvisco==VISCO_Laminar || tvisco==VISCO_LaminarSPS){//-Laminar and Laminar+SPS viscosity.
           const float robar2=(velrhop1.w+velrhop2.w);
           const float temp=4.f*visco/((rr2+CTE.eta2)*robar2);  //-Simplication of temp=2.0f*visco/((rr2+CTE.eta2)*robar); robar=(rhopp1+velrhop2.w)*0.5f;
-          const float vtemp=(USE_FLOATING? ftmassp2: massp2)*temp*(drx*frx+dry*fry+drz*frz);  
+          const float vtemp=massp2*temp*(drx*frx+dry*fry+drz*frz);  
           acep1.x+=vtemp*dvx; acep1.y+=vtemp*dvy; acep1.z+=vtemp*dvz;
         }
         if(tvisco==VISCO_LaminarSPS){//-SPS contribution for Laminar viscosity. 
@@ -758,12 +795,12 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
                    taup2=tauff[p2*3+1];   stau_xz_yy.x+=taup2.x; stau_xz_yy.y+=taup2.y;
                    taup2=tauff[p2*3+2];   stau_yz_zz.x+=taup2.x; stau_yz_zz.y+=taup2.y;
           }
-          acep1.x+=(USE_FLOATING? ftmassp2: massp2)*(stau_xx_xy.x*frx + stau_xx_xy.y*fry + stau_xz_yy.x*frz);
-          acep1.y+=(USE_FLOATING? ftmassp2: massp2)*(stau_xx_xy.y*frx + stau_xz_yy.y*fry + stau_yz_zz.x*frz);
-          acep1.z+=(USE_FLOATING? ftmassp2: massp2)*(stau_xz_yy.x*frx + stau_yz_zz.x*fry + stau_yz_zz.y*frz);
+          acep1.x+=massp2*(stau_xx_xy.x*frx + stau_xx_xy.y*fry + stau_xz_yy.x*frz);
+          acep1.y+=massp2*(stau_xx_xy.y*frx + stau_xz_yy.y*fry + stau_yz_zz.x*frz);
+          acep1.z+=massp2*(stau_xz_yy.x*frx + stau_yz_zz.x*fry + stau_yz_zz.y*frz);
           //-Velocity gradients.
           if(USE_NOFLOATING || !ftp1){//-When p1 is fluid.
-            const float volp2=-(USE_FLOATING? ftmassp2: massp2)/velrhop2.w;
+            const float volp2=-massp2/velrhop2.w;
             float dv=dvx*volp2; two_strainp1_xx_xy.x+=dv*frx; two_strainp1_xx_xy.y+=dv*fry; two_strainp1_xz_yy.x+=dv*frz;
                   dv=dvy*volp2; two_strainp1_xx_xy.y+=dv*frx; two_strainp1_xz_yy.y+=dv*fry; two_strainp1_yz_zz.x+=dv*frz;
                   dv=dvz*volp2; two_strainp1_xz_yy.x+=dv*frx; two_strainp1_yz_zz.x+=dv*fry; two_strainp1_yz_zz.y+=dv*frz;
@@ -784,19 +821,22 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 /// Incluye visco artificial/laminar y floatings normales/dem.
 //------------------------------------------------------------------------------
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode mdbc2
-  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> //<vs_advshift> //<vs_divclean>
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
+  ,bool shiftadv,bool aleform,bool ncpress //<vs_advshift>
+  ,bool divclean> //<vs_divclean>
   __global__ void KerInteractionForcesFluid
   (unsigned n,unsigned pinit,float viscob,float viscof
   ,int scelldiv,int4 nc,int3 cellzero,const int2* begincell,unsigned cellfluid
   ,const unsigned* dcell,const float* ftomassp,const float2* tauff,float2* two_strain
   ,const float3* dengradcorr,const float4* poscell,const float4* velrho
   ,const typecode* code,const unsigned* idp
-  ,const byte* boundmode,const float3* tangenvel,const float3* motionvel,const float3* boundnormal //<vs_m2dbc>
-  ,float* viscdt,float* ar,float3* ace,float* delta
-  ,TpShifting shiftmode,float4* shiftposfs, float4* nopenshift                                 //<vs_advshift>
-  ,unsigned* fstype,const float4* shiftvel,bool corrector,bool simulate2d //<vs_advshift>
-  ,const float* psiclean,float* psicleanrhs,float* cspsiclean,float divcleankp)  //<vs_divclean>
+  ,const byte* boundmodx,const float3* tangenvel     //<vs_m2dbc>
+  ,const float3* motionvel,const float3* boundnor    //<vs_m2dbcNP>
+  ,float* viscdt,float* ar,float3* ace
+  ,float4* nopenshift                                //<vs_m2dbcNP>
+  ,TpShifting shiftmode,float4* shiftposfs
+  ,unsigned* fstype,const float4* shiftvel,bool corrector,bool simulate2d       //<vs_advshift>
+  ,const float* psiclean,float* psicleanrhs) //<vs_divclean>
 {
   const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
   if(p<n){
@@ -807,8 +847,10 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     //-Variables for Shifting.
     float4 shiftposfsp1;
     if(shift)shiftposfsp1=shiftposfs[p1];
-    float3 nopenshiftp1 = make_float3(0,0,0); //-no-penetration array
-    float3 nopencountp1 = make_float3(0, 0, 0); //-no-penetration array
+
+    //-Variables for mDBC No-Penetration correction.
+    float3 nopenshiftp1=make_float3(0,0,0);
+    uchar3 nopencountp1=make_uchar3(0,0,0);
 
     //-Variables for Advanced Shifting. //<vs_advshift_ini>
     unsigned neigh=0;
@@ -820,19 +862,16 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     tmatrix3f LCorr_inv;  cumath::Tmatrix3fReset(LCorr_inv);
     float3 shiftp1=make_float3(0,0,0);
     if(aleform && !CODE_IsFloating(code[p1]))shiftp1=make_float3(shiftvel[p1].x,shiftvel[p1].y,shiftvel[p1].z);
+    //<vs_advshift_end>
 
-    //-Variable for divergence cleaning.
+    //-Variables for divergence cleaning. //<vs_divclean_ini>
     float psicleanp1;
     float psicleanr=0;
     if(divclean)psicleanp1=psiclean[p1];
+    //<vs_divclean_end>
 
-    float Nzero=0;
-    if(simulate2d)Nzero=float((3.141592)*CTE.kernelsize2/(CTE.dp*CTE.dp));
-    else          Nzero=float((4.f/3.f)*(3.141592)*CTE.kernelsize2*CTE.kernelsize/(CTE.dp*CTE.dp*CTE.dp));
-    //<vs_advshift_end>
-
-    //-Obtains data of particle p1 in case there are floating bodies.
-    bool ftp1;       //-Indicates if it is floating. | Indica si es floating.
+    //-Manage when particle 1 is part of floating bodies.
+    bool ftp1=false; //-Indicate if it is floating. | Indica si es floating.
     if(USE_FLOATING){
       const typecode cod=code[p1];
       ftp1=CODE_IsFloating(cod);
@@ -869,14 +908,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     for(int c3=ini3;c3<fin3;c3+=nc.w)for(int c2=ini2;c2<fin2;c2+=nc.x){
       unsigned pini,pfin=0;  cunsearch::ParticleRange(c2,c3,ini1,fin1,begincell,pini,pfin);
       if(pfin){
-        KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean>
+        KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>
           (false,p1,pini,pfin,viscof,ftomassp,tauff,dengradcorr,poscell,velrho,code,idp
-          ,boundmode,tangenvel,motionvel,boundnormal //<vs_m2dbc>
-          ,CTE.massf,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
+          ,boundmodx,tangenvel,motionvel,boundnor //<vs_m2dbc>
+          ,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
-          ,deltap1,shiftmode,shiftposfsp1,nopenshiftp1,nopencountp1
+          ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
           ,fs_treshold,neigh,pou,shiftvel,presssym,pressasym,LCorr,shiftp1 //<vs_advshift>
-          ,psiclean,psicleanr,psicleanp1); //<vs_divclean>
+          ,psiclean,psicleanp1,psicleanr); //<vs_divclean>
       }
     }
     //-Interaction with boundaries.
@@ -884,14 +923,14 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     for(int c3=ini3;c3<fin3;c3+=nc.w)for(int c2=ini2;c2<fin2;c2+=nc.x){
       unsigned pini,pfin=0;  cunsearch::ParticleRange(c2,c3,ini1,fin1,begincell,pini,pfin);
       if(pfin){
-        KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean>
+        KerInteractionForcesFluidBox<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>
           (true,p1,pini,pfin,viscob,ftomassp,tauff,NULL,poscell,velrho,code,idp
-          ,boundmode,tangenvel,motionvel,boundnormal //<vs_m2dbc>
-          ,CTE.massb,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
+          ,boundmodx,tangenvel,motionvel,boundnor //<vs_m2dbc>
+          ,ftp1,pscellp1,velrhop1,pressp1,taup1_xx_xy,taup1_xz_yy,taup1_yz_zz
           ,two_strainp1_xx_xy,two_strainp1_xz_yy,two_strainp1_yz_zz,acep1,arp1,visc
-          ,deltap1,shiftmode,shiftposfsp1,nopenshiftp1,nopencountp1
+          ,deltap1,nopenshiftp1,nopencountp1,shiftmode,shiftposfsp1
           ,fs_treshold,neigh,pou,shiftvel,presssym,pressasym,LCorr,shiftp1 //<vs_advshift>
-          ,psiclean,psicleanr,psicleanp1);   //<vs_divclean>
+          ,psiclean,psicleanp1,psicleanr); //<vs_divclean>
       }
     }
 
@@ -923,6 +962,9 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     }
 
     if(corrector && shiftadv){
+      float Nzero=0;
+      if(simulate2d)Nzero=float((3.141592)*CTE.kernelsize2/(CTE.dp*CTE.dp));
+      else          Nzero=float((4.f/3.f)*(3.141592)*CTE.kernelsize2*CTE.kernelsize/(CTE.dp*CTE.dp*CTE.dp));
       unsigned fstypep1=0;
       if(simulate2d){
         if(fs_treshold<1.7) fstypep1=2;
@@ -937,13 +979,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 
     //-Stores results.
     if(shift||arp1||acep1.x||acep1.y||acep1.z||visc){
-      if(tdensity!=DDT_None){
-        if(delta){
-          const float rdelta=delta[p1];
-          delta[p1]=(rdelta==FLT_MAX || deltap1==FLT_MAX? FLT_MAX: rdelta+deltap1);
-        }
-        else if(deltap1!=FLT_MAX)arp1+=deltap1;
-      }
+      if(tdensity!=DDT_None && deltap1!=FLT_MAX)arp1+=deltap1;
       ar[p1]+=arp1;
       float3 r=ace[p1]; r.x+=acep1.x; r.y+=acep1.y; r.z+=acep1.z; ace[p1]=r;
       if(visc>viscdt[p1])viscdt[p1]=visc;
@@ -955,37 +991,20 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       }
       if(shift)shiftposfs[p1]=shiftposfsp1;
     }
-    //-No-Penetration correction SHABA
-    if (mdbc2==MDBC2_NoPen){ //<vs_m2dbcNP_end>
-      if(nopencountp1.x>0.f|| nopencountp1.y>0.f|| nopencountp1.z>0.f){
+
+    //-mDBC No-Penetration correction.
+    if(bcnopen){ //<vs_m2dbcNP_ini>
+      if(nopencountp1.x || nopencountp1.y || nopencountp1.z){
         //-Average correction velocity over number of boundary particles
-        if (nopencountp1.x>0.f){//-if correction required x
-        nopenshift[p1].x=nopenshiftp1.x/ nopencountp1.x;
-        nopenshift[p1].w=10; //-correction needed? yes
-        }
-        if (nopencountp1.y>0.f){//-if correction required y
-            nopenshift[p1].y=nopenshiftp1.y/ nopencountp1.y;
-            nopenshift[p1].w=10; //-correction needed? yes
-        }
-        if (nopencountp1.z>0.f){//-if correction required z
-            nopenshift[p1].z=nopenshiftp1.z/ nopencountp1.z;
-            nopenshift[p1].w=10; //-correction needed? yes
-        }
-      }
-      else{
-        nopenshift[p1].w=0;//-correction needed? no
+        if(nopencountp1.x)nopenshiftp1.x=nopenshiftp1.x/nopencountp1.x;
+        if(nopencountp1.y)nopenshiftp1.y=nopenshiftp1.y/nopencountp1.y;
+        if(nopencountp1.z)nopenshiftp1.z=nopenshiftp1.z/nopencountp1.z;
+        nopenshift[p1]=make_float4(nopenshiftp1.x,nopenshiftp1.y,nopenshiftp1.z,10);
       }
     }//<vs_m2dbcNP_end>
-    
-    #ifdef AVAILABLE_DIVCLEAN
-    //<vs_divclean_ini>
-    if(divclean){
-      float cs1=divcleankp*sqrt(fabs(pressp1/velrhop1.w));
-      cspsiclean[p1]=cs1;
-      psicleanrhs[p1]+=psicleanr-psiclean[p1]*max(cs1,CTE.cs0)/CTE.kernelh;
-    }
-    //<vs_divclean_end>
-    #endif
+
+    //-Divergence cleaning correction.      //<vs_divclean>
+    if(divclean)psicleanrhs[p1]+=psicleanr; //<vs_divclean> 
   }
 }
 
@@ -994,7 +1013,8 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 /// Collects kernel information.
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode mdbc2,bool shiftadv,bool aleform,bool ncpress,bool divclean> 
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
+  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> 
   void Interaction_ForcesT_KerInfo(StKerInfo* kerinfo)
 {
  #if CUDART_VERSION >= 6050
@@ -1003,18 +1023,19 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
       ,const int2*,unsigned,const unsigned*,const float*,const float2*
       ,float2*,const float3*,const float4*,const float4*,const typecode*
       ,const unsigned*
-      ,const byte*,const float3*,const float3*,const float3* //<vs_m2dbc>
-      ,float*,float*,float3*,float*,TpShifting,float4*,float4*
-      ,unsigned*,const float4*,bool,bool    //<vs_advshift>
-      ,const float*,float*,float*,float); //<vs_divclean>
-    fun_ptr ptr=&KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean>;
+      ,const byte*,const float3*          //<vs_m2dbc>
+      ,const float3*,const float3*        //<vs_m2dbcNP>
+      ,float*,float*,float3*
+      ,float4*                            //<vs_m2dbcNP>
+      ,TpShifting,float4*
+      ,unsigned*,const float4*,bool,bool  //<vs_advshift>
+      ,const float*,float*);              //<vs_divclean>
+    fun_ptr ptr=&KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>;
     int qblocksize=0,mingridsize=0;
     cudaOccupancyMaxPotentialBlockSize(&mingridsize,&qblocksize,(void*)ptr,0,0);
     struct cudaFuncAttributes attr;
     cudaFuncGetAttributes(&attr,(void*)ptr);
-    kerinfo->forcesfluid_bs=qblocksize;
-    kerinfo->forcesfluid_rg=attr.numRegs;
-    kerinfo->forcesfluid_bsmax=attr.maxThreadsPerBlock;
+    kerinfo->forcesfluid_aux=StrKerDataInfo(attr.numRegs,qblocksize,attr.maxThreadsPerBlock);
     //printf(">> KerInteractionForcesFluid  blocksize:%u (%u)\n",qblocksize,0);
   }
   {
@@ -1026,9 +1047,7 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
     cudaOccupancyMaxPotentialBlockSize(&mingridsize,&qblocksize,(void*)ptr,0,0);
     struct cudaFuncAttributes attr;
     cudaFuncGetAttributes(&attr,(void*)ptr);
-    kerinfo->forcesbound_bs=qblocksize;
-    kerinfo->forcesbound_rg=attr.numRegs;
-    kerinfo->forcesbound_bsmax=attr.maxThreadsPerBlock;
+    kerinfo->forcesbound_aux=StrKerDataInfo(attr.numRegs,qblocksize,attr.maxThreadsPerBlock);
     //printf(">> KerInteractionForcesBound  blocksize:%u (%u)\n",qblocksize,0);
   }
   fcuda::Check_CudaErroorFun("Error collecting kernel information.");
@@ -1041,28 +1060,28 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
 /// Interaccion para el calculo de fuerzas.
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
-  ,bool shift,TpMdbc2Mode mdbc2,bool shiftadv,bool aleform,bool ncpress,bool divclean> 
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen
+  ,bool shiftadv,bool aleform,bool ncpress,bool divclean> 
   void Interaction_ForcesGpuT(const StInterParmsg& t)
 {
   //-Collects kernel information.
 #ifndef DISABLE_BSMODES
   if(t.kerinfo){
-    Interaction_ForcesT_KerInfo<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean>(t.kerinfo);
+    Interaction_ForcesT_KerInfo<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean>(t.kerinfo);
     return;
   }
 #endif
   const StDivDataGpu& dvd=t.divdatag;
   //-Interaction Fluid-Fluid & Fluid-Bound.
   if(t.fluidnum){
-    //printf("[ns:%u  id:%d] halo:%d fini:%d(%d) bini:%d(%d)\n",t.nstep,t.id,t.halo,t.fluidini,t.fluidnum,t.boundini,t.boundnum);
     dim3 sgridf=GetSimpleGridSize(t.fluidnum,t.bsfluid);
-    KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,divclean> <<<sgridf,t.bsfluid,0,t.stm>>> 
+    KerInteractionForcesFluid<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,shiftadv,aleform,ncpress,divclean> <<<sgridf,t.bsfluid,0,t.stm>>> 
       (t.fluidnum,t.fluidini,t.viscob,t.viscof,dvd.scelldiv,dvd.nc,dvd.cellzero,dvd.beginendcell,dvd.cellfluid,t.dcell
       ,t.ftomassp,(const float2*)t.spstaurho2,(float2*)t.sps2strain,t.dengradcorr,t.poscell,t.velrho,t.code,t.idp
-      ,t.boundmode,t.tangenvel,t.motionvel,t.boundnormal //<vs_m2dbc>
-      ,t.viscdt,t.ar,t.ace,t.delta,t.shiftmode,t.shiftposfs,t.nopenshift
-      ,t.fstype,t.shiftvel,t.corrector,t.simulate2d  //<vs_advshift>
-      ,t.psiclean,t.psicleanrhs,t.cspsiclean,t.divcleankp);        //<vs_divclean>
+      ,t.boundmodx,t.tangenvel,t.motionvel,t.boundnor       //<vs_m2dbc>
+      ,t.viscdt,t.ar,t.ace,t.nopenshift,t.shiftmode,t.shiftposfs
+      ,t.fstype,t.shiftvel,t.corrector,t.simulate2d         //<vs_advshift>
+      ,t.psiclean,t.psicleanrhs); //<vs_divclean>
   }
   //-Interaction Boundary-Fluid.
   if(t.boundnum){
@@ -1075,107 +1094,118 @@ template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
   }
 }
 
-// #define FAST_COMPILATION
 //==============================================================================
-template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift
-  ,TpMdbc2Mode mdbc2,bool shiftadv,bool aleform,bool ncpress>
-  void Interaction_Forces_gt5(const StInterParmsg& t)
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen,bool divclean>
+  void Interaction_Forces_shiftadv(const StInterParmsg& t)
 {
-  #ifdef AVAILABLE_DIVCLEAN
-  if(t.divclean) Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,true>(t);
-  else           Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t);
-  #else 
-  Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,mdbc2,shiftadv,aleform,ncpress,false>(t);
-  #endif
-}
-//==============================================================================
-template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift,TpMdbc2Mode mdbc2>
-  void Interaction_Forces_gt4(const StInterParmsg& t)
-{
-  if(t.shiftadv){
+#ifndef FAST_CUCOMPILE
+  if(t.shiftadv==true){
     if(t.aleform){ const bool ale=true;
-      if(t.ncpress)Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true > (t);
-      else         Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false> (t);
+      if(t.ncpress)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,true ,divclean>(t);
+      else         Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,false,divclean>(t);
     }
     else{          const bool ale=false;
-      if(t.ncpress)Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,true > (t);
-      else         Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,true,ale,false> (t);
+      if(t.ncpress)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,true ,divclean>(t);
+      else         Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true,ale,false,divclean>(t);
     }    
-  } //<vs_advshift_end>
-  else             Interaction_Forces_gt5<tker,ftmode,tvisco,tdensity,shift,mdbc2,false,false,false> (t);
+  }else
+#endif
+  if(t.shiftadv==false)Interaction_ForcesGpuT<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,false,false,false,divclean>(t);  else
+  throw "SHIFTADV option not included in the GPU compilation...";
 }
-
+//==============================================================================
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity
+  ,bool shift,TpMdbc2Mode tmdbc2x,bool bcnopen>
+  void Interaction_Forces_dclean(const StInterParmsg& t)
+{
+  const bool divcleaning=(t.psiclean!=NULL);
+  if( divcleaning)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,true >(t);  else 
+  if(!divcleaning)Interaction_Forces_shiftadv<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,bcnopen,false>(t);  else 
+  throw "DIVCLEAN option not included in the GPU compilation...";
+#ifndef FAST_CUCOMPILE
+#endif
+}
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity,bool shift>
-  void Interaction_Forces_gt3(const StInterParmsg& t)
+  void Interaction_Forces_mdbc(const StInterParmsg& t)
 {
-  if(t.mdbc2==MDBC2_None) Interaction_Forces_gt4<tker,ftmode,tvisco,tdensity,shift,MDBC2_None>   (t); //<vs_m2dbcNp>
-  if(t.mdbc2==MDBC2_Std)  Interaction_Forces_gt4<tker,ftmode,tvisco,tdensity,shift,MDBC2_Std>    (t); //<vs_m2dbcNp>
-  if(t.mdbc2==MDBC2_NoPen)Interaction_Forces_gt4<tker,ftmode,tvisco,tdensity,shift,MDBC2_NoPen>  (t); //<vs_m2dbcNp>
+  switch(t.tmdbc2x){
+    case MDBC2_None:{         const TpMdbc2Mode tmdbc2x=MDBC2_None;
+                   Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
+    }break;
+    case MDBC2_TanVel0:{      const TpMdbc2Mode tmdbc2x=MDBC2_TanVel0;       //<vs_m2dbc>
+      if(t.bcnopen)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
+      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
+    }break;
+    case MDBC2_NoSlipOrFree:{ const TpMdbc2Mode tmdbc2x=MDBC2_NoSlipOrFree;  //<vs_m2dbc>
+      if(t.bcnopen)Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,true >(t);
+      else         Interaction_Forces_dclean<tker,ftmode,tvisco,tdensity,shift,tmdbc2x,false>(t);
+    }break;
+#ifndef FAST_CUCOMPILE
+#endif
+    default: throw "MDBC option not included in the GPU compilation...";
+  }
+}
+//==============================================================================
+template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco,TpDensity tdensity>
+  void Interaction_Forces_shift(const StInterParmsg& t)
+{
+  switch(t.shiftmode){
+    case SHIFT_None:       Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,false>(t);  break;
+#ifndef FAST_CUCOMPILE
+    case SHIFT_SkNoBound:  Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
+    case SHIFT_SkNoFixed:  Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
+    case SHIFT_SkFull:     Interaction_Forces_mdbc<tker,ftmode,tvisco,tdensity,true >(t);  break;
+#endif
+    default: throw "SHIFT option not included in the GPU compilation...";
+  }
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode,TpVisco tvisco>
-  void Interaction_Forces_gt2(const StInterParmsg& t)
+  void Interaction_Forces_ddt(const StInterParmsg& t)
 {
-#ifdef FAST_COMPILATION
-  if(t.shiftmode){              const bool shift=true;
-    if(t.tdensity==DDT_DDT2Full)Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2Full,shift> (t);
-    else throw "Only DDT==DDT_DDT2Full is compiled for FastCompilation...";
-  }
-  else{                         const bool shift=false;
-    if(t.tdensity==DDT_DDT2Full)Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2Full,shift> (t);
-    else throw "Only DDT==DDT_DDT2Full is compiled for FastCompilation...";
-  }
-#else
-  if(t.shiftmode){              const bool shift=true;
-    if(t.tdensity==DDT_None)    Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_None    ,shift> (t);
-    if(t.tdensity==DDT_DDT)     Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT     ,shift> (t);
-    if(t.tdensity==DDT_DDT2)    Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2    ,shift> (t);
-    if(t.tdensity==DDT_DDT2Full)Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2Full,shift> (t);
-  }
-  else{                         const bool shift=false;
-    if(t.tdensity==DDT_None)    Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_None    ,shift> (t);
-    if(t.tdensity==DDT_DDT)     Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT     ,shift> (t);
-    if(t.tdensity==DDT_DDT2)    Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2    ,shift> (t);
-    if(t.tdensity==DDT_DDT2Full)Interaction_Forces_gt3<tker,ftmode,tvisco,DDT_DDT2Full,shift> (t);
-  }
+#ifndef FAST_CUCOMPILE
 #endif
+  switch(t.tdensity){
+    case DDT_None:   Interaction_Forces_shift<tker,ftmode,tvisco,DDT_None >(t);  break;
+    case DDT_Fourt:  Interaction_Forces_shift<tker,ftmode,tvisco,DDT_Fourt>(t);  break;
+    default: throw "DDT option not included in the GPU compilation...";
+  }
 }
 //==============================================================================
 template<TpKernel tker,TpFtMode ftmode> 
-  void Interaction_Forces_gt1(const StInterParmsg& t)
+  void Interaction_Forces_tvisco(const StInterParmsg& t)
 {
-#ifdef FAST_COMPILATION
- if(t.tvisco!=VISCO_Artificial)throw "Extra viscosity options are disabled for FastCompilation...";
- Interaction_Forces_gt2<tker,ftmode,VISCO_Artificial> (t);
-#else
-  if(t.tvisco==VISCO_Artificial)     Interaction_Forces_gt2<tker,ftmode,VISCO_Artificial>(t);
-  else if(t.tvisco==VISCO_Laminar)   Interaction_Forces_gt2<tker,ftmode,VISCO_Laminar>   (t);
-  else if(t.tvisco==VISCO_LaminarSPS)Interaction_Forces_gt2<tker,ftmode,VISCO_LaminarSPS>(t);
+  switch(t.tvisco){
+    case VISCO_Artificial:  Interaction_Forces_ddt<tker,ftmode,VISCO_Artificial>(t);  break;
+    case VISCO_Laminar:     Interaction_Forces_ddt<tker,ftmode,VISCO_Laminar>   (t);  break;
+#ifndef FAST_CUCOMPILE
+    case VISCO_LaminarSPS:  Interaction_Forces_ddt<tker,ftmode,VISCO_LaminarSPS>(t);  break;
 #endif
+    default: throw "VISCO option not included in the GPU compilation...";
+  }
 }
 //==============================================================================
-template<TpKernel tker> void Interaction_Forces_gt0(const StInterParmsg& t){
-#ifdef FAST_COMPILATION
- if(t.ftmode!=FTMODE_None)throw "Extra FtMode options are disabled for FastCompilation...";
- Interaction_Forces_gt1<tker,FTMODE_None> (t);
-#else
-  if(t.ftmode==FTMODE_None)    Interaction_Forces_gt1<tker,FTMODE_None> (t);
-  else if(t.ftmode==FTMODE_Sph)Interaction_Forces_gt1<tker,FTMODE_Sph>  (t);
-  else if(t.ftmode==FTMODE_Ext)Interaction_Forces_gt1<tker,FTMODE_Ext>  (t);
+template<TpKernel tker> void Interaction_Forces_ftmode(const StInterParmsg& t){
+  switch(t.ftmode){
+    case FTMODE_None: Interaction_Forces_tvisco<tker,FTMODE_None>(t);  break;
+    case FTMODE_Sph:  Interaction_Forces_tvisco<tker,FTMODE_Sph> (t);  break;
+    case FTMODE_Ext:  Interaction_Forces_tvisco<tker,FTMODE_Ext> (t);  break;
+#ifndef FAST_CUCOMPILE
 #endif
+    default: throw "FTMODE option not included in the GPU compilation...";
+  }
 }
 //==============================================================================
 void Interaction_Forces(const StInterParmsg& t){
-#ifdef FAST_COMPILATION
-  if(t.tkernel==KERNEL_Wendland)       Interaction_Forces_gt0<KERNEL_Wendland> (t);
-  else throw "Only KERNEL_Wendland is compiled for FastCompilation...";
-#else
-  if(t.tkernel==KERNEL_Wendland)       Interaction_Forces_gt0<KERNEL_Wendland> (t);
- #ifndef DISABLE_KERNELS_EXTRA
-  else if(t.tkernel==KERNEL_Cubic)     Interaction_Forces_gt0<KERNEL_Cubic   > (t);
- #endif
+  switch(t.tkernel){
+    case KERNEL_Wendland:    Interaction_Forces_ftmode<KERNEL_Wendland  >(t);  break;
+#ifndef DISABLE_KERNELS_EXTRA
+    case KERNEL_WendlandC6:  Interaction_Forces_ftmode<KERNEL_WendlandC6>(t);  break;
 #endif
+    default: throw "KERNEL option not included in the GPU compilation...";
+  }
 }
 
 //------------------------------------------------------------------------------
@@ -1333,15 +1363,15 @@ void Interaction_ForcesDemT_KerInfo(StKerInfo* kerinfo)
 {
 #if CUDART_VERSION >= 6050
   {
-    typedef void (*fun_ptr)(unsigned,int,int4,int3,const int2*,unsigned,const unsigned*,const unsigned*,const float4*,const float*,float,const float4*,const float4*,const typecode*,const unsigned*,float*,float3*);
+    typedef void (*fun_ptr)(unsigned,int,int4,int3,const int2*,unsigned
+      ,const unsigned*,const unsigned*,const float4*,const float*,float
+      ,const float4*,const float4*,const typecode*,const unsigned*,float*,float3*);
     fun_ptr ptr=&KerInteractionForcesDem;
     int qblocksize=0,mingridsize=0;
     cudaOccupancyMaxPotentialBlockSize(&mingridsize,&qblocksize,(void*)ptr,0,0);
     struct cudaFuncAttributes attr;
     cudaFuncGetAttributes(&attr,(void*)ptr);
-    kerinfo->forcesdem_bs=qblocksize;
-    kerinfo->forcesdem_rg=attr.numRegs;
-    kerinfo->forcesdem_bsmax=attr.maxThreadsPerBlock;
+    kerinfo->forcesdem=StrKerDataInfo(attr.numRegs,qblocksize,attr.maxThreadsPerBlock);
     //printf(">> KerInteractionForcesDem  blocksize:%u (%u)\n",qblocksize,0);
   }
   fcuda::Check_CudaErroorFun("Error collecting kernel information.");
@@ -1437,35 +1467,6 @@ void ComputeSpsTau(unsigned np,unsigned npb,float smag,float blin
 
 
 //##############################################################################
-//# Kernels for Delta-SPH.
-//# Kernels para Delta-SPH.
-//##############################################################################
-//------------------------------------------------------------------------------
-/// Adds value of delta[] to ar[] provided it is not FLT_MAX.
-/// Anhade valor de delta[] a ar[] siempre que no sea FLT_MAX.
-//------------------------------------------------------------------------------
-__global__ void KerAddDelta(unsigned n,const float* delta,float* ar)
-{
-  unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
-  if(p<n){
-    float rdelta=delta[p];
-    if(rdelta!=FLT_MAX)ar[p]+=rdelta;
-  }
-}
-
-//==============================================================================
-/// Adds value of delta[] to ar[] provided it is not FLT_MAX.
-/// Anhade valor de delta[] a ar[] siempre que no sea FLT_MAX.
-//==============================================================================
-void AddDelta(unsigned n,const float* delta,float* ar,cudaStream_t stm){
-  if(n){
-    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
-    KerAddDelta <<<sgrid,SPHBSIZE,0,stm>>> (n,delta,ar);
-  }
-}
-
-
-//##############################################################################
 //# Kernels para ComputeStep (position)
 //# Kernels for ComputeStep (position)
 //##############################################################################
@@ -1536,7 +1537,6 @@ template<bool periactive,bool floatings> __global__ void KerComputeStepPos2(
       if(fluid){//-Only applied for fluid displacement. | Solo se aplica desplazamiento al fluido.
         const double2 rmovxy=movxy[p];
         KerUpdatePos<periactive>(posxypre[p],poszpre[p],rmovxy.x,rmovxy.y,movz[p],outrhop,p,posxy,posz,dcell,code);
-
       }
       else{ //-Copy position of floating particles.
         posxy[p]=posxypre[p];
@@ -1637,12 +1637,16 @@ __global__ void KerLoadPosRef(unsigned pscount,unsigned casenfixed,unsigned np
 {
   unsigned cp=blockIdx.x*blockDim.x + threadIdx.x;
   if(cp<pscount){
-    const unsigned iref=idpref[cp]-casenfixed;
-    const unsigned p=ridpmot[iref];
-    if(p<np){
-      const double2 rxy=posxy[p];
-      const double rz=posz[p];
-      posref[cp]=make_double3(rxy.x,rxy.y,rz);
+    const unsigned iref0=idpref[cp]; //-When object.nid<3 idpref[cp]=UINT_MAX.
+    if(iref0<UINT_MAX){
+      const unsigned iref=iref0-casenfixed;
+      const unsigned p=ridpmot[iref];
+      if(p<np){
+        const double2 rxy=posxy[p];
+        const double rz=posz[p];
+        posref[cp]=make_double3(rxy.x,rxy.y,rz);
+      }
+      else posref[cp]=make_double3(DBL_MAX,DBL_MAX,DBL_MAX);
     }
     else posref[cp]=make_double3(DBL_MAX,DBL_MAX,DBL_MAX);
   }
@@ -1758,7 +1762,249 @@ void MoveMatBound(byte periactive,bool simulate2d,unsigned np,unsigned ini
   }
 }
 
+//<vs_chronofea_ini>
+//##############################################################################
+//# Kernels for FEA particles motion.
+//##############################################################################
+//------------------------------------------------------------------------------
+/// Applies a matrix movement to a set of particles.
+/// Aplica un movimiento matricial a un conjunto de particulas.
+//------------------------------------------------------------------------------
+template<bool periactive,bool simulate2d> __global__ void KerMovePartsFea(unsigned n
+  ,unsigned ini,double dt,const unsigned *ftridp,const unsigned *idp,const unsigned idbegin
+  ,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
+  ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code
+  ,float3 *boundnor)
+{
+  unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  if(p<n){
+    int pid=ftridp[p+ini];
+    if(pid>=0){
+      const unsigned id=idp[pid];
+      if(id<idbegin || id>=idbegin+n)return;
+      const unsigned cid=id-idbegin;
+      const double2 rxy=posxy[pid];
+      const double  rz =posz [pid];
+      const double2 cxy=cpyposxy[cid];
+      const double  cz =cpyposz [cid];
+      //-Computes displacement and updates position.
+      const double dx=cxy.x-rxy.x;
+      const double dy=(simulate2d?0:cxy.y-rxy.y);
+      const double dz=cz-rz;
+      KerUpdatePos<periactive>(rxy,rz,dx,dy,dz,false,pid,posxy,posz,dcell,code);
+      //-Computes velocity.
+      velrho[pid]=make_float4(float(dx/dt),float(dy/dt),float(dz/dt),velrho[pid].w);
+      //-Computes normal.
+      if(boundnor)boundnor[pid]=cpyboundnor[cid];
+    }
+  }
+}
 
+//==============================================================================
+/// Applies a matrix movement to a set of particles.
+/// Aplica un movimiento matricial a un conjunto de particulas.
+//==============================================================================
+void MovePartsFea(byte periactive,bool simulate2d,unsigned np,unsigned ini
+  ,unsigned idbegin,double dt,const unsigned *ftridp,const unsigned *idp
+  ,const double2 *cpyposxy,const double *cpyposz,const float3 *cpyboundnor
+  ,double2 *posxy,double *posz,unsigned *dcell,float4 *velrho,typecode* code
+  ,float3 *boundnor)
+{
+  dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
+  if(periactive){ const bool peri=true;
+    if(simulate2d)KerMovePartsFea<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFea<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+  }
+  else{ const bool peri=false;
+    if(simulate2d)KerMovePartsFea<peri,true > <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFea<peri,false> <<<sgrid,SPHBSIZE>>> (np,ini,dt,ftridp,idp,idbegin,cpyposxy,cpyposz,cpyboundnor,posxy,posz,dcell,velrho,code,boundnor);
+  }
+}
+
+//------------------------------------------------------------------------------
+/// Projects a section vector onto the plane normal to the beam tangent.
+//------------------------------------------------------------------------------
+__device__ inline double3 KerProjectSectionVector(const double3 v,const double3 tangent){
+  const double projection=cumath::DotDouble3(v,tangent);
+  const double3 parallel=cumath::MulDouble3(tangent,projection);
+  const double3 projected=cumath::SubDouble3(v,parallel);
+  return(cumath::UnitDouble3(projected));
+}
+
+//------------------------------------------------------------------------------
+/// Rotates a vector around a unit axis.
+//------------------------------------------------------------------------------
+__device__ inline double3 KerRotateAroundAxis(const double3 v,const double3 axis,const double angle){
+  const double c=cos(angle);
+  const double s=sin(angle);
+  const double3 termcos=cumath::MulDouble3(v,c);
+  const double3 termsin=cumath::MulDouble3(cumath::CrossDouble3(axis,v),s);
+  const double3 termaxis=cumath::MulDouble3(axis,cumath::DotDouble3(axis,v)*(1.-c));
+  const double3 rotatedplane=cumath::AddDouble3(termcos,termsin);
+  return(cumath::AddDouble3(rotatedplane,termaxis));
+}
+
+//------------------------------------------------------------------------------
+/// Returns the signed angle from a to b around the beam tangent.
+//------------------------------------------------------------------------------
+__device__ inline double KerSignedAngleAroundTangent(const double3 a,const double3 b,const double3 tangent){
+  const double sinang=cumath::DotDouble3(tangent,cumath::CrossDouble3(a,b));
+  const double cosang=cumath::DotDouble3(a,b);
+  return(atan2(sinang,cosang));
+}
+
+//------------------------------------------------------------------------------
+/// Computes a particle point from beam local coordinates using precomputed frames.
+//------------------------------------------------------------------------------
+template<bool simulate2d> __device__ double3 KerFeaBeamFramePoint(unsigned seg
+  ,const float3 local,unsigned nodecount,bool userot,const double3* nodpos
+  ,const double3* nodvec1,const double3* nodvec2,const double3* segtan0
+  ,const double3* segtan1,const double* seglen)
+{
+  if(seg+1>=nodecount)return(nodpos[seg<nodecount?seg:nodecount-1]);
+  const double s=cumath::Clamp01(double(local.z));
+  const double3 p0=nodpos[seg];
+  const double3 p1=nodpos[seg+1];
+  double3 chord=cumath::SubDouble3(p1,p0);
+  double3 tangent=cumath::UnitDouble3(chord);
+  if(!cumath::IsValidDouble3(tangent))tangent=make_double3(1,0,0);
+  double3 center=cumath::AddDouble3(p0,cumath::MulDouble3(chord,s));
+
+  //-Use cubic Hermite data when node rotations are available.
+  if(userot && segtan0 && segtan1 && seglen){
+    const double len=seglen[seg];
+    if(len>1e-12){
+      const double3 t0=segtan0[seg];
+      const double3 t1=segtan1[seg];
+      const double s2=s*s;
+      const double s3=s2*s;
+      const double h00= 2.*s3-3.*s2+1.;
+      const double h10=    s3-2.*s2+s;
+      const double h01=-2.*s3+3.*s2;
+      const double h11=    s3-   s2;
+      const double3 c0=cumath::MulDouble3(p0,h00);
+      const double3 c1=cumath::MulDouble3(t0,h10*len);
+      const double3 c2=cumath::MulDouble3(p1,h01);
+      const double3 c3=cumath::MulDouble3(t1,h11*len);
+      const double3 c01=cumath::AddDouble3(c0,c1);
+      const double3 c23=cumath::AddDouble3(c2,c3);
+      center=cumath::AddDouble3(c01,c23);
+
+      const double3 d0=cumath::MulDouble3(p0,6.*s2-6.*s);
+      const double3 d1=cumath::MulDouble3(t0,(3.*s2-4.*s+1.)*len);
+      const double3 d2=cumath::MulDouble3(p1,-6.*s2+6.*s);
+      const double3 d3=cumath::MulDouble3(t1,(3.*s2-2.*s)*len);
+      const double3 d01=cumath::AddDouble3(d0,d1);
+      const double3 d23=cumath::AddDouble3(d2,d3);
+      const double3 deriv=cumath::AddDouble3(d01,d23);
+      const double3 htangent=cumath::UnitDouble3(deriv);
+      if(cumath::IsValidDouble3(htangent))tangent=htangent;
+    }
+  }
+
+  //-Reconstruct the local section axes and keep fallbacks for degenerate vectors.
+  double3 v10=KerProjectSectionVector(nodvec1[seg],tangent);
+  double3 v11=KerProjectSectionVector(nodvec1[seg+1],tangent);
+  double3 v1=make_double3(0,0,0);
+  if(simulate2d){
+    const double3 v10w=cumath::MulDouble3(v10,1.-s);
+    const double3 v11w=cumath::MulDouble3(v11,s);
+    const double3 vblend=cumath::AddDouble3(v10w,v11w);
+    v1=KerProjectSectionVector(vblend,tangent);
+  }
+  else if(cumath::IsValidDouble3(v10) && cumath::IsValidDouble3(v11)){
+    const double twist=KerSignedAngleAroundTangent(v10,v11,tangent);
+    v1=KerProjectSectionVector(KerRotateAroundAxis(v10,tangent,twist*s),tangent);
+  }
+  if(!cumath::IsValidDouble3(v1)){
+    const double3 v0w=cumath::MulDouble3(nodvec1[seg],1.-s);
+    const double3 v1w=cumath::MulDouble3(nodvec1[seg+1],s);
+    const double3 vblend=cumath::AddDouble3(v0w,v1w);
+    v1=KerProjectSectionVector(vblend,tangent);
+  }
+  if(!cumath::IsValidDouble3(v1))v1=KerProjectSectionVector(nodvec1[seg],tangent);
+  if(!cumath::IsValidDouble3(v1))v1=nodvec1[seg];
+  const double3 localx=cumath::MulDouble3(v1,double(local.x));
+  if(simulate2d)return(cumath::AddDouble3(center,localx));
+  double3 v2=cumath::UnitDouble3(cumath::CrossDouble3(v1,tangent));
+  if(!cumath::IsValidDouble3(v2)){
+    const double3 v0w=cumath::MulDouble3(nodvec2[seg],1.-s);
+    const double3 v1w=cumath::MulDouble3(nodvec2[seg+1],s);
+    const double3 vblend=cumath::AddDouble3(v0w,v1w);
+    v2=KerProjectSectionVector(vblend,tangent);
+    if(!cumath::IsValidDouble3(v2))v2=nodvec2[seg];
+  }
+  const double3 localy=cumath::MulDouble3(v2,double(local.y));
+  const double3 localxy=cumath::AddDouble3(localx,localy);
+  return(cumath::AddDouble3(center,localxy));
+}
+
+//------------------------------------------------------------------------------
+/// Updates FEA particles computing beam-frame motion directly on GPU.
+//------------------------------------------------------------------------------
+template<bool periactive,bool simulate2d> __global__ void KerMovePartsFeaBeam(unsigned n,unsigned ini,unsigned idbegin,double dt
+  ,unsigned nodecount,bool userot,const unsigned* ftridp,const unsigned* idp
+  ,const unsigned* partnodnum,const float3* partnodpos,const float3* partnodnor
+  ,const double3* nodpos,const double3* nodvec1,const double3* nodvec2
+  ,const double3* segtan0,const double3* segtan1,const double* seglen
+  ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor)
+{
+  const unsigned cp=blockIdx.x*blockDim.x+threadIdx.x;
+  if(cp<n){
+    const unsigned pid=ftridp[cp+ini];
+    if(pid!=UINT_MAX){
+      const unsigned id=idp[pid];
+      if(id<idbegin || id>=idbegin+n)return;
+      const unsigned cid=id-idbegin;
+      const unsigned cn=partnodnum[cid];
+      if(cn+1>=nodecount)return;
+      const double2 rxy=posxy[pid];
+      const double rz=posz[pid];
+      const double3 ps=KerFeaBeamFramePoint<simulate2d>(cn,partnodpos[cid],nodecount,userot,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen);
+      const double dx=ps.x-rxy.x;
+      const double dy=(simulate2d?0.:ps.y-rxy.y);
+      const double dz=ps.z-rz;
+      KerUpdatePos<periactive>(rxy,rz,dx,dy,dz,false,pid,posxy,posz,dcell,code);
+      const double invdt=(dt>1e-12?1./dt:0.);
+      velrho[pid]=make_float4(float(dx*invdt),float(dy*invdt),float(dz*invdt),velrho[pid].w);
+      if(boundnor && partnodnor){
+        const float3 pn=partnodnor[cid];
+        if(pn.x!=FLT_MAX){
+          const double3 psg=KerFeaBeamFramePoint<simulate2d>(cn,pn,nodecount,userot,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen);
+          boundnor[pid]=make_float3(float(psg.x-ps.x),float(psg.y-ps.y),float(psg.z-ps.z));
+        }
+        else boundnor[pid]=make_float3(0,0,0);
+      }
+    }
+  }
+}
+
+//==============================================================================
+/// Updates FEA particles computing beam-frame motion directly on GPU.
+//==============================================================================
+void MovePartsFeaBeam(byte periactive,bool simulate2d,bool userot,unsigned np,unsigned ini,unsigned idbegin,double dt
+  ,unsigned nodecount,const unsigned* ftridp,const unsigned* idp
+  ,const unsigned* partnodnum,const float3* partnodpos,const float3* partnodnor
+  ,const double3* nodpos,const double3* nodvec1,const double3* nodvec2
+  ,const double3* segtan0,const double3* segtan1,const double* seglen
+  ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor)
+{
+  dim3 sgrid=GetSimpleGridSize(np,SPHBSIZE);
+  if(periactive){ const bool peri=true;
+    if(simulate2d)KerMovePartsFeaBeam<peri,true ><<<sgrid,SPHBSIZE>>>(np,ini,idbegin,dt,nodecount,userot,ftridp,idp,partnodnum,partnodpos,partnodnor,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFeaBeam<peri,false><<<sgrid,SPHBSIZE>>>(np,ini,idbegin,dt,nodecount,userot,ftridp,idp,partnodnum,partnodpos,partnodnor,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen,posxy,posz,dcell,velrho,code,boundnor);
+  }
+  else{ const bool peri=false;
+    if(simulate2d)KerMovePartsFeaBeam<peri,true ><<<sgrid,SPHBSIZE>>>(np,ini,idbegin,dt,nodecount,userot,ftridp,idp,partnodnum,partnodpos,partnodnor,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen,posxy,posz,dcell,velrho,code,boundnor);
+    else          KerMovePartsFeaBeam<peri,false><<<sgrid,SPHBSIZE>>>(np,ini,idbegin,dt,nodecount,userot,ftridp,idp,partnodnum,partnodpos,partnodnor,nodpos,nodvec1,nodvec2,segtan0,segtan1,seglen,posxy,posz,dcell,velrho,code,boundnor);
+  }
+}
+//<vs_chronofea_end>
+
+
+//##############################################################################
+//# Kernels for normal vector motion.
+//##############################################################################
 //------------------------------------------------------------------------------
 /// Applies a matrix movement to a set of particles.
 /// Aplica un movimiento matricial a un conjunto de particulas.
@@ -2010,14 +2256,14 @@ template<bool periactive> __global__ void KerFtPartsSumAce( //ftodatp={pini-Case
 void FtPartsSumAce(bool periactive,unsigned ftcount
   ,const float4* ftodatp,const double3* ftocenter,const unsigned* ridpmot
   ,const double2* posxy,const double* posz,const float3* ace
-  ,float3* ftoacelinang)
+  ,float3* ftoacelinang,cudaStream_t stm)
 {
   if(ftcount){
     const unsigned bsize=256;
     const unsigned smem=sizeof(float)*(3+3)*bsize;
     dim3 sgrid=GetSimpleGridSize(ftcount*bsize,bsize);
-    if(periactive)KerFtPartsSumAce<true>  <<<sgrid,bsize,smem>>> (ftodatp,ftocenter,ridpmot,posxy,posz,ace,ftoacelinang);
-    else          KerFtPartsSumAce<false> <<<sgrid,bsize,smem>>> (ftodatp,ftocenter,ridpmot,posxy,posz,ace,ftoacelinang);
+    if(periactive)KerFtPartsSumAce<true>  <<<sgrid,bsize,smem,stm>>> (ftodatp,ftocenter,ridpmot,posxy,posz,ace,ftoacelinang);
+    else          KerFtPartsSumAce<false> <<<sgrid,bsize,smem,stm>>> (ftodatp,ftocenter,ridpmot,posxy,posz,ace,ftoacelinang);
   }
 }
 
@@ -2050,7 +2296,7 @@ template<bool periactive,bool mdbc2> __global__ void KerFtPartsUpdate(double dt
       vr.y=fvel.y+(fomega.z*distx - fomega.x*distz);
       vr.z=fvel.z+(fomega.x*disty - fomega.y*distx);
       velrho[p]=vr;
-      //-Updates motionvel and motionace for mDBC no-slip.
+      //-Updates motionvel and motionace for mDBC2.
       if(mdbc2){ //<vs_m2dbc_ini>
         const float3 mvel0=motionvel[p];
         motionace[p]=make_float3(float((double(vr.x)-mvel0.x)/dt),
@@ -2361,6 +2607,44 @@ void PeriodicDuplicateSymplectic(unsigned n,unsigned pini
   }
 }
 
+//<vs_divclean_ini>
+//------------------------------------------------------------------------------
+/// Creates periodic particles from a list of particles to duplicate.
+/// It is assumed that all particles are valid.
+/// This kernel applies to single-GPU and multi-GPU because it uses domposmin.
+///
+/// Crea particulas periodicas a partir de una lista con las particulas a duplicar.
+/// Se presupone que todas las particulas son validas.
+/// Este kernel vale para single-gpu y multi-gpu porque usa domposmin. 
+//------------------------------------------------------------------------------
+__global__ void KerPeriodicDuplicatePsiClean(unsigned n,unsigned pini
+  ,const unsigned* listp,float* psiclean,float* psicleanpre)
+{
+  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  if(p<n){
+    const unsigned pnew=p+pini;
+    const unsigned rp=listp[p];
+    const unsigned pcopy=(rp&0x7FFFFFFF);
+    psiclean[pnew]=psiclean[pcopy];
+    if(psicleanpre)psicleanpre[pnew]=psicleanpre[pcopy];
+  }
+}
+
+//==============================================================================
+/// Creates periodic particles from a list of particles to duplicate.
+/// Crea particulas periodicas a partir de una lista con las particulas a duplicar.
+//==============================================================================
+void PeriodicDuplicatePsiClean(unsigned n,unsigned pini,const unsigned* listp
+  ,float* psiclean,float* psicleanpre)
+{
+  if(n){
+    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
+    KerPeriodicDuplicatePsiClean <<<sgrid,SPHBSIZE>>> (n,pini,listp
+      ,psiclean,psicleanpre);
+  }
+}
+//<vs_divclean_end>
+
 //------------------------------------------------------------------------------
 /// Creates periodic particles from a list of particles to duplicate.
 /// It is assumed that all particles are valid.
@@ -2395,6 +2679,32 @@ void PeriodicDuplicateNormals(unsigned n,unsigned pini,const unsigned* listp
     dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
     KerPeriodicDuplicateNormals <<<sgrid,SPHBSIZE>>> (n,pini,listp,normals
       ,motionvel,motionace);
+  }
+}
+
+//------------------------------------------------------------------------------
+/// Saves particle index to access to the parent of periodic particles.
+//------------------------------------------------------------------------------
+__global__ void KerPeriodicSaveParent(unsigned n,unsigned pini
+  ,const unsigned* listp,unsigned* periidx)
+{
+  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  if(p<n){
+    const unsigned pnew=p+pini;
+    const unsigned rp=listp[p];
+    const unsigned pcopy=(rp&0x7FFFFFFF);
+    periidx[pnew]=pcopy;
+  }
+}
+//==============================================================================
+/// Saves particle index to access to the parent of periodic particles.
+//==============================================================================
+void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
+  ,unsigned* periidx)
+{
+  if(n){
+    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
+    KerPeriodicSaveParent <<<sgrid,SPHBSIZE>>> (n,pini,listp,periidx);
   }
 }
 
@@ -2439,8 +2749,8 @@ __device__ double KerPointPlane(const double4& pla,const double3& pt)
 }
 
 //------------------------------------------------------------------------------
-/// Applies Damping.
-/// Aplica Damping.
+/// Applies Damping plane.
+/// Aplica Damping plane.
 //------------------------------------------------------------------------------
 __global__ void KerComputeDampingPlane(unsigned n,unsigned pini
   ,double dt,double4 plane,float dist,float over,float3 factorxyz,float redumax
@@ -2474,16 +2784,17 @@ __global__ void KerComputeDampingPlane(unsigned n,unsigned pini
   }
 }
 //==============================================================================
-/// Applies Damping.
-/// Aplica Damping.
+/// Applies Damping plane.
+/// Aplica Damping plane.
 //==============================================================================
 void ComputeDampingPlane(double dt,double4 plane,float dist,float over
   ,float3 factorxyz,float redumax,unsigned n,unsigned pini
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho)
+  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho
+  ,cudaStream_t stm)
 {
   if(n){
     dim3 sgridf=GetSimpleGridSize(n,SPHBSIZE);
-    KerComputeDampingPlane <<<sgridf,SPHBSIZE>>> (n,pini,dt,plane,dist,over
+    KerComputeDampingPlane <<<sgridf,SPHBSIZE,0,stm>>> (n,pini,dt,plane,dist,over
       ,factorxyz,redumax,posxy,posz,code,velrho);
   }
 }
@@ -2535,11 +2846,11 @@ void ComputeDampingPlaneDom(double dt,double4 plane,float dist,float over
   ,float3 factorxyz,float redumax
   ,double zmin,double zmax,double4 pla0,double4 pla1,double4 pla2,double4 pla3
   ,unsigned n,unsigned pini,const double2* posxy,const double* posz
-  ,const typecode* code,float4* velrho)
+  ,const typecode* code,float4* velrho,cudaStream_t stm)
 {
   if(n){
     dim3 sgridf=GetSimpleGridSize(n,SPHBSIZE);
-    KerComputeDampingPlaneDom <<<sgridf,SPHBSIZE>>> (n,pini,dt,plane,dist,over,factorxyz
+    KerComputeDampingPlaneDom <<<sgridf,SPHBSIZE,0,stm>>> (n,pini,dt,plane,dist,over,factorxyz
       ,redumax,zmin,zmax,pla0,pla1,pla2,pla3,posxy,posz,code,velrho);
   }
 }
@@ -2601,11 +2912,12 @@ __global__ void KerComputeDampingBox(unsigned n,unsigned pini
 void ComputeDampingBox(unsigned n,unsigned pini,double dt,float3 factorxyz,float redumax
   ,double3 limitmin1,double3 limitmin2,double3 limitmax1,double3 limitmax2
   ,double3 limitover1,double3 limitover2,double3 boxsize1,double3 boxsize2
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho)
+  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho
+  ,cudaStream_t stm)
 {
   if(n){
     dim3 sgridf=GetSimpleGridSize(n,SPHBSIZE);
-    KerComputeDampingBox <<<sgridf,SPHBSIZE>>> (n,pini,dt,factorxyz,redumax
+    KerComputeDampingBox <<<sgridf,SPHBSIZE,0,stm>>> (n,pini,dt,factorxyz,redumax
       ,limitmin1,limitmin2,limitmax1,limitmax2,limitover1,limitover2,boxsize1,boxsize2
       ,posxy,posz,code,velrho);
   }
@@ -2661,12 +2973,12 @@ void ComputeDampingCylinder(unsigned n,unsigned pini
   ,double dt,double3 point1,double3 point2,double limitmin
   ,float dist,float over,float3 factorxyz,float redumax
   ,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrho)
+  ,float4* velrho,cudaStream_t stm)
 {
   if(n){
     const bool isvertical=(point1.x==point2.x && point1.y==point2.y);
     dim3 sgridf=GetSimpleGridSize(n,SPHBSIZE);
-    KerComputeDampingCylinder <<<sgridf,SPHBSIZE>>> (n,pini,dt
+    KerComputeDampingCylinder <<<sgridf,SPHBSIZE,0,stm>>> (n,pini,dt
       ,isvertical,point1,point2,limitmin,dist,over,factorxyz,redumax
       ,posxy,posz,code,velrho);
   }
@@ -2874,7 +3186,7 @@ template<bool isvertical> __global__ void KerComputeOutputPartsCylinder(unsigned
       if(ok && isvertical){
         const float dx=float(rposxy.x-pcen1.x);
         const float dy=float(rposxy.y-pcen1.y);
-        ok=(dx*dx+dy*dy <= radius*radius);
+        ok=(dx*dx+dy*dy<=radius*radius);
       }
       if(ok && !isvertical){
         //cugeo::LinePointDist(ps,Point1,Point2)
@@ -2985,711 +3297,158 @@ void ComputeOutputPartsMk(byte resmask,bool cmband,bool inverse
 
 //<vs_outpaarts_end>
 
-//<vs_flexstruc_ini>
-//==============================================================================
-/// Functor for checking if particle is a flexible structure particle.
-/// Funtor para verificar si la partícula es una partícula de estructura flexible.
-//==============================================================================
-struct IsFlexStrucAny{ __host__ __device__ bool operator()(const typecode& code) { return CODE_IsFlexStrucAny(code); } };
 
-//==============================================================================
-/// Functor for checking if a flexible structure is out.
-/// Functor para comprobar si una estructura flexible está fuera.
-//==============================================================================
-struct FlexStrucAnyIsOut{ __host__ __device__ bool operator()(const typecode& code) { return CODE_IsFlexStrucAny(code) && !CODE_IsNotOut(code); } };
-
-//==============================================================================
-/// Finds the clamp particles and updates the code.
-/// Encuentra las partículas de abrazadera y actualiza el código.
-//==============================================================================
-__global__ void KerSetFlexStrucClampCodes(unsigned n,const float4* poscell,const StFlexStrucData* flexstrucdata,typecode* code){
-  const unsigned p=blockIdx.x*blockDim.x+threadIdx.x; //-Number of thread.
-  if(p<n){
-    const unsigned p1=p;      //-Number of particle.
-    const typecode codep1=code[p1];
-
-    //-If potentially a clamp particle.
-    if((CODE_IsFixed(codep1)||CODE_IsMoving(codep1))&&!CODE_IsFlexStrucAny(codep1)){
-
-      //-Loads particle p1 data.
-      const float4 pscellp1=poscell[p1];
-
-      //-Loop through other boundary particles.
-      for(unsigned p2=0;p2<n;p2++){
-        const typecode codep2=code[p2];
-        if(CODE_IsFlexStrucFlex(codep2)){
-          const unsigned nc=flexstrucdata[CODE_GetIbodyFlexStruc(codep2)].nc;
-          const typecode* clampcode=flexstrucdata[CODE_GetIbodyFlexStruc(codep2)].clampcode;
-          if(thrust::find(thrust::seq,clampcode,clampcode+nc,codep1)!=clampcode+nc){
-            const float4 pscellp2=poscell[p2];
-            float drx=pscellp1.x-pscellp2.x+CTE.poscellsize*(PSCEL_GetfX(pscellp1.w)-PSCEL_GetfX(pscellp2.w));
-            float dry=pscellp1.y-pscellp2.y+CTE.poscellsize*(PSCEL_GetfY(pscellp1.w)-PSCEL_GetfY(pscellp2.w));
-            float drz=pscellp1.z-pscellp2.z+CTE.poscellsize*(PSCEL_GetfZ(pscellp1.w)-PSCEL_GetfZ(pscellp2.w));
-            const float rr2=drx*drx+dry*dry+drz*drz;
-            if(rr2<=CTE.kernelsize2&&rr2>=ALMOSTZERO){
-              code[p1]=CODE_ToFlexStrucClamp(codep1,CODE_GetIbodyFlexStruc(codep2));
-              break;
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-//==============================================================================
-/// Finds the clamp particles and updates the code.
-/// Encuentra las partículas de abrazadera y actualiza el código.
-//==============================================================================
-void SetFlexStrucClampCodes(unsigned npb,const float4* poscell,const StFlexStrucData* flexstrucdata,typecode* code){
-  if(npb){
-    dim3 sgridb=GetSimpleGridSize(npb,SPHBSIZE);
-    KerSetFlexStrucClampCodes <<<sgridb,SPHBSIZE>>> (npb,poscell,flexstrucdata,code);
-  }
-}
-
-//==============================================================================
-/// Counts the number of flexible structure particles (includes clamps).
-/// Cuenta el número de partículas de estructura flexible (incluye abrazaderas).
-//==============================================================================
-unsigned CountFlexStrucParts(unsigned npb,const typecode* code){
-  if(npb){
-    thrust::device_ptr<const typecode> dev_code(code);
-    return thrust::count_if(dev_code,dev_code+npb,IsFlexStrucAny());
-  }
-  return 0;
-}
-
-//==============================================================================
-/// Calculates indices to the main arrays for the flexible structure particles.
-/// Calcula los índices de las matrices principales para las partículas de estructura flexible.
-//==============================================================================
-void CalcFlexStrucRidp(unsigned npb,const typecode* code,unsigned* flexstrucridp){
-  if(npb){
-    thrust::counting_iterator<unsigned> idx(0);
-    thrust::device_ptr<const typecode> dev_code(code);
-    thrust::device_ptr<unsigned> dev_flexstrucridp(flexstrucridp);
-    thrust::copy_if(idx,idx+npb,dev_code,dev_flexstrucridp,IsFlexStrucAny());
-  }
-}
-
-//==============================================================================
-/// Gathers values from a main array into the smaller flexible structure array.
-/// Reúne valores de una matriz principal en la matriz de estructura flexible más pequeña.
-//==============================================================================
-void GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp,const float4* fullarray,float4* flexstrucarray){
-  if(npfs){
-    thrust::device_ptr<const unsigned> dev_flexstrucridp(flexstrucridp);
-    thrust::device_ptr<const float4> dev_fullarray(fullarray);
-    thrust::device_ptr<float4> dev_flexstrucarray(flexstrucarray);
-    thrust::gather(dev_flexstrucridp,dev_flexstrucridp+npfs,dev_fullarray,dev_flexstrucarray);
-  }
-}
-
-//==============================================================================
-/// Gathers values from a main array into the smaller flexible structure array.
-/// Reúne valores de una matriz principal en la matriz de estructura flexible más pequeña.
-//==============================================================================
-void GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp,const float3* fullarray,float3* flexstrucarray){
-  if(npfs){
-    thrust::device_ptr<const unsigned> dev_flexstrucridp(flexstrucridp);
-    thrust::device_ptr<const float3> dev_fullarray(fullarray);
-    thrust::device_ptr<float3> dev_flexstrucarray(flexstrucarray);
-    thrust::gather(dev_flexstrucridp,dev_flexstrucridp+npfs,dev_fullarray,dev_flexstrucarray);
-  }
-}
-
-//==============================================================================
-/// Counts the total number of flexible structure pairs (neighbours).
-/// Cuenta el número total de pares de estructuras flexibles (vecinos).
-//==============================================================================
-__global__ void KerCountFlexStrucPairs(unsigned n,const float4* poscell0,unsigned* numpairs){
-  const unsigned p=blockIdx.x*blockDim.x+threadIdx.x; //-Number of thread.
-  if(p<n){
-    const unsigned pfs1=p;      //-Number of particle.
-    unsigned numpairsp1=0;
-
-    //-Loads particle p1 data.
-    const float4 pscell0p1=poscell0[pfs1];
-
-    //-Loop through other flexible structure particles.
-    for(unsigned pfs2=0;pfs2<n;pfs2++){
-      const float4 pscell0p2=poscell0[pfs2];
-      float drx0=pscell0p1.x-pscell0p2.x+CTE.poscellsize*(PSCEL_GetfX(pscell0p1.w)-PSCEL_GetfX(pscell0p2.w));
-      float dry0=pscell0p1.y-pscell0p2.y+CTE.poscellsize*(PSCEL_GetfY(pscell0p1.w)-PSCEL_GetfY(pscell0p2.w));
-      float drz0=pscell0p1.z-pscell0p2.z+CTE.poscellsize*(PSCEL_GetfZ(pscell0p1.w)-PSCEL_GetfZ(pscell0p2.w));
-      const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-      if(rr20<=CTE.kernelsize2&&rr20>=ALMOSTZERO)numpairsp1++;
-    }
-    numpairs[pfs1]=numpairsp1;
-  }
-}
-
-//==============================================================================
-/// Counts the total number of flexible structure pairs (neighbours).
-/// Cuenta el número total de pares de estructuras flexibles (vecinos).
-//==============================================================================
-unsigned CountFlexStrucPairs(unsigned npfs,const float4* poscell0,unsigned* numpairs){
-  if(npfs){
-    dim3 sgridb=GetSimpleGridSize(npfs,SPHBSIZE);
-    KerCountFlexStrucPairs <<<sgridb,SPHBSIZE>>> (npfs,poscell0,numpairs);
-    thrust::device_ptr<unsigned> dev_numpairs(numpairs);
-    return thrust::reduce(dev_numpairs,dev_numpairs+npfs);
-  }
-  return 0;
-}
-
-//==============================================================================
-/// Sets the indices for each flexible structure pair.
-/// Establece los índices para cada par de estructuras flexibles.
-//==============================================================================
-__global__ void KerSetFlexStrucPairs(unsigned n,const float4* poscell0,unsigned** pairidx)
+//##############################################################################
+//# Kernels for gauge interaction.
+//##############################################################################
+//------------------------------------------------------------------------------
+//------------------------------------------------------------------------------
+template<TpKernel tker> __global__ void KerInteractionPointVel(float aker
+  ,int scelldiv,int4 nc,int3 cellzero,const int2* beginendcellfluid,unsigned axis
+  ,unsigned cellcode,double3 domposmin,double3 domposmax,float scell,float poscellsize
+  ,float kernelsize2,float kernelh,float massf,float minkersum,const double2* posxy
+  ,const double* posz,const typecode* code,const float4* velrhop,unsigned ncount
+  ,const double3* npos,float3* ptvel)
 {
-  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of thread.
-  if(p<n){
-    const unsigned pfs1=p;      //-Number of particle.
-    unsigned idx=0;
+  unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of node
+  
+  if(p<ncount){
+    const double3 ptpos=npos[p];
+    const double px=ptpos.x;
+    const double py=ptpos.y;
+    const double pz=ptpos.z;
 
-    //-Loads particle p1 data.
-    const float4 pscell0p1=poscell0[pfs1];
-
-    //-Loop through other flexible structure particles.
-    for(unsigned pfs2=0;pfs2<n;pfs2++){
-      const float4 pscell0p2=poscell0[pfs2];
-      float drx0=pscell0p1.x-pscell0p2.x+CTE.poscellsize*(PSCEL_GetfX(pscell0p1.w)-PSCEL_GetfX(pscell0p2.w));
-      float dry0=pscell0p1.y-pscell0p2.y+CTE.poscellsize*(PSCEL_GetfY(pscell0p1.w)-PSCEL_GetfY(pscell0p2.w));
-      float drz0=pscell0p1.z-pscell0p2.z+CTE.poscellsize*(PSCEL_GetfZ(pscell0p1.w)-PSCEL_GetfZ(pscell0p2.w));
-      const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-      if(rr20<=CTE.kernelsize2&&rr20>=ALMOSTZERO)pairidx[pfs1][idx++]=pfs2;
-    }
-  }
-}
-
-//==============================================================================
-/// Sets the indices for each flexible structure pair.
-/// Establece los índices para cada par de estructuras flexibles.
-//==============================================================================
-void SetFlexStrucPairs(unsigned npfs,const float4* poscell0,unsigned** pairidx){
-  if(npfs){
-    dim3 sgridb=GetSimpleGridSize(npfs,SPHBSIZE);
-    KerSetFlexStrucPairs <<<sgridb,SPHBSIZE>>> (npfs,poscell0,pairidx);
-  }
-}
-
-//==============================================================================
-/// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker,bool simulate2d> __global__ void KerCalcFlexStrucKerCorr(unsigned n,const typecode* code,const StFlexStrucData* flexstrucdata
-    ,const unsigned* flexstrucridp,const float4* poscell0,const unsigned* numpairs,const unsigned* const* pairidx
-    ,tmatrix3f* kercorr)
-{
-  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of thread.
-  if(p<n){
-    const unsigned pfs1=p;      //-Number of particle.
-
-    //-Get number of pairs for this particle.
-    const unsigned numpairsp1=numpairs[pfs1];
-
-    //-If this particle has pairs.
-    if(numpairsp1){
-      tmatrix3f kercorrp1={0};
-
-      //-Obtains basic data of particle p1.
-      const float vol0p1=flexstrucdata[CODE_GetIbodyFlexStruc(code[flexstrucridp[pfs1]])].vol0;
-      const float4 pscell0p1=poscell0[pfs1];
-
-      //-Calculate kernel correction matrix.
-      for(unsigned pair=0;pair<numpairsp1;pair++){
-        const unsigned pfs2=pairidx[pfs1][pair];
-        const float4 pscell0p2=poscell0[pfs2];
-        float drx0=pscell0p1.x-pscell0p2.x + CTE.poscellsize*(PSCEL_GetfX(pscell0p1.w)-PSCEL_GetfX(pscell0p2.w));
-        float dry0=pscell0p1.y-pscell0p2.y + CTE.poscellsize*(PSCEL_GetfY(pscell0p1.w)-PSCEL_GetfY(pscell0p2.w));
-        float drz0=pscell0p1.z-pscell0p2.z + CTE.poscellsize*(PSCEL_GetfZ(pscell0p1.w)-PSCEL_GetfZ(pscell0p2.w));
-        const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-        //-Computes kernel.
-        const float fac0=cufsph::GetKernel_Fac<tker>(rr20);
-        const float frx0=fac0*drx0,fry0=fac0*dry0,frz0=fac0*drz0; //-Gradients.
-        kercorrp1.a11-=vol0p1*drx0*frx0; kercorrp1.a12-=vol0p1*drx0*fry0; kercorrp1.a13-=vol0p1*drx0*frz0;
-        kercorrp1.a21-=vol0p1*dry0*frx0; kercorrp1.a22-=vol0p1*dry0*fry0; kercorrp1.a23-=vol0p1*dry0*frz0;
-        kercorrp1.a31-=vol0p1*drz0*frx0; kercorrp1.a32-=vol0p1*drz0*fry0; kercorrp1.a33-=vol0p1*drz0*frz0;
-      }
-      if(simulate2d){
-        kercorrp1.a12=kercorrp1.a21=kercorrp1.a23=kercorrp1.a32=0.0;
-        kercorrp1.a22=1.0;
-      }
-      kercorr[pfs1]=cumath::InverseMatrix3x3(kercorrp1);
-    }
-  }
-}
-
-//==============================================================================
-/// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker,bool simulate2d> void CalcFlexStrucKerCorrT(const StInterParmsFlexStrucg& tfs){
-  if(tfs.vnpfs){
-    dim3 sgridb=GetSimpleGridSize(tfs.vnpfs,SPHBSIZE);
-    KerCalcFlexStrucKerCorr<tker,simulate2d> <<<sgridb,SPHBSIZE>>>
-        (tfs.vnpfs,tfs.code,tfs.flexstrucdata,tfs.flexstrucridp,tfs.poscell0,tfs.numpairs,tfs.pairidx,const_cast<tmatrix3f*>(tfs.kercorr));
-  }
-}
-
-//==============================================================================
-/// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker> void CalcFlexStrucKerCorr_gt0(const StInterParmsFlexStrucg& tfs){
-  if(tfs.simulate2d)CalcFlexStrucKerCorrT<tker,true>  (tfs);
-  else              CalcFlexStrucKerCorrT<tker,false> (tfs);
-}
-
-//==============================================================================
-/// Calculates the kernel correction matrix for each flexible structure particle.
-/// Calcula la matriz de corrección del kernel para cada partícula de estructura flexible.
-//==============================================================================
-void CalcFlexStrucKerCorr(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.tkernel!=KERNEL_Wendland)throw "Extra kernels are disabled for FastCompilation...";
-  CalcFlexStrucKerCorr_gt0<KERNEL_Wendland> (tfs);
-#else
-  if(tfs.tkernel==KERNEL_Wendland)     CalcFlexStrucKerCorr_gt0<KERNEL_Wendland> (tfs);
-#ifndef DISABLE_KERNELS_EXTRA
-  else if(tfs.tkernel==KERNEL_Cubic)   CalcFlexStrucKerCorr_gt0<KERNEL_Cubic   > (tfs);
-#endif
-#endif
-}
-
-//==============================================================================
-/// Calculates the deformation gradient matrix for each flexible structure particle.
-/// Calcula la matriz de gradiente de deformación para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker,bool simulate2d> __global__ void KerCalcFlexStrucDefGrad(unsigned n,const float4* poscell,const typecode* code
-    ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
-    ,const float4* poscell0,const unsigned* numpairs,const unsigned* const* pairidx,const tmatrix3f* kercorr
-    ,tmatrix3f* defgrad)
-{
-  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of thread.
-  if(p<n){
-    const unsigned pfs1=p;      //-Number of particle.
-
-    //-Get number of pairs for this particle.
-    const unsigned numpairsp1=numpairs[pfs1];
-
-    //-If this particle has pairs.
-    if(numpairsp1){
-      tmatrix3f defgradp1={0};
-
-      //-Obtains basic data of particle p1.
-      const unsigned p1=flexstrucridp[pfs1];
-      const float vol0p1=flexstrucdata[CODE_GetIbodyFlexStruc(code[p1])].vol0;
-      const float4 pscellp1=poscell[p1];
-      const float4 pscell0p1=poscell0[pfs1];
-      const tmatrix3f kercorrp1=kercorr[pfs1];
-
-      //-Calculate deformation gradient.
-      for(unsigned pair=0;pair<numpairsp1;pair++){
-        const unsigned pfs2=pairidx[pfs1][pair];
-        const unsigned p2=flexstrucridp[pfs2];
-        const float4 pscellp2=poscell[p2];
-        const float4 pscell0p2=poscell0[pfs2];
-        const float drx=pscellp1.x-pscellp2.x + CTE.poscellsize*(PSCEL_GetfX(pscellp1.w)-PSCEL_GetfX(pscellp2.w));
-        const float dry=pscellp1.y-pscellp2.y + CTE.poscellsize*(PSCEL_GetfY(pscellp1.w)-PSCEL_GetfY(pscellp2.w));
-        const float drz=pscellp1.z-pscellp2.z + CTE.poscellsize*(PSCEL_GetfZ(pscellp1.w)-PSCEL_GetfZ(pscellp2.w));
-        const float drx0=pscell0p1.x-pscell0p2.x + CTE.poscellsize*(PSCEL_GetfX(pscell0p1.w)-PSCEL_GetfX(pscell0p2.w));
-        const float dry0=pscell0p1.y-pscell0p2.y + CTE.poscellsize*(PSCEL_GetfY(pscell0p1.w)-PSCEL_GetfY(pscell0p2.w));
-        const float drz0=pscell0p1.z-pscell0p2.z + CTE.poscellsize*(PSCEL_GetfZ(pscell0p1.w)-PSCEL_GetfZ(pscell0p2.w));
-        const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-        const float fac0=cufsph::GetKernel_Fac<tker>(rr20);
-        const float frx0=fac0*drx0,fry0=fac0*dry0,frz0=fac0*drz0; //-Gradients.
-        defgradp1.a11-=vol0p1*drx*frx0; defgradp1.a12-=vol0p1*drx*fry0; defgradp1.a13-=vol0p1*drx*frz0;
-        defgradp1.a21-=vol0p1*dry*frx0; defgradp1.a22-=vol0p1*dry*fry0; defgradp1.a23-=vol0p1*dry*frz0;
-        defgradp1.a31-=vol0p1*drz*frx0; defgradp1.a32-=vol0p1*drz*fry0; defgradp1.a33-=vol0p1*drz*frz0;
-      }
-      if(simulate2d){
-        defgradp1.a12=defgradp1.a21=defgradp1.a23=defgradp1.a32=0.0;
-        defgradp1.a22=1.0;
-      }
-      defgrad[pfs1]=cumath::MulMatrix3x3(defgradp1,kercorrp1);
-    }
-  }
-}
-
-//==============================================================================
-/// Calculates the deformation gradient matrix for each flexible structure particle.
-/// Calcula la matriz de gradiente de deformación para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker,bool simulate2d> void CalcFlexStrucDefGradT(const StInterParmsFlexStrucg& tfs){
-  if(tfs.vnpfs){
-    dim3 sgridb=GetSimpleGridSize(tfs.vnpfs,SPHBSIZE);
-    KerCalcFlexStrucDefGrad<tker,simulate2d> <<<sgridb,SPHBSIZE,0,tfs.stm>>>
-        (tfs.vnpfs,tfs.poscell,tfs.code,tfs.flexstrucdata,tfs.flexstrucridp,tfs.poscell0,tfs.numpairs,tfs.pairidx,tfs.kercorr,tfs.defgrad);
-  }
-}
-
-//==============================================================================
-/// Calculates the deformation gradient matrix for each flexible structure particle.
-/// Calcula la matriz de gradiente de deformación para cada partícula de estructura flexible.
-//==============================================================================
-template<TpKernel tker> void CalcFlexStrucDefGrad_ct0(const StInterParmsFlexStrucg& tfs){
-  if(tfs.simulate2d)CalcFlexStrucDefGradT<tker,true>  (tfs);
-  else              CalcFlexStrucDefGradT<tker,false> (tfs);
-}
-
-//==============================================================================
-/// Calculates the surface normal for each flexible structure particle.
-/// Calcula la superficie normal para cada partícula de estructura flexible.
-//==============================================================================
-__global__ void KerCalcFlexStrucNormals(unsigned n,const unsigned* flexstrucridp
-    ,const tmatrix3f* defgrad,const float3* boundnor0
-    ,float3* boundnor)
-{
-  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of thread.
-  if(p<n){
-    const float3 boundnor0p=boundnor0[p];
-    if(boundnor0p.x!=0 || boundnor0p.y!=0 || boundnor0p.z!=0){
-      const tmatrix3f rot=cumath::InverseMatrix3x3(cumath::TrasMatrix3x3(defgrad[p]));
-      float3 boundnornewp;
-      boundnornewp.x=rot.a11*boundnor0p.x+rot.a12*boundnor0p.y+rot.a13*boundnor0p.z;
-      boundnornewp.y=rot.a21*boundnor0p.x+rot.a22*boundnor0p.y+rot.a23*boundnor0p.z;
-      boundnornewp.z=rot.a31*boundnor0p.x+rot.a32*boundnor0p.y+rot.a33*boundnor0p.z;
-      const float mag0=sqrt(boundnor0p.x*boundnor0p.x+boundnor0p.y*boundnor0p.y+boundnor0p.z*boundnor0p.z);
-      const float magnew=sqrt(boundnornewp.x*boundnornewp.x+boundnornewp.y*boundnornewp.y+boundnornewp.z*boundnornewp.z);
-      boundnornewp.x*=mag0/magnew; boundnornewp.y*=mag0/magnew; boundnornewp.z*=mag0/magnew;
-      boundnor[flexstrucridp[p]]=boundnornewp;
-    }
-  }
-}
-
-//==============================================================================
-/// Updates the geometric information for each flexible structure particle.
-/// Actualiza la información geométrica de cada partícula de estructura flexible.
-//==============================================================================
-void UpdateFlexStrucGeometry(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.tkernel!=KERNEL_Wendland)throw "Extra kernels are disabled for FastCompilation...";
-  CalcFlexStrucDefGrad_ct0<KERNEL_Wendland> (tfs);
-#else
-  if(tfs.tkernel==KERNEL_Wendland)  CalcFlexStrucDefGrad_ct0<KERNEL_Wendland>(tfs);
-#ifndef DISABLE_KERNELS_EXTRA
-  else if(tfs.tkernel==KERNEL_Cubic)CalcFlexStrucDefGrad_ct0<KERNEL_Cubic>   (tfs);
-#endif
-#endif
-  if(tfs.vnpfs&&tfs.mdbc2>=MDBC2_Std){
-    dim3 sgridb=GetSimpleGridSize(tfs.vnpfs,SPHBSIZE);
-    KerCalcFlexStrucNormals <<<sgridb,SPHBSIZE,0,tfs.stm>>>(tfs.vnpfs,tfs.flexstrucridp,tfs.defgrad,tfs.boundnor0,tfs.boundnor);
-  }
-}
-
-//==============================================================================
-/// Calculates the PK1 stress matrix for each flexible structure particle.
-/// Calcula la matriz de tensión PK1 para cada partícula de estructura flexible.
-//==============================================================================
-__device__ tmatrix3f KerCalcFlexStrucPK1Stress(const tmatrix3f& defgrad,const tmatrix6f& cmat)
-{
-  //-Calculate Green-Lagrange strain from deformation gradient.
-  tmatrix3f gl=cumath::MulMatrix3x3(cumath::TrasMatrix3x3(defgrad),defgrad);
-  gl.a11-=1.0f; gl.a22-=1.0f; gl.a33-=1.0f;
-  gl.a11*=0.5f; gl.a12*=0.5f; gl.a13*=0.5f;
-  gl.a21*=0.5f; gl.a22*=0.5f; gl.a23*=0.5f;
-  gl.a31*=0.5f; gl.a32*=0.5f; gl.a33*=0.5f;
-  //-Convert to Voigt notation.
-  const float gl_1=gl.a11;
-  const float gl_2=gl.a22;
-  const float gl_3=gl.a33;
-  const float gl_4=gl.a23+gl.a32;
-  const float gl_5=gl.a31+gl.a13;
-  const float gl_6=gl.a12+gl.a21;
-  //-Multiply with stiffness tensor to get PK2 stress in Voigt form.
-  const float pk2_1=cmat.a11*gl_1+cmat.a12*gl_2+cmat.a13*gl_3+cmat.a14*gl_4+cmat.a15*gl_5+cmat.a16*gl_6;
-  const float pk2_2=cmat.a21*gl_1+cmat.a22*gl_2+cmat.a23*gl_3+cmat.a24*gl_4+cmat.a25*gl_5+cmat.a26*gl_6;
-  const float pk2_3=cmat.a31*gl_1+cmat.a32*gl_2+cmat.a33*gl_3+cmat.a34*gl_4+cmat.a35*gl_5+cmat.a36*gl_6;
-  const float pk2_4=cmat.a41*gl_1+cmat.a42*gl_2+cmat.a43*gl_3+cmat.a44*gl_4+cmat.a45*gl_5+cmat.a46*gl_6;
-  const float pk2_5=cmat.a51*gl_1+cmat.a52*gl_2+cmat.a53*gl_3+cmat.a54*gl_4+cmat.a55*gl_5+cmat.a56*gl_6;
-  const float pk2_6=cmat.a61*gl_1+cmat.a62*gl_2+cmat.a63*gl_3+cmat.a64*gl_4+cmat.a65*gl_5+cmat.a66*gl_6;
-  //-Convert PK2 stress back to normal notation.
-  const tmatrix3f pk2={pk2_1,pk2_6,pk2_5,pk2_6,pk2_2,pk2_4,pk2_5,pk2_4,pk2_3};
-  //-Convert PK2 to PK1 and return.
-  return cumath::MulMatrix3x3(defgrad,pk2);
-}
-
-//==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
-//==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> __global__ void KerInteractionForcesFlexStruc(unsigned n,float visco
-    ,int scelldiv,int4 nc,int3 cellzero,const int2* beginendcellfluid,const unsigned* dcell
-    ,const float4* poscell,const float4* velrhop,const typecode* code
-    ,const byte* boundmode,const float3* tangenvel
-    ,const StFlexStrucData* flexstrucdata,const unsigned* flexstrucridp
-    ,const float4* poscell0,const unsigned* numpairs,const unsigned* const* pairidx,const tmatrix3f* kercorr,const tmatrix3f* defgrad
-    ,float* flexstrucdt,float3* ace)
-{
-  const unsigned p=blockIdx.x*blockDim.x + threadIdx.x; //-Number of thread.
-  if(p<n){
-    const unsigned pfs1=p;      //-Number of particle.
-    const unsigned p1=flexstrucridp[pfs1];
-
-    //-Get codep1.
-    const typecode codep1=code[p1];
-    if(CODE_IsFlexStrucFlex(codep1)){
-      float3 acep1=make_float3(0,0,0);
-
-      //-Obtains basic data of particle p1.
-      const float4 pscellp1=poscell[p1];
-      float4 velrhop1=velrhop[p1];
-      const float pressp1=cufsph::ComputePressCte(velrhop1.w);
-      const float4 pscell0p1=poscell0[pfs1];
-      const tmatrix3f kercorrp1=kercorr[pfs1];
-      const tmatrix3f defgradp1=defgrad[pfs1];
-
-      //-Obtains flexible structure data.
-      const float vol0p1=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].vol0;
-      const float rho0p1=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].rho0;
-      const float youngmod=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].youngmod;
-      const float poissratio=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].poissratio;
-      const float hgfactor=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].hgfactor;
-      const tmatrix6f cmat=flexstrucdata[CODE_GetIbodyFlexStruc(codep1)].cmat;
-      const tmatrix3f pk1p1=KerCalcFlexStrucPK1Stress(defgradp1,cmat);
-      const tmatrix3f pk1kercorrp1=cumath::MulMatrix3x3(pk1p1,kercorrp1);
-
-      //-Get current mass of flexible structure particle.
-      const float mass0p1=vol0p1*rho0p1;
-      const float rhop1=rho0p1/cumath::Determinant3x3(defgradp1);
-
-      //-Calculate structural speed of sound.
-      const float csp1=sqrt(youngmod*(1.0-poissratio)/(rhop1*(1.0+poissratio)*(1.0-2.0*poissratio)));
-
-      //-Modify values if using mDBC.
-      float massp2=CTE.massf;
-      if(mdbc2>=MDBC2_Std){
-        if(boundmode[p1]==BMODE_MDBC2OFF)massp2=0;
-        const float3 tangentvelp1=tangenvel[p1];
-        velrhop1.x=tangentvelp1.x;
-        velrhop1.y=tangentvelp1.y;
-        velrhop1.z=tangentvelp1.z;
-      }
+    const bool ptout=(px!=px || py!=py || pz!=pz || 
+                      px<domposmin.x  || py<domposmin.y  || pz<domposmin.z || 
+                      px>=domposmax.x || py>=domposmax.y || pz>=domposmax.z);
+    
+   if(!ptout){
+      double sumwab=0;
+      double3 sumvel=make_double3(0,0,0);
 
       //-Obtains neighborhood search limits.
       int ini1,fin1,ini2,fin2,ini3,fin3;
-      cunsearch::InitCte(dcell[p1],scelldiv,nc,cellzero,ini1,fin1,ini2,fin2,ini3,fin3);
+      cunsearch::Initsp(px,py,pz,axis,domposmin,scell,scelldiv,nc,cellzero,ini1,fin1,ini2,fin2,ini3,fin3);
 
-      //-Flexible structure-Fluid interaction.
-      for(int c3=ini3;c3<fin3;c3+=nc.w){
-        for(int c2=ini2;c2<fin2;c2+=nc.x){
-          unsigned pini,pfin=0;  cunsearch::ParticleRange(c2,c3,ini1,fin1,beginendcellfluid,pini,pfin);
-          if(pfin){
-            for(int p2=pini;p2<pfin;p2++){
-              if(CODE_IsFluid(code[p2])){
-                const float4 pscellp2=poscell[p2];
-                const float drx=pscellp1.x-pscellp2.x+CTE.poscellsize*(PSCEL_GetfX(pscellp1.w)-PSCEL_GetfX(pscellp2.w));
-                const float dry=pscellp1.y-pscellp2.y+CTE.poscellsize*(PSCEL_GetfY(pscellp1.w)-PSCEL_GetfY(pscellp2.w));
-                const float drz=pscellp1.z-pscellp2.z+CTE.poscellsize*(PSCEL_GetfZ(pscellp1.w)-PSCEL_GetfZ(pscellp2.w));
-                const float rr2=drx*drx+dry*dry+drz*drz;
-                if(rr2<=CTE.kernelsize2&&rr2>=ALMOSTZERO){
-                  //-Computes kernel.
-                  const float fac=cufsph::GetKernel_Fac<tker>(rr2);
-                  const float frx=fac*drx,fry=fac*dry,frz=fac*drz; //-Gradients.
-                  //-Obtains velocity of particle p2 and compute difference.
-                  const float4 velrhop2=velrhop[p2];
-                  const float dvx=velrhop1.x-velrhop2.x,dvy=velrhop1.y-velrhop2.y,dvz=velrhop1.z-velrhop2.z;
-                  //-Pressure derivative (Momentum equation).
-                  const float pressp2=cufsph::ComputePressCte(velrhop2.w);
-                  const float prs=(pressp1+pressp2)/(velrhop1.w*velrhop2.w)+(tker==KERNEL_Cubic?cufsph::GetKernelCubic_Tensil(rr2,velrhop1.w,pressp1,velrhop2.w,pressp2):0);
-                  const float p_vpm=-prs*massp2*(CTE.massf/mass0p1);
-                  acep1.x+=p_vpm*frx; acep1.y+=p_vpm*fry; acep1.z+=p_vpm*frz;                  
-                  //-Artificial viscosity.
-                  if(tvisco==VISCO_Artificial){
-                    const float dot=drx*dvx+dry*dvy+drz*dvz;
-                    if(dot<0){
-                      const float dot_rr2=dot/(rr2+CTE.eta2);
-                      const float amubar=CTE.kernelh*dot_rr2;
-                      const float robar=(velrhop1.w+velrhop2.w)*0.5f;
-                      const float pi_visc=(-visco*CTE.cs0*amubar/robar)*massp2*(CTE.massf/mass0p1);
-                      acep1.x-=pi_visc*frx; acep1.y-=pi_visc*fry; acep1.z-=pi_visc*frz;
-                    }
-                  }
-                  //-Laminar viscosity.
-                  else{
-                    const float robar2=(velrhop1.w+velrhop2.w);
-                    const float temp=4.f*visco/((rr2+CTE.eta2)*robar2);
-                    const float vtemp=massp2*temp*(drx*frx+dry*fry+drz*frz)*(CTE.massf/mass0p1);
-                    acep1.x+=vtemp*dvx; acep1.y+=vtemp*dvy; acep1.z+=vtemp*dvz;
-                  }
-                }
-              }
-            }
+      //-Interaction with fluids.
+      for(int c3=ini3;c3<fin3;c3+=nc.w)for(int c2=ini2;c2<fin2;c2+=nc.x){
+        unsigned pini,pfin=0;  cunsearch::ParticleRange(c2,c3,ini1,fin1,beginendcellfluid,pini,pfin);
+        if(pfin)for(int p2=pini;p2<pfin;p2++){
+          const double2 pxyp2=posxy[p2];
+          const float drx=float(px-pxyp2.x);
+          const float dry=float(py-pxyp2.y);
+          const float drz=float(pz-posz[p2]);
+          const float rr2=(drx*drx + dry*dry + drz*drz);
+          //-Interaction with real neighboring fluid particles.
+          if(rr2<=kernelsize2 && rr2>=ALMOSTZERO && CODE_IsFluid(code[p2])){
+            float wab=cufsph::GetKernel_Wab<tker>(rr2,kernelh,aker);
+            const float4 velrhopp2=velrhop[p2];
+            wab*=massf/velrhopp2.w;
+            sumwab+=wab;
+            sumvel.x+=wab*velrhopp2.x;
+            sumvel.y+=wab*velrhopp2.y;
+            sumvel.z+=wab*velrhopp2.z;
           }
         }
       }
+      //-Applies velocity correction.
+      if(sumwab<double(minkersum))sumvel=make_double3(0,0,0);
 
-      //-Loop through pairs and calculate forces.
-      for(unsigned pair=0;pair<numpairs[pfs1];pair++){
-        const unsigned pfs2=pairidx[pfs1][pair];
-        const float4 pscell0p2=poscell0[pfs2];
-        float drx0=pscell0p1.x-pscell0p2.x+CTE.poscellsize*(PSCEL_GetfX(pscell0p1.w)-PSCEL_GetfX(pscell0p2.w));
-        float dry0=pscell0p1.y-pscell0p2.y+CTE.poscellsize*(PSCEL_GetfY(pscell0p1.w)-PSCEL_GetfY(pscell0p2.w));
-        float drz0=pscell0p1.z-pscell0p2.z+CTE.poscellsize*(PSCEL_GetfZ(pscell0p1.w)-PSCEL_GetfZ(pscell0p2.w));
-        const float rr20=drx0*drx0+dry0*dry0+drz0*drz0;
-        const float fac0=cufsph::GetKernel_Fac<tker>(rr20);
-        const float frx0=fac0*drx0,fry0=fac0*dry0,frz0=fac0*drz0; //-Gradients.
-        //-Acceleration due to structure.
-        const tmatrix3f defgradp2=defgrad[pfs2];
-        const tmatrix3f pk1p2=KerCalcFlexStrucPK1Stress(defgradp2,cmat);
-        const tmatrix3f kercorrp2=kercorr[pfs2];
-        const tmatrix3f pk1kercorrp2=cumath::MulMatrix3x3(pk1p2,kercorrp2);
-        tmatrix3f pk1kercorrp1p2;
-        pk1kercorrp1p2.a11=pk1kercorrp1.a11+pk1kercorrp2.a11; pk1kercorrp1p2.a12=pk1kercorrp1.a12+pk1kercorrp2.a12; pk1kercorrp1p2.a13=pk1kercorrp1.a13+pk1kercorrp2.a13;
-        pk1kercorrp1p2.a21=pk1kercorrp1.a21+pk1kercorrp2.a21; pk1kercorrp1p2.a22=pk1kercorrp1.a22+pk1kercorrp2.a22; pk1kercorrp1p2.a23=pk1kercorrp1.a23+pk1kercorrp2.a23;
-        pk1kercorrp1p2.a31=pk1kercorrp1.a31+pk1kercorrp2.a31; pk1kercorrp1p2.a32=pk1kercorrp1.a32+pk1kercorrp2.a32; pk1kercorrp1p2.a33=pk1kercorrp1.a33+pk1kercorrp2.a33;
-        float3 pk1kercorrdw;
-        pk1kercorrdw.x=pk1kercorrp1p2.a11*frx0+pk1kercorrp1p2.a12*fry0+pk1kercorrp1p2.a13*frz0;
-        pk1kercorrdw.y=pk1kercorrp1p2.a21*frx0+pk1kercorrp1p2.a22*fry0+pk1kercorrp1p2.a23*frz0;
-        pk1kercorrdw.z=pk1kercorrp1p2.a31*frx0+pk1kercorrp1p2.a32*fry0+pk1kercorrp1p2.a33*frz0;
-        acep1.x+=pk1kercorrdw.x*vol0p1/rho0p1; acep1.y+=pk1kercorrdw.y*vol0p1/rho0p1; acep1.z+=pk1kercorrdw.z*vol0p1/rho0p1;
-        //-Hourglass correction.
-        if(hgfactor){
-          const unsigned p2=flexstrucridp[pfs2];
-          const float4 pscellp2=poscell[p2];
-          float drx=pscellp1.x-pscellp2.x + CTE.poscellsize*(PSCEL_GetfX(pscellp1.w)-PSCEL_GetfX(pscellp2.w));
-          float dry=pscellp1.y-pscellp2.y + CTE.poscellsize*(PSCEL_GetfY(pscellp1.w)-PSCEL_GetfY(pscellp2.w));
-          float drz=pscellp1.z-pscellp2.z + CTE.poscellsize*(PSCEL_GetfZ(pscellp1.w)-PSCEL_GetfZ(pscellp2.w));
-          const float rr2=drx*drx+dry*dry+drz*drz;
-          const float wab=cufsph::GetKernel_Wab<tker>(rr2);
-          const float xijbarx=defgradp1.a11*drx0+defgradp1.a12*dry0+defgradp1.a13*drz0;
-          const float xijbary=defgradp1.a21*drx0+defgradp1.a22*dry0+defgradp1.a23*drz0;
-          const float xijbarz=defgradp1.a31*drx0+defgradp1.a32*dry0+defgradp1.a33*drz0;
-          const float xjibarx=-(defgradp2.a11*drx0+defgradp2.a12*dry0+defgradp2.a13*drz0);
-          const float xjibary=-(defgradp2.a21*drx0+defgradp2.a22*dry0+defgradp2.a23*drz0);
-          const float xjibarz=-(defgradp2.a31*drx0+defgradp2.a32*dry0+defgradp2.a33*drz0);
-          const float3 epsij=make_float3(drx-xijbarx,dry-xijbary,drz-xijbarz);
-          const float3 epsji=make_float3(-drx-xjibarx,-dry-xjibary,-drz-xjibarz);
-          const float rr=sqrt(rr2);
-          const float deltaij=(epsij.x*drx+epsij.y*dry+epsij.z*drz)/rr;
-          const float deltaji=-(epsji.x*drx+epsji.y*dry+epsji.z*drz)/rr;
-          const float mulfac=(hgfactor*vol0p1*vol0p1*wab*youngmod/(rr20*rr*mass0p1)*0.5f*(deltaij+deltaji));
-          acep1.x-=mulfac*drx; acep1.y-=mulfac*dry; acep1.z-=mulfac*drz;
-        }
-      }
-
-      //-Store results.
-      if(acep1.x||acep1.y||acep1.z||csp1){
-        float3 r=ace[p1]; r.x+=acep1.x; r.y+=acep1.y; r.z+=acep1.z; ace[p1]=r;
-        if(csp1>flexstrucdt[pfs1])flexstrucdt[pfs1]=csp1;
-      }
+      //-Stores result. | Guarda resultado.
+      ptvel[p]=make_float3(float(sumvel.x),float(sumvel.y),float(sumvel.z));
+      //printf("  ***[%d] -> pos:(%g,%g,%g) vel:(%g,%g,%g)\n",p,px,py,pz,sumvel.x,sumvel.y,sumvel.z);
     }
+    else ptvel[p]=make_float3(0,0,0); //-If the point is out of the domain, the velocity is set to zero.
   }
 }
 
 //==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
+/// Calculates velocity in indicated point.
 //==============================================================================
-template<TpKernel tker,TpVisco tvisco,TpMdbc2Mode mdbc2> void Interaction_ForcesFlexStrucT(const StInterParmsFlexStrucg& tfs){
-  if(tfs.vnpfs){
-    const StDivDataGpu& dvd=tfs.divdatag;
-    dim3 sgridb=GetSimpleGridSize(tfs.vnpfs,SPHBSIZE);
-    KerInteractionForcesFlexStruc<tker,tvisco,mdbc2> <<<sgridb,SPHBSIZE,0,tfs.stm>>>
-        (tfs.vnpfs,tfs.viscob,dvd.scelldiv,dvd.nc,dvd.cellzero,dvd.beginendcell+dvd.cellfluid,tfs.dcell,tfs.poscell,tfs.velrhop,tfs.code,tfs.boundmode,tfs.tangenvel,tfs.flexstrucdata,tfs.flexstrucridp,tfs.poscell0,tfs.numpairs,tfs.pairidx,tfs.kercorr,tfs.defgrad,tfs.flexstrucdt,tfs.ace);
-  }
-}
-
-//==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
-//==============================================================================
-template<TpKernel tker,TpVisco tvisco> void Interaction_ForcesFlexStruc_gt1(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.mdbc2!=MDBC2_None)throw "Extra mDBC options are disabled for FastCompilation...";
-  Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None>(tfs);
-#else
-  if(tfs.mdbc2==MDBC2_None)      Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_None> (tfs);
-  else if(tfs.mdbc2==MDBC2_Std)  Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_Std>  (tfs);
-  else if(tfs.mdbc2==MDBC2_NoPen)Interaction_ForcesFlexStrucT<tker,tvisco,MDBC2_NoPen>(tfs);
-#endif
-}
-
-//==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
-//==============================================================================
-template<TpKernel tker> void Interaction_ForcesFlexStruc_gt0(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.tvisco!=VISCO_Artificial)throw "Extra viscosity options are disabled for FastCompilation...";
-  Interaction_ForcesFlexStruc_gt1<tker,VISCO_Artificial> (tfs);
-#else
-  if(tfs.tvisco==VISCO_Artificial)     Interaction_ForcesFlexStruc_gt1<tker,VISCO_Artificial>(tfs);
-  else if(tfs.tvisco==VISCO_Laminar)   Interaction_ForcesFlexStruc_gt1<tker,VISCO_Laminar>   (tfs);
-  else if(tfs.tvisco==VISCO_LaminarSPS)Interaction_ForcesFlexStruc_gt1<tker,VISCO_LaminarSPS>(tfs);
-#endif
-}
-
-//==============================================================================
-/// Interaction forces for the flexible structure particles.
-/// Fuerzas de interacción para las partículas de estructura flexible.
-//==============================================================================
-void Interaction_ForcesFlexStruc(const StInterParmsFlexStrucg& tfs){
-#ifdef FAST_COMPILATION
-  if(tfs.tkernel!=KERNEL_Wendland)throw "Extra kernels are disabled for FastCompilation...";
-  Interaction_ForcesFlexStruc_gt0<KERNEL_Wendland> (tfs);
-#else
-  if(tfs.tkernel==KERNEL_Wendland)  Interaction_ForcesFlexStruc_gt0<KERNEL_Wendland>(tfs);
-#ifndef DISABLE_KERNELS_EXTRA
-  else if(tfs.tkernel==KERNEL_Cubic)Interaction_ForcesFlexStruc_gt0<KERNEL_Cubic>   (tfs);
-#endif
-#endif
-}
-
-//==============================================================================
-/// Updates particle position according to displacement.
-/// Actualizacion de posicion de particulas segun desplazamiento.
-//==============================================================================
-__global__ void KerComputeStepPosFlexStruc(unsigned n,const unsigned* flexstrucridp
-    ,const double2* posxypre,const double* poszpre,const double2* movxy,const double* movz
-    ,double2* posxy,double* posz,unsigned* dcell,typecode* code)
+void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
+  ,double3 domposmin,double3 domposmax,float minkersum,const double2* posxy
+  ,const double* posz,const typecode* code,const float4* velrhop,unsigned ncount
+  ,const double3* npos,float3* nvel)
 {
-  unsigned pt=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
-  if(pt<n){
-    unsigned p=flexstrucridp[pt];
-    const typecode rcode=code[p];
-    const bool outrhop=CODE_IsOutRho(rcode);
-    const bool flexstruc=CODE_IsFlexStrucFlex(rcode);
-    const bool normal=(outrhop || CODE_IsNormal(rcode));
-    if(normal && flexstruc){
-      const double2 rmovxy=movxy[p];
-      KerUpdatePos<false>(posxypre[p],poszpre[p],rmovxy.x,rmovxy.y,movz[p],outrhop,p,posxy,posz,dcell,code);  // Periodic not implemented yet.
+  //-Interaction Fluid-Fluid
+  const int2* beginendcellfluid=dvd.beginendcell+dvd.cellfluid;
+  const unsigned bsize=32;
+  dim3 sgrid=GetSimpleGridSize(ncount,bsize);
+  switch(CSP.tkernel){
+    case KERNEL_WendlandC6:
+    case KERNEL_Wendland:{ const float aker=CSP.kwend.awen;
+      KerInteractionPointVel<KERNEL_Wendland> <<<sgrid,bsize>>> (aker
+        ,dvd.scelldiv,dvd.nc,dvd.cellzero,beginendcellfluid
+        ,dvd.axis,dvd.domcellcode,domposmin,domposmax,dvd.scell,dvd.poscellsize
+        ,dvd.kernelsize2,CSP.kernelh,CSP.massfluid,minkersum,posxy,posz,code,velrhop
+        ,ncount,npos,nvel);
+    }break;
+    default: throw "Kernel unknown at Interaction_PointVel().";
+  }
+}
+
+
+//<vs_divclean_ini>
+//##############################################################################
+//# Kernels for divergence cleaning model.
+//##############################################################################
+//------------------------------------------------------------------------------
+/// Update values for divergence cleaning model using Symplectic (predictor & corrector).
+/// Actualiza los valores del modelo de limpieza de divergencia usando Symplectic.
+//------------------------------------------------------------------------------
+template<bool floating> __global__ void KerPsiComputeStepSymplectic(unsigned n
+  ,unsigned pini,double dtm,float divcleankp,const typecode* code
+  ,const float4* velrho,const float* psicleanpre,const float* psicleanrhs
+  ,float* psiclean)
+{
+  unsigned pp=blockIdx.x*blockDim.x + threadIdx.x; //-Number of particle.
+  if(pp<n){
+    const unsigned p=pp+pini;
+    float psiclean_new=0;
+    const bool fluid=(!floating || CODE_IsFluid(code[p]));
+    if(fluid){
+      const float rhop1=velrho[p].w;
+      const float pressp1=cufsph::ComputePressCte(rhop1);
+      const float cs1=divcleankp*sqrt(fabs(pressp1/rhop1));
+      //-Damping term is added only once (in Fluid-Fluid interaction).
+      const float psicleanp1=psicleanpre[p];
+      const float psidamp=psicleanp1*max(cs1,CTE.cs0)/CTE.kernelh;
+      //-Compute final PsiCleanRhs value.
+      const float psi_rhs=(CTE.cs0*CTE.cs0*psicleanrhs[p])-psidamp;
+      //-Compute new value for PsiClean_c array.
+      psiclean_new=float(double(psicleanp1)+double(psi_rhs)*dtm); 
     }
+    psiclean[p]=psiclean_new;
   }
 }
-
 //==============================================================================
-/// Updates particle position according to displacement.
-/// Actualizacion de posicion de particulas segun desplazamiento.
-//==============================================================================
-void ComputeStepPosFlexStruc(unsigned npfs,const unsigned* flexstrucridp
-    ,const double2* posxypre,const double* poszpre,const double2* movxy,const double* movz
-    ,double2* posxy,double* posz,unsigned* dcell,typecode* code)
+/// Update values for divergence cleaning model using Symplectic (predictor & corrector).
+/// Actualiza los valores del modelo de limpieza de divergencia usando Symplectic.
+//==============================================================================   
+void PsiComputeStepSymplectic(bool floating,unsigned n,unsigned pini,double dtm
+  ,float divcleankp,const typecode* code,const float4* velrho
+  ,const float* psicleanpre,const float* psicleanrhs,float* psiclean
+  ,cudaStream_t stm)
 {
-  if(npfs){
-    dim3 sgrid=GetSimpleGridSize(npfs,SPHBSIZE);
-    KerComputeStepPosFlexStruc <<<sgrid,SPHBSIZE>>> (npfs,flexstrucridp,posxypre,poszpre,movxy,movz,posxy,posz,dcell,code);
+  if(n){
+    dim3 sgrid=GetSimpleGridSize(n,SPHBSIZE);
+    if(floating)KerPsiComputeStepSymplectic<true > <<<sgrid,SPHBSIZE,0,stm>>> (n,pini,dtm,divcleankp,code,velrho,psicleanpre,psicleanrhs,psiclean);
+    else        KerPsiComputeStepSymplectic<false> <<<sgrid,SPHBSIZE,0,stm>>> (n,pini,dtm,divcleankp,code,velrho,psicleanpre,psicleanrhs,psiclean);
   }
+}
+//<vs_divclean_end>
+
+
 }
 
-//==============================================================================
-/// Checks if any issues with FlexStruc particle update.
-/// Comprueba si hay algún problema con la actualización de partículas FlexStruc.
-//==============================================================================
-bool FlexStrucStepIsValid(unsigned npb,const typecode* code){
-  if(npb){
-    thrust::device_ptr<const typecode> dev_code(code);
-    return !thrust::any_of(dev_code,dev_code+npb,FlexStrucAnyIsOut());
-  }
-  return true;
-}
+
+//<vs_flexstruc_ini>
+//##############################################################################
+//# Kernels for FlexStruc.
+//# Kernels para FlexStruc.
+//##############################################################################
+#include "JSphGpu_flexstruc_iker.cu"
 //<vs_flexstruc_end>
-
-}
 
 
 //##############################################################################
@@ -3705,17 +3464,20 @@ bool FlexStrucStepIsValid(unsigned npb,const typecode* code){
 //##############################################################################
 #include "JSphGpu_mdbc_iker.cu"
 
-
+//<vs_advshift_ini>
 //##############################################################################
 //# Kernels for PreLoop and Advanced shifting.
 //# Kernels para PreLoop y Advanced shifting.
 //##############################################################################
 #include "JSphGpu_preloop_iker.cu"
+//<vs_advshift_end>
 
+//<vs_vrres_ini>
 //##############################################################################
 //# Kernels for variable resolution (JSphVRes).
 //# Kernels para variable resolution (JSphVRes).
 //##############################################################################
 
 #include "JSphGpu_VRes_iker.cu"
+//<vs_vrres_end>
 

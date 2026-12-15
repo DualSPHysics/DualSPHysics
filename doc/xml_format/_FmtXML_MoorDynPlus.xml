@@ -1,151 +1,373 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** DualSPHysics (15-03-2025) *** -->
-<!-- *** class: JMooredFloatings *** -->
-<!------------------------------------------------------------------------------->
-<!------------------------------------------------------------------------------->
-<!-- *** Example for configuration of moorings using coupling with MoorDynPlus. *** -->
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** XML format for DualSPHysics-MoorDynPlus coupling.                   *** -->
+<!-- --------------------------------------------------------------------------- -->
 <special>
-    <moorings>
-        <start value="4" ramptime="0" comment="Start time of the application of mooring forces with configurable ramp time (default=0)" />
-        <savevtk_lines value="true" comment="Saves vtk with mooring lines (default=true)" />
-        <savevtk_moorings value="true" comment="Saves vtk with moorings (default=true)" />
-        <savecsv_points value="true" comment="Saves csv with link points (default=true)" />
-        <savevtk_points value="false" comment="Saves vtk with link points (default=false)" />
-		<mooredfloatings>
-			<floating mkbound="45" comment="Mkbound of the Floating body the mooring is linked to" />
-			<floating mkbound="50" comment="Mkbound of the Floating body the mooring is linked to" />
-		</mooredfloatings>
-		<moordynplus file="moordynplus.xml" comment="MoorDynPlus configuration"/>
+    <moorings active="true">
+        <start value="4" ramptime="0" comment="Start time of the application of mooring forces with configurable ramp time. (default value=0, ramptime=0)" units_comment="s"/>
+        <savevtk_lines value="true" comment="Saves VTK with mooring lines. (default=true)"/>
+        <savevtk_moorings value="true" comment="Saves VTK with moorings. (default=true)"/>
+        <savecsv_points value="true" comment="Saves CSV with link points. (default=true)"/>
+        <savevtk_points value="false" comment="Saves VTK with link points. (default=false)"/>
+        <savevtk_nodes value="true" comment="Saves VTK with node data. (default=true)"/>
+        <reset_moorings value="false" comment="Restores fairlead positions in MoorDynPlus after creating force points. (default=false)"/>
+        <sphfluidvel value="true" minkersum="0.1" comment="Applies the SPH velocity on nodes. minkersum must be between 0 and 1. (default=false, minkersum=0)"/>
+        <mooredfloatings>
+            <floating active="true" mkbound="45" comment="Mkbound of the floating body the mooring is linked to"/>
+            <floating active="true" mkbound="50" comment="Mkbound of the floating body the mooring is linked to"/>
+        </mooredfloatings>
+        <moordynplus active="true" file="moordynplus.xml" comment="MoorDynPlus configuration file"/>
     </moorings>
 </special>
-<!----------------------------------------------------------------------------------------->
-<!----------------------------------------------------------------------------------------->
-<!-- *** Attribute "active" in elements <moorings>, <floating> and <moordynplus> to  *** --> 
-<!-- *** enable (using active="true" or active="1") or disable (using active="false" *** -->
-<!-- *** or active="0"). It is an optional attribute and true by default.            *** -->
-<moorings active="true">
-	<mooredfloatings>
-		<floating active="true"/>
-	</mooredfloatings>
-	<moordynplus active="true"/>
-</moorings>
 
-
-<?xml version="1.0" encoding="UTF-8" ?>
-<!-- *** MoorDynPlus (15-03-2025) *** -->
-<!----------------------------------------------------------------------------------->
-<!-- *** Example for complete configuration of moorings using MoorDynPlus. *** ------>
-<moordynplusplus>
-	<solverOptions>
-		<waterDepth value="0.5" comment="Water depth" units_comment="m"/>
-		<freesurface value="0" comment="Z position of the water free surface.(default=0)" />
-		<kBot value="3.0e6" comment="Bottom stiffness constant. (default=3.0e6)" units_comment="Pa/m"/>
-		<cBot value="3.0e5" comment="Bottom damping constant. (default=3.0e5)"  units_comment="Pa*s/m"/>
-		<dtM value="0.0001" auto="true" comment="Desired mooring model time step. (default=0.0001)"/>
-		<waveKin value="0" comment="Wave kinematics flag ( 0: neglect [the only option currently supported] ). (default=0)"/>
-		<writeUnits value="yes" comment="Write units line. value=[yes|no]. (default=yes)"/>
-		<frictionCoefficient value="0" comment="General bottom friction coefficient, as a start. (default=0.0)"/>
-		<fricDamp value="200" comment="Damping coefficient used to model the friction with speeds near zero. (default=200.0)"/>
-		<statDynFricScale value="1.0" comment="Ratio between static and dynamic friction (mu_static/mu_dynamic). (default=1.0)"/>    
-		<dtIC value="1.0" comment="Period to analyse convergence of dynamic relaxation for initial conditions. (default=1.0)" units_comment="s"/>
-		<cdScaleIC value="5" comment="Factor to scale drag coefficients during dynamic relaxation for initial conditions. (default=5)"/>	
-		<threshIC value="0.01" comment="Convergence threshold for for initial conditions. (default=0.001)"/>
-		<tmaxIC value="2" comment="Maximum time for initial conditions without convergence.(default=0)" units_comment="s"/>
-	</solverOptions>
-	<!-- Solver options      -->
-	<!-- dtM value is calculated automatically to     -->
-	<!-- ensure the equilibrium state of the system.  -->
-	<!-- To impose a value, option auto="false" can   -->
-	<!-- be used (default: auto=true)                 --> 
-	<solverOptions>
-		<dtM value="0.0001" auto="false" comment="Desired mooring model time step. (default=0.0001)" />
-	</solverOptions>
-	
-	<!-- Attached floating bodies -->
-	<bodies>
-		<body ref="45" comment="Fluid driven object to attach mooring lines."> %body 0
-			<depth value="0.5" comment="Water depth for current object. This value overwrites the global water depth only for its lines." units_comment="m"/>
-		</body>
-		<body ref="50"/> %body 1
-	</bodies>
-	<!-- Section to define the connections between mooring lines -->
-	<connects>
-		<connect conref="1" x="-60.0" y="0.0" z="-20.0" M="1000" V="120"/>
-	</connects>
-	<!-- Mooring lines -->
-	<lines>
-		<!-- Default properties for all mooring lines -->
-		<linedefault comment="Shared properties for each line.">
-			<e value="2.76246e+08" comment="Stiffness coefficient(Young's Modulus)." units_comment="N/m^2"/>
-			<ea value="2.9e3" comment="Line stiffness, product of elasticity modulus and cross-sectional area." units_comment="N"/>
-			<diameter value="3.656e-3" comment="Volume-equivalent diameter of the line." units_comment="m"/>
-			<massDenInAir value="0.0607" comment="Mass per unit length of the line." units_comment="kg/m"/>
-			<ba value="-0.8" comment="Line internal damping (BA/-zeta). (default=-0.8)" units_comment="Ns"/>
-			<can value="1.0" comment="Transverse added mass coefficient (with respect to line displacement). (default=1.0)"/>      
-			<cat value="0.0" comment="Tangential added mass coefficient (with respect to line displacement). (default=0.0)"/>   
-			<cdn value="1.6" comment="Transverse drag coefficient (with respect to frontal area, d*l). (default=1.6)"/>    
-			<cdt value="0.05" comment="Tangential drag coefficient (with respect to surface area, π*d*l). (default=0.05)"/>  
-			<breaktension value="500" comment="Maximum value of tension for the lines. value=0 Break Tension is not used. (default=0)" units_comment="N" />
-			<outputFlags value="pv" comment="Node output properties.(default=-) [-:None|p:Positions|v:Velocities|U:Wave Velocities|t:Tension|D:Hydrodynamic Drag Force|c=Internal Damping|s:Strain of each segment|d: rate of strain of each segment]"/>
-			<segments value="15"/>
-			<length value="0.2" comment="Unstretched length." units_comment="(m)"/>
-		</linedefault>
-		
-		<!-- Default properties for all mooring lines      -->
-		<!-- E can be defined instead of using EA.         -->
-		<!-- It means that EA will be calculated by E*Area -->
-		<!-- Just E or EA can be defined, then both cannot -->
-		<!-- be defined at the same time since they depend -->
-		<!-- on each other                                 --> 
-		<linedefault comment="Shared properties for each line.">
-		    <e value="2.76246e+08" comment="Stiffness coefficient(Young's Modulus)." units_comment="N/m^2"/>
-			...
-		</linedefault>
-		
-		<line>  %line 0
-			<vesselconnection bodyref="45" x="0.5" y="0.0" z="-2.0"/>
-			<fixconnection x="-0.5" y="0.0" z="-2.50"/>
-			<length value="1" comment="Unstretched length." units_comment="(m)"/>
-			<segments value="20"/>
-			<ea value="3.1e3" comment="Line stiffness, product of elasticity modulus and cross-sectional area." units_comment="N"/>
-		</line>
-		<line>  %line 1
-			<vesselconnection bodyref="50" x="-0.55" y="0" z="-2.0"/>
-			<fixconnection x="0.5" y="0.0" z="-2.50"/>
-			<length value="1" comment="Unstretched length." units_comment="(m)"/>
-			<segments value="20"/>
-			<diameter value="2.956E-3" comment="Volume-equivalent diameter of the line." units_comment="m"/>
-		</line>
-		<line>  %line 2
-			<vesselconnection bodyref="45" x="0.7" y="0.0" z="-2.0"/>
-			<connect conref="1"/>
-			<length value="0.3" comment="Unstretched length." units_comment="(m)"/>
-			<segments value="10"/>
-			<depth value="0.25" comment="Water depth for current line. This value overwrites water depth only for this line." units_comment="m"/>
-		</line>
-		<line>  %line 3
-			<connect conref="1"/>
-			<fixconnection bodyref="45" x="0.7" y="0.0" z="-2.5"/>
-			<length value="0.45" comment="Unstretched length." units_comment="(m)"/>
-		</line>
-		<line>  %line 4
-			<vesselconnection bodyref="50" x="-0.75" y="0" z="-2.0"/>
-			<connect conref="2"/>
-			<length value="0.3" units_comment="m"/>
-			<segments value="10" />
-		</line>
-		<line savedata="false">  %line 5 -> No Output data for this line
-			<connect conref="2"/>
-			<fixconnection bodyref="45" x="-0.75" y="0.0" z="-2.5"/>
-			<length value="0.45" comment="Unstretched length." units_comment="(m)"/>
-		</line>
-	</lines>
-	<savedata comment="Saves CSV with the connection properties" >
-		<time starTime="0" endTime="4" dtOut="0.01" comment="dtOut=0: all steps.(default: starTime=0; endTime:#TimeMax; dtOut:#TimeOut)"/>
-		<tension value="true" comment="Stores tensions at the connections.(default: value=false)"/>
-		<force value="true" comment="Stores forces at the connections.(default: value=false)"/>
-		<velocity value="true" comment="Stores velocities at the connections.(default: value=false)"/>
-		<position value="true" comment="Stores positions at the connections.(default: value=false)"/>
-	</savedata>
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Complete structure in <moordynplus>.                                *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <solver/> %Global solver options (or <solverOptions/>)
+    <waves/> %Regular waves
+    <bodies/> %Fluid-driven objects
+    <connects/> %Virtual connections
+    <lines/> %Mooring lines
+    <savedata/> %CSV output data
 </moordynplus>
 
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Solver options in <moordynplus>.<solver>.													 *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <!-- A complete example. -->
+    <solver>
+        <depth value="0.5" comment="Water depth. Legacy alias: waterDepth (depth takes precedence). Required when <floorgeo> is not defined." units_comment="m"/>
+        <freesurface value="0" comment="Z position of the water free surface. (default=0)" units_comment="m"/>
+        <rho value="1000" comment="Water density. (default=1000)" units_comment="kg/m^3"/>
+        <dtM value="0.0001" auto="true" comment="Maximum mooring model time step. auto=true reduces it dynamically when needed.(default=0.0001, auto=true)" units_comment="s"/>
+        <kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM. (default=3.0e6)" units_comment="Pa/m"/>
+        <cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit. (default=3.0e5)" units_comment="Pa*s/m"/>
+        <friction value="0" comment="General bottom friction coefficient. (default=0.0)"/>
+        <fricDamp value="200" comment="Damping coefficient used to model friction with speeds near zero. (default=200.0)" units_comment="N*s/m"/>
+        <statDynFricScale value="1.0" comment="Ratio between static and dynamic friction. (default=1.0)"/>
+        <dtIC value="1.0" comment="Period to analyse convergence of dynamic relaxation for initial conditions. (default=1.0)" units_comment="s"/>
+        <cdScaleIC value="5" comment="Factor to scale drag coefficients during dynamic relaxation for initial conditions. (default=5)"/>
+        <threshIC value="0.001" comment="Convergence threshold for initial conditions. (default=0.001)"/>
+        <tmaxIC value="1" comment="Maximum time for initial conditions without convergence. (default=0)" units_comment="s"/>
+    </solver>
+
+    <!-- dtM automatic control. -->
+    <solver>
+        <!-- auto=true  -> dtM value is only a maximum. MoorDynPlus can reduce the internal substep from the current line stiffness, bending stiffness and bottom-contact damping. -->
+        <!-- auto=false -> dtM value is fixed except for the last substep, which may be shortened to reach the target time. Use only after checking stability for the selected line discretisation and contact parameters. -->
+        <!-- Typical robust option for contact-heavy cases: -->
+        <dtM value="0.001" auto="true" comment="MoorDynPlus internal step." units_comment="s"/>
+        <!-- Alternative fixed-step option (use instead of the previous dtM): -->
+        <dtM value="3.0e-5" auto="false" comment="MoorDynPlus internal step." units_comment="s"/>
+    </solver>
+
+    <!-- Bottom contact model used when <contact activate="true"/> is enabled in a line. -->
+    <solver>
+        <kBot value="3.0e6" comment="Bottom stiffness constant. Larger values require smaller dtM. (default=3.0e6)" units_comment="Pa/m"/>
+        <cBot value="3.0e5" comment="Bottom damping constant. Large damping can dominate the automatic dtM limit. (default=3.0e5)" units_comment="Pa*s/m"/>
+        <friction value="0" comment="General bottom friction coefficient. (default=0.0)"/>
+        <fricDamp value="200" comment="Damping coefficient used to model friction with speeds near zero. (default=200.0)" units_comment="N*s/m"/>
+        <statDynFricScale value="1.0" comment="Ratio between static and dynamic friction. (default=1.0)"/>
+    </solver>
+
+    <!-- Initial-condition dynamic relaxation. -->
+    <solver>
+        <dtIC value="1.0" comment="Period to analyse convergence of dynamic relaxation for initial conditions. (default=1.0)" units_comment="s"/>
+        <cdScaleIC value="5" comment="Factor to scale drag coefficients during dynamic relaxation for initial conditions. (default=5)"/>
+        <threshIC value="0.001" comment="Convergence threshold for initial conditions. (default=0.001)"/>
+        <tmaxIC value="0" comment="Maximum time for initial conditions without convergence. (default=0)" units_comment="s"/>
+    </solver>
+		
+    <!-- Irregular sea floor geometry. Use this when anchors use z="auto" or when line contact needs bathymetry.-->
+    <solver>
+        <floorgeo file="CaseChains_FloorGeo.vtk" scell="0.1" mkbound="" zmindef="-0.5" interpolate="true" savevtk="true" comment="Compact form. Legacy VTK POLYDATA; optional mkbound filters CELL_DATA Mk values." units_comment="scell:m, zmindef:m"/>
+    </solver>
+    <!-- Alternative (use instead of the compact form) -->
+    <solver>
+        <floorgeo file="CaseFloorGeo.vtk" comment="External sea floor geometry in legacy VTK POLYDATA.">
+            <scell value="0.1" comment="XY sampling size. Required and greater than zero." units_comment="m"/>
+            <mkbound value="0-10" comment="Optional Mkbound filter. (default=no filter)"/>
+            <zmindef value="-0.5" comment="Z position for points outside the geometry domain. (default=freesurface minus depth when available)" units_comment="m"/>
+            <interpolate value="true" comment="Interpolate values within the geometry. (default=true)"/>
+            <savevtk value="true" vtkfile="SeaFloorGeo_Contact" comment="Save VTK contact geometry (default=true) with optional file name."/>
+        </floorgeo>
+    </solver>
+</moordynplus>
+		
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Regular waves in <moordynplus>.<waves>.							   						 *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <waves>
+        <start value="4" comment="Start time." units_comment="s"/>
+        <depth value="8" comment="Fluid depth for wave generation." units_comment="m"/>
+        <pistonpos x="-15.5" y="0" z="0" comment="Position of the piston-type wavemaker." units_comment="m"/>
+        <waveheight value="2" comment="Regular wave height." units_comment="m"/>
+        <waveperiod value="4" comment="Regular wave period." units_comment="s"/>
+    </waves>
+</moordynplus>
+ 		
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Fluid-driven objects in <moordynplus>.<bodies>.							   		 *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <bodies>
+        <body ref="45" comment="Fluid-driven object to attach mooring lines."/>
+        <body ref="50" comment="Fluid-driven object to attach mooring lines.">
+            <depth value="0.5" comment="Water depth for this body. Overrides the global water depth only for its lines." units_comment="m"/>
+        </body>
+    </bodies>
+</moordynplus>
+
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Shared connections in <moordynplus>.<connects>.							   		 *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <connects>
+        <connect conref="0" x="-50.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3" />
+        <connect conref="1" x="-60.0" y="0.0" z="-20.0" M="1000" V="120" comment="Shared dynamic connection." units_comment="x/y/z:m, M:kg, V:m^3">
+            <coeffini cda="0.0" ca="0.0" comment="Optional hydrodynamic coefficients for dynamic connect nodes." units_comment="cda:m^2"/>
+        </connect>
+    </connects>
+</moordynplus>
+
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Mooring lines structure in <moordynplus>.<lines>.					         *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <linedefault/> %Defines shared default properties for all lines.
+    <line/> %Defines each line (one or more) with its own properties and connections.
+</moordynplus>
+
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Default line properties in <moordynplus>.<lines>.<linedefault>.	   *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <lines>
+    <!-- Shared defaults used by every <line> unless a line overrides a property. Only one <linedefault> block is allowed. -->
+    <linedefault comment="Shared properties for each line.">
+        <e value="2.76246e+08" comment="Young's modulus. Alternative to <ea>; EA is calculated as E*Area." units_comment="N/m^2"/>
+        <diameter value="3.656e-3" comment="Volume-equivalent diameter of the line." units_comment="m"/>
+        <massDenInAir value="0.0607" comment="Mass per unit length of the line." units_comment="kg/m"/>
+        <ba value="-0.8" comment="Line internal damping (BA/-zeta). (default=-0.8)" units_comment="Ns"/>
+        <can value="1.0" comment="Transverse added mass coefficient. (default=1.0)"/>
+        <cat value="0.0" comment="Tangential added mass coefficient. (default=0.0)"/>
+        <cdn value="1.6" comment="Transverse drag coefficient. (default=1.6)"/>
+        <cdt value="0.05" comment="Tangential drag coefficient. (default=0.05)"/>
+        <contact activate="true" comment="Enable bottom contact forces for this line. (default=true)"/>
+        <bending value="0" comment="Bending stiffness. Values less than or equal to zero disable bending. (default=disabled)" units_comment="N*m^2"/>
+        <segments value="15" comment="Number of line segments."/>
+        <length value="0.2" comment="Unstretched length. Define only <length> or <pretension>." units_comment="m"/>
+        <breaktension value="120" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/>
+        <outputFlags value="pv" comment="Common node output flags. Use the zoom block below for all flags."/>
+    </linedefault>
+
+    <!-- Material alternatives, use EA directly and E will be calculated -->
+    <linedefault comment="Shared properties for each line.">
+        <ea value="2.9e3" comment="Line stiffness EA. Alternative to <e>." units_comment="N"/>
+    </linedefault>
+
+    <!-- Pretensioned lines. Use <pretension> instead of <length> and the line will be generated with the initial tension (N) . -->
+    <linedefault comment="Shared properties for each line.">
+        <pretension value="20" comment="Initial target tension used to compute unstretched length." units_comment="N"/>
+    </linedefault>
+
+    <!-- Disable line-bottom contact for lines.-->
+    <linedefault comment="Shared properties for each line.">
+        <contact activate="false" comment="Line ignores bottom contact forces."/>
+    </linedefault>
+
+    <!-- Break tension. It can be defined for the whole line or within a range of nodes. -->
+    <linedefault comment="Shared properties for each line.">
+        <breaktension value="120" comment="Maximum tension before breaking. value=0 disables breaking." units_comment="N"/> % This applies to the whole line.
+        <!-- Alternative (use instead of the previous breaktension):-->
+        <breaktension value="150" firstnode="4" lastnode="14" comment="Maximum tension before breaking. value=0 disables breaking. Applies only to nodes 4..14." units_comment="N"/>
+    </linedefault>
+
+    <!-- Full output properties for nodes. -->
+    <linedefault comment="Shared properties for each line.">
+        <outputFlags value="pvUDtcbsfdm" comment="[-:None|p:Positions|v:Velocities|U:Wave Velocities|D:Hydrodynamic Drag Force|t:Tension|c:Internal Damping|b:Bottom contact force|s:Strain|f:Fluid velocity|d:Segment strain rate|m:Bending force]"/>
+    </linedefault>
+    </lines>
+</moordynplus>
+
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Mooring line definition in <moordynplus>.<lines>.<line>.	           *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <lines>
+        <!-- Body-to-anchor line. Exactly two active connection elements are required. -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <fix x="-0.5" y="0.0" z="-2.50" comment="Fixed anchor." units_comment="m"/>
+        </line>
+
+        <!-- Body-to-body line. Exactly two active connection elements are required. -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <vessel bodyref="50" x="0.5" y="0.0" z="-2.50" comment="Fairlead linked to body." units_comment="m"/>
+        </line>
+
+        <!-- Connect-to-connect line. Exactly two active connection elements are required. -->
+        <line>
+            <connect conref="0" comment="Connect connection."/>
+            <connect conref="1" comment="Connect connection."/>
+        </line>
+
+        <!-- Body-to-connect line. Exactly two active connection elements are required. -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <connect conref="1" comment="Connect connection."/>
+        </line>
+
+        <!-- Body-to-connect line. Exactly two active connection elements are required. -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <connect conref="1" comment="Connect connection."/>
+        </line>
+
+        <!-- Connect-to-fix line. Exactly two active connection elements are required. -->
+        <line>
+            <connect conref="1" comment="Connect connection."/>
+            <fix x="-0.5" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+        </line>
+
+        <!-- Calculate Z-position automatically. It will set the Z-coordinate based on the floor (WaterDepth/depth/floorgeo). -->
+        <line>
+            <vessel bodyref="45" x="-0.5" y="0.0" z="-2.0" comment="Fairlead linked to body." units_comment="m"/>
+            <fix x="-0.5" y="0.0" z="auto" comment="Fixed anchor." units_comment="m"/> %Use z="auto" to set the Z-coordinate based on the floor.
+        </line>
+
+        <!-- Line with local material and drag overrides. -->
+        <line>
+            <vessel bodyref="50" x="-0.55" y="0" z="-2.0" comment="Fairlead linked to body ref=50." units_comment="m"/>
+            <fix x="-0.5" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+            <length value="1.2" comment="Unstretched length." units_comment="m"/>
+            <segments value="24" comment="Number of line segments."/>
+            <ea value="3.1e3" comment="Per-line stiffness override. Define only <ea> or <e>." units_comment="N"/>
+            <diameter value="2.956e-3" comment="Per-line diameter override." units_comment="m"/>
+            <cdn value="1.8" comment="Per-line transverse drag coefficient override."/>
+            <cdt value="0.08" comment="Per-line tangential drag coefficient override."/>
+        </line>
+
+        <!-- Shared dynamic connection and pretension instead of length.-->
+        <line>
+            <vesselconnection bodyref="45" x="0.7" y="0.0" z="-2.0" comment="Fairlead linked to body ref=45." units_comment="m"/>
+            <connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
+            <pretension value="10" comment="Alternative to <length>; computes unstretched length from target axial tension." units_comment="N"/>
+            <segments value="10" comment="Number of line segments."/>
+        </line>
+
+        <!-- Disable output data for a line.-->
+        <line savedata="false">
+            <vesselconnection bodyref="45" x="0.7" y="0.0" z="-2.0" comment="Fairlead linked to body ref=45." units_comment="m"/>
+            <connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
+            <pretension value="10" comment="Alternative to <length>; computes unstretched length from target axial tension." units_comment="N"/>
+            <segments value="10" comment="Number of line segments."/>
+        </line>
+
+        <!-- Disable bottom contact for one line.-->
+        <line>
+            <connect conref="1" comment="Reference to a shared dynamic connection in <connects>."/>
+            <fixconnection x="0.7" y="0.0" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+            <length value="0.45" comment="Unstretched length." units_comment="m"/>
+            <contact activate="false" comment="Disable bottom contact only for this line."/>
+        </line>
+
+        <!-- Bathymetry-aware anchor, bending and break tension. -->
+        <line savedata="true">
+            <vesselconnection bodyref="50" x="-0.75" y="0" z="-2.0" comment="Fairlead linked to body ref=50." units_comment="m"/>
+            <fixconnection x="1.25" y="0.0" z="auto" comment="z=auto uses floorgeo/bathymetry when available." units_comment="m"/>
+            <length value="1.6" comment="Unstretched length." units_comment="m"/>
+            <segments value="32" comment="Number of line segments."/>
+            <bending value="1.0e6" comment="Per-line bending stiffness override." units_comment="N*m^2"/>
+            <breaktension value="500" firstnode="1" lastnode="31" comment="Break tension and active node range." units_comment="N"/>
+            <outputFlags value="tbsdm" comment="Save tension, bottom contact, strain, strain rate and bending force."/>
+        </line>
+    </lines>
+</moordynplus>
+
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Variable line properties definition in <moordynplus>.<lines>.<line>.*** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <lines>
+        <!-- Inline time-variable values. Use either <ea> or <e>, not both in the same line.-->
+        <line comment="Inline variable values using EA.">
+            <vessel bodyref="45" x="0.25" y="0.75" z="-1.8" comment="Fairlead linked to body ref=45." units_comment="m"/>
+            <fix x="-1.2" y="0.75" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+
+            <!-- Variable EA -->
+            <ea comment="Variable line stiffness EA. Interpolated linearly in time." units_comment="N">
+                <c time="0" value="2.9e3" comment="Initial EA value." units_comment="time:s, value:N"/>
+                <c time="5" value="3.4e3" comment="EA value at t=5 s." units_comment="time:s, value:N"/>
+            </ea>
+
+            <!-- Alternative variable E (use instead of EA):-->
+            <e comment="Variable Young's modulus. Interpolated linearly in time." units_comment="N/m^2">
+                <c time="0" value="2.76246e+08" comment="Initial Young's modulus." units_comment="time:s, value:N/m^2"/>
+                <c time="5" value="3.00000e+08" comment="Young's modulus at t=5 s." units_comment="time:s, value:N/m^2"/>
+            </e>
+
+            <!-- Variable line internal damping -->
+            <ba comment="Variable line internal damping. Negative values are interpreted as damping ratio." units_comment="Ns">
+                <c time="0" value="-0.8" comment="Initial BA value or damping ratio." units_comment="time:s, value:Ns or ratio"/>
+                <c time="5" value="-0.5" comment="BA value or damping ratio at t=5 s." units_comment="time:s, value:Ns or ratio"/>
+            </ba>
+
+            <!-- Variable transverse drag coefficient -->
+            <cdn comment="Variable transverse drag coefficient.">
+                <c time="0" value="1.6" comment="Initial transverse drag coefficient." units_comment="time:s"/>
+                <c time="5" value="2.0" comment="Transverse drag coefficient at t=5 s." units_comment="time:s"/>
+            </cdn>
+
+            <!-- Variable tangential drag coefficient -->
+            <cdt comment="Variable tangential drag coefficient.">
+                <c time="0" value="0.05" comment="Initial tangential drag coefficient." units_comment="time:s"/>
+                <c time="5" value="0.08" comment="Tangential drag coefficient at t=5 s." units_comment="time:s"/>
+            </cdt>
+
+            <!-- Variable bending stiffness -->
+            <bending comment="Variable bending stiffness. value<=0 disables bending at that time." units_comment="N*m^2">
+                <c time="0" value="1.0e6" comment="Initial bending stiffness." units_comment="time:s, value:N*m^2"/>
+                <c time="5" value="5.0e5" comment="Bending stiffness at t=5 s." units_comment="time:s, value:N*m^2"/>
+            </bending>
+
+            <!-- Variable break tension -->
+            <breaktension firstnode="1" lastnode="14" comment="Variable break tension. Omit firstnode/lastnode to apply it to the whole line. value=0 disables breaking at that time." units_comment="N">
+                <c time="0" value="500" comment="Initial break tension." units_comment="time:s, value:N"/>
+                <c time="5" value="350" comment="Break tension at t=5 s." units_comment="time:s, value:N"/>
+            </breaktension>
+        </line>
+
+        <!-- File-based time-variable values. File paths are relative to the MoorDynPlus XML file; columns: time value.-->
+        <line comment="File-based variable values using EA.">
+            <vessel bodyref="50" x="0.25" y="0.75" z="-1.8" comment="Fairlead linked to body ref=50." units_comment="m"/>
+            <fix x="-1.2" y="0.75" z="-2.5" comment="Fixed anchor." units_comment="m"/>
+            <ea file="LineEA_Time.csv" comment="Variable line stiffness EA. columns: time value." units_comment="time:s, value:N"/>
+            <!-- Alternative to EA: -->
+            <e file="LineE_Time.csv" comment="Variable Young's modulus. columns: time value." units_comment="time:s, value:N/m^2"/>
+            <ba file="LineBA_Time.csv" comment="Variable line internal damping. Negative values are interpreted as damping ratio. columns: time value." units_comment="time:s, value:Ns or ratio"/>
+            <cdn file="LineCDN_Time.csv" comment="Variable transverse drag coefficient. columns: time value." units_comment="time:s, value:-"/>
+            <cdt file="LineCDT_Time.csv" comment="Variable tangential drag coefficient. columns: time value." units_comment="time:s, value:-"/>
+            <bending file="LineBending_Time.csv" comment="Variable bending stiffness. value<=0 disables bending at that time. columns: time value." units_comment="time:s, value:N*m^2"/>
+            <breaktension file="LineBreakTension_Time.csv" comment="Variable break tension. columns: time value." units_comment="time:s, value:N"/>
+        </line>
+    </lines>
+</moordynplus>
+
+<!-- --------------------------------------------------------------------------- -->
+<!-- *** Line output section in <moordynplus>.<savedata>.                    *** -->
+<!-- --------------------------------------------------------------------------- -->
+<moordynplus>
+    <savedata comment="Saves CSV with connection properties. <output> is also accepted for compatibility with old versions.">
+        <time starTime="0" endTime="4" dtOut="0.01" comment="dtOut=0 saves all steps. Defaults: starTime=0; endTime=TimeMax; dtOut=TimeOut." units_comment="s"/>
+        <tension value="true" comment="Stores tensions at the connections. (default=true when element exists)"/>
+        <force value="true" comment="Stores forces at the connections. (default=true when element exists)"/>
+        <velocity value="true" comment="Stores velocities at the connections. (default=true when element exists)"/>
+        <position value="true" comment="Stores positions at the connections. (default=true when element exists)"/>
+        <bending value="true" comment="Stores bending forces at the connections. (default=true when element exists)"/>
+    </savedata>
+</moordynplus>

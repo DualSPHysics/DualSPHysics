@@ -1,5 +1,5 @@
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by I. Martinez-Estevez et al. (see https://doi.org/10.1016/j.cpc.2022.108581). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -35,6 +35,8 @@
 //:# - Lectura de la etiqueta link_pointframe que permite conectar nodos FEA
 //:#   a objetos rigidos. (09-11-2020).
 //:# - Permite escalar fuerzas usando la etiqueta <scaleforce> (10-03-2021).
+//:# - Permite reestablecer la simulacion a un estado guardado con SaveRestartState y LoadRestartState (03-06-2026).
+//:# - Usa lectura generica de elemento o atributo implementada en JXml. (12-06-2026).
 //:#############################################################################
 
 /// \file JChronoObjects.h \brief Declares the class \ref JChronoObjects.
@@ -44,6 +46,7 @@
 
 #include "JObject.h"
 #include "DualSphDef.h"
+
 #include <string>
 #include <sstream>
 #include <iostream>
@@ -58,12 +61,18 @@ class JSphMk;
 class JXml;
 class JSpVtkShape;
 class TiXmlElement;
+class JBinaryData;
 class JChronoData;
 class JChValues;
 class JChBody;
 class JChLink;
 class DSPHChronoLib;
 class JLinearValue;
+//<vs_chronofea_ini>
+class JChNodeFea;
+class JChBodyFloating;
+class JChBodyFea;
+//<vs_chronofea_end>
 
 //##############################################################################
 //# JChronoObjects
@@ -88,15 +97,21 @@ protected:
   bool UseVarScaleForce; ///<Indicates the use of variable coefficients
   std::vector<JLinearValue*> StiffnessV; ///<For variable stiffness
   std::vector<JLinearValue*> DampingV;   ///<For variable damping
-  std::vector<JLinearValue*> ScaleForceV;   ///<For variable scaling forces
+  std::vector<JLinearValue*> ScaleForceV;///<For variable scaling forces
 
   int OmpThreads;        ///<Max number of OpenMP threads in execution on CPU host (minimum 1).
-  const bool UseDVI;     ///<Uses Differential Variational Inequality (DVI) method.
-  bool UseChronoSMC;     ///<Uses Smooth Contacts for collisions.
+  bool UseDvi;           ///<Uses Differential Variational Inequality (DVI) method.
   bool UseCollision;     ///<Activates collisions between chrono objects.
+  //<vs_chronofea_ini>
+  unsigned FeaCollision;      ///<Collision mode for FEA elements
+  double FeaCollisionOverlap; ///<Allowable overlap value
+  //<vs_chronofea_end>
 
   bool WithMotion;       ///<Some Chrono object with geometry is a moving object.
   const tfloat3 Gravity; ///<Gravity acceleration. | Aceleracion por gravedad.
+
+  void* Ptr_VtkSimple_AutoActual;
+  void* Ptr_VtkSimple_AutoDp;
 
   JChronoData* ChronoDataXml; ///<Chrono data loaded from XML. | Datos de Chrono cargados del XML.
   DSPHChronoLib* ChronoLib;   ///<Object for the integrarion with Chrono Engine library. | Objeto para integracion con libreria de Chrono Engine.
@@ -109,6 +124,7 @@ protected:
   double NextTime;
   double LastTimeOk;
 
+protected:
   unsigned CreateObjFiles(std::string idname,const std::vector<unsigned>& mkbounds
     ,std::string datadir,std::string mfile,byte normalmode,std::string diroutobj,std::string xmlrow);
 
@@ -116,14 +132,18 @@ protected:
   void ReadXml(const JXml* sxml,TiXmlElement* lis);
   void ReadXmlValues(const JXml* sxml,TiXmlElement* lis,JChValues* values);
   std::string ReadXmlModelFile(const JXml* sxml,TiXmlElement* ele)const;
+  std::string FormatChronoFloat(float v)const;
+  void ReadChronoNscParams(const JXml* sxml,TiXmlElement* ele,const bool allowmat);
+  void ReadChronoSmcParams(const JXml* sxml,TiXmlElement* ele,const bool allowmat);
   void ConfigMovingBodies(const JSphMk* mkinfo);
   void ConfigOmp();
 
   void CheckParams(const JChBody* body)const;
   void VisuValues(const JChValues* values)const;
   void VisuBody(const JChBody* body)const;
+  void VisuBodyFea(const JChBody* body)const;//<vs_chronofea>
   void VisuLink(const JChLink* link)const;
-  void SaveVtkScheme_Spring(JSpVtkShape* ss,word mk,word mk1,tdouble3 pt0,tdouble3 pt1
+  void SaveVtkSchemeSpring(JSpVtkShape* ss,word mk,word mk1,tdouble3 pt0,tdouble3 pt1
     ,double restlength,double radius,double revlength,int nside)const;
   void SaveVtkScheme()const;
 
@@ -131,6 +151,12 @@ protected:
   void SetVarScaleForce(const double timestep);
   void ReadLinkCoeffs(JChLink* link,const JXml* sxml,TiXmlElement* ele,bool islinklock=false);
   void ReadScaleForces(const JXml* sxml,TiXmlElement* lis);
+
+  //<vs_chronofea_ini>
+  void ReadNodes(const JXml* sxml,TiXmlElement* lis)const;
+  JChNodeFea* ReadSingleNode(const JXml* sxml,TiXmlElement* lis,const std::string xmlrow)const;
+  void ConfigRectSection(const JXml* sxml,const TiXmlElement* elesec,const tdouble3 pa,const tdouble3 pb,const unsigned mkbound,tdouble3 &size);
+  //<vs_chronofea_end>
 
 public:
   JChronoObjects(const std::string& dirdata,const std::string& casename
@@ -166,7 +192,15 @@ public:
   void RunChrono(unsigned nstep,double timestep,double dt,bool predictor);
 
   void SavePart(int part);
+  void SaveRestartState(JBinaryData* data)const;
+  void LoadRestartState(JBinaryData* data);
 
+  //<vs_chronofea_ini>
+  DSPHChronoLib* GetChronoLib() const{ return(ChronoLib);     }
+  JChronoData*   GetChronoData()const{ return(ChronoDataXml); }
+  JChBodyFloating* ReadBodyFea(const JXml *sxml,TiXmlElement* ele,unsigned idb,const std::string idname,const word mkbound);
+  //JChBodyMoving* ReadBodyFea(const JXml *sxml,TiXmlElement* ele,unsigned idb,const std::string idname,const word mkbound,double mass);
+  //<vs_chronofea_end>
 };
 #endif //!DISABLE_CHRONO
 #endif

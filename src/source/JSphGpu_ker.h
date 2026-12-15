@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -31,25 +31,11 @@
 #include "JSphGpu_cte.h"
 #include "JCellDivDataGpu.h"
 #include <cuda_runtime_api.h>
-#include "JSphVRes.h"       //<vs_vrres
+#include "JSphVRes.h"       //<vs_vrres>
 
 class JLog2;
 
 #define SPHBSIZE 256
-
-
-/// Structure to collect kernel information.
-typedef struct{
-  int forcesbound_rg;
-  int forcesbound_bs;
-  int forcesbound_bsmax;
-  int forcesfluid_rg;
-  int forcesfluid_bs;
-  int forcesfluid_bsmax;
-  int forcesdem_rg;
-  int forcesdem_bs;
-  int forcesdem_bsmax;
-}StKerInfo; 
 
 ///Structure with the parameters for particle interaction on GPU.
 typedef struct StrInterParmsg{
@@ -60,11 +46,12 @@ typedef struct StrInterParmsg{
   TpVisco tvisco;
   TpDensity tdensity;
   TpShifting shiftmode;
-  TpMdbc2Mode mdbc2;      //<vs_m2dbcNP>
-  bool shiftadv;   //<vs_advshift>
-  bool corrector;  //<vs_advshift>
-  bool aleform;    //<vs_advshift>
-  bool ncpress;    //<vs_advshift>
+  TpMdbc2Mode tmdbc2x;              //<vs_m2dbc>
+  bool bcnopen;                     //<vs_m2dbcNP>
+  bool shiftadv;                   //<vs_advshift>
+  bool corrector;                  //<vs_advshift>
+  bool aleform;                    //<vs_advshift>
+  bool ncpress;                    //<vs_advshift>
   //-Execution values.
   float viscob,viscof;
   unsigned bsbound,bsfluid;
@@ -77,35 +64,31 @@ typedef struct StrInterParmsg{
   unsigned nstep;
   StDivDataGpu divdatag;
   //-Input data arrays.
-  const unsigned*  dcell;
-  const double2*   posxy;
-  const double*    posz;
-  const float4*    poscell;
-  const float4*    velrho;
-  const unsigned*  idp;
-  const typecode*  code;
-  const byte*      boundmode;    //<vs_m2dbc>
-  const float3*    tangenvel;    //<vs_m2dbc>
-  const float3*    motionvel;    //<vs_m2dbc>
-  const float3*    boundnormal;  //<vs_m2dbcNP> 
-  float4* nopenshift;            //<vs_m2dbcNP>  
-  const float*     ftomassp;
+  const unsigned*    dcell;
+  const double2*     posxy;
+  const double*      posz;
+  const float4*      poscell;
+  const float4*      velrho;
+  const unsigned*    idp;
+  const typecode*    code;
+  const byte*        boundmodx;    //<vs_m2dbc>
+  const float3*      tangenvel;    //<vs_m2dbc>
+  const float3*      motionvel;    //<vs_m2dbc>
+  const float3*      boundnor;     //<vs_m2dbcNP> 
+  const float*       ftomassp;
   const tsymatrix3f* spstaurho2;
-  const float3*    dengradcorr;
+  const float3*      dengradcorr;
   //-Output data arrays.
-  float*  viscdt;
-  float*  ar;
-  float3* ace;
-  float*  delta;
+  float*        viscdt;
+  float*        ar;
+  float3*       ace;
+  float4*       nopenshift;      //<vs_m2dbcNP>  
   tsymatrix3f*  sps2strain;
   float4*       shiftposfs;
   unsigned*     fstype;          //<vs_advshift>
   const float4* shiftvel;        //<vs_advshift>
   const float*  psiclean;        //<vs_divclean> 
   float*        psicleanrhs;     //<vs_divclean>
-  float*        cspsiclean;      //<vs_divclean>
-  float         divcleankp;      //<vs_divclean>
-  bool          divclean;        //<vs_divclean> 
   //-Other values and objects.
   cudaStream_t stm;
   StKerInfo* kerinfo;
@@ -118,11 +101,12 @@ typedef struct StrInterParmsg{
     ,TpVisco tvisco
     ,TpDensity tdensity
     ,TpShifting shiftmode
-    ,TpMdbc2Mode mdbc2      //<vs_m2dbcNP>
-    ,bool shiftadv      //<vs_advshift>
-    ,bool corrector     //<vs_advshift>
-    ,bool aleform       //<vs_advshift>
-    ,bool ncpress       //<vs_advshift>
+    ,TpMdbc2Mode tmdbc2x         //<vs_m2dbc>
+    ,bool bcnopen                //<vs_m2dbcNP>
+    ,bool shiftadv              //<vs_advshift>
+    ,bool corrector             //<vs_advshift>
+    ,bool aleform               //<vs_advshift>
+    ,bool ncpress               //<vs_advshift>
     ,float viscob,float viscof
     ,unsigned bsbound,unsigned bsfluid
     ,unsigned np,unsigned npb,unsigned npbok
@@ -132,23 +116,23 @@ typedef struct StrInterParmsg{
     ,const unsigned* dcell
     ,const double2* posxy,const double* posz,const float4* poscell
     ,const float4* velrho,const unsigned* idp,const typecode* code
-    ,const byte*   boundmode    //<vs_m2dbc>
+    ,const byte*   boundmodx    //<vs_m2dbc>
     ,const float3* tangenvel    //<vs_m2dbc>
     ,const float3* motionvel    //<vs_m2dbc>
-    ,const float3* boundnormal,float4* nopenshift  //<vs_m2dbcNP> 
+    ,const float3* boundnor     //<vs_m2dbcNP> 
     ,const float* ftomassp
     ,const tsymatrix3f* spstaurho2
     ,const float3* dengradcorr
     ,float* viscdt
     ,float* ar
     ,float3* ace
-    ,float* delta
+    ,float4* nopenshift         //<vs_m2dbcNP> 
     ,tsymatrix3f* sps2strain
     ,float4* shiftposfs
     ,unsigned* fstype           //<vs_advshift>
     ,const float4* shiftvel     //<vs_advshift>
-    ,const float* psiclean,float* psicleanrhs,float* cspsiclean   //<vs_divclean>
-    ,float divcleankp,bool divclean                               //<vs_divclean>
+    ,const float* psiclean      //<vs_divclean>
+    ,float* psicleanrhs         //<vs_divclean>
     ,cudaStream_t stm
     ,StKerInfo* kerinfo)
   {
@@ -159,11 +143,12 @@ typedef struct StrInterParmsg{
     this->tvisco=tvisco;
     this->tdensity=tdensity;
     this->shiftmode=shiftmode;
-    this->mdbc2=mdbc2;         //<vs_m2dbcNP>
-    this->shiftadv=shiftadv;   //<vs_advshift>
-    this->corrector=corrector; //<vs_advshift>
-    this->aleform=aleform;     //<vs_advshift>
-    this->ncpress=ncpress;     //<vs_advshift>
+    this->tmdbc2x=tmdbc2x;        //<vs_m2dbc>
+    this->bcnopen=bcnopen;        //<vs_m2dbcNP>
+    this->shiftadv=shiftadv;    //<vs_advshift>
+    this->corrector=corrector;  //<vs_advshift>
+    this->aleform=aleform;      //<vs_advshift>
+    this->ncpress=ncpress;      //<vs_advshift>
     //-Execution values.
     this->viscob=viscob;   this->viscof=viscof;
     this->bsbound=bsbound; this->bsfluid=bsfluid;
@@ -177,10 +162,10 @@ typedef struct StrInterParmsg{
     this->dcell=dcell;
     this->posxy=posxy; this->posz=posz; this->poscell=poscell;
     this->velrho=velrho; this->idp=idp; this->code=code;
-    this->boundmode=boundmode;    //<vs_m2dbc>
+    this->boundmodx=boundmodx;    //<vs_m2dbc>
     this->tangenvel=tangenvel;    //<vs_m2dbc>
     this->motionvel=motionvel;    //<vs_m2dbc>
-    this->boundnormal=boundnormal; this->nopenshift=nopenshift; //<vs_m2dbcNP> 
+    this->boundnor=boundnor;      //<vs_m2dbcNP> 
     this->ftomassp=ftomassp;
     this->spstaurho2=spstaurho2;
     this->dengradcorr=dengradcorr;
@@ -188,90 +173,19 @@ typedef struct StrInterParmsg{
     this->viscdt=viscdt;
     this->ar=ar;
     this->ace=ace;
-    this->delta=delta;
+    this->nopenshift=nopenshift;  //<vs_m2dbcNP> 
     this->sps2strain=sps2strain;
     this->shiftposfs=shiftposfs;
-    this->fstype=fstype;      //<vs_advshift>
-    this->shiftvel=shiftvel;  //<vs_advshift>
-    this->psiclean=psiclean;  this->psicleanrhs=psicleanrhs; this->cspsiclean=cspsiclean; //<vs_divclean>
-    this->divcleankp=divcleankp; this->divclean=divclean;     //<vs_divclean>
+    this->fstype=fstype;           //<vs_advshift>
+    this->shiftvel=shiftvel;       //<vs_advshift>
+    this->psiclean=psiclean;       //<vs_divclean>
+    this->psicleanrhs=psicleanrhs; //<vs_divclean>
     //-Other values and objects.
     this->stm=stm;
     this->kerinfo=kerinfo;
   }
 
 }StInterParmsg;
-
-//<vs_flexstruc_ini>
-///Structure with the parameters for flexible structure interaction on GPU.
-typedef struct StrInterParmsFlexStrucg{
-  //-Configuration options.
-  bool simulate2d;
-  TpKernel tkernel;
-  TpVisco tvisco;
-  TpMdbc2Mode mdbc2;
-  //-Execution values.
-  float viscob;
-  unsigned vnpfs;
-  StDivDataGpu divdatag;
-  //-Input data arrays.
-  const unsigned* dcell;
-  const float4* poscell;
-  const float4* velrhop;
-  const typecode* code;
-  const byte* boundmode;
-  const float3* tangenvel;
-  const StFlexStrucData* flexstrucdata;
-  const unsigned* flexstrucridp;
-  const float4* poscell0;
-  const unsigned* numpairs;
-  const unsigned* const* pairidx;
-  const tmatrix3f* kercorr;
-  const float3* boundnor0;
-  //-Output data arrays.
-  tmatrix3f* defgrad;
-  float3* boundnor;
-  float* flexstrucdt;
-  float3* ace;
-  //-Other values and objects.
-  cudaStream_t stm;
-
-  ///Structure constructor.
-  StrInterParmsFlexStrucg(
-       bool simulate2d,TpKernel tkernel,TpVisco tvisco,TpMdbc2Mode mdbc2
-      ,float viscob,unsigned vnpfs
-      ,const StDivDataGpu& divdatag
-      ,const unsigned* dcell
-      ,const float4* poscell,const float4* velrhop,const typecode* code
-      ,const byte* boundmode,const float3* tangenvel
-      ,const StFlexStrucData* flexstrucdata
-      ,const unsigned* flexstrucridp,const float4* poscell0
-      ,const unsigned* numpairs,const unsigned* const* pairidx
-      ,const tmatrix3f* kercorr,const float3* boundnor0
-      ,tmatrix3f* defgrad,float3* boundnor,float* flexstrucdt,float3* ace
-      ,cudaStream_t stm)
-  {
-    //-Configuration options.
-    this->simulate2d=simulate2d; this->tkernel=tkernel; this->tvisco=tvisco; this->mdbc2=mdbc2;
-    //-Execution values.
-    this->viscob=viscob;
-    this->vnpfs=vnpfs;
-    this->divdatag=divdatag;
-    //-Input data arrays.
-    this->dcell=dcell;
-    this->poscell=poscell; this->velrhop=velrhop; this->code=code;
-    this->boundmode=boundmode; this->tangenvel=tangenvel;
-    this->flexstrucdata=flexstrucdata;
-    this->flexstrucridp=flexstrucridp; this->poscell0=poscell0;
-    this->numpairs=numpairs; this->pairidx=pairidx;
-    this->kercorr=kercorr; this->boundnor0=boundnor0;
-    //-Output data arrays.
-    this->defgrad=defgrad; this->boundnor=boundnor; this->flexstrucdt=flexstrucdt; this->ace=ace;
-    //-Other values and objects.
-    this->stm=stm;
-  }
-}StInterParmsFlexStrucg;
-//<vs_flexstruc_end>
 
 
 /// Implements a set of functions and CUDA kernels for the particle interaction and system update.
@@ -289,6 +203,11 @@ void ComputeAceMod(unsigned n,const typecode* code,const float3* ace,float* acem
 
 void ComputeVelMod(unsigned n,const float4* vel,float* velmod);
 
+//-Kernel for DivClean calculation. //<vs_divclean_ini>
+unsigned PsiComputeMaxValues(unsigned n,float divcleankp,const typecode* code
+  ,const float4* velrho,float* cspsiclean,cudaStream_t stm=NULL);
+//<vs_divclean_end>
+
 //-Kernels for the force calculation.
 void Interaction_Forces(const StInterParmsg& t);
 
@@ -304,9 +223,6 @@ void Interaction_ForcesDem(unsigned bsize,unsigned nfloat
 void ComputeSpsTau(unsigned np,unsigned npb,float smag,float blin
   ,const float4* velrho,const tsymatrix3f* sps2strain,tsymatrix3f* tau_rho2
   ,cudaStream_t stm=NULL);
-
-//-Kernels for Delta-SPH.
-void AddDelta(unsigned n,const float* delta,float* ar,cudaStream_t stm=NULL);
 
 //-Kernels for ComputeStep (position).
 void ComputeStepPos (byte periactive,bool floatings,unsigned np,unsigned npb
@@ -327,6 +243,17 @@ void MoveLinBound(byte periactive,unsigned np,unsigned ini,tdouble3 mvpos,tfloat
   ,const unsigned* ridpmot,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code);
 void MoveMatBound(byte periactive,bool simulate2d,unsigned np,unsigned ini,tmatrix4d m,double dt
   ,const unsigned* ridpmot,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor);
+//<vs_chronofea_ini>
+void MovePartsFea(byte periactive,bool simulate2d,unsigned np,unsigned ini,unsigned idbegin,double dt
+  ,const unsigned* ftridp,const unsigned* idp,const double2* cpyposxy,const double* cpyposz,const float3* cpyboundnor
+  ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor);
+void MovePartsFeaBeam(byte periactive,bool simulate2d,bool userot,unsigned np,unsigned ini,unsigned idbegin,double dt
+  ,unsigned nodecount,const unsigned* ftridp,const unsigned* idp
+  ,const unsigned* partnodnum,const float3* partnodpos,const float3* partnodnor
+  ,const double3* nodpos,const double3* nodvec1,const double3* nodvec2
+  ,const double3* segtan0,const double3* segtan1,const double* seglen
+  ,double2* posxy,double* posz,unsigned* dcell,float4* velrho,typecode* code,float3* boundnor);
+//<vs_chronofea_end>
 void FtNormalsUpdate(unsigned np,unsigned ini,tmatrix4d m,const unsigned* ridpmot,float3* boundnor);
 
 //-Kernels for MLPistons motion.
@@ -341,7 +268,7 @@ void MovePiston2d(bool periactive,unsigned np,unsigned idini,double dp,double po
 void FtPartsSumAce(bool periactive,unsigned ftcount
   ,const float4* ftodata,const double3* ftocenter,const unsigned* ridpmot
   ,const double2* posxy,const double* posz,const float3* ace
-  ,float3* ftoacelinang);
+  ,float3* ftoacelinang,cudaStream_t stm=NULL);
 
 void FtPartsUpdate(bool periactive,double dt,bool updatenormals
   ,unsigned np,unsigned fpini,float fradius,tmatrix4d mat
@@ -363,26 +290,32 @@ void PeriodicDuplicateSymplectic(unsigned n,unsigned pini
   ,tuint3 domcells,tdouble3 perinc,const unsigned* listp,unsigned* idp,typecode* code
   ,unsigned* dcell,double2* posxy,double* posz,float4* velrho,tsymatrix3f* spstau
   ,double2* posxypre,double* poszpre,float4* velrhopre);
+void PeriodicDuplicatePsiClean(unsigned n,unsigned pini,const unsigned* listp //<vs_divclean>
+  ,float* psiclean,float* psicleanpre);                                       //<vs_divclean>
 void PeriodicDuplicateNormals(unsigned n,unsigned pini,const unsigned* listp
   ,float3* normals,float3* motionvel,float3* motionace);
+void PeriodicSaveParent(unsigned n,unsigned pini,const unsigned* listp
+  ,unsigned* periidx);
 
 //-Kernels for Damping.
 void ComputeDampingPlane(double dt,double4 plane,float dist,float over
   ,float3 factorxyz,float redumax,unsigned n,unsigned pini
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho);
+  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho
+  ,cudaStream_t stm);
 void ComputeDampingPlaneDom(double dt,double4 plane,float dist,float over,float3 factorxyz
   ,float redumax,double zmin,double zmax,double4 pla0,double4 pla1,double4 pla2,double4 pla3
   ,unsigned n,unsigned pini,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrho);
+  ,float4* velrho,cudaStream_t stm);
 void ComputeDampingBox(unsigned n,unsigned pini,double dt,float3 factorxyz,float redumax
   ,double3 limitmin1,double3 limitmin2,double3 limitmax1,double3 limitmax2
   ,double3 limitover1,double3 limitover2,double3 boxsize1,double3 boxsize2
-  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho);
+  ,const double2* posxy,const double* posz,const typecode* code,float4* velrho
+  ,cudaStream_t stm);
 void ComputeDampingCylinder(unsigned n,unsigned pini
   ,double dt,double3 point1,double3 point2,double limitmin
   ,float dist,float over,float3 factorxyz,float redumax
   ,const double2* posxy,const double* posz,const typecode* code
-  ,float4* velrho);
+  ,float4* velrho,cudaStream_t stm);
 
 //<vs_outpaarts_ini>
 //-Kernels for OutputParts.
@@ -408,29 +341,21 @@ void ComputeOutputPartsType(byte resmask,bool cmband,bool inverse
 void ComputeOutputPartsMk(byte resmask,bool cmband,bool inverse
   ,typecode mkcode1,typecode mkcode2,unsigned n,unsigned pini
   ,const typecode* code,byte* sel);
-
 //<vs_outpaarts_end>
 
-//<vs_flexstruc_ini>
-void SetFlexStrucClampCodes(unsigned npb,const float4* poscell,const StFlexStrucData* flexstrucdata,typecode* code);
-unsigned CountFlexStrucParts(unsigned npb,const typecode* code);
-void CalcFlexStrucRidp(unsigned npb,const typecode* code,unsigned* flexstrucridp);
-void GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp,const float4* fullarray,float4* flexstrucarray);
-void GatherToFlexStrucArray(unsigned npfs,const unsigned* flexstrucridp,const float3* fullarray,float3* flexstrucarray);
-unsigned CountFlexStrucPairs(unsigned npfs,const float4* poscell0,unsigned* numpairs);
-void SetFlexStrucPairs(unsigned npfs,const float4* poscell0,unsigned** pairidx);
-void CalcFlexStrucKerCorr(const StInterParmsFlexStrucg& tfs);
-void UpdateFlexStrucGeometry(const StInterParmsFlexStrucg& tfs);
-void Interaction_ForcesFlexStruc(const StInterParmsFlexStrucg& tfs);
-void ComputeStepPosFlexStruc(unsigned npfs,const unsigned* flexstrucridp
-    ,const double2* posxypre,const double* poszpre,const double2* movxy,const double* movz
-    ,double2* posxy,double* posz,unsigned* dcell,typecode* code);
-bool FlexStrucStepIsValid(unsigned npb,const typecode* code);
-//<vs_flexstruc_end>
+void Interaction_PointVel(const StCteSph& CSP,const StDivDataGpu& dvd
+  ,double3 domposmin,double3 domposmax,float minkersum,const double2* posxy
+  ,const double* posz,const typecode* code,const float4* velrhop,unsigned ncount
+  ,const double3* npos,float3* ptvel);
+
+//-Kernel for DivClean calculation. //<vs_divclean_ini>
+void PsiComputeStepSymplectic(bool floating,unsigned n,unsigned pini
+  ,double dtm,float divcleankp,const typecode* code,const float4* velrho
+  ,const float* psicleanpre,const float* psicleanrhs,float* psiclean
+  ,cudaStream_t stm);
+//<vs_divclean_end>
 
 }
 
-
 #endif
-
 

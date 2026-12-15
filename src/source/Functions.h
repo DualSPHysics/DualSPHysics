@@ -1,6 +1,6 @@
 ﻿//HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -86,6 +86,12 @@
 //:# - Nueva funcion NaturalFmt().  (15-04-2020)
 //:# - Nuevas funciones NewToTFloat3() y NewToTDouble3().  (09-05-2020)
 //:# - Nueva funcion FileModifTime().  (02-06-2020)
+//:# - Nuevo namespace "dg" para debug que contiene las funciones PrintDoubleList(), 
+//:#   PrintDouble2List(), PrintDouble3List() y PrintDouble3CmpList() (08-06-2020)
+//:# - Nuevas funciones Double2gStr() y Double2Str() para visualizar variables tdouble2 
+//:#   como cadenas de texto (09-06-2020)
+//:# - Nueva funcion Double3ToAbs() para devolver un tdouble3 con todos sus 
+//:#   elementos en valor absuluto (11-06-2020)
 //:# - Nueva funcion Length() para vectores.  (27-06-2020)
 //:# - Nueva funcion VectorLower().  (09-09-2020)
 //:# - Nueva funcion GetFirstTextBetween().  (20-09-2020)
@@ -103,6 +109,8 @@
 //:# - Nuevas funcion GetParentPath(). (27-01-2024)
 //:# - Nuevo parametro de activacion en funciones KnumStr(),KintStr(). (12-04-2024)
 //:# - Error corregido en uso de vsnprintf(). (24-07-2024)
+//:# - Revision de funciones isNAN(). (09-04-2026)
+//:# - Nueva funcion Clamp01() para evitar uso de min/max macros. (12-06-2026)
 //:#############################################################################
 
 /// \file Functions.h \brief Declares basic/general functions for the entire application.
@@ -189,7 +197,12 @@ inline std::string Uint3RangeStr(const tuint3& v,const tuint3& v2){
 
 std::string FloatStr(float v,const char* fmt="%f");
 std::string FloatxStr(float v,const char* fmt="%f");
+std::string Float2Str(const tfloat2& v,const char* fmt="%f");
 std::string Float3Str(const tfloat3& v,const char* fmt="%f,%f,%f");
+std::string Float4Str(const tfloat4& v,const char* fmt="%f,%f,%f,%f");
+
+/// Converts real values to string with format g.
+inline std::string Float2gStr(const tfloat2& v){ return(Float2Str(v,"%g,%g")); }
 /// Converts real value to string with format g.
 inline std::string Float3gStr(const tfloat3& v){ return(Float3Str(v,"%g,%g,%g")); }
 /// Converts real value to string (-FLT_MAX=MIN and FLT_MAX=MAX).
@@ -204,10 +217,14 @@ inline std::string Float3gRangeStr(const tfloat3& v,const tfloat3& v2){
 inline std::string Float3xRangeStr(const tfloat3& v,const tfloat3& v2,const char* fmt="%f"){
   return(std::string("(")+Float3xStr(v,fmt)+")-("+Float3xStr(v2,fmt)+")");
 }
-
+/// Converts real value to string with format g.
+inline std::string Float4gStr(const tfloat4& v){ return(Float4Str(v,"%g,%g,%g,%g")); }
 std::string DoubleStr(double v,const char* fmt="%g");
+std::string Double2Str(const tdouble2& v,const char* fmt="%f,%f");
 std::string DoublexStr(double v,const char* fmt="%f");
 std::string Double3Str(const tdouble3& v,const char* fmt="%f,%f,%f");
+/// Converts real values to string with format g.
+inline std::string Double2gStr(const tdouble2& v){ return(Double2Str(v,"%g,%g")); }
 /// Converts real values to string with format g.
 inline std::string Double3gStr(const tdouble3& v){ return(Double3Str(v,"%g,%g,%g")); }
 /// Converts real values to string (-DBL_MAX=MIN and DBL_MAX=MAX).
@@ -426,19 +443,44 @@ bool IsInfinity(float v);
 bool IsInfinity(double v);
 bool IsNAN(float v);
 bool IsNAN(double v);
+bool IsNAN(const tfloat3& v);
+bool IsNAN(const tdouble3& v);
 
 bool IsEqual(float  v1,float  v2,float  tolerance);
 bool IsEqual(double v1,double v2,double tolerance);
 bool IsGtEqual(float  v1,float  v2,float  tolerance);
 bool IsGtEqual(double v1,double v2,double tolerance);
+bool IsGtEqual(tdouble3 v1,tdouble3 v2,double tolerance);
 bool IsLtEqual(float  v1,float  v2,float  tolerance);
 bool IsLtEqual(double v1,double v2,double tolerance);
+bool IsLtEqual(tdouble3 v1,tdouble3 v2,double tolerance);
+
+bool IsLt(tdouble3 v1,tdouble3 v2,double tolerance);
 
 bool IsEqual(const tfloat3 & v1,const tfloat3 & v2,float  tolerance);
 bool IsEqual(const tdouble3& v1,const tdouble3& v2,double tolerance);
 bool IsEqual(const tdouble4& v1,const tdouble4& v2,double tolerance);
 
 tdouble3 Double3ToAbs(const tdouble3 v);
+
+inline double Clamp01(double v){return(v<0.? 0. :(v>1.? 1.: v));} ///< Clamps a value between 0 and 1 without relying on min/max macros.
+
+//-For debug
+namespace dg{
+void PrintSimpleList(const unsigned* list,const unsigned size,const char* msg);
+void PrintSimpleList(const double* list,const unsigned size,const char* msg);
+void PrintDouble2List(const tdouble2* list,const unsigned size,const char* msg);
+void PrintDouble3List(const tdouble3* list,const unsigned size,const char* msg);
+void PrintFloat3List(const tfloat3* list,const unsigned size,const char* msg);
+void PrintFloat4List(const tfloat4* list,const unsigned size,const char* msg);
+void PrintSimpleCmpList(const unsigned* list0,const unsigned* list1,const unsigned size,const char* msg);
+void PrintSimpleCmpList(const double* list0,const double* list1,const unsigned size,const char* msg);
+void PrintDouble3CmpList(const tdouble3* list0,const tdouble3* list1,const unsigned size,const char* msg);
+void PrintFloat3CmpList(const tfloat3* list0,const tfloat3* list1,const unsigned size,const char* msg);
+void PrintFloat3CmpList(const tdouble3* list0,const tfloat3* list1,const unsigned size,const char* msg);
+void PrintFloat3CmpList(const tfloat3* list0,const tdouble3* list1,const unsigned size,const char* msg);
+void PrintFloat4CmpList(const tfloat4* list0,const tfloat4* list1,const unsigned size,const char* msg);
+}
 }
 
 #endif

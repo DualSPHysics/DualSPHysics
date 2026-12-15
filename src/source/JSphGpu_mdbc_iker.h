@@ -1,6 +1,6 @@
 //HEAD_DSPH
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -29,24 +29,30 @@
 namespace cusph{
 
 //-Kernels for the boundary correction (mDBC).
-void Interaction_MdbcCorrection(TpKernel tkernel,bool simulate2d,unsigned n
-  ,unsigned nbound,const StDivDataGpu& dvd,const tdouble3& mapposmin
+void Interaction_MdbcCorrection(TpKernel tkernel,bool simulate2d
+  ,unsigned n,unsigned nbound
+  ,const StDivDataGpu& dvd,const tdouble3& mapposmin
   ,const double2* posxy,const double* posz,const float4* poscell
-  ,const typecode* code,const unsigned* idp,const float3* boundnor
-  ,float4* velrho,cudaStream_t stm=NULL);
+  ,const typecode* code,const unsigned* idp,const byte* boundmodx
+  ,const float3* boundnor,float4* velrho,cudaStream_t stm=NULL);
 
 //<vs_m2dbc_ini>
 //-Kernels for the boundary correction (mDBC2).
 void Interaction_Mdbc2Correction(TpKernel tkernel,bool simulate2d
-  ,TpSlipMode slipmode,unsigned n,unsigned nbound,const tfloat3 gravity
+  ,unsigned n,unsigned nbound,const tfloat3 gravity
   ,const StDivDataGpu& dvd,const tdouble3& mapposmin,const double2* posxy
   ,const double* posz,const float4* poscell,const typecode* code
   ,const unsigned* idp,const float3* boundnor,const float3* motionvel
-  ,const float3* motionace,float4* velrho,byte* boundmode,float3* tangenvel
+  ,const float3* motionace,float4* velrho,byte* boundmodx,float3* tangenvel
   ,cudaStream_t stm=NULL);
 
+void SetBoundModeMix(const byte* mixbmodedata,unsigned nb
+  ,const typecode* code,const float3* boundnor,byte* boundmodx,cudaStream_t stm=NULL);
+void SetBoundModeOne(TpBSlipType slipmode,bool bcnopen,unsigned nb
+  ,const typecode* code,const float3* boundnor,byte* boundmodx,cudaStream_t stm=NULL);
+
 void CopyMotionVelAce(unsigned nmoving,double dt,const unsigned* ridpmot
-  ,const float4* velrho,float3* motionvel,float3* motionace);
+  ,const float4* velrho,float3* motionvel,float3* motionace,cudaStream_t stm=NULL);
 //<vs_m2dbc_end>
 
 }

@@ -1,6 +1,6 @@
 //HEAD_DSCODES
 /*
- <DUALSPHYSICS>  Copyright (c) 2025 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
+ <DUALSPHYSICS>  Copyright (c) 2026 by Dr Jose M. Dominguez et al. (see http://dual.sphysics.org/index.php/developers/). 
 
  EPHYSLAB Environmental Physics Laboratory, Universidade de Vigo, Ourense, Spain.
  School of Mechanical, Aerospace and Civil Engineering, University of Manchester, Manchester, U.K.
@@ -43,7 +43,7 @@ void CheckCudaErroorFun(const char* const file,int const line
 /// Returns information about selected GPU (code from deviceQuery example).
 //==============================================================================
 inline bool IsGPUCapableP2P(const cudaDeviceProp* pProp){
-#ifdef _WIN32
+#ifdef WIN32
     return(pProp->major>=2 && pProp->tccDriver? true: false);
 #else
     return(pProp->major >= 2);
@@ -391,7 +391,6 @@ size_t Malloc(double3** ptr,unsigned count){
   return(size);
 }
 
-//<vs_vrres_ini>
 //==============================================================================
 /// Allocates memory for bool on GPU.
 //==============================================================================
@@ -409,7 +408,6 @@ size_t Malloc(tmatrix4f** ptr,unsigned count){
   cudaMalloc((void**)ptr,size);
   return(size);
 }
-//<vs_vrres_end>
 
 
 //##############################################################################
