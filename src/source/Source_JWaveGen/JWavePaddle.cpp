@@ -145,8 +145,15 @@ double JWavePaddle::CalcCtePos2nd(bool piston,double depth,double variabledraft,
   const double kh=k*depth;
   const double bisel=JWaveRegular::CalcBisel(piston,depth,variabledraft,wavelength);
   //const double o2=(waveheight*waveheight)/(32.*depth)*(3.*cosh(kh)/(sinh(kh)*sinh(kh)*sinh(kh))-2./bisel);
-  const double o2flap=(piston? 1.: 1.-depth/(2*(depth+variabledraft)));
-  const double o2=(waveheight*waveheight)/(32.*depth*o2flap)*(3.*cosh(kh)/(sinh(kh)*sinh(kh)*sinh(kh))-2./bisel);
+  double meanStrokeRatio=1.;
+  if(!piston){
+    const double hingeToWaterline=depth-variabledraft;
+    // Depth average of the normalized stroke, including the fixed sill of a raised flap.
+    meanStrokeRatio=(variabledraft>0
+      ? hingeToWaterline/(2.*depth)
+      : 1.-depth/(2.*hingeToWaterline));
+  }
+  const double o2=(waveheight*waveheight)/(32.*depth*meanStrokeRatio)*(3.*cosh(kh)/(sinh(kh)*sinh(kh)*sinh(kh))-2./bisel);
   return(o2);
 }
 

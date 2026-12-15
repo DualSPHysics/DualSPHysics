@@ -525,41 +525,43 @@ StWvCoefOrder2 JWaveSpectrum::CalcCoefficientsOrder2(unsigned m
 
     double betap=1;
 
-    if(VariableDraft<0){
-      gamma1m=cosh((kLm+deltak)*VariableDraft)-(Depth+VariableDraft)*(kLm+deltak)*sinh((kLm+deltak)*VariableDraft);
-      gamma2m=cosh((kLm-deltak)*VariableDraft)-(Depth+VariableDraft)*(kLm-deltak)*sinh((kLm-deltak)*VariableDraft);
-      delta1m=sinh((kLm+deltak)*VariableDraft);
-      delta2m=sinh((kLm-deltak)*VariableDraft);
-      betam=cosh(-kLm*VariableDraft);
+    // Sand and Donslund use a hinge offset that is positive downwards from the bed.
+    const double hingeOffsetDown=-VariableDraft;
+    if(hingeOffsetDown<0){
+      gamma1m=cosh((kLm+deltak)*hingeOffsetDown)-(Depth+hingeOffsetDown)*(kLm+deltak)*sinh((kLm+deltak)*hingeOffsetDown);
+      gamma2m=cosh((kLm-deltak)*hingeOffsetDown)-(Depth+hingeOffsetDown)*(kLm-deltak)*sinh((kLm-deltak)*hingeOffsetDown);
+      delta1m=sinh((kLm+deltak)*hingeOffsetDown);
+      delta2m=sinh((kLm-deltak)*hingeOffsetDown);
+      betam=cosh(-kLm*hingeOffsetDown);
     
-      gamma1n=cosh((kLn+deltak)*VariableDraft)-(Depth+VariableDraft)*(kLn+deltak)*sinh((kLn+deltak)*VariableDraft);
-      gamma2n=cosh((kLn-deltak)*VariableDraft)-(Depth+VariableDraft)*(kLn-deltak)*sinh((kLn-deltak)*VariableDraft);
-      delta1n=sinh((kLn+deltak)*VariableDraft);
-      delta2n=sinh((kLn-deltak)*VariableDraft);
-      betan=cosh(-kLn*VariableDraft);
+      gamma1n=cosh((kLn+deltak)*hingeOffsetDown)-(Depth+hingeOffsetDown)*(kLn+deltak)*sinh((kLn+deltak)*hingeOffsetDown);
+      gamma2n=cosh((kLn-deltak)*hingeOffsetDown)-(Depth+hingeOffsetDown)*(kLn-deltak)*sinh((kLn-deltak)*hingeOffsetDown);
+      delta1n=sinh((kLn+deltak)*hingeOffsetDown);
+      delta2n=sinh((kLn-deltak)*hingeOffsetDown);
+      betan=cosh(-kLn*hingeOffsetDown);
 	
-      betap=cosh(-deltak*VariableDraft);
+      betap=cosh(-deltak*hingeOffsetDown);
     }
 
     const double pm=0.5*((sinh((kLm+deltak)*Depth)+delta1m)/(kLm+deltak) + (sinh((kLm-deltak)*Depth)+delta2m)/(kLm-deltak));  // pm(n)
     const double qm=0.5*((gamma1m-cosh((kLm+deltak)*Depth))/((kLm+deltak)*(kLm+deltak)) + (gamma2m-cosh((kLm-deltak)*Depth))/((kLm-deltak)*(kLm-deltak)));
     const double rm=0.5*(cosh((kLm+deltak)*Depth)/(kLm+deltak) + cosh((kLm-deltak)*Depth)/(kLm-deltak)-2.0*kLm/(kLm*kLm-deltak*deltak));
-    const double jm=(cosh(kLm*Depth)*sinh(kLm*Depth)+(kLm*Depth))*kLm/(2.0*sinh(kLm*Depth)*( kLm*sinh(kLm*Depth)+(-cosh(kLm*Depth)+betam)/(Depth+VariableDraft)));  // jm(n)
-    const double im=WaveFang[m]*kLm*(pm+qm/(Depth+VariableDraft)+rm/(kLm*(Depth+VariableDraft)))/(2.0*sinh(kLm*Depth));  // im(n)
+    const double jm=(cosh(kLm*Depth)*sinh(kLm*Depth)+(kLm*Depth))*kLm/(2.0*sinh(kLm*Depth)*( kLm*sinh(kLm*Depth)+(-cosh(kLm*Depth)+betam)/(Depth+hingeOffsetDown)));  // jm(n)
+    const double im=WaveFang[m]*kLm*(pm+qm/(Depth+hingeOffsetDown)+rm/(kLm*(Depth+hingeOffsetDown)))/(2.0*sinh(kLm*Depth));  // im(n)
 
     const double pn=0.5*((sinh((kLn+deltak)*Depth)+delta1n)/(kLn+deltak)+(sinh((kLn-deltak)*Depth)+delta2n)/(kLn-deltak));  // pn(n)
     const double qn=0.5*((gamma1n-cosh((kLn+deltak)*Depth))/((kLn+deltak)*(kLn+deltak))+(gamma2n-cosh((kLn-deltak)*Depth))/((kLn-deltak)*(kLn-deltak)));
     const double rn=0.5*(cosh((kLn+deltak)*Depth)/(kLn+deltak)+cosh((kLn-deltak)*Depth)/(kLn-deltak)-2.0*kLn/(kLn*kLn-deltak*deltak));
-    const double jn=(cosh(kLn*Depth)*sinh(kLn*Depth)+(kLn*Depth))*kLn/(2.0*sinh(kLn*Depth)*(kLn*sinh(kLn*Depth)+(-cosh(kLn*Depth)+betan)/(Depth+VariableDraft)));  // jn(n)
-    const double in=WaveFang[n]*kLn*(pn+qn/(Depth+VariableDraft)+rn/(kLn*(Depth+VariableDraft)))/(2.0*sinh(kLn*Depth));   // in(n)
+    const double jn=(cosh(kLn*Depth)*sinh(kLn*Depth)+(kLn*Depth))*kLn/(2.0*sinh(kLn*Depth)*(kLn*sinh(kLn*Depth)+(-cosh(kLn*Depth)+betan)/(Depth+hingeOffsetDown)));  // jn(n)
+    const double in=WaveFang[n]*kLn*(pn+qn/(Depth+hingeOffsetDown)+rn/(kLn*(Depth+hingeOffsetDown)))/(2.0*sinh(kLn*Depth));   // in(n)
 
-    const double knm=(deltak*deltak)/(dnm*(deltak*sinh(deltak*Depth)+(-cosh(deltak*Depth)+betap)/(Depth+VariableDraft)));  // knm(n,m)
+    const double knm=(deltak*deltak)/(dnm*(deltak*sinh(deltak*Depth)+(-cosh(deltak*Depth)+betap)/(Depth+hingeOffsetDown)));  // knm(n,m)
     const double f12=knm*(im*jn+in*jm);  // f12(n,m)
 
     const double a11=dkL*Depth+deltak*Depth;  // a11(n,m)
     const double b11=dkL*Depth-deltak*Depth;  // b11(n,m)
 
-    const double f11=gnm*(deltak*deltak)*((dkL-deltak)*sinh(a11)+(dkL+deltak)*sinh(b11))/(2.0*((dkL*dkL)-(deltak*deltak))*sinh(dkL*Depth)*(deltak*sinh(deltak*Depth)+(-cosh(deltak*Depth)+betap)/(Depth+VariableDraft)));  // f11(n,m)
+    const double f11=gnm*(deltak*deltak)*((dkL-deltak)*sinh(a11)+(dkL+deltak)*sinh(b11))/(2.0*((dkL*dkL)-(deltak*deltak))*sinh(dkL*Depth)*(deltak*sinh(deltak*Depth)+(-cosh(deltak*Depth)+betap)/(Depth+hingeOffsetDown)));  // f11(n,m)
     const double f1=f11+f12;  // f1(n,m)
 
     //aa,bb,dnm,gnm,dkL -> eta_it(n-m)=gnm* aa*cos(dnm*time(j)-x*dkL)+gnm*bb*sin(dnm*time(j)-x*dkL); 
@@ -758,7 +760,8 @@ double JWaveSpectrum::CalcPosition(double time,bool order2)const{
         e2+=coef.aaf1*sin(v) - coef.bbf1*cos(v);
       }
     }
-    ssum=e1+e2;
+    // The second-order correction is a waterline displacement. Flap motion is angular.
+    ssum=e1+(Piston? e2: e2/flapdepth);
   }
   return(ssum);
 }

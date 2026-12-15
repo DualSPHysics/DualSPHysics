@@ -124,6 +124,8 @@ void JWavePaddleRegular::InitBasic(double timemax,double timeout){
     const bool piston=(Type==PADDLE_Piston);
     Bisel=JWaveRegular::CalcBisel(piston,Depth,VariableDraft,WaveRegular->GetWaveLength());
     CtePos2nd=CalcCtePos2nd(piston,Depth,VariableDraft,WaveRegular->GetWaveLength(),WaveHeight);
+    // Convert the waterline displacement to a flap angle at second-order accuracy.
+    if(!piston)CtePos2nd/=(Depth-VariableDraft);
     Stroke=JWaveRegular::CalcStroke(WaveHeight,Bisel,GainStroke);
     if(Type==PADDLE_Piston)Amplitude=Stroke/2;
     else if(Type==PADDLE_Flap)Amplitude=atan((Stroke/2)/(Depth-VariableDraft)); //-Fixed error 11-11-2022

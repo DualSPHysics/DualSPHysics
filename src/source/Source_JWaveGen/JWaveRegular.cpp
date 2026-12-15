@@ -297,7 +297,9 @@ double JWaveRegular::CalcBisel(bool piston,double depth,double variabledraft,dou
   //double ret=ctec*(sinh(kh)+sinh(kh0)); //-Piston.
   //double ret=ctec*(sinh(kh)+(cosh(kh0)-cosh(kh))/(kh+kh0)); //-Flap.
   //return(ctec*(piston? (sinh(kh)+sinh(kh0)): sinh(kh)+(cosh(kh0)-cosh(kh))/(kh+kh0)));
-  return(ctec*(piston? (sinh(kh)-sinh(kh0)): sinh(kh)+(cosh(kh0)-cosh(kh))/(kh-kh0))); //-Fixed error 11-11-2022
+  // A raised flap has a fixed sill below the hinge. A hinge at or below the bed moves the full wetted depth.
+  const double flapcosh=(variabledraft>0? cosh(kh0): 1.);
+  return(ctec*(piston? (sinh(kh)-sinh(kh0)): sinh(kh)+(flapcosh-cosh(kh))/(kh-kh0)));
 }
 
 //==============================================================================
